@@ -108,6 +108,23 @@ pub fn open_with(
     open(cockpit, project, window, cx);
 }
 
+pub fn open_adding(
+    cockpit: &Entity<Cockpit>,
+    project: Option<ProjectId>,
+    words: &str,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let kept = &mut cx.default_global::<Written>().words;
+    let is_there = kept.contains(words);
+    match kept.trim().is_empty() {
+        true => words.clone_into(kept),
+        false if is_there => {}
+        false => *kept = format!("{}\n\n{words}", kept.trim_end()),
+    }
+    open(cockpit, project, window, cx);
+}
+
 pub fn open_with_a_task(
     cockpit: &Entity<Cockpit>,
     project: ProjectId,

@@ -1,4 +1,5 @@
 use ade_core::TaskSession;
+use ade_ui::cockpit::CenterView;
 use ade_ui::look::{self, ActiveLook as _};
 use ade_ui::{Shell, ids, prefs};
 use gpui_kit::component::WindowExt as _;
@@ -9,13 +10,14 @@ use crate::composer_island::laid_in;
 use crate::support::keys::{bind, press};
 use crate::support::pointer::{bounds, click_on};
 use crate::support::wakeups::pass;
-use crate::support::{feed, frame, open, open_session, world};
+use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 const RESTED: usize = 30;
 const COMES: usize = 11;
 const GROWS: usize = 27;
 const SHRINKS: usize = 23;
 const NEAR: Pixels = px(8.);
+const HALF_WAY: usize = 4;
 
 struct Desk<'a> {
     shell: Entity<Shell>,
@@ -246,4 +248,40 @@ fn a_click_on_the_palette_or_beside_it_reaches_nothing_beneath(cx: &mut TestAppC
         bounds(cx, ids::NEW_SESSION_FORM).is_some(),
         "the row itself works"
     );
+}
+
+#[gpui_kit::test]
+fn a_palette_that_leaves_hears_no_key_and_turns_from_where_it_is(cx: &mut TestAppContext) {
+    let Desk { shell, cx, .. } = desk(cx);
+    let rest = where_it_rests(cx);
+    let stood = clicks_the_island(cx);
+    pass(RESTED, cx);
+    clicks_beside(cx, rest);
+    pass(3, cx);
+    cx.update(|window, cx| window.input("currency", cx));
+    frame(cx);
+    press(cx, "enter");
+    pass(RESTED, cx);
+    assert!(!is_open(cx));
+    let view = cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.view());
+    assert_eq!(
+        view,
+        CenterView::Home,
+        "Enter opened nothing on its way out"
+    );
+
+    clicks_the_island(cx);
+    pass(HALF_WAY, cx);
+    let before = sheet(cx).expect("it is growing");
+    assert!(before.top() > rest.top() && before.top() < stood.top());
+    clicks_beside(cx, rest);
+    let turned = sheet(cx).expect("it turns");
+    let jump = (turned.top() - before.top()).abs();
+    assert!(
+        jump < px(60.),
+        "it goes on from where it is: {before:?} {turned:?}"
+    );
+    pass(1, cx);
+    let sinks = sheet(cx).expect("it is on its way back");
+    assert!(sinks.top() >= turned.top());
 }

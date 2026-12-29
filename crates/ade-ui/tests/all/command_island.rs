@@ -2,7 +2,7 @@ use ade_core::TaskSession;
 use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::ids;
 use ade_ui::look::{self, ActiveLook as _};
-use gpui_kit::component::WindowExt as _;
+use gpui_kit::component::{ActiveTheme as _, WindowExt as _};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Bounds, Entity, Pixels, Role, TestAppContext, VisualTestContext, px, size};
 
@@ -19,6 +19,7 @@ const HIGH: f32 = 56.;
 const MOST_STOPS: usize = 60;
 const SAYS: &str = "Search, run a command or tell an agent";
 const TASK: &str = "Add a dark mode to the settings";
+const DRAFT: &str = "A long task that took a while to write";
 
 struct Desk<'a> {
     cockpit: Entity<Cockpit>,
@@ -125,6 +126,11 @@ fn the_island_is_reached_by_tab_after_what_waits_and_a_key_opens_it(cx: &mut Tes
     );
     assert!(onto_the_island(cx) > 0);
 
+    let ring = cx.update(|_, cx| cx.theme().ring);
+    let island = stands(cx, ids::HOME_COMMAND);
+    let (_, edges) = laid_in(cx, island);
+    assert_eq!(edges, vec![ring], "one hairline of the accent says so");
+
     press(cx, "enter");
     assert!(is_open(cx) && is_there(cx, ids::PALETTE));
     press(cx, "escape");
@@ -220,4 +226,47 @@ fn the_island_and_its_palette_keep_inside_the_smallest_window_with_the_largest_t
     let door = stands(cx, ids::PALETTE_TELL);
     assert!(sheet.contains(&door.origin) && door.right() < sheet.right());
     assert!(door.bottom() < sheet.bottom(), "{door:?} in {sheet:?}");
+}
+
+#[gpui_kit::test]
+fn enter_and_space_on_the_arrow_open_a_new_session_and_not_the_palette(cx: &mut TestAppContext) {
+    let Desk { cx, .. } = desk(cx);
+    onto_the_island(cx);
+    press(cx, "tab");
+    for key in ["enter", "space"] {
+        press(cx, key);
+        pass(RESTED, cx);
+        assert!(is_there(cx, ids::NEW_SESSION_FORM), "{key} on the arrow");
+        assert!(!is_there(cx, ids::PALETTE), "{key} is not for the island");
+        press(cx, "escape");
+        pass(RESTED, cx);
+        assert!(!is_open(cx));
+    }
+}
+
+#[gpui_kit::test]
+fn the_words_of_the_palette_stand_after_a_task_that_was_left_in_the_form(cx: &mut TestAppContext) {
+    let Desk { cx, .. } = desk(cx);
+    press(cx, "cmd-n");
+    pass(RESTED, cx);
+    cx.update(|window, cx| window.input(DRAFT, cx));
+    frame(cx);
+    press(cx, "escape");
+    pass(RESTED, cx);
+
+    for _ in 0..2 {
+        press(cx, "cmd-k");
+        cx.update(|window, cx| window.input("bio", cx));
+        frame(cx);
+        press(cx, "cmd-enter");
+        pass(RESTED, cx);
+        let task = task_of_the_form(cx);
+        assert_eq!(
+            task,
+            format!("{DRAFT}\n\nbio"),
+            "nothing is lost, nothing twice"
+        );
+        press(cx, "escape");
+        pass(RESTED, cx);
+    }
 }

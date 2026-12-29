@@ -64,10 +64,16 @@ fn kept(window: &mut Window, cx: &mut App) -> Entity<Stood> {
     stood
 }
 
-fn typed(cockpit: &Entity<Cockpit>, event: &KeyDownEvent, window: &mut Window, cx: &mut App) {
+fn typed(
+    (cockpit, island): (&Entity<Cockpit>, &FocusHandle),
+    event: &KeyDownEvent,
+    window: &mut Window,
+    cx: &mut App,
+) {
     let stroke = &event.keystroke;
     let held = stroke.modifiers;
-    if held.platform || held.control || held.alt || held.function {
+    let is_elsewhere = !island.is_focused(window);
+    if is_elsewhere || held.platform || held.control || held.alt || held.function {
         return;
     }
     let is_a_letter = stroke.key.chars().count() == 1;
@@ -101,7 +107,8 @@ pub(super) fn island(
         let stood = stood.read(cx);
         (stood.bounds.clone(), stood.grown, stood.focus.clone())
     };
-    let quiet = cx.theme().muted_foreground;
+    let (quiet, ring) = (cx.theme().muted_foreground, cx.theme().ring);
+    let heard = focus.clone();
     let [finder, typer, launcher] = [(); 3].map(|()| cockpit.clone());
     let send = Button::new(ids::HOME_COMMAND_SEND)
         .icon(IconName::ArrowUp)
@@ -124,10 +131,10 @@ pub(super) fn island(
         .pr(space::S3)
         .gap(space::S3)
         .cursor_text()
-        .keyboard_ring(cx)
+        .focus_visible(move |island| island.border_color(ring))
         .kept_by_keyboard()
         .on_click(move |_, window, cx| command_palette::open(&finder, window, cx))
-        .on_key_down(move |event, window, cx| typed(&typer, event, window, cx))
+        .on_key_down(move |event, window, cx| typed((&typer, &heard), event, window, cx))
         .child(row_icon(IconName::Search).text_color(quiet))
         .child(
             div()

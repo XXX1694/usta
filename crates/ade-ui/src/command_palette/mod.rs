@@ -62,6 +62,7 @@ struct Palette {
     finder: Option<Finder>,
     window: AnyWindowHandle,
     words: String,
+    is_said: bool,
     comes: Comes,
     _reading: Task<()>,
 }
@@ -118,6 +119,7 @@ impl Palette {
             finder,
             window: window.window_handle(),
             words: String::new(),
+            is_said: false,
             comes: Comes::at_once(),
             _reading: reading,
         };
@@ -156,6 +158,7 @@ impl Palette {
             false => Earlier::Last,
         };
         let is_said = asked.sign == Sign::Everything && asked.spot.is_none();
+        self.is_said = is_said && !self.words.is_empty();
         self.seek_in_the_talks(if is_said { &asked.words } else { "" }, cx);
         match self.finder {
             Some(_) => self.finds(asked, cx),
@@ -330,7 +333,7 @@ impl Render for Palette {
         let told = told.or_else(|| named.map(SharedString::from));
         let told = told.or_else(|| self.talks.note().map(SharedString::from));
         let is_at_rest = of_the_finder.is_some_and(|finder| finder.is_at_rest());
-        let tells = (!self.words.is_empty()).then(|| cx.weak_entity());
+        let tells = self.is_said.then(|| cx.weak_entity());
         let list = match (told, tells) {
             (None, None) if is_at_rest => {
                 let state = self.state.clone();

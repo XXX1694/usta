@@ -34,6 +34,7 @@ struct Shown {
     round: Pixels,
     ink: f32,
     scrim: f32,
+    leaves: bool,
     is_gone: bool,
 }
 
@@ -84,6 +85,7 @@ impl Comes {
                 round: radius::PANE,
                 ink: scrim,
                 scrim,
+                leaves: !open,
                 is_gone: !open && scrim == 0.0,
             };
         };
@@ -96,6 +98,7 @@ impl Comes {
             round: capsule + (radius::PANE - capsule) * edge.opened,
             ink: 1.0,
             scrim,
+            leaves: !open,
             is_gone: !open && edge == Edge::NOTHING,
         }
     }
@@ -116,13 +119,13 @@ impl Palette {
 
     pub(super) fn tells(&self, window: &mut Window, cx: &mut Context<Self>) {
         let words = self.state.read(cx).query(cx).trim().to_owned();
-        if words.is_empty() {
+        if !self.is_said || words.is_empty() {
             return;
         }
         let cockpit = self.cockpit.clone();
         window.close_dialog(cx);
         window.defer(cx, move |window, cx| {
-            new_session::open_with(&cockpit, None, &words, window, cx);
+            new_session::open_adding(&cockpit, None, &words, window, cx);
         });
     }
 }
@@ -153,6 +156,7 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
     if shown.is_gone {
         window.defer(cx, |window, cx| window.close_dialog(cx));
     }
+    let leaves_now = shown.leaves;
     let [heeds, leaves, tells] = [(); 3].map(|()| palette.clone());
     let scrim = div()
         .id(ids::PALETTE_SCRIM)
@@ -180,11 +184,15 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         .overflow_hidden()
         .rounded(shown.round)
         .opacity(shown.ink)
-        .capture_action(move |_: &Confirm, _, cx| {
-            heeds.update(cx, |palette, _| palette.heeds_the_enter());
+        .capture_action(move |_: &Confirm, _, cx| match leaves_now {
+            true => cx.stop_propagation(),
+            false => heeds.update(cx, |palette, _| palette.heeds_the_enter()),
         })
         .capture_key_down(move |event, window, cx| {
-            if is_the_key_that_tells(event) {
+            if leaves_now {
+                window.prevent_default();
+                cx.stop_propagation();
+            } else if is_the_key_that_tells(event) {
                 tells.update(cx, |palette, cx| palette.tells(window, cx));
                 cx.stop_propagation();
             }
