@@ -137,7 +137,7 @@ impl Steps {
     }
 
     pub fn are_done(self) -> Result<(), BridgeError> {
-        let _alone = Alone::at(&trees::door_of(&self.root));
+        let _alone = Alone::at(&trees::door_of(&self.root))?;
         self.does()
     }
 

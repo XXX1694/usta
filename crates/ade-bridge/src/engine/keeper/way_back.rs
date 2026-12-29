@@ -36,8 +36,12 @@ impl WayBack {
         self.turns(Stage::Goes)
     }
 
-    pub(super) fn ends(&self) {
+    fn ends(&self) {
         self.0.send_replace(Stage::Closed);
+    }
+
+    pub(super) fn ends_with(&self) -> Walk {
+        Walk(self.clone())
     }
 
     pub(super) fn gave_way(&self) -> bool {
@@ -52,6 +56,14 @@ impl WayBack {
     pub(in crate::engine) async fn goes(&self) {
         let mut stage = self.0.subscribe();
         let _ = stage.wait_for(|stage| *stage == Stage::Goes).await;
+    }
+}
+
+pub(super) struct Walk(WayBack);
+
+impl Drop for Walk {
+    fn drop(&mut self) {
+        self.0.ends();
     }
 }
 
@@ -135,5 +147,14 @@ mod tests {
             !own.gave_way() && !own.begins(),
             "it was closed, not given way"
         );
+    }
+
+    #[test]
+    fn a_way_back_ends_with_the_walk_that_was_on_it() {
+        let goes = WayBack::default();
+        let walk = goes.ends_with();
+        assert!(goes.begins() && goes.is_open());
+        drop(walk);
+        assert!(!goes.is_open() && !goes.gave_way());
     }
 }

@@ -5,12 +5,14 @@ use std::sync::Arc;
 use ade_bridge::Health;
 use ade_core::{AgentKind, BusEvent, Project, ProjectId, SessionId};
 use ade_project::settings_file;
-use ade_ui::Shell;
 use ade_ui::cockpit::Choices;
+use ade_ui::{Shell, ids};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use serde_json::{Value, json};
 
+use crate::farewell::settings_shown;
 use crate::script::script;
+use crate::support::settings::click;
 use crate::support::stand::{Stand, stand};
 use crate::support::{agent_screen, feed, frame, use_plain_shell, wait_until};
 
@@ -221,4 +223,26 @@ fn a_terminal_where_somebody_types_claude_has_the_file(cx: &mut TestAppContext) 
         stand.health(known.id, cx) == Some(Health::Installed)
     });
     assert!(settings_file(&root).exists());
+}
+
+#[gpui_kit::test]
+fn a_press_that_finds_nothing_to_take_out_is_no_leave(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    agent(&stand, &shell, cx);
+    let root = stand.folder("shop");
+    let shop = stand.add(&root, cx);
+    settings_shown(&stand, cx);
+    fs::remove_dir_all(root.join(".claude")).unwrap();
+
+    click(ids::SETTINGS_LEAVE, cx);
+    wait_until(cx, "the look at what is left", |cx| {
+        stand.health(shop, cx) == Some(Health::Missing)
+    });
+
+    let id = begins(&stand, shop, AgentKind::Shell, cx);
+    is_ready(&shell, id, cx);
+    wait_until(cx, "the hooks to come back", |cx| {
+        stand.health(shop, cx) == Some(Health::Installed)
+    });
+    assert!(settings_file(&root).exists(), "nobody asked Usta to leave");
 }

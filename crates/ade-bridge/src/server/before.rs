@@ -8,7 +8,9 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::Shared;
+use crate::denial::reason_of;
 use crate::event::{Common, HookEvent, HookKind, ToolCall};
+use crate::guards::Verdict;
 use crate::place::told_by;
 
 pub(super) const BEFORE_TOOL: &str = "BeforeTool";
@@ -64,16 +66,23 @@ pub(super) async fn judged(shared: &Shared, session: SessionId, body: &Bytes) ->
     let Ok(before) = serde_json::from_slice::<Before>(body) else {
         return StatusCode::BAD_REQUEST.into_response();
     };
-    let reason = shared.judges(session, &before.event()).await;
+    let Verdict {
+        refusal,
+        question,
+        calling,
+    } = shared.guards.verdict(session, &before.event()).await;
     let was_given = before
         .what()
         .is_some_and(|it| shared.was_given(session, &it));
-    match reason.filter(|_| !was_given) {
-        Some(reason) => (
+    match refusal.or(question.filter(|_| !was_given)) {
+        Some(told) => (
             [(header::CONTENT_TYPE, "application/json")],
-            json!({ "decision": "deny", "reason": reason }).to_string(),
+            json!({ "decision": "deny", "reason": reason_of(&told) }).to_string(),
         )
             .into_response(),
-        None => StatusCode::NO_CONTENT.into_response(),
+        None => {
+            shared.passes(session, calling);
+            StatusCode::NO_CONTENT.into_response()
+        }
     }
 }
