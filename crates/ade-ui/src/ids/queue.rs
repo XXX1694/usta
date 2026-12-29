@@ -6,6 +6,7 @@ use gpui_kit::ElementId;
 pub const QUEUE_HEAD: &str = "queue-head";
 pub const QUEUE_STANDS: &str = "queue-stands";
 pub const QUEUE_ACT: &str = "queue-act";
+pub const QUEUE_TASK_TOLD: &str = "queue-task-told";
 pub const QUEUE_OPENS_CLAUDE: &str = "queue-opens-claude";
 pub const QUEUE_PAUSE: &str = "queue-pause";
 pub const QUEUE_SETTINGS: &str = "queue-settings";
@@ -42,6 +43,10 @@ fn of(what: &'static str, id: impl Display) -> ElementId {
 
 pub fn queue_task(id: QueueTaskId) -> ElementId {
     of("queue-task", id)
+}
+
+pub fn queue_words(id: QueueTaskId) -> ElementId {
+    of("queue-words", id)
 }
 
 pub fn queue_task_line(id: QueueTaskId) -> ElementId {

@@ -28,6 +28,7 @@ pub(super) struct Grounds {
     owed: HashSet<ProjectId>,
     left: HashSet<ProjectId>,
     with_its_own_line: HashSet<ProjectId>,
+    with_a_trace: HashSet<ProjectId>,
     look: Look,
     looking: HashSet<ProjectId>,
     stuck: HashSet<(ProjectId, PathBuf)>,
@@ -44,6 +45,7 @@ impl Default for Grounds {
             owed: HashSet::new(),
             left: HashSet::new(),
             with_its_own_line: HashSet::new(),
+            with_a_trace: HashSet::new(),
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
             stuck: HashSet::new(),
@@ -74,6 +76,17 @@ impl Grounds {
 
     pub(super) fn begins_anew(&mut self, project: ProjectId) {
         self.known.remove(&project);
+    }
+
+    pub(super) fn has_a_trace(&self, project: ProjectId) -> bool {
+        self.with_a_trace.contains(&project)
+    }
+
+    pub(super) fn note_the_trace(&mut self, project: ProjectId, is_there: bool) {
+        match is_there {
+            true => self.with_a_trace.insert(project),
+            false => self.with_a_trace.remove(&project),
+        };
     }
 
     pub(super) fn note_the_line(&mut self, project: ProjectId, is_its_own: bool) {

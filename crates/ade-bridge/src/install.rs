@@ -2,12 +2,15 @@ mod before;
 mod out_of_git;
 mod plans;
 mod steps;
+mod trees;
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
+use self::before::{Alone, Shelf};
 pub use self::steps::{Does, Step, Steps};
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
@@ -79,11 +82,26 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_install(root)?.are_done()
+        let _alone = Alone::at(&trees::door_of(root));
+        self.would_install(root)?.does()
     }
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_remove(root)?.are_done()
+        self.remove_but(root, &[])
+    }
+
+    pub fn remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<(), BridgeError> {
+        let _alone = Alone::at(&trees::door_of(root));
+        self.would_remove_but(root, kept)?.does()
+    }
+
+    pub fn forgets_folders_long_gone(&self, now: SystemTime) -> usize {
+        Shelf::of(&self.forwarder).forgets_the_gone(now)
+    }
+
+    pub fn would_take_something(&self, root: &Path) -> bool {
+        let steps = self.would_remove(root);
+        steps.is_ok_and(|steps| !steps.told().is_empty())
     }
 
     fn adds_its_groups(

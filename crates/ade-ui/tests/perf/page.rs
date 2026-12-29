@@ -1,6 +1,5 @@
 use std::fs;
 use std::path::Path;
-use std::process::Command;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -13,6 +12,7 @@ use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Entity, Keystroke, TestAppContext, VisualTestContext};
 
 use super::{Frames, memory, steps};
+use crate::support::repo::{commit_all, git};
 use crate::support::{feed, frame, open, open_session, session, wait_until};
 
 const KEY_BUDGET: Duration = Duration::from_millis(8);
@@ -23,14 +23,6 @@ const TALK: usize = 600;
 const HAS_MARKS: usize = 30_000;
 const ITEM: &str = "pub fn total_of_trip(items: &[Item], rate: Money) -> Money {\n    let mut sum = Money::zero();\n    for item in items {\n        // the price is for one\n        sum += item.price * item.count;\n    }\n    let label = format!(\"sum {sum}\");\n    tracing::debug!(%label);\n    sum * rate\n}\n";
 
-fn git(root: &Path, args: &[&str]) {
-    let mut git = Command::new("git");
-    let who = ["-c", "user.name=perf", "-c", "user.email=perf@usta.dev"];
-    let told = git.current_dir(root).args(who).args(args).output();
-    let told = told.unwrap();
-    assert!(told.status.success(), "git {args:?}");
-}
-
 fn a_project(root: &Path, lines: usize) {
     fs::create_dir_all(root.join("src")).unwrap();
     let text = ITEM.repeat(lines / ITEM.lines().count());
@@ -39,8 +31,7 @@ fn a_project(root: &Path, lines: usize) {
         fs::write(root.join(format!("src/part_{tab}.rs")), ITEM).unwrap();
     }
     git(root, &["init", "--quiet"]);
-    git(root, &["add", "."]);
-    git(root, &["commit", "--quiet", "--message", "shop"]);
+    commit_all(root, "shop");
     let every_fifth = text.split(ITEM).count() / 5;
     let changed = text.replacen("Money::zero()", "Money::none()", every_fifth);
     fs::write(root.join("src/total.rs"), changed).unwrap();

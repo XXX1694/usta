@@ -144,6 +144,10 @@ impl Ways {
         self.tasks.get(&id)
     }
 
+    pub(crate) fn tasks(&self) -> impl Iterator<Item = &Arc<QueuedTask>> {
+        self.tasks.values()
+    }
+
     fn face(group: &VariantGroup, sessions: &[Arc<TaskSession>]) -> Option<Arc<TaskSession>> {
         let session_of = |variant: &Variant| {
             let mut sessions = sessions.iter();

@@ -11,7 +11,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::keys::{has_focus, press};
 use crate::support::mac::{API_KEY, Mac, SIGNED_IN, SIGNED_OUT, until};
-use crate::support::repo::Repo;
+use crate::support::repo::{Repo, git};
 use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
@@ -237,12 +237,7 @@ fn a_missing_account_is_told_before_the_folder_and_never_both(cx: &mut TestAppCo
 #[gpui_kit::test]
 fn a_worktree_is_offered_only_after_the_first_commit(cx: &mut TestAppContext) {
     let bare = tempfile::tempdir().unwrap();
-    let made = std::process::Command::new("/usr/bin/git")
-        .args(["init", "-q"])
-        .current_dir(bare.path())
-        .status()
-        .unwrap();
-    assert!(made.success());
+    git(bare.path(), &["init", "--quiet"]);
     let repo = Repo::new();
     let home = tempfile::tempdir().unwrap();
     for (root, offered) in [(bare.path(), false), (repo.root.as_path(), true)] {

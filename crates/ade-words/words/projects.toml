@@ -62,6 +62,10 @@ ru = "Файлы на диске останутся, а .claude/settings.local.j
 en = "The files on disk stay, also .claude/settings.local.json with Usta's lines: it cannot be changed."
 ru = "Файлы на диске останутся, и .claude/settings.local.json со строками Usta тоже: его нельзя изменить."
 
+[copies_too]
+en = "Its working copies lose Usta's lines too."
+ru = "Из его рабочих копий строки Usta тоже уйдут."
+
 [line_stays]
 en = "The line for it stays in .git/info/exclude."
 ru = "Строка о нём останется в .git/info/exclude."
