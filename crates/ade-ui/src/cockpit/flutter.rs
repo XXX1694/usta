@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use ade_core::SessionId;
@@ -27,7 +28,7 @@ impl Reload {
 
 #[derive(Default)]
 pub(super) struct Reloads {
-    watching: Option<(SessionId, Task<()>)>,
+    watching: HashMap<SessionId, Task<()>>,
 }
 
 impl Cockpit {
@@ -71,12 +72,21 @@ impl Cockpit {
                 kept.reloads_on_save.push(project);
             }
         });
-        self.watch_for_saves(session, cx);
+        let of_the_project = self.state.sessions_in(project).map(|session| session.id);
+        let mut watched: Vec<SessionId> = of_the_project
+            .filter(|id| *id == session || self.runs_flutter(*id, cx))
+            .collect();
+        if !watched.contains(&session) {
+            watched.push(session);
+        }
+        for session in watched {
+            self.watch_for_saves(session, cx);
+        }
         cx.notify();
     }
 
     pub(super) fn watch_for_saves(&mut self, session: SessionId, cx: &mut Context<Self>) {
-        self.reloads.watching = None;
+        self.reloads.watching.remove(&session);
         let setup = self.setup_of(session);
         let inside = setup.and_then(|setup| setup.suggestion.apps.flutter_in.clone());
         let root = self.state.session(session);
@@ -89,7 +99,13 @@ impl Cockpit {
             let mut last = None;
             loop {
                 cx.background_executor().timer(LOOKS_EVERY).await;
-                let goes_on = this.update(cx, |this, cx| this.runs_flutter(session, cx));
+                let goes_on = this.update(cx, |this, cx| {
+                    let goes_on = this.runs_flutter(session, cx);
+                    if !goes_on {
+                        this.reloads.watching.remove(&session);
+                    }
+                    goes_on
+                });
                 if !goes_on.unwrap_or(false) {
                     return;
                 }
@@ -102,6 +118,6 @@ impl Cockpit {
                 last = Some(now);
             }
         });
-        self.reloads.watching = Some((session, watching));
+        self.reloads.watching.insert(session, watching);
     }
 }

@@ -133,7 +133,8 @@ impl Cockpit {
         if self.run_state(session, cx).command().is_none() {
             return false;
         }
-        if self.brings_it_before_the_run(session, window, cx) {
+        let goes_to_the_device = self.aimed_run(session, cx).is_some();
+        if goes_to_the_device && self.brings_it_before_the_run(session, window, cx) {
             self.show_panel_of(session, PanelTab::Preview, cx);
             return true;
         }

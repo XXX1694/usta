@@ -7,7 +7,7 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 - `live-ios`: the iPhone simulator, without its window.
 - `live-android`: the Android emulator, without its window.
 - `live-by-cable`: phones on a cable or in the same Wi-Fi stand under `By cable` with their state and what to do; a chosen Android phone shows its screen as screenshots and takes touches.
-- `live-choose`: `id:preview-device` chooses a simulator, an emulator or a phone; the choice is kept for the project.
+- `live-choose`: `id:preview-device` chooses a simulator, an emulator or a phone; the choice is kept for the project. An agent may use a chosen phone only in the session where it was chosen or run. A command that has nothing to do with the device runs without it.
 - `live-log`: the log of the app on a phone under the screen, by level and by a word, crashes stand out, the chosen lines go to the agent.
 - `live-web`: a page in a Chrome of Usta.
 - `live-requests`: the requests of a backend.
