@@ -1,5 +1,109 @@
 # Changelog
 
+## 0.13.0-beta, 31 December 2026
+
+- **Home is islands, and the sidebar is gone.** Every session is an island of its own in one of three lanes, `Needs you`, `Working` and `Ready`, with an overview beside them. A strip on top of the window holds a pill for every session; the list of projects comes when you call it.
+- **One command island.** The field at the foot of Home searches, runs a command or carries your words into a new session. In a session the message box is that island, and a question of the agent grows out of it and is answered there.
+- **Write to an agent while it works.** ⌘Enter sends your message into the turn that runs. Enter puts it into the queue, as before.
+- **Speak instead of typing.** Hold F4 in any field of plain text and let go: the words stand there, recognized on this Mac, and nothing is sent. It was proven on recorded speech, not yet with a live microphone.
+- **Phones on a cable.** Run the project on your own phone, see the screen of an Android phone and read its log. An agent changes something on it only after your yes. All of this was proven on pretended devices only: nobody has tried it with a phone in the hand yet.
+- **More for the night.** A task comes from an issue of GitHub or GitLab, a pasted list becomes several tasks, and the queue says beforehand how much of your limit it will take. In the morning the summary can be copied.
+- **What MCP servers do and cost.** A call reads as plain lines instead of raw JSON, and the Knowledge page says how many tokens the tools of each server take.
+- **Usta leaves your Claude settings as you wrote them.** It adds and takes only its own lines, letter for letter, and leaves every worktree of the project in the same step.
+- **Bringing files back no longer writes over an agent at work in the same folder.** Its calls wait until the files are back.
+
+### Added
+
+#### The window and Home
+
+- Three lanes stand side by side under capsules with a name and a count. An island says what its session does now, its steps, the lines it changed and how long it takes, and has one button for the next act: `Answer`, `Review`, `Push`, `Compare` or `Open`. What waits lies on the warm sheet in the first lane, the open question with its answers at the top.
+- The overview at the right of Home holds the sentence, the branches of the sessions, the last check of each, the limits of the plan, what the sessions cost and how many tasks the queue holds. ⌘J puts it away; where it has no room, ⌘J calls it over the lanes.
+- A narrower window lets the overview go first, then lays two lanes, then one.
+- The strip: the eagle opens Home, `Projects` or ⌘B the list of projects, `+` a new session, the glass the search, the last door the side panel or the overview. `N need you` and the limits of the plan stand at its right. An empty part of it moves the window.
+- A pill is the sign of its session and a short name, with an amber dot when it waits and a red cross when its checks fell. A click opens the session, ⌥ and a click open it beside the open one, a right click opens its menu, and a pill can be carried onto the chat. Pills without room fold into `+N`.
+- The list of projects opens over the window with every session, also the earlier and the archived ones. At its foot stand Commits, Files and Settings.
+- `Commits` and `Files` are tabs of the side panel, beside a session, beside Home and beside the page of a project.
+- The command island at the foot of Home: a click, Enter or a letter opens the palette, which grows out of it. The arrow opens the form of a new session. Plain words in the palette can become a new session with ⌘Enter; nothing goes to an agent before `Start`.
+- A card of Home travels to its new lane, a pill to its new place, and the side panel leaves as an island. With Reduce motion they are simply there.
+
+#### The chat
+
+- A question of the agent stands on the island of the message box, and the chat keeps at least a third of the height above it. From an empty box the arrows go to the answers. A permission or a plan keeps its card in the chat.
+- The flash beside `Send`, or ⌘Enter, sends a message into the turn that runs, `Send now` over the queue does it for the first one that waits. A Claude Code too old for that is stopped first, and the message goes next.
+- ⌘F finds words in the whole conversation, also in earlier pages and in folded lines, with a count; ⌘G goes on.
+- A whole conversation can be copied or saved as Markdown, without keys and home folders.
+- Frequent requests can be saved, for every project or for one. They wait in an empty chat, in the form of the queue and in ⌘K, and a press puts one into the message without sending it.
+- A call of an MCP server says whether it runs, waits for your permission, is done or failed, and how long it took. Unfolded it tells who called it, what went in and what came back. Keys and passwords stay hidden.
+- Asked for an infographic, Claude is told to draw it in the chat or to open a page in Preview, not to make a file. Whether it always does was not seen with a live Claude Code yet.
+
+#### Voice
+
+- F4, held, or the microphone beside a long text: in the message, the task of a new session or of the night, the search, a commit message, a comment, a name, a decision. Fields with a secret or with code do not listen.
+- What you say belongs to the field and the session it was said in, also when you have gone on meanwhile.
+- A language pack of 30 to 40 MB is loaded once, when you first speak. What you say never leaves the Mac.
+
+#### Phones on a cable
+
+- Phones on a cable or in the same Wi-Fi stand in Preview under `By cable`, each with its state and what to do: allow USB debugging, press Trust, turn on Developer Mode, unlock.
+- A menu in Preview chooses where the project runs, a simulator, an emulator or a phone, and keeps the choice for the project. Run works for Flutter, a plain Android project and a plain Xcode project, with `Hot reload` and `Hot restart` while `flutter run` goes.
+- An Android phone shows its screen as a row of screenshots and takes touches, swipes, keys and plain Latin letters. An iPhone runs the project and gives its log and its crashes; its picture and touches are not there yet.
+- A build Xcode did not sign, a phone missing from the profile, a locked iPhone or a developer it does not trust is said in plain words with the next step.
+- An agent reaches only a phone you chose in its session, and only the app of your project. It reads the log, opens a link and copies a file out without asking. Before it installs, runs, removes, erases, puts a file in, changes a permission or records the screen, a card says on which phone, which app and what exactly. After your no nothing happens.
+- While a phone is plugged in, an agent that types a bare `flutter run`, `gradlew installDebug` or `adb` is asked to name the device.
+
+#### The night
+
+- The form of a task takes a link or a number of an issue, as New session does. The agent gets its text, and the pull request in the morning closes the issue.
+- A few lines pasted into the form of a task become tasks with a tick each. `Keep as one task` brings the text back.
+- The queue says about how many percent of your limit its tasks need, whether they may reach the part you keep and which will probably not come before it. With little data it says so.
+- `Copy summary` beside `Mark all as seen`, or `Copy the morning summary` in ⌘K: a short text by project with the links of the pull requests, without keys and home folders.
+- `Settings` → `System` has a switch for work with the lid closed. **It is off, and it was not proven on a real MacBook:** what it asks of macOS is not described by Apple, and nobody has closed a lid on it yet. Switched on, it asks only on power, not beside another display and not when the Mac is hot, needs no password and installs nothing.
+
+#### Settings, Knowledge and the rest
+
+- Each chapter of Settings is an island of its own, with a list of them at the left. ⌘F and a few words leave only the settings that say them, shortcuts included.
+- The Knowledge page tells under `MCP` how many tokens the tool descriptions of each server take, the dearest first. For servers of others it stands empty until you press `Count the tokens`.
+- What is new says after an update over several versions how many more changes there are, and unfolds them.
+- `Report a Problem…` opens the form of a new issue on GitHub filled in, without keys and home folders. Usta posts nothing by itself. A text too long for the form is copied, as before.
+- The demo shows more in its minute: all projects on one page, the phone, the night and its morning.
+
+### Changed
+
+- The sidebar, its width and the button that hid it are gone, and so is the floor of commits and files under it. ⌘B opens the list of projects, ⌘1 to ⌘9 go through the pills.
+- The faint field of code beside Home is gone. It stays beside a chat without a panel.
+- The smallest window is 880 by 678, before 640 high.
+- What ended while you were away stands under `Ready` in a wide window and above the lanes in a narrow one. A lane shows four islands of a section and folds the rest under `N more`.
+- The open tab lies on a quiet plate that glides to the next one, where a line stood under it.
+- `Remove…` and the removal of a project take Usta out of every worktree too, also one you moved by hand beside its old place, those of a bare repository and those of a submodule. The question names what it cannot read or does not know, says that the earlier states of files stay in `.git/usta`, and says that open sessions go on.
+- `Remove…` is offered as long as a leave would change a file, and a worktree that cannot be changed no longer keeps Usta in the project.
+- Usta writes nothing into a project when it cannot keep aside what stands in its settings.
+- What Usta kept of the settings of a folder is deleted thirty days after the start that first missed the folder.
+- While an update is checked, the bar names each step. A quiet update that fails at a quit is shown as a failure, and a restart for an update asks about resting agents too.
+- The open counter also reaches people who already have sessions: its notice stands on Home once. Usta also loads a file named after its version once for each version, so the page of the numbers shows which versions run. The file names the version and nobody.
+- A task of the queue that waits for a copy of its project says so, and what to do. Its row on Home shows the project and the reason under the name, on two lines where one is not enough.
+
+### Fixed
+
+- Bringing files back waits for a neighbour in the same folder on the last ways it did not: between the two hooks of one prompt, for an agent that writes against the warning, for Gemini and for agents over ACP. A way back that broke down half way no longer keeps the folder closed until a restart.
+- Taking Usta out no longer writes a settings file anew: only its lines go, also from a file you changed meanwhile and from one an earlier version had written. An empty file nobody can place stays.
+- When another Usta holds the git folder of a repository, a leave gives up after ten seconds and says so. Before, it waited without a word.
+- A settings file that comes back into a worktree brings the line that hides it from git.
+- A mistake in a settings file behind a link is named, and a link you replaced by a file is noticed within seconds.
+- One folder is one project, also when its path is written with a slash at its end.
+- A comment on a line of a file with a space in its path points Claude at that file and that line.
+- A message written while Claude Code starts no longer waits for ever under `Goes when Claude Code is ready`.
+- The queue counts a copy that a later task still comes to. Before, it began one task too many, and that one failed.
+- `Answered, no files changed` no longer stands over work that is just going into a stash, and it does stand over a new file that was deleted.
+- On the stop `Clear` of the glass the three levels of text stand apart again in every look.
+
+### Known limits
+
+- No real phone was tried, neither Android nor iPhone. If something is wrong there, [tell us](https://github.com/XXX1694/usta/issues).
+- The switch for the closed lid was not proven on a real MacBook. Do not count on it for a night yet.
+- An agent that a host of an earlier Usta still keeps cannot change anything on a phone until that host is replaced.
+- The films in the README show the window as it was before the glass, still with the sidebar.
+- What the blur behind the window costs in frames and in energy is still not measured.
+
 ## 0.12.0-beta, 28 December 2026
 
 - **A window of glass.** The desktop shows through the window, and the sidebar, the chat and the side panel lie on it as three flat sheets. `Settings` → `Look` → `Glass` makes it clearer or switches it off.
