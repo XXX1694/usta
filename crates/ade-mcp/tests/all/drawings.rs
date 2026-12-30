@@ -123,6 +123,13 @@ async fn a_chart_reads_a_file_of_the_project_and_nothing_outside_it() {
 fn the_agent_is_told_when_to_draw_within_what_claude_code_reads() {
     let told = format!("{} {}", drawing::INSTRUCTIONS, catalog::INSTRUCTIONS);
     assert!(told.chars().count() <= 2_048, "{}", told.chars().count());
+    for word in ["infographic", "инфографика"] {
+        assert!(drawing::INSTRUCTIONS.contains(word), "{word}");
+        let entries = drawing::entries().into_iter();
+        let named = entries.filter(|entry| entry.about.contains(word));
+        let named: Vec<&str> = named.map(|entry| entry.name).collect();
+        assert_eq!(named, ["draw_chart", "draw_picture"], "{word}");
+    }
     let sent = catalog::as_sent();
     assert_eq!(sent.len(), catalog::entries().len());
     assert!(

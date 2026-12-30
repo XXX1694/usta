@@ -2,6 +2,7 @@
 
 - **Calls of MCP servers in the chat.** A call says at once whether it runs, waits for your permission, is done or failed, and how long it took. Unfolded it tells which agent or helper called it, what went in and what came back, in lines you can read instead of raw JSON; a long part is cut and `Show whole` shows all of it. Keys and passwords stay hidden. A folded step says how many MCP errors were in it.
 - **What MCP servers cost.** The Knowledge page tells under `MCP` how many tokens the tool descriptions of each server take, the dearest first, and the sum over all that are on. Usta knows its own tools at once; for the others stands "no data" until you press `Count the tokens`. It also says what of it goes into every request and what Claude Code loads only when a tool is needed.
+- Asked for an infographic, Claude is told to draw it in the chat or to open a page in Preview, not to make an artifact or a file.
 
 ## Progress
 
@@ -14,6 +15,7 @@
 - The sum is the sum of the rows, not rounded; every number wears `≈`. A server that is off has no number. Usta's own server is weighed by Usta (`catalog::as_sent`, `knowledge::tokens`). It is not in the two sentences about requests, because Usta adds it only when a session starts. Connectors of claude.ai that Claude Code names and no file does stand in the list too.
 - A count lives as long as the window, as a check of Connections does. A Claude Code that does not know `/context` with `-p` gives "Claude Code did not count the tokens"; an old one could take the words for a message to the model, which was not tried.
 - `knowledge::prices::*` in `ade-project`, `weights::*` in `ade-services`, `server_prices::*` in `ade-ui`.
+- **Б-91, the word infographic** (issue #90), only the wording. The instructions of Usta's server and the descriptions of `draw_picture` and `draw_chart` name «infographic / инфографика», say that no artifact and no code file takes its place, and that a large one is a page in Preview. The instructions stay within the 2,048 characters Claude Code reads; for that a few sentences about devices became shorter. **The live proof is missing:** nobody has yet asked a real, signed-in Claude Code in a session of Usta for an infographic, so the issue stays open.
 - **New Kazakh phrases for a reader (Б-12):** all of `called.toml`, `labels.server_errors`, and in `knowledge.toml` from `no_data` to `could_not_count`.
 
 ## Design
