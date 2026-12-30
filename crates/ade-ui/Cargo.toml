@@ -60,6 +60,7 @@ ade-services.workspace = true
 ade-small.workspace = true
 ade-terminal.workspace = true
 ade-vim.workspace = true
+ade-voice.workspace = true
 ade-words.workspace = true
 anyhow.workspace = true
 chrono.workspace = true
