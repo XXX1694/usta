@@ -263,7 +263,7 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/voice.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
 
 | Sub-feature | Since | Test |
 | - | - | - |

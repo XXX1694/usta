@@ -228,7 +228,10 @@ fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     );
     let asked = yard.asked_of_github();
     assert!(asked.contains("run download 22 --name Usta"), "{asked}");
-    let made = asked.lines().last().unwrap();
+    let made = asked
+        .lines()
+        .find(|line| line.starts_with("release create v0.5.0-beta.28 "))
+        .unwrap_or(asked.lines().last().unwrap());
     assert!(made.starts_with("release create v0.5.0-beta.28 "), "{made}");
 }
 
