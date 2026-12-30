@@ -75,7 +75,12 @@ impl Installer {
         let left_with_another: Vec<PathBuf> = plans
             .iter()
             .flatten()
-            .flat_map(|steps| steps.copies().map(Path::to_path_buf))
+            .flat_map(|steps| {
+                steps
+                    .copies()
+                    .map(Path::to_path_buf)
+                    .chain(steps.unread_copies().iter().cloned())
+            })
             .collect();
         let own = |(root, _): &(&PathBuf, _)| !trees::is_one_of(root, &left_with_another);
         let plans = roots.iter().zip(plans).filter(own);
@@ -107,10 +112,13 @@ impl Installer {
             lets_the_line_go(trees, a_tree_needs_the_line, &mut steps);
             steps.not_its_copies.clone_from(&trees.strangers);
         }
-        steps.of_the_copies = left
+        let (of_the_copies, unread): (Vec<_>, Vec<_>) =
+            left.into_iter().partition(|(plan, _)| plan.is_ok());
+        steps.of_the_copies = of_the_copies
             .into_iter()
-            .filter_map(|(steps, _)| steps.ok())
+            .filter_map(|(plan, _)| plan.ok())
             .collect();
+        steps.unread_copies = unread.into_iter().map(|(_, copy)| copy).collect();
         Ok(steps)
     }
 
@@ -167,7 +175,8 @@ impl Installer {
         Ok(match was {
             Was::Held(text) if stood(text).as_ref() == Some(rest) => Left::Back(text.clone()),
             Was::Held(_) => Left::Rest(pretty(path, rest)?),
-            Was::Unknown | Was::Absent { .. } if rest.is_empty() => Left::Gone,
+            Was::Absent { .. } if rest.is_empty() => Left::Gone,
+            Was::Unknown if rest.is_empty() => Left::Rest(pretty(path, rest)?),
             Was::Unknown | Was::Absent { .. } => Left::Rest(pretty(path, rest)?),
         })
     }

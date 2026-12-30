@@ -26,7 +26,7 @@ cat <<PLIST
   <key>LSApplicationCategoryType</key><string>public.app-category.developer-tools</string>
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>A program you run in Usta wants to control another app.</string>
-  <key>NSMicrophoneUsageDescription</key><string>A program you run in Usta wants to use the microphone.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Usta listens when you hold the voice key, and a program you run may use the microphone.</string>
   <key>NSCameraUsageDescription</key><string>A program you run in Usta wants to use the camera.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Your project, or a program you run in Usta, needs files on the Desktop.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Your project, or a program you run in Usta, needs files in Documents.</string>

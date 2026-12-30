@@ -10,6 +10,7 @@ WEEKS = 26
 MONTHS = 12
 HOURS_OF = 30
 IMAGES = 12
+VERSIONS = 12
 AHEAD = 5
 GITHUB = "https://github.com/"
 OURS = Path(__file__).with_name("ours.csv")
@@ -19,6 +20,7 @@ PICTURES = {
     "month": ("People a month", "Людей в месяц"),
     "hours": ("When people come", "Когда заходят"),
     "first": ("New a day", "Новых в день"),
+    "versions": ("Versions counted", "Посчитанные версии"),
     "images": ("Downloads, together with updates", "Скачивания, вместе с обновлениями"),
 }
 
@@ -28,10 +30,12 @@ Anyone may look, without an account. · Смотреть может каждый
 
 | | Today · Сегодня | This week · Эта неделя | This month · Этот месяц |
 |:--|--:|--:|--:|
-| People · Люди | **{day}** | **{week}** | **{month}** |
-| New · Новые | {new_day} | {new_week} | {new_month} |
+| People counted · Посчитанные | **{day}** | **{week}** | **{month}** |
+| New counted · Новые посчитанные | {new_day} | {new_week} | {new_month} |
 
 {today}, the week from {monday}, the time is UTC. Counted since {since}. · {today}, неделя с {monday}, время UTC. Считаем с {since}.
+
+These people numbers are only what the open counter received. They are not an estimate of everyone who opened Usta: whoever never saw the notice, switched the counter off, or runs a build that is not a signed release is missing. Downloads below are a separate signal. · Числа людей здесь только то, что получил открытый счётчик. Это не оценка всех, кто открыл Usta: кто не видел строку о счётчике, выключил его или держит не подписанный выпуск, здесь отсутствует. Скачивания ниже — отдельный сигнал.
 
 ## People a day · Людей в день
 
@@ -57,19 +61,27 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 
 ![New a day · Новых в день](first.svg)
 
+## Versions counted · Посчитанные версии
+
+{versions_line}
+
+A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no install ID. · Подписанная Usta скачивает `v<tag>.txt` один раз на каждую версию, которой она пользуется. Без имени и без номера установки.
+
+![Versions counted · Посчитанные версии](versions.svg)
+
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-{all_images} since 0.9.0, without our own checks: {ours}. This is not a number of people: an Usta that updates itself downloads too.
+{all_images} since 0.9.0, without our own checks: {ours}. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
 
-{all_images} с версии 0.9.0, без наших проверок: {ours}. Это не число людей: Usta, которая обновляет себя, тоже скачивает.
+{all_images} с версии 0.9.0, без наших проверок: {ours}. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
 ## How it is counted
 
-- On a day somebody uses Usta, it downloads a tiny file from the release [`usage`]({repository}/releases/tag/usage): `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. GitHub counts the downloads, and that is all.
-- The request has no name, no ID and no version in it. Nothing here tells one person from another. GitHub sees the network address, as with any download, and Usta never gets it.
-- One person with two Macs is two.
+- On a day somebody uses Usta, it downloads a tiny file from the release [`usage`]({repository}/releases/tag/usage): `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever, and `v<tag>.txt` once per version. GitHub counts the downloads, and that is all.
+- The request has no name and no ID. The version file names the release only. Nothing here tells one person from another. GitHub sees the network address, as with any download, and Usta never gets it.
+- Nobody is counted before the notice was on the screen (Welcome, Home, or What is new). One person with two Macs is two.
 - Whoever switched the counter off in Settings is not here.
 - Anybody can download these files, programs too, so a number can be higher than the truth.
 - New is an Usta that is counted for the first time, also one that was installed before there was a counter.
@@ -81,9 +93,9 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 
 ## Как это считается
 
-- В день, когда кто-то пользуется Usta, она скачивает крошечный файл из выпуска [`usage`]({repository}/releases/tag/usage): `day.txt` раз в день, `week.txt` раз в неделю, `month.txt` раз в месяц, `first.txt` один раз за всё время. GitHub считает скачивания, и это всё.
-- В запросе нет ни имени, ни номера, ни версии. Отличить одного человека от другого здесь нельзя. Сетевой адрес видит GitHub, как при любом скачивании, к Usta он не попадает.
-- Один человек с двумя Mac это два.
+- В день, когда кто-то пользуется Usta, она скачивает крошечный файл из выпуска [`usage`]({repository}/releases/tag/usage): `day.txt` раз в день, `week.txt` раз в неделю, `month.txt` раз в месяц, `first.txt` один раз за всё время и `v<tag>.txt` один раз на версию. GitHub считает скачивания, и это всё.
+- В запросе нет ни имени, ни номера человека. Файл версии называет только выпуск. Отличить одного человека от другого здесь нельзя. Сетевой адрес видит GitHub, как при любом скачивании, к Usta он не попадает.
+- Никого не считают, пока строка о счётчике не была на экране (Welcome, Home или What is new). Один человек с двумя Mac это два.
 - Тех, кто выключил счётчик в Настройках, здесь нет.
 - Скачать эти файлы может кто угодно, и программы-роботы тоже, поэтому число бывает больше правды.
 - Новая это Usta, которую посчитали впервые, даже если её поставили до появления счётчика.
@@ -101,6 +113,13 @@ def named(picture):
     return " · ".join(PICTURES[picture])
 
 
+def versions_line(versions):
+    if not versions:
+        return "None yet. · Пока нет."
+    shown = ", ".join(f"{tag} · {charts.grouped(count)}" for tag, count in versions)
+    return f"{shown}."
+
+
 def pictures(rows, today, ours):
     days = counted.days(rows, "day", today, DAYS)
     new = counted.days(rows, "first", today, DAYS)
@@ -109,6 +128,8 @@ def pictures(rows, today, ours):
     hours = counted.hours(rows, "day", today, HOURS_OF)
     images = list(counted.images(rows, ours).items())
     images.sort(key=lambda image: counted.version(image[0]), reverse=True)
+    versions = list(counted.versions(rows).items())
+    versions.sort(key=lambda item: counted.version(item[0]), reverse=True)
 
     def by_time(picture, sums, label, step):
         labels = charts.every([label(begins) for begins, _ in sums], step)
@@ -124,6 +145,7 @@ def pictures(rows, today, ours):
         "month": by_time("month", months, lambda begins: f"{begins:%Y-%m}", 1),
         "hours": charts.columns(named("hours"), hours, clocks, is_going=False),
         "first": by_time("first", new, str, 7),
+        "versions": charts.rows(named("versions"), versions[:VERSIONS]),
         "images": charts.rows(named("images"), images[:IMAGES]),
     }
 
@@ -152,6 +174,8 @@ def draw(folder, repository, lines, now, ours):
     for name, drawn in pictures(rows, today, ours).items():
         (folder / f"{name}.svg").write_text(drawn)
     (folder / "today.svg").write_text(charts.badge("people today", numbers["day"]))
+    versions = list(counted.versions(rows).items())
+    versions.sort(key=lambda item: counted.version(item[0]), reverse=True)
     page = PAGE.format(
         **numbers,
         today=today,
@@ -161,6 +185,7 @@ def draw(folder, repository, lines, now, ours):
         all_new=charts.grouped(counted.last_counts(rows).get("first", 0)),
         all_images=charts.grouped(sum(counted.images(rows, ours).values())),
         ours=charts.grouped(counted.taken_away(rows, ours)),
+        versions_line=versions_line(versions[:VERSIONS]),
         repository=GITHUB + repository,
     )
     (folder / "README.md").write_text(page)

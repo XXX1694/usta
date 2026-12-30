@@ -83,6 +83,7 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
         let acts = asked
             .lines()
             .filter(|line| !line.starts_with("release view"))
+            .filter(|line| !line.starts_with("release upload usage"))
             .filter(|line| !line.starts_with("release list") && !line.starts_with("api "));
         acts.map(|line| line.split(' ').nth(1).unwrap().to_owned())
             .collect::<Vec<_>>()
@@ -90,6 +91,22 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
     assert_eq!(upload(None), ["create"]);
     assert_eq!(upload(Some("true")), ["upload", "edit"]);
     assert!(upload(Some("false")).is_empty());
+    fs::write(yard.path("bin/gh.usage"), "").unwrap();
+    assert!(upload(Some("false")).is_empty());
+    let uploaded = fs::read_to_string(yard.path("bin/gh.usage.uploaded")).unwrap();
+    assert!(
+        uploaded.contains("v0.5.0-beta.28.txt"),
+        "version file goes with the image: {uploaded}"
+    );
+    script(
+        &yard.path("scripts/usage/version.sh"),
+        "echo failed >&2; exit 1",
+    );
+    let told = yard.run("release/upload.sh", &["v0.5.0-beta.28", &image]);
+    assert!(
+        told.status.success(),
+        "a missing version file must not undo the image: {told:?}"
+    );
 }
 
 #[test]
@@ -122,7 +139,10 @@ fn a_release_from_this_mac_carries_the_number_of_its_tag() {
     let image = fs::read_to_string(yard.path("target/bundle/Usta.dmg")).unwrap();
     assert_eq!(image, "build 28, signed -, told \n0.5.0 (28)\n");
     let asked = yard.asked_of_github();
-    let made = asked.lines().last().unwrap();
+    let made = asked
+        .lines()
+        .find(|line| line.starts_with("release create v0.5.0-beta.28 "))
+        .unwrap_or(asked.lines().last().unwrap());
     assert!(made.starts_with("release create v0.5.0-beta.28 "), "{made}");
     for word in [
         "/Usta.dmg",

@@ -17,7 +17,8 @@ fn a_restart_leaves_no_agent_to_the_old_host(cx: &mut TestAppContext) {
     let stand = Stand::with(Way::Itself, cx);
     click(ids::BAR_VERSION, cx);
     click(ids::BAR_VERSION, cx);
-    assert!(!asks(cx), "it only stands there");
+    assert!(asks(cx), "a resting agent is named before the restart");
+    click(ids::QUESTION_OTHER, cx);
     assert_eq!(stand.begun(), 1);
     passes(1, cx);
     wait_until(cx, "the agent to be stopped", |_| !lives(&process));

@@ -3,8 +3,10 @@ use std::sync::{Arc, Mutex};
 
 use ade_core::counted::{Counted, Mark};
 use ade_core::time;
-use ade_release::Release;
+use ade_core::{AgentStatus, BusEvent};
+use ade_release::{Fault, Release};
 use ade_ui::release::count::{self, Counts, PAGE};
+use ade_ui::release::{self, Hands, Heard, Way};
 use ade_ui::shortcuts::OpenSettings;
 use ade_ui::{ids, layout_memory, news, prefs};
 use ade_words::{Tongue, here};
@@ -15,7 +17,7 @@ use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 use crate::support::keys::bind;
 use crate::support::pointer::bounds;
 use crate::support::settings::click;
-use crate::support::{frame, open};
+use crate::support::{feed, frame, open, project, session};
 
 const SATURDAY: &str = "2026-12-26T09:00:00Z";
 const A_DAY: i64 = 24;
@@ -23,6 +25,7 @@ const A_DAY: i64 = 24;
 #[derive(Clone, Default)]
 struct GitHub {
     asked: Arc<Mutex<Vec<Mark>>>,
+    versions: Arc<Mutex<Vec<String>>>,
     is_away: Arc<Mutex<bool>>,
     proofs: Arc<AtomicUsize>,
     is_a_build_of_somebody: bool,
@@ -30,7 +33,7 @@ struct GitHub {
 
 impl GitHub {
     fn counts(&self) -> Counts {
-        let (own, proved) = (self.clone(), self.clone());
+        let (own, proved, version) = (self.clone(), self.clone(), self.clone());
         Counts {
             is_official: Arc::new(move || {
                 proved.proofs.fetch_add(1, Ordering::SeqCst);
@@ -39,6 +42,10 @@ impl GitHub {
             adds: Arc::new(move |mark| {
                 own.asked.lock().unwrap().push(mark);
                 !*own.is_away.lock().unwrap()
+            }),
+            adds_the_version: Arc::new(move |tag| {
+                version.versions.lock().unwrap().push(tag);
+                !*version.is_away.lock().unwrap()
             }),
         }
     }
@@ -49,6 +56,10 @@ impl GitHub {
 
     fn asked(&self) -> Vec<Mark> {
         std::mem::take(&mut *self.asked.lock().unwrap())
+    }
+
+    fn versions(&self) -> Vec<String> {
+        std::mem::take(&mut *self.versions.lock().unwrap())
     }
 
     fn goes_away(&self, is_away: bool) {
@@ -78,7 +89,10 @@ fn shows(cx: &mut VisualTestContext, id: &'static str) -> bool {
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
-fn counts<'a>(github: &GitHub, cx: &'a mut TestAppContext) -> &'a mut VisualTestContext {
+fn counts<'a>(
+    github: &GitHub,
+    cx: &'a mut TestAppContext,
+) -> (gpui_kit::Entity<ade_ui::Shell>, &'a mut VisualTestContext) {
     time::hold(SATURDAY.parse().unwrap());
     let counts = github.counts();
     cx.update(|cx| count::count(counts, cx));
@@ -86,7 +100,7 @@ fn counts<'a>(github: &GitHub, cx: &'a mut TestAppContext) -> &'a mut VisualTest
     bind(&shell, cx);
     cx.update(|window, _| window.activate_window());
     frame(cx);
-    cx
+    (shell, cx)
 }
 
 fn is_told(cx: &mut VisualTestContext) {
@@ -109,7 +123,7 @@ fn settings(cx: &mut VisualTestContext) {
 #[gpui_kit::test]
 fn a_day_of_use_is_one_visit_however_long_it_lasts(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_told(cx);
     minutes(1, cx);
     assert_eq!(github.asked(), Mark::ALL);
@@ -128,7 +142,7 @@ fn a_build_usta_has_not_signed_never_asks_and_says_nothing(cx: &mut TestAppConte
         is_a_build_of_somebody: true,
         ..GitHub::default()
     };
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_told(cx);
     hours(3 * A_DAY, cx);
     assert!(github.asked().is_empty());
@@ -141,7 +155,7 @@ fn a_build_usta_has_not_signed_never_asks_and_says_nothing(cx: &mut TestAppConte
 #[gpui_kit::test]
 fn switched_off_is_not_one_request(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_told(cx);
     settings(cx);
     click(ids::SETTINGS_COUNT, cx);
@@ -157,16 +171,42 @@ fn switched_off_is_not_one_request(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn nobody_is_counted_before_the_line_was_on_the_screen(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_not_told(cx);
     hours(2 * A_DAY, cx);
     assert!(github.asked().is_empty());
 }
 
 #[gpui_kit::test]
+fn a_home_with_sessions_still_says_the_counter_once(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (shell, cx) = counts(&github, cx);
+    is_not_told(cx);
+    let harbor = project("harbor");
+    let working = session(&harbor, "Uneven splits", AgentStatus::Working);
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(std::sync::Arc::new(harbor)),
+            BusEvent::Session(std::sync::Arc::new(working)),
+        ],
+    );
+    frame(cx);
+    assert!(!shows(cx, ids::HOME_WELCOME), "sessions are already there");
+    assert!(
+        shows(cx, ids::COUNT_TOLD),
+        "the line must reach who skipped Welcome"
+    );
+    assert!(kept(cx).told_at.is_some());
+    minutes(11, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+}
+
+#[gpui_kit::test]
 fn the_first_screen_says_it_and_leaves_ten_minutes_to_switch_it_off(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     assert!(shows(cx, ids::HOME_WELCOME) && shows(cx, ids::COUNT_TOLD));
     minutes(9, cx);
     assert!(github.asked().is_empty(), "there is still time");
@@ -177,7 +217,7 @@ fn the_first_screen_says_it_and_leaves_ten_minutes_to_switch_it_off(cx: &mut Tes
 #[gpui_kit::test]
 fn the_line_is_seen_whole_in_the_smallest_window_in_every_tongue(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     cx.simulate_resize(size(px(880.), px(640.)));
     for tongue in Tongue::ALL {
         let _here = here(tongue);
@@ -192,7 +232,7 @@ fn the_line_is_seen_whole_in_the_smallest_window_in_every_tongue(cx: &mut TestAp
 #[gpui_kit::test]
 fn without_a_connection_it_is_silent_until_the_next_day(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_told(cx);
     github.goes_away(true);
     hours(5, cx);
@@ -208,7 +248,7 @@ fn without_a_connection_it_is_silent_until_the_next_day(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_window_nobody_looks_at_is_not_a_day_of_use(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     is_told(cx);
     cx.deactivate_window();
     hours(2 * A_DAY, cx);
@@ -227,7 +267,7 @@ fn a_window_that_does_not_count_says_nothing_of_it(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn what_is_new_says_it_once(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     let here = Release::tagged("v0.7.0-beta.34").unwrap();
     is_not_told(cx);
     for is_first in [true, false] {
@@ -248,8 +288,68 @@ fn what_is_new_says_it_once(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn settings_lead_to_the_open_numbers(cx: &mut TestAppContext) {
     let github = GitHub::default();
-    let cx = counts(&github, cx);
+    let (_shell, cx) = counts(&github, cx);
     settings(cx);
     click(ids::SETTINGS_HOW_MANY, cx);
     assert_eq!(cx.opened_url().as_deref(), Some(PAGE));
+}
+
+fn watches(version: &str, build: &str, cx: &mut VisualTestContext) {
+    let hands = Hands {
+        finds: Arc::new(|| Way::Itself),
+        brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
+        ..Hands::default()
+    };
+    let door: release::Door = Arc::new(|| Heard::Nobody);
+    cx.update(|_, cx| release::watch(version, Some(build), door, hands, cx));
+}
+
+#[gpui_kit::test]
+fn a_version_is_asked_once_after_the_day_marks(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    is_told(cx);
+    watches("0.12.0", "39", cx);
+    minutes(1, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    assert_eq!(github.versions(), ["0.12.0-beta.39"]);
+    assert_eq!(kept(cx).version.as_deref(), Some("0.12.0-beta.39"));
+    hours(A_DAY, cx);
+    assert_eq!(github.asked(), [Mark::Day]);
+    assert!(github.versions().is_empty(), "once per tag");
+}
+
+#[gpui_kit::test]
+fn a_version_waits_the_ten_minutes_to_switch_the_counter_off(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    watches("0.12.0", "39", cx);
+    minutes(9, cx);
+    assert!(github.asked().is_empty());
+    assert!(github.versions().is_empty());
+    minutes(2, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    assert_eq!(github.versions(), ["0.12.0-beta.39"]);
+}
+
+#[gpui_kit::test]
+fn a_version_that_did_not_come_through_is_not_asked_again(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    is_told(cx);
+    watches("0.12.0", "39", cx);
+    github.goes_away(true);
+    minutes(1, cx);
+    assert_eq!(github.asked(), [Mark::Day], "day fails first");
+    assert!(
+        github.versions().is_empty(),
+        "version waits for the day marks"
+    );
+    minutes(1, cx);
+    assert_eq!(github.versions(), ["0.12.0-beta.39"]);
+    assert_eq!(kept(cx).version.as_deref(), Some("0.12.0-beta.39"));
+    github.goes_away(false);
+    hours(A_DAY, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    assert!(github.versions().is_empty(), "one try per tag");
 }
