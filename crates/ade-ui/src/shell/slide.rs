@@ -245,8 +245,20 @@ impl Moving {
     pub(super) fn leaves(&self, material: Material, cx: &App) -> Option<Div> {
         let is_gone = self.is_at_rest() || self.open;
         (!is_gone).then(|| {
-            self.lined(self.width * self.edge.opened, cx)
-                .bg(cx.look().glass.solid(material))
+            let width = self.width * self.edge.opened;
+            let body = div().size_full().opacity(self.edge.words);
+            let island = surface::rimmed(material, body, cx).id(crate::ids::ISLAND_PANEL);
+            let sheet = div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(width)
+                .overflow_hidden()
+                .child(island.test_support());
+            match self.side {
+                Side::Left => sheet.left_0(),
+                Side::Right => sheet.right_0(),
+            }
         })
     }
 
@@ -308,5 +320,15 @@ mod tests {
             assert_eq!(moving(side, open, 500).pushes(), px(0.));
             assert!(moving(side, open, 500).is_at_rest());
         }
+    }
+
+    #[test]
+    fn the_middle_gives_way_as_the_island_grows() {
+        let opening = moving(Side::Right, true, 0);
+        assert!(opening.reach() > px(400.), "{:?}", opening.reach());
+        let open = moving(Side::Right, true, 500);
+        assert_eq!(open.reach(), px(0.));
+        let leaving = moving(Side::Right, false, 80);
+        assert_eq!(leaving.reach(), px(0.));
     }
 }
