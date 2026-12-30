@@ -131,6 +131,13 @@ impl Yard {
     pub fn asked_of_github(&self) -> String {
         fs::read_to_string(self.path("bin/gh.asked")).unwrap_or_default()
     }
+
+    pub fn with_check_lint_stands(&self) {
+        script(&self.path("scripts/no-comments.sh"), "exit 0");
+        script(&self.path("scripts/crate-arrows.sh"), "exit 0");
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/only-on-the-mac.txt");
+        fs::copy(from, self.path("scripts/only-on-the-mac.txt")).unwrap();
+    }
 }
 
 pub fn a_yard_with_a_tag() -> Yard {

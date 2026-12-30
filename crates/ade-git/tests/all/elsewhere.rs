@@ -1,6 +1,8 @@
 use std::path::Path;
 
+use ade_core::time;
 use ade_git::{GitError, Snapshot, look, snapshot};
+use chrono::{DateTime, Utc};
 
 use crate::support::Repo;
 
@@ -115,8 +117,81 @@ fn a_look_during_which_a_stash_was_made_does_not_say_where_the_edit_went() {
         !now.elsewhere.took_nothing_since(&unsteady),
         "an edit seen in that look is not said to be thrown away later"
     );
+    let made_at = stash_made_at(&repo);
+    time::hold(at(made_at + 10));
     let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
     assert_eq!(steady.elsewhere, now.elsewhere, "nothing moved now");
+}
+
+fn stash_made_at(repo: &Repo) -> i64 {
+    let id = repo.git(&["rev-parse", "refs/stash"]);
+    repo.git(&["log", "-1", "--format=%ct", &id])
+        .trim()
+        .parse()
+        .unwrap()
+}
+
+fn at(seconds: i64) -> DateTime<Utc> {
+    DateTime::from_timestamp(seconds, 0).unwrap()
+}
+
+#[test]
+fn a_look_while_the_stash_is_young_does_not_say_where_the_edit_went() {
+    let (repo, seen) = with_an_edit();
+    repo.git(&["stash", "--quiet"]);
+    let made_at = stash_made_at(&repo);
+    time::hold(at(made_at));
+    let (unsteady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(
+        unsteady.elsewhere.head_went, None,
+        "a stash made a moment ago may still be mid-flight"
+    );
+    assert!(!unsteady.elsewhere.took_nothing_since(&seen.elsewhere));
+
+    time::hold(at(made_at - 30));
+    let (skewed, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(
+        skewed.elsewhere.head_went, None,
+        "a clock behind the stash commit still treats it as young"
+    );
+
+    time::hold(at(made_at + 1));
+    let (still_young, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(
+        still_young.elsewhere.head_went, None,
+        "young means strictly under two seconds from the stash committer time"
+    );
+
+    time::hold(at(made_at + 2));
+    let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert!(steady.elsewhere.head_went.is_some());
+    assert_eq!(
+        steady.elsewhere.stash,
+        Some(repo.git(&["rev-parse", "refs/stash"]))
+    );
+    assert!(
+        !steady.elsewhere.took_nothing_since(&seen.elsewhere),
+        "the stash is still there"
+    );
+}
+
+#[test]
+fn a_young_stash_is_known_by_its_commit_even_when_refs_are_packed() {
+    let (repo, _) = with_an_edit();
+    repo.git(&["stash", "--quiet"]);
+    let made_at = stash_made_at(&repo);
+    repo.git(&["pack-refs", "--all"]);
+    assert!(
+        !repo.root.join(".git/refs/stash").exists(),
+        "the stash lives in packed-refs only"
+    );
+    time::hold(at(made_at + 1));
+    let (unsteady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(unsteady.elsewhere.head_went, None);
+    time::hold(at(made_at + 2));
+    let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert!(steady.elsewhere.head_went.is_some());
+    assert!(steady.elsewhere.stash.is_some());
 }
 
 #[test]

@@ -9,8 +9,7 @@ color: green
 
 Run from the repository root:
 
-1. `./scripts/check.sh`. It runs fmt, clippy without and with `driver`, every test once, the smoke run and the `sharp_` tests alone at the end, and goes on after a failure. It takes about eight minutes and longer from an empty build folder: run it in the background and wait for it to end.
-2. `grep -rnE '^\s*(//|/\*)' crates --include='*.rs'` to catch code comments, which are forbidden in this repo.
+1. `./scripts/check.sh`. It runs fmt, `no-comments`, `crate-arrows`, clippy without and with `driver`, every test once, the smoke run and the `sharp_` tests alone at the end, and goes on after a failure. It takes about eight minutes and longer from an empty build folder: run it in the background and wait for it to end.
 
 The report of the first step is `target/check/<sha>.txt`, or `target/check/uncommitted.txt` when there are uncommitted changes, which is a check of no commit. Beside it `<name>.log` holds the full output of every step: read it for the errors.
 

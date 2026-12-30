@@ -237,6 +237,7 @@ fn a_part_of_the_check_has_a_report_of_its_own() {
     let yard = Yard::with(&[]);
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/check.sh");
     fs::copy(from, yard.path("scripts/check.sh")).unwrap();
+    yard.with_check_lint_stands();
     yard.git(&["add", "-A"]);
     yard.commit("the real check");
     let cargo = r#"echo "$*" >> "$0.asked"

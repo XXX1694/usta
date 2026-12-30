@@ -25,7 +25,7 @@ No artifact for a behavioural claim is itself a finding.
 6. Feature map drift when a person-facing surface moved.
 7. Dead code or a compatibility shim that should have been deleted.
 
-Style-only nits stay optional and short. Prefer empirical proof over abstract disagreement.
+Style-only nits stay optional and short. Prefer empirical proof over abstract disagreement; when two designs fight, ask for a small prototype or experiment instead of more prose.
 
 ## Answer
 

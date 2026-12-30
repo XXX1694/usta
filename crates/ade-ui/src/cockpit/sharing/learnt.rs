@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -65,7 +66,7 @@ impl Cockpit {
             .and_then(|tracked| tracked.view.as_ref())
             .map(Arc::clone)
         {
-            self.lands_the_edits(root, &view);
+            self.lands_the_edits(root, &view, &HashSet::new());
         }
     }
 }

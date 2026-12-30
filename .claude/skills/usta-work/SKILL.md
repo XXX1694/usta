@@ -1,6 +1,6 @@
 ---
 name: usta-work
-description: "Entry playbook for non-trivial Usta work. Match the task to how-usta, design-usta, build-usta, fix-usta, review-usta or correct-usta, then follow that skill; for window proof read verify-usta/SKILL.md. Use at the start of a feature, bug, refactor, review or when the kind of work is unclear."
+description: "Entry playbook for non-trivial Usta work. Match the task to how-usta, design-usta, build-usta, fix-usta, review-usta, correct-usta or overnight-usta, then follow that skill; for window proof read verify-usta/SKILL.md. Use at the start of a feature, bug, refactor, review, unattended run or when the kind of work is unclear."
 ---
 
 # Usta work
@@ -15,6 +15,7 @@ Read `CLAUDE.md` first. Then match the task to one playbook and follow that skil
 | A defect you can show | `fix-usta` |
 | Independent look at a finished change | `review-usta` |
 | The same mistake twice | `correct-usta` |
+| Unattended or overnight run | `overnight-usta` |
 | Screen, click path, film or feature map | Read `.claude/skills/verify-usta/SKILL.md` and follow it |
 | GPUI Kit API or design surface | `gpui-kit` / `gpui-kit-design-guides` |
 
