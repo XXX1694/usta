@@ -1,12 +1,51 @@
 use ade_words as say;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::command::CommandState;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Entity, SharedString, TestSupportExt, WeakEntity, div};
 
+use super::Palette;
 use super::asked::Sign;
+use crate::key_caps::caps_of;
 use crate::tokens::{Type, radius, space};
+use crate::words::Words as _;
 use crate::{fill, ids};
+
+const TELLS: &str = "cmd-enter";
+
+pub(super) fn foot(
+    told: Option<SharedString>,
+    tells: Option<WeakEntity<Palette>>,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let door = tells.map(|palette| {
+        let tell = Button::new(ids::PALETTE_TELL)
+            .label(say::commands::new_session_with_these_words())
+            .word(cx.theme().muted_foreground, cx)
+            .on_click(move |_, window, cx| {
+                palette
+                    .update(cx, |palette, cx| palette.tells(window, cx))
+                    .ok();
+            });
+        h_flex()
+            .flex_none()
+            .pb(space::S3)
+            .gap(space::S1)
+            .child(tell)
+            .children(caps_of(TELLS, cx))
+    });
+    h_flex()
+        .w_full()
+        .pr(space::S3)
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .children(told.map(|told| note(told, cx))),
+        )
+        .children(door)
+}
 
 pub(super) fn nothing_with(words: &str) -> String {
     match words.contains(char::is_whitespace) {

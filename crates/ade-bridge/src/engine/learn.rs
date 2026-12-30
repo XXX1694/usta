@@ -107,10 +107,25 @@ impl Live {
         is_busy && heard.agent_status == AgentStatus::Idle && heard.rested_at > ours.rested_at
     }
 
+    fn says_how_it_stands(&mut self, bus: &EventBus) {
+        self.session.touch();
+        bus.publish_session(self.session.clone());
+    }
+
+    fn knows_more_than(&self, heard: &TaskSession) -> bool {
+        let mut told = heard.clone();
+        told.updated_at = self.session.updated_at;
+        told != self.session
+    }
+
     pub(super) fn learn(&mut self, heard: &TaskSession, bus: &EventBus) {
-        let late = heard.updated_at <= self.session.updated_at;
-        let ends = heard.agent_status.is_ended() && !self.session.agent_status.is_ended();
-        if late && !ends {
+        let late = heard.updated_at < self.session.updated_at;
+        let ends_or_begins_anew =
+            heard.agent_status.is_ended() != self.session.agent_status.is_ended();
+        if late && !ends_or_begins_anew {
+            if self.knows_more_than(heard) {
+                self.says_how_it_stands(bus);
+            }
             return;
         }
         if heard.agent_status.is_ended() {
@@ -174,8 +189,7 @@ impl Live {
         let differs = late || merged != *heard;
         self.session = merged;
         if differs {
-            self.session.touch();
-            bus.publish_session(self.session.clone());
+            self.says_how_it_stands(bus);
         }
     }
 }

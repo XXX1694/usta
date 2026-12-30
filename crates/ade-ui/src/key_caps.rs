@@ -37,6 +37,11 @@ pub fn key_caps(action: &dyn Action, window: &Window, cx: &App) -> Option<Div> {
     first_keys(action, window).map(|keys| caps(&keys, cx))
 }
 
+pub fn caps_of(stroke: &'static str, cx: &App) -> Option<Div> {
+    let stroke = Keystroke::parse(stroke).ok()?;
+    Some(caps(&Kbd::format(&stroke), cx))
+}
+
 pub fn caps(keys: &str, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()

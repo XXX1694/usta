@@ -13,6 +13,11 @@ pub const SHARES: [f32; 3] = [372., 324., 304.];
 pub const PAD: Pixels = px(12.);
 pub const OVER_SHADOW: Pixels = px(20.);
 pub const OVER_DROP: Pixels = px(8.);
+pub const COMMAND: Pixels = px(640.);
+pub const COMMAND_HIGH: Pixels = px(56.);
+pub const SETTLES_FROM: Pixels = px(8.);
+pub const PALETTE_FROM_THE_TOP: f32 = 0.1;
+pub const CHAT_KEEPS: f32 = 1. / 3.;
 
 pub fn over_shadow(color: Hsla) -> Vec<BoxShadow> {
     vec![BoxShadow {
@@ -22,6 +27,10 @@ pub fn over_shadow(color: Hsla) -> Vec<BoxShadow> {
         spread_radius: px(0.),
         inset: false,
     }]
+}
+
+pub fn most_of_what_is_asked() -> f32 {
+    1. - CHAT_KEEPS
 }
 
 pub fn gap(window: Pixels) -> Pixels {

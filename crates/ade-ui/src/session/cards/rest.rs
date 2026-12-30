@@ -36,6 +36,14 @@ impl Rest {
         })
     }
 
+    pub(super) fn carried(&self, up: Pixels) {
+        let carried = self.stands.get().map(|mut stood| {
+            stood.origin.y -= up;
+            stood
+        });
+        self.stands.set(carried);
+    }
+
     fn stir(&self) {
         self.stands.set(None);
         self.since.set(None);
