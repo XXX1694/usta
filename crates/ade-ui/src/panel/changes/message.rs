@@ -11,6 +11,7 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, press, size};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 
 fn has_lines_below(panel: &Panel, cx: &App) -> bool {
@@ -46,6 +47,7 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
             cx.notify();
         }))
         .child(div().ml(-size::FIELD_INSET).child(field))
+        .spoken(Spot::text(ids::CHANGES_MESSAGE, &panel.review.message), cx)
         .test_support()
 }
 

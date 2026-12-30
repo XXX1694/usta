@@ -260,7 +260,11 @@ impl Render for KeysList {
             .id(ids::KEYS_LIST)
             .w_full()
             .pt(measure::INDEX)
-            .child(blank(ids::KEYS_SEARCH, &self.search).named(say::keys::search()))
+            .child(
+                blank(ids::KEYS_SEARCH, &self.search)
+                    .named(say::keys::search())
+                    .sought(),
+            )
             .child(
                 v_flex()
                     .w_full()

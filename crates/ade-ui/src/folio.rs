@@ -9,6 +9,7 @@ use gpui_kit::{
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
+use crate::voice::{self, Spoken as _, Spot};
 
 pub use crate::tokens::folio as measure;
 
@@ -31,6 +32,8 @@ pub struct Blank {
     state: Entity<InputState>,
     name: Option<SharedString>,
     code: bool,
+    sought: bool,
+    secret: bool,
 }
 
 pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
@@ -39,12 +42,24 @@ pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
         state: state.clone(),
         name: None,
         code: false,
+        sought: false,
+        secret: false,
     }
 }
 
 impl Blank {
     pub fn named(mut self, name: impl Into<SharedString>) -> Self {
         self.name = Some(name.into());
+        self
+    }
+
+    pub fn sought(mut self) -> Self {
+        self.sought = true;
+        self
+    }
+
+    pub fn secret(mut self) -> Self {
+        self.secret = true;
         self
     }
 
@@ -63,6 +78,13 @@ impl RenderOnce for Blank {
         } else {
             theme.input
         };
+        let state = self.state.read(cx);
+        let hears = !self.code && !self.secret && state.is_editable();
+        let spot = hears.then(|| Spot::line(self.id.clone(), &self.state));
+        let spot = spot.map(|spot| match self.sought {
+            true => spot.sought(),
+            false => spot,
+        });
         let input = Input::new(&self.state)
             .appearance(false)
             .px_0()
@@ -80,6 +102,10 @@ impl RenderOnce for Blank {
                 } else {
                     field.child(input.type_body())
                 }
+            })
+            .map(|field| match spot {
+                Some(spot) => field.spoken(spot, cx),
+                None => field,
             })
             .test_support()
     }
@@ -113,23 +139,25 @@ impl RenderOnce for Lines {
         } else {
             theme.input
         };
+        let spot = Spot::text(self.id.clone(), &self.state);
+        let text = div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(
+            Textarea::new(&self.state)
+                .aria_label(self.name)
+                .appearance(false)
+                .xsmall()
+                .px(size::FIELD_INSET - space::S1)
+                .py(space::S2)
+                .type_body(),
+        );
+        let row = h_flex().w_full().items_end().child(text);
         div()
             .id(self.id)
             .w_full()
             .mt(-space::S1)
             .border_b_1()
             .border_color(line)
-            .child(
-                div().ml(-size::FIELD_INSET).child(
-                    Textarea::new(&self.state)
-                        .aria_label(self.name)
-                        .appearance(false)
-                        .xsmall()
-                        .px(size::FIELD_INSET - space::S1)
-                        .py(space::S2)
-                        .type_body(),
-                ),
-            )
+            .child(row.child(voice::mic(&spot, cx)))
+            .spoken(spot, cx)
             .test_support()
     }
 }

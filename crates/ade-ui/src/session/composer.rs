@@ -6,8 +6,8 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable, Hsla, MouseButton, Pixels, Role, SharedString,
-    TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Focusable, Hsla, KeyUpEvent, MouseButton, Pixels, Role,
+    SharedString, TestSupportExt, Window, div,
 };
 
 use super::SessionView;
@@ -21,7 +21,7 @@ use crate::status::agent_with_model;
 use crate::theme::layout;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
-use crate::{ids, page};
+use crate::{ids, page, voice};
 
 pub fn room(width: Pixels) -> Room {
     if width >= width::COMPOSER_ROOMY {
@@ -88,6 +88,7 @@ pub(super) fn composer(
         enabled: can_send,
         blocked: hint(""),
     };
+    let spot = view.spot(session.id, cx);
     let tools = h_flex()
         .flex_shrink_1()
         .min_w_0()
@@ -96,7 +97,7 @@ pub(super) fn composer(
             true => controls.plus_of_the_guest(cx),
             false => controls.plus(picks_mode, cx),
         }))
-        .child(view.voice_control(cx))
+        .child(voice::mic(&spot, cx))
         .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
         .children(controls.choices_of_the_guest(cx))
         .when(picks_mode, |row| {
@@ -162,8 +163,10 @@ pub(super) fn composer(
     };
     let frame = composer_keys::bound(frame.id(ids::COMPOSER), cx)
         .on_key_down(cx.listener(SessionView::voice_key_down))
-        .capture_key_up(cx.listener(|view, event, window, cx| {
-            view.voice_key_up(event, window, cx);
+        .capture_key_up(cx.listener(|view, event: &KeyUpEvent, window, cx| {
+            if voice::is_the_key(&event.keystroke) {
+                voice::ends(window, cx);
+            }
             view.enter_let_go(event, window, cx);
         }))
         .on_mouse_down(
@@ -225,7 +228,7 @@ pub(super) fn composer(
         .relative()
         .w_full()
         .children(slash_list::list(view, cx))
-        .children(view.voice_strip(cx))
+        .children(voice::strip(&spot, cx))
         .child(frame);
     (field.into_any_element(), lit)
 }

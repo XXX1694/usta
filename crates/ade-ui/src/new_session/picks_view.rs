@@ -191,7 +191,11 @@ impl NewSessionForm {
                 cx.stop_propagation();
             }))
             .child(h_flex().child(back))
-            .child(blank(ids::NEW_SESSION_PICKS_FIND, &picks.search).named(say::issue::find()))
+            .child(
+                blank(ids::NEW_SESSION_PICKS_FIND, &picks.search)
+                    .named(say::issue::find())
+                    .sought(),
+            )
             .children(told)
             .child(list)
             .test_support();

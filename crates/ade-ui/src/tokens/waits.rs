@@ -53,3 +53,4 @@ pub const PASTE_SETTLES: Duration = Duration::from_millis(150);
 pub const AGENT_MENU_CLOSES: Duration = Duration::from_millis(250);
 pub const FIND_AFTER_A_LETTER: Duration = Duration::from_millis(150);
 pub const FIND_AFTER_A_STEP: Duration = Duration::from_secs(2);
+pub const VOICE_SAYS_WHY: Duration = Duration::from_secs(8);

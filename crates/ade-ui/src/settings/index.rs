@@ -267,7 +267,9 @@ pub(super) fn drawn(index: &Entity<Index>, window: &mut Window, cx: &mut App) ->
         .into_iter()
         .map(|chapter| row(index, chapter, here == Some(chapter), window, cx))
         .collect();
-    let search = blank(ids::SETTINGS_SEARCH, &index.read(cx).search).named(say::settings::search());
+    let search = blank(ids::SETTINGS_SEARCH, &index.read(cx).search)
+        .named(say::settings::search())
+        .sought();
     let title = div()
         .id(ids::PAGE_TITLE)
         .type_title()

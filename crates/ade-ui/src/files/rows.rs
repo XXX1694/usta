@@ -23,6 +23,7 @@ use crate::marks::tool_icon;
 use crate::surface::Plates;
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, tree as token};
+use crate::voice::{Spoken as _, Spot};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -149,6 +150,7 @@ impl Files {
             Some(_) => cx.theme().danger,
             None => cx.theme().primary,
         };
+        let spot = Spot::line(ids::FILES_NAME, &naming.field).sought();
         let field = Input::new(&naming.field)
             .appearance(false)
             .xsmall()
@@ -156,13 +158,14 @@ impl Files {
         line(depth, cx)
             .id(ids::FILES_NAME)
             .child(
-                div()
+                h_flex()
                     .flex_1()
                     .min_w_0()
                     .ml(token::CHEVRON)
                     .border_b(layout::HAIRLINE)
                     .border_color(ink)
-                    .child(field),
+                    .child(div().flex_1().min_w_0().child(field))
+                    .spoken_in_a_line(spot, cx),
             )
             .test_support()
             .into_any_element()
