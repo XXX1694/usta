@@ -4,6 +4,7 @@ mod acts;
 mod acts_order;
 mod allowed;
 mod answers;
+mod by_cable;
 mod demo_board;
 mod demo_phone;
 mod drawings;

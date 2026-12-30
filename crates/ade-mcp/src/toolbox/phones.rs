@@ -6,14 +6,23 @@ use std::time::{Duration, Instant};
 use ade_core::SessionId;
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::phones::{Lookout, Make, Phone, Way};
-use ade_devices::{Device, DeviceError};
+use ade_devices::{ByCable, Device, DeviceError};
 
+use super::cable::AtHand;
 use super::listed::Listed;
 
 const FRESH_FOR: Duration = Duration::from_secs(5);
 const NOT_CHOSEN: &str = "The person has to choose it in Preview first.";
 const CHOSEN: &str = "The person chose it. Start it with device_start and open the app of this \
-                      project; installs, settings and other apps stay with the person.";
+                      project; other apps stay with the person.";
+const CHOSEN_IPHONE: &str = "The person chose it. Usta does not show its screen yet, so it \
+                             cannot be started or touched: use device_run, device_install, \
+                             device_logs and device_app.";
+const NONE_CHOSEN: &str = "The person has not chosen a phone. Ask them to choose it in Preview \
+                           first.";
+const SEVERAL: &str = "The person chose several phones. Pass device with the id from list_devices.";
+const NO_PHONE: &str = "This tool is for a phone. On an emulator use adb -s emulator-<port> from \
+                        the shell, on a simulator xcrun simctl.";
 const NO_SCREEN_YET: &str =
     "The person runs the project on it with Run. Usta does not show its screen yet.";
 
@@ -47,9 +56,13 @@ fn told(phone: &Phone) -> &'static str {
 }
 
 fn listed(phone: &Phone, is_chosen: bool) -> Listed {
-    let listed = match is_chosen && phone.make == Make::Android && phone.is_usable() {
-        true => Listed::ready(phone.id(), format!("{} {CHOSEN}", over(phone))),
-        false => Listed::missing(phone.id(), format!("{} {}", over(phone), told(phone))),
+    let is_open = is_chosen && phone.is_usable();
+    let listed = match (is_open, phone.make) {
+        (true, Make::Android) => Listed::ready(phone.id(), format!("{} {CHOSEN}", over(phone))),
+        (true, Make::Iphone) => {
+            Listed::missing(phone.id(), format!("{} {CHOSEN_IPHONE}", over(phone)))
+        }
+        (false, _) => Listed::missing(phone.id(), format!("{} {}", over(phone), told(phone))),
     };
     listed.named(phone.name.clone())
 }
@@ -135,6 +148,49 @@ impl Phones {
         }
         let is_a_phone = !is_emulator(serial) && self.is_known(Make::Android, id);
         is_a_phone.then(|| Err(DeviceError::Refused(NOT_CHOSEN.to_owned())))
+    }
+
+    fn chosen_by(&self, whose: SessionId, wanted: Option<&str>) -> Result<String, &'static str> {
+        let is_one = |id: &str| {
+            let family = id.split(':').next();
+            wanted.is_none_or(|wanted| id.eq_ignore_ascii_case(wanted) || family == Some(wanted))
+        };
+        let chosen = self.chosen();
+        let mut open = chosen
+            .iter()
+            .filter(|(id, session)| *session == whose && is_one(id))
+            .map(|(id, _)| id.clone());
+        match (open.next(), open.next()) {
+            (Some(one), None) => Ok(one),
+            (Some(_), Some(_)) => Err(SEVERAL),
+            (None, _) => Err(match wanted.and_then(|id| id.split_once(':')) {
+                Some((_, serial)) if is_emulator(serial) => NO_PHONE,
+                Some(_) => NOT_CHOSEN,
+                None => NONE_CHOSEN,
+            }),
+        }
+    }
+
+    pub(super) fn at_hand(
+        &self,
+        whose: SessionId,
+        wanted: Option<&str>,
+    ) -> Result<AtHand, DeviceError> {
+        let refused = |why: &str| DeviceError::Refused(why.to_owned());
+        let id = self.chosen_by(whose, wanted).map_err(refused)?;
+        let (family, serial) = id.split_once(':').ok_or_else(|| refused(NO_PHONE))?;
+        let make = match family == Make::Android.family() {
+            true => Make::Android,
+            false => Make::Iphone,
+        };
+        let cable = ByCable::to(&self.lookout(), make, serial)?;
+        let name = {
+            let seen = self.seen();
+            let phones = seen.get(&make).map(|(_, phones)| phones.iter());
+            let phone = phones.and_then(|mut phones| phones.find(|phone| phone.id() == id));
+            phone.map_or_else(|| serial.to_owned(), |phone| phone.name.clone())
+        };
+        Ok(AtHand { id, name, cable })
     }
 
     pub(super) fn iphone(&self, id: &str) -> Option<DeviceError> {

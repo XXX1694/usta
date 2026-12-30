@@ -274,6 +274,30 @@ ru = "Предлагает"
 en = "Offered"
 ru = "Предложил"
 
+[install_asked]
+en = "Install"
+ru = "Поставить"
+
+[install_running]
+en = "Installing"
+ru = "Ставит"
+
+[install_done]
+en = "Installed"
+ru = "Поставил"
+
+[change_asked]
+en = "Change"
+ru = "Изменить"
+
+[change_running]
+en = "Changing"
+ru = "Меняет"
+
+[change_done]
+en = "Changed"
+ru = "Изменил"
+
 [how_it_goes]
 en = "how it goes"
 ru = "как идут дела"
@@ -353,6 +377,18 @@ ru = "картинку"
 [a_rule]
 en = "a rule"
 ru = "правило"
+
+[the_log_of_a_phone]
+en = "the log of the app on a phone"
+ru = "журнал приложения на телефоне"
+
+[the_app_on_a_phone]
+en = "the app on a phone"
+ru = "приложение на телефоне"
+
+[the_app_onto_a_phone]
+en = "the app on a phone"
+ru = "приложение на телефон"
 
 [it_itself]
 en = "it"

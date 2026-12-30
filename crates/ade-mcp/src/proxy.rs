@@ -13,7 +13,7 @@ use rmcp::{ErrorData, RoleServer, ServerHandler, ServiceExt};
 use serde_json::Value;
 
 use crate::reply::Reply;
-use crate::{catalog, drawing};
+use crate::{cable, catalog, drawing};
 
 const PATIENCE: Duration = Duration::from_secs(330);
 const TOOL_USE: &str = "claudecode/toolUseId";
@@ -68,9 +68,10 @@ impl<F: Forward> ServerHandler for Proxy<F> {
                 env!("CARGO_PKG_VERSION"),
             ))
             .with_instructions(format!(
-                "{} {}",
+                "{} {} {}",
                 drawing::INSTRUCTIONS,
-                catalog::INSTRUCTIONS
+                catalog::INSTRUCTIONS,
+                cable::INSTRUCTIONS
             ))
     }
 

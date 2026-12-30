@@ -6,6 +6,7 @@ use ade_core::SessionId;
 use ade_devices::{Before, Device, DeviceError};
 use serde::{Deserialize, Serialize};
 
+use crate::toolbox::cable::AtHand;
 use crate::toolbox::machine::{Listed, Machine, Rules, WEB};
 
 const FILE: &str = "owed.json";
@@ -182,6 +183,10 @@ impl Machine for Honest {
 
     fn shuts_out(&self, session: SessionId, phone: &str) {
         self.machine.shuts_out(session, phone);
+    }
+
+    fn at_hand(&self, whose: SessionId, phone: Option<&str>) -> Result<AtHand, DeviceError> {
+        self.machine.at_hand(whose, phone)
     }
 
     fn rules(&self) -> Option<Rules> {

@@ -1,5 +1,11 @@
 use super::*;
 
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+use ade_core::Program;
+use serde_json::json;
+
 #[test]
 fn what_changes_a_phone_is_refused() {
     for command in [
@@ -40,6 +46,14 @@ fn what_changes_a_phone_is_refused() {
         "echo $(adb -s R58N12ABCDE uninstall com.x)",
         "fvm flutter run --device-id=R58N12ABCDE",
         "nohup flutter run -d R58N12ABCDE > run.log 2>&1 &",
+        "ANDROID_SERIAL=R58N12ABCDE ./gradlew installDebug",
+        "npx react-native run-android --deviceId=R58N12ABCDE",
+        "flutter test integration_test -d R58N12ABCDE",
+        "xcodebuild test -scheme Shop -destination 'platform=iOS,name=iPhone'",
+        "xcodebuild -scheme Shop -destination id=00008120-000A1C2E3F40001E test",
+        "ideviceinstaller -i a.ipa",
+        "idevicerestore -e latest.ipsw",
+        "cfgutil erase",
     ] {
         assert_eq!(harm_of(command), Some(Harm::ToAPhone), "{command}");
     }
@@ -73,9 +87,20 @@ fn emulators_and_reading_pass() {
         "xcrun devicectl list devices",
         "xcrun simctl uninstall 1234 com.example.shop",
         "flutter run -d chrome",
-        "flutter run -d iphone16",
         "flutter run -d 8C5F2A10-1111-2222-3333-444455556666",
         "flutter run -d emulator-5554",
+        "adb kill-server && adb start-server",
+        "./gradlew assembleDebug testDebugUnitTest",
+        "./gradlew installDist",
+        "ANDROID_SERIAL=emulator-5554 ./gradlew installDebug",
+        "flutter pub run build_runner build",
+        "flutter test",
+        "flutter build apk --debug",
+        "npx expo start",
+        "npx react-native run-ios --simulator='iPhone 16'",
+        "xcodebuild test -destination 'platform=iOS Simulator,name=iPhone 16'",
+        "xcodebuild build -destination generic/platform=iOS",
+        "ios-deploy -c",
         "grep fastboot.md README.md",
         "rg \"adb install\"",
         "rg 'adb -s R58N12ABCDE install' docs",
@@ -95,4 +120,73 @@ fn emulators_and_reading_pass() {
     ] {
         assert_eq!(harm_of(command), None, "{command}");
     }
+}
+
+fn program(folder: &Path, name: &str, says: &str) -> Program {
+    let path = folder.join(name);
+    std::fs::write(&path, format!("#!/bin/sh\necho '{says}'\n")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    Program::at(path)
+}
+
+#[tokio::test]
+async fn a_command_that_names_nothing_stops_only_while_a_phone_is_plugged_in() {
+    const NONE: &str = "List of devices attached\nemulator-5554\tdevice\n";
+    const ONE: &str = "List of devices attached\nemulator-5554\tdevice\nR58N12ABCDE\tdevice\n";
+    const WIRE: &str = "+-o Root  <class IORegistryEntry>\n  +-o iPhone@01100000  <class IOUSB>";
+    let folder = tempfile::tempdir().unwrap();
+    let place = folder.path();
+    let bare = Sockets::default();
+    let quiet = Sockets {
+        adb: Some(program(place, "adb-none", NONE)),
+        ioreg: Some(program(place, "ioreg-none", "+-o Root")),
+    };
+    let android = Sockets {
+        adb: Some(program(place, "adb-one", ONE)),
+        ioreg: None,
+    };
+    let iphone = Sockets {
+        ioreg: Some(program(place, "ioreg-one", WIRE)),
+        ..quiet.clone()
+    };
+    for (command, waits_for_an_iphone) in [
+        ("flutter run", true),
+        ("cd app && fvm flutter run --flavor dev", true),
+        ("flutter run -d iphone16", true),
+        ("flutter drive --target=test_driver/app.dart", true),
+        ("npx expo run:ios", true),
+        ("./gradlew :app:installDebug", false),
+        ("./gradlew connectedAndroidTest", false),
+        ("npx react-native run-android", false),
+        ("adb shell input tap 1 2", false),
+        ("adb pull /sdcard/DCIM", false),
+        ("adb exec-out screencap -p > a.png", false),
+    ] {
+        let input = json!({ "command": command });
+        for (sockets, stops) in [
+            (&bare, false),
+            (&quiet, false),
+            (&android, true),
+            (&iphone, waits_for_an_iphone),
+        ] {
+            let told = verdict(&input, sockets).await;
+            assert_eq!(told.is_some(), stops, "{command} {sockets:?}");
+        }
+    }
+    let named = json!({ "command": "flutter run -d emulator-5554" });
+    assert_eq!(verdict(&named, &android).await, None);
+}
+
+#[tokio::test]
+async fn an_adb_that_does_not_answer_counts_as_a_phone() {
+    let folder = tempfile::tempdir().unwrap();
+    let silent = folder.path().join("adb");
+    std::fs::write(&silent, "#!/bin/sh\nsleep 30\n").unwrap();
+    std::fs::set_permissions(&silent, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let sockets = Sockets {
+        adb: Some(Program::at(silent)),
+        ioreg: None,
+    };
+    let input = json!({ "command": "flutter run" });
+    assert!(verdict(&input, &sockets).await.is_some());
 }

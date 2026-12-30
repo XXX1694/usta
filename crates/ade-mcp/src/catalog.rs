@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use crate::{drawing, rule};
+use crate::{cable, drawing, rule};
 
 pub const SERVER: &str = "usta";
 pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
@@ -91,6 +91,7 @@ pub fn entries() -> Vec<Entry> {
             entry.input["properties"]["look"] = json!({ "type": "boolean", "description": LOOK });
         }
     }
+    entries.extend(cable::entries());
     entries.extend(drawing::entries());
     entries.push(rule::entry());
     entries

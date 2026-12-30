@@ -1,3 +1,5 @@
+mod workshop;
+
 use std::collections::HashMap;
 use std::time::Duration;
 
@@ -7,6 +9,7 @@ use ade_mcp::Listed;
 use ade_project as project;
 use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
+use self::workshop::Bench;
 use super::Cockpit;
 use crate::{layout_memory, sight};
 
@@ -24,6 +27,7 @@ pub(super) struct Wired {
     looking: Option<(Vec<Make>, Task<()>)>,
     comes: Option<(SessionId, String)>,
     refused: HashMap<SessionId, String>,
+    bench: Bench,
 }
 
 struct Seen {
@@ -230,10 +234,13 @@ impl Cockpit {
         cx: &mut Context<Self>,
         then: impl FnOnce(&mut Self, &mut Window, &mut Context<Self>) + 'static,
     ) {
-        let toolbox = self.devices.toolbox.clone().filter(|_| !is_an_iphone(on));
-        let Some(toolbox) = toolbox else {
+        let Some(toolbox) = self.devices.toolbox.clone() else {
             return then(self, window, cx);
         };
+        if is_an_iphone(on) {
+            toolbox.open_the_way_to_a_phone(session, &on.device);
+            return then(self, window, cx);
+        }
         self.wired.comes = Some((session, on.name.clone()));
         self.wired.refused.remove(&session);
         let (device, is_a_phone) = (on.device.clone(), on.is_a_phone);
@@ -279,7 +286,14 @@ impl Cockpit {
             cx.notify();
             return true;
         }
-        if is_an_iphone(&on) || self.stands_on_screen(session, &on.device).is_some() {
+        if is_an_iphone(&on) {
+            self.wired.refused.remove(&session);
+            if let Some(toolbox) = &self.devices.toolbox {
+                toolbox.open_the_way_to_a_phone(session, &on.device);
+            }
+            return false;
+        }
+        if self.stands_on_screen(session, &on.device).is_some() {
             self.wired.refused.remove(&session);
             return false;
         }

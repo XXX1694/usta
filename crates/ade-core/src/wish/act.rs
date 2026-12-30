@@ -27,6 +27,7 @@ pub enum Consequence {
     BringsScripts,
     ChangesAServer,
     SeenAtOnce,
+    ChangesThePhone,
 }
 
 impl Consequence {
@@ -50,6 +51,7 @@ impl Consequence {
             Consequence::BringsScripts => say::wish::brings_scripts(),
             Consequence::ChangesAServer => say::wish::changes_a_server(),
             Consequence::SeenAtOnce => say::wish::seen_at_once(),
+            Consequence::ChangesThePhone => say::wish::changes_the_phone(),
         }
     }
 }
@@ -137,6 +139,10 @@ pub enum Act {
     OpenThing,
     ChangeMac,
     EraseDisk,
+    InstallOnAPhone,
+    RunOnAPhone,
+    RemoveFromAPhone,
+    ClearOnAPhone,
     EditFile(String),
     CreateFile(String),
     ReplaceFile(String),
@@ -146,7 +152,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const FINAL: [Act; 25] = [
+    pub const FINAL: [Act; 29] = [
         Act::DeleteFiles,
         Act::DeleteFolder,
         Act::DeleteFilesAndFolders,
@@ -172,6 +178,10 @@ impl Act {
         Act::ChangeOnAServer,
         Act::DeleteOnAServer,
         Act::EraseDisk,
+        Act::InstallOnAPhone,
+        Act::RunOnAPhone,
+        Act::RemoveFromAPhone,
+        Act::ClearOnAPhone,
     ];
 
     pub fn weight(&self) -> Weight {
@@ -219,7 +229,9 @@ impl Act {
             | Act::DeleteData
             | Act::Publish
             | Act::DeleteOnAServer
-            | Act::EraseDisk => Consequence::Undone,
+            | Act::EraseDisk
+            | Act::RemoveFromAPhone
+            | Act::ClearOnAPhone => Consequence::Undone,
             Act::PublishRelease | Act::DeployLive => Consequence::SeenAtOnce,
             Act::RunOn(_) | Act::RestartOn(..) | Act::CopyTo(_) | Act::ChangeOnAServer => {
                 Consequence::ChangesAServer
@@ -239,6 +251,7 @@ impl Act {
             Act::CopyFiles | Act::MoveFiles | Act::ChangeFilesOutside | Act::ReplaceFile(_) => {
                 Consequence::ReplacesAFile
             }
+            Act::InstallOnAPhone | Act::RunOnAPhone => Consequence::ChangesThePhone,
             Act::StopPrograms => Consequence::LosesWork,
             _ => return None,
         })

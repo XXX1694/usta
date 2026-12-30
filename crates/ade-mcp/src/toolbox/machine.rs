@@ -12,6 +12,7 @@ use ade_devices::phones::Lookout;
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Device, DeviceError, Loans};
 
+use super::cable::AtHand;
 use super::lent::Lent;
 pub use super::listed::Listed;
 use super::listed::spoken;
@@ -26,6 +27,8 @@ const SHOWN_SIMULATORS: usize = 6;
 const NO_AVD: &str = "No Android virtual device exists. Create one in Android Studio's Device \
                       Manager.";
 const NO_SIMULATOR: &str = "No iOS simulator exists. Add one in Xcode, Settings, Components.";
+
+const NO_PHONES: &str = "No phone is connected here.";
 
 pub trait Machine: Send + Sync + 'static {
     fn list(&self) -> Vec<Listed>;
@@ -49,6 +52,10 @@ pub trait Machine: Send + Sync + 'static {
     fn lets_in(&self, _session: SessionId, _phone: &str) {}
 
     fn shuts_out(&self, _session: SessionId, _phone: &str) {}
+
+    fn at_hand(&self, _whose: SessionId, _phone: Option<&str>) -> Result<AtHand, DeviceError> {
+        Err(DeviceError::Refused(NO_PHONES.to_owned()))
+    }
 
     fn rules(&self) -> Option<Rules> {
         None
@@ -125,6 +132,10 @@ impl Machine for ThisMac {
 
     fn shuts_out(&self, session: SessionId, phone: &str) {
         self.phones.shuts_out(session, phone);
+    }
+
+    fn at_hand(&self, whose: SessionId, phone: Option<&str>) -> Result<AtHand, DeviceError> {
+        self.phones.at_hand(whose, phone)
     }
 }
 

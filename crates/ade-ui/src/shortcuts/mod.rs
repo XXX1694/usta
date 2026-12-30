@@ -213,6 +213,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     find::bind(shell, handle, cx);
     requests::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
+    cockpit.update(cx, |cockpit, _| cockpit.runs_in_the_window(window));
     let closing = cockpit.clone();
     window.on_window_should_close(cx, move |window, cx| quit::request(&closing, window, cx));
     quit::heed(&cockpit, handle, cx);

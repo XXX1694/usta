@@ -739,7 +739,7 @@ en = "The person runs the project on it with Run. Usta does not show its screen 
 ru = "Проект запускается на нём кнопкой Run. Экран Usta пока не показывает."
 
 [phone_was_chosen]
-en = "The person chose it. Start it with device_start and open the app of this project; installs, settings and other apps stay with the person."
+en = "The person chose it. Start it with device_start and open the app of this project; other apps stay with the person."
 ru = "Вы его выбрали. Агент открывает на нём только приложение этого проекта."
 
 [phone_has_no_stream]

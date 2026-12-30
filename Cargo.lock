@@ -414,6 +414,7 @@ dependencies = [
  "ade-core",
  "ade-devices",
  "ade-draw",
+ "ade-project",
  "base64 0.23.1",
  "image",
  "rmcp",

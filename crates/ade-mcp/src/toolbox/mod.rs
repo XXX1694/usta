@@ -2,6 +2,7 @@ mod acting;
 mod acts;
 mod bench;
 mod board;
+mod cable;
 mod changes;
 mod common;
 mod demo;
@@ -39,6 +40,7 @@ use tokio::sync::{broadcast, watch};
 
 pub use acts::{Act, Deed, News};
 pub use board::{BoardView, SCENARIO};
+pub use cable::{AtHand, Workshop};
 pub use demo::DemoMachine;
 pub use machine::{Listed, Machine, Rules, ThisMac};
 pub use rule::Rulebook;
@@ -65,6 +67,8 @@ struct Shared {
     boards: Boards,
     drawn: draw::Drawn,
     rules: rule::Rules,
+    shop: cable::Shop,
+    agreed: cable::Agreed,
     names: Arc<Names>,
 }
 
@@ -118,6 +122,8 @@ impl Toolbox {
                 boards,
                 drawn: draw::Drawn::default(),
                 rules: rule::Rules::default(),
+                shop: cable::Shop::default(),
+                agreed: cable::Agreed::default(),
                 names: Arc::default(),
             }),
         }
@@ -172,6 +178,9 @@ impl Toolbox {
         if !self.shared.swept.swap(true, Ordering::SeqCst) {
             sweep::sweep(&self.shared.captures, asked.session, SystemTime::now());
         }
+        if let Some(reply) = cable::answer(self, asked) {
+            return reply;
+        }
         if let Some(reply) = board::answer(self, asked, stop) {
             return reply;
         }
@@ -211,6 +220,10 @@ impl Toolbox {
             .inspect_err(|_| machine.shuts_out(session, phone))
     }
 
+    pub fn open_the_way_to_a_phone(&self, session: SessionId, phone: &str) {
+        self.shared.machine.lets_in(session, phone);
+    }
+
     pub fn take_the_phone_back(&self, sessions: &[SessionId], phone: &str) {
         for session in sessions {
             self.shared.machine.shuts_out(*session, phone);
@@ -223,6 +236,7 @@ impl Toolbox {
 
     pub fn close(&self, session: SessionId) {
         self.shared.boards.end_for(session);
+        self.shared.agreed.forget(session);
         let bench = self.shared.benches().remove(&session);
         if let Some(bench) = bench {
             bench.close();
@@ -263,7 +277,9 @@ impl Tools for Toolbox {
     }
 
     fn plan_of(&self, session: SessionId, tool: &str, arguments: &Value) -> Option<String> {
-        (tool == SCENARIO_RUN).then(|| board::plan_of(self, session, arguments))
+        let of_a_run = || board::plan_of(self, session, arguments);
+        let of_a_run = (tool == SCENARIO_RUN).then(of_a_run);
+        of_a_run.or_else(|| cable::plan_of(self, session, tool, arguments))
     }
 
     fn names(&self, asked: &Asked) -> Option<String> {
