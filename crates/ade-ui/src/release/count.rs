@@ -37,6 +37,10 @@ struct Counting;
 
 impl Global for Counting {}
 
+struct ToldOnHome;
+
+impl Global for ToldOnHome {}
+
 pub(crate) fn begin(launch: &Launch, cx: &mut App) {
     let program = std::env::current_exe().ok();
     let Some(bundle) = program.and_then(|program| demo::bundle_of(&program)) else {
@@ -202,15 +206,25 @@ fn is_on(cx: &App) -> bool {
 }
 
 pub(crate) fn say_it_on_home(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-    is_to_tell(cx).then(|| {
+    if !counts(cx) {
+        return None;
+    }
+    let first = is_to_tell(cx);
+    if !first && !cx.has_global::<ToldOnHome>() {
+        return None;
+    }
+    if first {
+        cx.set_global(ToldOnHome);
         window.defer(cx, |_, cx| has_told(cx));
+    }
+    Some(
         div()
             .w_full()
             .pt(space::S4)
             .text_center()
             .child(told(cx))
-            .into_any_element()
-    })
+            .into_any_element(),
+    )
 }
 
 pub(crate) fn counts(cx: &App) -> bool {
@@ -327,7 +341,7 @@ mod tests {
         assert_eq!(demo::bundle_of(built), None);
     }
 
-    fn wanted<'a>(address: &'a str) -> [&'a str; 17] {
+    fn wanted(address: &str) -> [&str; 17] {
         [
             "-q",
             "-s",

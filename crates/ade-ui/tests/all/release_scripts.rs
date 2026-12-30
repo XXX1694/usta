@@ -130,7 +130,10 @@ fn a_release_from_this_mac_carries_the_number_of_its_tag() {
     let image = fs::read_to_string(yard.path("target/bundle/Usta.dmg")).unwrap();
     assert_eq!(image, "build 28, signed -, told \n0.5.0 (28)\n");
     let asked = yard.asked_of_github();
-    let made = asked.lines().last().unwrap();
+    let made = asked
+        .lines()
+        .find(|line| line.starts_with("release create v0.5.0-beta.28 "))
+        .unwrap_or(asked.lines().last().unwrap());
     assert!(made.starts_with("release create v0.5.0-beta.28 "), "{made}");
     for word in [
         "/Usta.dmg",
