@@ -155,7 +155,14 @@ fn a_look_while_the_stash_is_young_does_not_say_where_the_edit_went() {
         "a clock behind the stash commit still treats it as young"
     );
 
-    time::hold(at(made_at + 10));
+    time::hold(at(made_at + 1));
+    let (still_young, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(
+        still_young.elsewhere.head_went, None,
+        "young means strictly under two seconds from the stash committer time"
+    );
+
+    time::hold(at(made_at + 2));
     let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
     assert!(steady.elsewhere.head_went.is_some());
     assert_eq!(
