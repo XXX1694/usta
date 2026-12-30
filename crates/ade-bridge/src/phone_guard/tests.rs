@@ -2,6 +2,7 @@ use super::*;
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 use ade_core::Program;
 use serde_json::json;
@@ -178,15 +179,18 @@ async fn a_command_that_names_nothing_stops_only_while_a_phone_is_plugged_in() {
 }
 
 #[tokio::test]
-async fn an_adb_that_does_not_answer_counts_as_a_phone() {
+async fn programs_that_do_not_answer_count_as_a_phone_before_the_hook_gives_up() {
+    const THE_HOOK_WAITS: Duration = Duration::from_secs(2);
     let folder = tempfile::tempdir().unwrap();
     let silent = folder.path().join("adb");
     std::fs::write(&silent, "#!/bin/sh\nsleep 30\n").unwrap();
     std::fs::set_permissions(&silent, std::fs::Permissions::from_mode(0o755)).unwrap();
     let sockets = Sockets {
-        adb: Some(Program::at(silent)),
-        ioreg: None,
+        adb: Some(Program::at(silent.clone())),
+        ioreg: Some(Program::at(silent)),
     };
     let input = json!({ "command": "flutter run" });
+    let since = Instant::now();
     assert!(verdict(&input, &sockets).await.is_some());
+    assert!(since.elapsed() < THE_HOOK_WAITS);
 }

@@ -1,11 +1,12 @@
 use std::path::PathBuf;
+use std::thread;
 use std::time::Duration;
 
 use ade_core::{Program, ProgramError, find_program};
 
 use super::{EMULATOR, Plug};
 
-const LOOKS_FOR: Duration = Duration::from_secs(4);
+const LOOKS_FOR: Duration = Duration::from_millis(900);
 const SDK: [&str; 2] = ["ANDROID_HOME", "ANDROID_SDK_ROOT"];
 const USUAL_SDK: &str = "Library/Android/sdk";
 const TOOLS: &str = "platform-tools";
@@ -56,6 +57,9 @@ impl Sockets {
             let is_one = |said: &str| OF_APPLE.iter().any(|name| said.contains(name));
             Self::sees(self.ioreg.as_ref(), &ON_THE_WIRE, is_one)
         };
-        has_an_android() || (plug == Plug::Any && has_an_iphone())
+        thread::scope(|scope| {
+            let iphone = (plug == Plug::Any).then(|| scope.spawn(has_an_iphone));
+            has_an_android() || iphone.is_some_and(|looks| looks.join().unwrap_or(true))
+        })
     }
 }

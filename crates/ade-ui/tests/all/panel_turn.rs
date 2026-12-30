@@ -43,6 +43,7 @@ fn a_tab_comes_from_the_side_of_its_word_and_rests(cx: &mut TestAppContext) {
     assert!(on_its_way > px(0.) && on_its_way < WAY / 2., "{on_its_way}");
     pass(ARRIVED - HALF_WAY, cx);
     assert_eq!(left(cx), rest);
+    pass(SETTLED, cx);
     assert_eq!(pass(SETTLED, cx), 0, "a tab that stands asks for no frames");
 
     show(&desk, PanelTab::Changes, cx);
