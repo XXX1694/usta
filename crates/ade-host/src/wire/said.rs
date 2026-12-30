@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_bridge::{Asked, Caller};
+use ade_bridge::{Asked, Caller, Card};
 use ade_core::{SessionId, StoreError, StoreTrouble, TerminalId, WindowId};
 use ade_terminal::{
     Command, Contrast, DEFAULT_SCROLLBACK, GridSize, Palette, Rgb, SpawnOptions, environment,
@@ -290,6 +290,7 @@ pub enum ToolAsked {
         session: SessionId,
         arguments: Value,
     },
+    Stands(Card),
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

@@ -1,8 +1,7 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use ade_bridge::Tools;
+use ade_bridge::{Card, Stands, Tools};
 use ade_core::{EventBus, SessionId};
 use ade_devices::Program;
 use ade_devices::android::Sdk;
@@ -11,8 +10,10 @@ use ade_mcp::{Asked, ThisMac, Toolbox, Workshop};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::script::script;
+
 const PHONE: &str = "android:R58N12ABCDE";
-const IPHONE: &str = "ios:00008120-000A1C2E3F40001E";
+pub const IPHONE: &str = "ios:00008120-000A1C2E3F40001E";
 const ADB: &str = r#"#!/bin/sh
 echo "$*" >> "$(dirname "$0")/said"
 case "$*" in
@@ -26,31 +27,36 @@ case "$*" in
   *" install "*|*" uninstall "*|*"pm clear"*) echo Success ;;
 esac
 "#;
-const XCRUN: &str = "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/said\"\n";
+const XCRUN: &str = r#"#!/bin/sh
+echo "$*" >> "$(dirname "$0")/said"
+for last in "$@"; do :; done
+case "$*" in
+  *"info apps"*) cp "$(dirname "$0")/apps.json" "$last" ;;
+esac
+"#;
 const BUILT: &str = "app/build/outputs/apk/debug/app-debug.apk";
 
-struct Harbor {
-    home: TempDir,
-    project: TempDir,
-    toolbox: Toolbox,
-    session: SessionId,
+pub struct Harbor {
+    pub home: TempDir,
+    pub project: TempDir,
+    pub toolbox: Toolbox,
+    pub session: SessionId,
 }
 
 fn program(folder: &Path, name: &str, text: &str) -> Program {
     let path = folder.join(name);
-    std::fs::write(&path, text).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&path, text);
     Program::at(path)
 }
 
-fn put(root: &Path, file: &str, text: &str) {
+pub fn put(root: &Path, file: &str, text: &str) {
     let file = root.join(file);
     std::fs::create_dir_all(file.parent().unwrap()).unwrap();
     std::fs::write(file, text).unwrap();
 }
 
 impl Harbor {
-    fn open() -> Self {
+    pub fn open() -> Self {
         let (home, project) = (TempDir::new().unwrap(), TempDir::new().unwrap());
         let root = project.path();
         put(root, "settings.gradle", "include ':app'");
@@ -76,7 +82,7 @@ impl Harbor {
         }
     }
 
-    fn with_a_phone() -> Self {
+    pub fn with_a_phone() -> Self {
         let harbor = Self::open();
         harbor
             .toolbox
@@ -84,12 +90,21 @@ impl Harbor {
         harbor
     }
 
-    fn asks(&self, tool: &str, arguments: Value) -> Result<String, String> {
+    pub fn asks(&self, tool: &str, arguments: Value) -> Result<String, String> {
+        self.calls(tool, arguments, None)
+    }
+
+    pub fn calls(
+        &self,
+        tool: &str,
+        arguments: Value,
+        tool_use: Option<&str>,
+    ) -> Result<String, String> {
         let reply = self.toolbox.answer_now(&Asked {
             session: self.session,
             tool: tool.to_owned(),
             arguments,
-            tool_use: None,
+            tool_use: tool_use.map(str::to_owned),
         });
         match reply.failed {
             true => Err(reply.text),
@@ -97,12 +112,29 @@ impl Harbor {
         }
     }
 
-    fn shows(&self, tool: &str, arguments: Value) -> String {
+    pub fn shows(&self, tool: &str, arguments: Value) -> String {
         let shown = self.toolbox.plan_of(self.session, tool, &arguments);
         shown.expect("nothing is shown to the person")
     }
 
-    fn said(&self) -> String {
+    pub fn turns(&self, tool: &str, plan: &str, tool_use: Option<&str>, stands: Stands) -> bool {
+        self.toolbox.stands(&Card {
+            session: self.session,
+            tool: tool.to_owned(),
+            plan: plan.to_owned(),
+            tool_use: tool_use.map(str::to_owned),
+            stands,
+        })
+    }
+
+    pub fn agrees(&self, tool: &str, arguments: Value) -> String {
+        let plan = self.shows(tool, arguments);
+        assert!(self.turns(tool, &plan, None, Stands::Shown), "{plan}");
+        assert!(self.turns(tool, &plan, None, Stands::Allowed), "{plan}");
+        plan
+    }
+
+    pub fn said(&self) -> String {
         std::fs::read_to_string(self.home.path().join("said")).unwrap_or_default()
     }
 }
@@ -158,9 +190,9 @@ fn every_deed_on_a_phone_waits_for_the_card_and_goes_once() {
         assert!(refused.contains("was not asked about this"), "{refused}");
         assert!(!harbor.said().contains(done), "{}", harbor.said());
 
-        let card = harbor.shows(tool, arguments.clone());
+        let card = harbor.agrees(tool, arguments.clone());
         assert!(card.starts_with("On R58N12ABCDE\n"), "{card}");
-        assert!(card.ends_with(&shown), "{card}");
+        assert!(card.contains(&shown), "{card}");
         assert!(!harbor.said().contains(done), "a card changes nothing");
 
         harbor.asks(tool, arguments.clone()).unwrap();
@@ -173,11 +205,11 @@ fn every_deed_on_a_phone_waits_for_the_card_and_goes_once() {
 #[test]
 fn only_what_the_person_saw_is_done() {
     let harbor = Harbor::with_a_phone();
-    harbor.shows("device_app", json!({ "do": "clear_data" }));
+    harbor.agrees("device_app", json!({ "do": "clear_data" }));
     let other = harbor.asks("device_app", json!({ "do": "remove" }));
     assert!(other.unwrap_err().contains("not what the person was shown"));
 
-    harbor.shows("device_install", json!({}));
+    harbor.agrees("device_install", json!({}));
     put(harbor.project.path(), BUILT, "another build");
     let other = harbor.asks("device_install", json!({}));
     assert!(other.unwrap_err().contains("not what the person was shown"));
@@ -292,7 +324,7 @@ fn a_run_goes_through_the_window_and_an_iphone_tells_what_its_run_prints() {
     assert!(shop.ran.lock().unwrap().is_empty());
 
     let line = format!("flutter run -d {IPHONE}");
-    assert!(harbor.shows("device_run", json!({})).ends_with(&line));
+    assert!(harbor.agrees("device_run", json!({})).ends_with(&line));
     harbor.asks("device_run", json!({})).unwrap();
     assert_eq!(*shop.ran.lock().unwrap(), [line]);
     let log = harbor.asks("device_logs", json!({ "level": "error" }));

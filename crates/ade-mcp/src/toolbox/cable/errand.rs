@@ -152,7 +152,7 @@ impl Errand {
     pub(super) fn told(&self) -> String {
         let deed = match &self.does {
             Does::Reads { .. } => format!("Reads the log of {}", self.app),
-            Does::Installs { shown, .. } => format!("Installs {shown}"),
+            Does::Installs { build, shown } => build.installs(shown, &self.app),
             Does::Runs { line } => format!("Builds and runs the project:\n{line}"),
             Does::Removes => format!("Removes {} with its data", self.app),
             Does::Clears => format!("Erases the data of {}", self.app),
@@ -193,6 +193,7 @@ impl Ground<'_> {
                     Some(file) => Build::named(self.folder, file, make)?,
                     None => Build::usual(self.folder, self.apps, make)?,
                 };
+                let build = build.reading_its_app();
                 let shown = build.told(self.folder);
                 Does::Installs { build, shown }
             }

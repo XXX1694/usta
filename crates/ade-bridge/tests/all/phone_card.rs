@@ -1,25 +1,44 @@
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
-use ade_bridge::{Answering, Asked, Tools};
+use ade_bridge::{Answering, Asked, Card, Stands, Tools};
 use ade_core::guard::ON_A_PHONE;
 use ade_core::{PermissionDecision, SessionId, TracePayload, UserReply};
 use serde_json::{Value, json};
 
-use crate::support::{hook, rig_serving};
+use crate::support::{Rig, hook, rig_serving};
 
 const PLAN: &str = "On SM G973F\nRemoves com.example.shop with its data";
 
 #[derive(Clone, Default)]
-struct Phone(Arc<Mutex<Vec<String>>>);
+struct Phone {
+    called: Arc<Mutex<Vec<String>>>,
+    cards: Arc<Mutex<Vec<Card>>>,
+    reads_for: Duration,
+    knows_no_errand: bool,
+}
+
+impl Phone {
+    fn stands(&self) -> Vec<Stands> {
+        let cards = self.cards.lock().unwrap();
+        cards.iter().map(|card| card.stands).collect()
+    }
+}
 
 impl Tools for Phone {
     fn call(&self, asked: Asked) -> Answering {
-        self.0.lock().unwrap().push(asked.tool);
+        self.called.lock().unwrap().push(asked.tool);
         Box::pin(async { json!({ "text": "Done." }) })
     }
 
     fn plan_of(&self, _: SessionId, tool: &str, _: &Value) -> Option<String> {
+        std::thread::sleep(self.reads_for);
         ON_A_PHONE.contains(&tool).then(|| PLAN.to_owned())
+    }
+
+    fn stands(&self, card: &Card) -> bool {
+        self.cards.lock().unwrap().push(card.clone());
+        !self.knows_no_errand
     }
 }
 
@@ -106,5 +125,72 @@ async fn the_card_says_what_would_change_and_a_no_reaches_no_phone() {
     });
     let (_, answer) = request.await.unwrap();
     assert!(answer.contains("\"deny\""), "{answer}");
-    assert!(phone.0.lock().unwrap().is_empty());
+    assert!(phone.called.lock().unwrap().is_empty());
+    assert_eq!(phone.stands(), [Stands::Shown, Stands::Refused]);
+}
+
+fn removes() -> Value {
+    call("device_app", json!({ "do": "remove" }))
+}
+
+async fn asks_first(rig: &Rig) {
+    let before = hook("PreToolUse", removes());
+    rig.send("/ask/PreToolUse", &before).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_tools_hear_a_yes_only_when_the_person_gave_it() {
+    let phone = Phone::default();
+    let mut rig = rig_serving(Arc::new(phone.clone())).await;
+    asks_first(&rig).await;
+    let (request, card) = rig.asks(removes()).await;
+    assert_eq!(phone.stands(), [Stands::Shown]);
+    rig.allows(&card);
+    let (_, answer) = request.await.unwrap();
+    assert!(answer.contains("\"allow\""), "{answer}");
+    assert_eq!(phone.stands(), [Stands::Shown, Stands::Allowed]);
+    for card in phone.cards.lock().unwrap().iter() {
+        assert_eq!((card.session, card.plan.as_str()), (rig.session.id, PLAN));
+        assert_eq!(card.tool_use.as_deref(), Some("toolu_1"));
+        assert_eq!(card.tool, "device_app");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_card_answered_in_the_terminal_is_no_yes_for_the_tools() {
+    let phone = Phone::default();
+    let mut rig = rig_serving(Arc::new(phone.clone())).await;
+    let (request, _) = rig.asks(removes()).await;
+    request.abort();
+    let left = async {
+        while phone.stands() != [Stands::Shown, Stands::Left] {
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    let left = tokio::time::timeout(crate::support::PATIENCE, left).await;
+    assert!(left.is_ok(), "{:?}", phone.stands());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_could_not_be_read_in_time_is_refused_and_never_asked() {
+    let slow = Phone {
+        reads_for: Duration::from_secs(5),
+        ..Phone::default()
+    };
+    let unknown = Phone {
+        knows_no_errand: true,
+        ..Phone::default()
+    };
+    for (phone, why) in [(slow, "Try again"), (unknown, PLAN)] {
+        let rig = rig_serving(Arc::new(phone.clone())).await;
+        let asked = hook("PermissionRequest", removes());
+        let (_, answer) = rig.send("/ask/PermissionRequest", &asked).await;
+        let answer: Value = serde_json::from_str(&answer).unwrap();
+        let decision = &answer["hookSpecificOutput"]["decision"];
+        assert_eq!(decision["behavior"], "deny", "{answer}");
+        let message = decision["message"].as_str().unwrap();
+        assert!(message.contains(why), "{message}");
+        assert!(message.contains("was not asked"), "{message}");
+        assert!(!phone.stands().contains(&Stands::Allowed));
+    }
 }

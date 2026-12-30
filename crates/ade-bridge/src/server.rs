@@ -1,6 +1,8 @@
 mod asking;
 mod before;
 mod body;
+mod calling;
+mod cards;
 mod gate;
 mod given;
 mod hearing;
@@ -36,8 +38,9 @@ use crate::key::Key;
 use crate::loaded::LoadedRules;
 use crate::phone::phone_in;
 use crate::status::StatusLine;
-use crate::tools::{Asked, TOOL_USE_HEADER, Tools, as_tool_use};
+use crate::tools::Tools;
 use crate::visit::{AskId, Visit};
+use cards::Begun;
 use gate::{Gate, Leaves, Shown};
 use given::Given;
 use moving::Moving;
@@ -151,6 +154,7 @@ pub(crate) struct Shared {
     patience: Duration,
     given: Given,
     passed: Passed,
+    begun: Begun,
     prefs: Arc<std::path::Path>,
     loaded: Option<LoadedRules>,
 }
@@ -173,6 +177,7 @@ impl Shared {
             patience,
             given: Given::default(),
             passed: Passed::default(),
+            begun: Begun::default(),
             prefs: Arc::from(prefs),
             loaded: None,
         }
@@ -246,7 +251,7 @@ fn routes(shared: Shared) -> Router {
         .route("/ask/{event}", post(asking::ask))
         .route("/status/", post(status))
         .route("/status", post(status))
-        .route("/call/{tool}", post(call))
+        .route("/call/{tool}", post(calling::call))
         .route("/alive", get(alive))
         .layer(DefaultBodyLimit::max(BODY_LIMIT))
         .layer(from_fn_with_state(shared.clone(), only_with_the_key))
@@ -355,43 +360,4 @@ async fn status(State(shared): State<Shared>, headers: HeaderMap, body: Bytes) -
         Ok(Ok(line)) => line.into_response(),
         _ => fallback.into_response(),
     }
-}
-
-async fn call(
-    State(shared): State<Shared>,
-    Path(tool): Path<String>,
-    headers: HeaderMap,
-    body: Bytes,
-) -> Response {
-    let Some(session) = session_in(&headers) else {
-        return StatusCode::NO_CONTENT.into_response();
-    };
-    let Some(tools) = shared.tools.clone() else {
-        return StatusCode::NOT_FOUND.into_response();
-    };
-    let arguments = if body.is_empty() {
-        Value::Object(serde_json::Map::new())
-    } else {
-        match serde_json::from_slice(&body) {
-            Ok(arguments) => arguments,
-            Err(_) => return StatusCode::BAD_REQUEST.into_response(),
-        }
-    };
-    let tool_use = headers
-        .get(TOOL_USE_HEADER)
-        .and_then(|value| value.to_str().ok())
-        .and_then(as_tool_use)
-        .map(str::to_owned);
-    let asked = Asked {
-        session,
-        tool,
-        arguments,
-        tool_use,
-    };
-    let answer = tools.call(asked).await;
-    (
-        [(header::CONTENT_TYPE, "application/json")],
-        answer.to_string(),
-    )
-        .into_response()
 }

@@ -310,6 +310,9 @@ fn an_agent_runs_the_project_on_the_phone_only_after_the_person_saw_the_line(
     let shown = desk.agent_shows("device_run", cx);
     let line = "./flutter run -d 00008120-000A1C2E3F40001E";
     assert!(shown.contains(line), "{shown}");
+    let too_early = desk.agent_asks("device_run", cx);
+    assert!(too_early.contains("was not asked"), "{too_early}");
+    desk.person_agrees("device_run", &shown, cx);
     assert!(desk.agent_asks("device_run", cx).contains("has begun"));
     wait_until(cx, "flutter to be asked", |cx| {
         desk.printed(cx).contains("still here")

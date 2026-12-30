@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ade_devices::app_in;
 use ade_devices::phones::Make;
 use ade_project::Apps;
 
@@ -17,7 +18,10 @@ const APPS: [&str; 3] = [
     "build/Build/Products/Debug-iphoneos",
     "ios/build/Build/Products/Debug-iphoneos",
 ];
+const NAMELESS: &str = "Careful: Usta could not read from this file which app it is.";
+const NOT_COMPARED: &str = "Careful: Usta could not read from this project which app is its own.";
 const BESIDE: usize = 2;
+const MOST_FILES: usize = 50_000;
 const MEGABYTE: u64 = 1024 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,6 +29,37 @@ pub(crate) struct Build {
     pub(super) file: PathBuf,
     changed: Option<SystemTime>,
     size: u64,
+    files: usize,
+    app: Option<String>,
+}
+
+#[derive(Default)]
+struct Weight {
+    changed: Option<SystemTime>,
+    size: u64,
+    files: usize,
+}
+
+impl Weight {
+    fn of(file: &Path) -> Option<Self> {
+        let mut weight = Self::default();
+        let mut waits = vec![file.to_owned()];
+        while let Some(path) = waits.pop() {
+            let known = fs::symlink_metadata(&path).ok()?;
+            weight.changed = weight.changed.max(known.modified().ok());
+            weight.files += 1;
+            if weight.files > MOST_FILES {
+                return None;
+            }
+            if known.is_dir() {
+                let inside = fs::read_dir(&path).ok()?.flatten();
+                waits.extend(inside.map(|entry| entry.path()));
+            } else {
+                weight.size += known.len();
+            }
+        }
+        Some(weight)
+    }
 }
 
 fn ending(make: Make) -> &'static str {
@@ -36,15 +71,34 @@ fn ending(make: Make) -> &'static str {
 
 impl Build {
     fn of(file: PathBuf) -> Option<Self> {
-        let known = fs::metadata(&file).ok()?;
-        let inside = fs::metadata(file.join("Info.plist")).ok();
-        let changed = known.modified().ok();
-        let of_it = inside.and_then(|plist| plist.modified().ok());
+        let Weight {
+            changed,
+            size,
+            files,
+        } = Weight::of(&file)?;
         Some(Self {
-            changed: changed.max(of_it),
-            size: if known.is_file() { known.len() } else { 0 },
             file,
+            changed,
+            size,
+            files,
+            app: None,
         })
+    }
+
+    pub(super) fn reading_its_app(self) -> Self {
+        let app = app_in(&self.file);
+        Self { app, ..self }
+    }
+
+    pub(super) fn installs(&self, shown: &str, own: &str) -> String {
+        match (self.app.as_deref(), own) {
+            (None, _) => format!("Installs {shown}\n{NAMELESS}"),
+            (Some(app), "") => format!("Installs {app}\n{shown}\n{NOT_COMPARED}"),
+            (Some(app), own) if app == own => format!("Installs {app}\n{shown}"),
+            (Some(app), own) => format!(
+                "Installs {app}\n{shown}\nCareful: the app of this project is {own}, not {app}."
+            ),
+        }
     }
 
     pub(super) fn named(folder: &Path, file: &str, make: Make) -> Result<Self, String> {

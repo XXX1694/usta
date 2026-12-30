@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_bridge::Tools as _;
+use ade_bridge::{Card, Stands, Tools as _};
 use ade_core::{AgentKind, EventBus, Project, ProjectId, SessionId, Surface};
 use ade_devices::phones::Lookout;
 use ade_devices::phones::{Make, Phone, Roll, Snag, Way};
@@ -187,11 +187,11 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
 }
 
 impl Desk {
-    fn beside(
+    fn beside<T: Send + 'static>(
         &self,
-        ask: impl FnOnce(Toolbox) -> String + Send + 'static,
+        ask: impl FnOnce(Toolbox) -> T + Send + 'static,
         cx: &mut VisualTestContext,
-    ) -> String {
+    ) -> T {
         let toolbox = self.toolbox.clone();
         let asking = std::thread::spawn(move || ask(toolbox));
         wait_until(cx, "the answer to the agent", |_| asking.is_finished());
@@ -219,6 +219,22 @@ impl Desk {
             shown.unwrap()
         };
         self.beside(shows, cx)
+    }
+
+    pub fn person_agrees(&self, tool: &str, plan: &str, cx: &mut VisualTestContext) {
+        let mut card = Card {
+            session: self.session,
+            tool: tool.to_owned(),
+            plan: plan.to_owned(),
+            tool_use: None,
+            stands: Stands::Shown,
+        };
+        let agrees = move |toolbox: Toolbox| {
+            let is_shown = toolbox.stands(&card);
+            card.stands = Stands::Allowed;
+            is_shown && toolbox.stands(&card)
+        };
+        assert!(self.beside(agrees, cx), "the toolbox knows no such card");
     }
 
     pub fn state(&self, cx: &mut VisualTestContext) -> RunState {

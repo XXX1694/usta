@@ -1,7 +1,9 @@
+use std::io::Write;
+use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use ade_bridge::{Answering, Asked, Caller, Tools, call};
+use ade_bridge::{Answering, Asked, Caller, Card, Forwarder, Stands, Tools, call};
 use ade_core::{EventBus, SessionId, WindowId};
 use ade_host::Link;
 use serde_json::{Value, json};
@@ -32,6 +34,17 @@ impl Tools for Bench {
             .lock()
             .unwrap()
             .push(format!("{tool_use} {agent}"));
+    }
+
+    fn plan_of(&self, _: SessionId, tool: &str, _: &Value) -> Option<String> {
+        Some(format!("{tool} removes the shop"))
+    }
+
+    fn stands(&self, card: &Card) -> bool {
+        let is_shown = card.stands == Stands::Shown;
+        let mut heard = self.heard.lock().unwrap();
+        heard.push(format!("{} {is_shown}", card.plan));
+        false
     }
 }
 
@@ -123,4 +136,33 @@ async fn a_window_that_closes_in_the_middle_of_a_call_does_not_hold_the_agent() 
     };
     let (answer, ()) = tokio::join!(tokio::time::timeout(PATIENCE, calls), closes);
     assert_eq!(answer.unwrap()["failed"], true);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_window_hears_which_card_stands_and_may_say_no_to_it() {
+    let house = House::keeping(tempfile::tempdir().unwrap()).await;
+    let bench = Arc::new(Bench::default());
+    let _window = a_window(&house, Some(Arc::clone(&bench)));
+    until("the window to answer", async || {
+        is_told(&taps(&house).await, "device_tap did")
+    })
+    .await;
+    let mut asks = Command::new("/bin/sh")
+        .arg(Forwarder::at(house.folder.path()).script)
+        .args(["ask", "PermissionRequest"])
+        .env("USTA_SESSION", SessionId::new().to_string())
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let removes = json!({ "tool_name": "mcp__usta__device_app", "tool_input": {} });
+    let mut stdin = asks.stdin.take().unwrap();
+    stdin.write_all(removes.to_string().as_bytes()).unwrap();
+    drop(stdin);
+    let answer = tokio::task::spawn_blocking(move || asks.wait_with_output());
+    let answer = answer.await.unwrap().unwrap();
+    let answer = String::from_utf8(answer.stdout).unwrap();
+    assert!(answer.contains("\"deny\""), "{answer}");
+    let heard = bench.heard.lock().unwrap();
+    assert!(heard.contains(&"device_app removes the shop true".to_owned()));
 }

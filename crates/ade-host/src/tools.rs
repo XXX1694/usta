@@ -3,7 +3,7 @@ use std::sync::mpsc::{SyncSender, sync_channel};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-use ade_bridge::{Answering, Asked, Caller, Tools};
+use ade_bridge::{Answering, Asked, Caller, Card, Stands, Tools};
 use ade_core::SessionId;
 use serde_json::{Value, json};
 use tokio::sync::oneshot;
@@ -15,6 +15,7 @@ const NO_WINDOW: &str = "The Usta window is closed. Devices and the board need i
 const WINDOW_GONE: &str = "The Usta window was closed before it answered.";
 const LONGEST_NAME: Duration = Duration::from_millis(500);
 const LONGEST_PLAN: Duration = Duration::from_secs(3);
+const LONGEST_CARD: Duration = Duration::from_millis(1_500);
 const LONGEST_LOOK: Duration = Duration::from_millis(150);
 
 enum Waits {
@@ -143,6 +144,15 @@ impl Tools for FarTools {
         word(self.looks(asked, LONGEST_PLAN))
     }
 
+    fn stands(&self, card: &Card) -> bool {
+        let asked = ToolAsked::Stands(card.clone());
+        if card.stands == Stands::Left {
+            return self.asks(asked, None).is_some();
+        }
+        let answer = self.looks(asked, LONGEST_CARD);
+        answer.and_then(|answer| answer.as_bool()).unwrap_or(false)
+    }
+
     fn names(&self, asked: &Asked) -> Option<String> {
         word(self.looks(ToolAsked::Names(asked.clone()), LONGEST_NAME))
     }
@@ -184,6 +194,7 @@ pub(crate) async fn answered(tools: Arc<dyn Tools>, asked: ToolAsked) -> Option<
             let plan = move |tools: &dyn Tools| json!(tools.plan_of(session, &tool, &arguments));
             looks(tools, plan).await
         }
+        ToolAsked::Stands(card) => looks(tools, move |tools| json!(tools.stands(&card))).await,
         ToolAsked::Names(asked) => looks(tools, move |tools| json!(tools.names(&asked))).await,
         ToolAsked::TypesAPassword { session, arguments } => {
             let types = move |tools: &dyn Tools| json!(tools.types_a_password(session, &arguments));

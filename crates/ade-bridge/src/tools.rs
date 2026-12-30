@@ -32,6 +32,24 @@ pub struct Asked {
     pub tool_use: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Stands {
+    Shown,
+    Allowed,
+    Refused,
+    Left,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Card {
+    pub session: SessionId,
+    pub tool: String,
+    pub plan: String,
+    pub tool_use: Option<String>,
+    pub stands: Stands,
+}
+
 pub trait Tools: Send + Sync + 'static {
     fn call(&self, asked: Asked) -> Answering;
 
@@ -39,6 +57,10 @@ pub trait Tools: Send + Sync + 'static {
 
     fn plan_of(&self, _session: SessionId, _tool: &str, _arguments: &Value) -> Option<String> {
         None
+    }
+
+    fn stands(&self, _card: &Card) -> bool {
+        true
     }
 
     fn names(&self, _asked: &Asked) -> Option<String> {

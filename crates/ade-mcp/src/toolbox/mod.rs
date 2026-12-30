@@ -32,7 +32,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
 
 use ade_board::Stop;
-use ade_bridge::{Answering, Asked, Caller, Tools};
+use ade_bridge::{Answering, Asked, Caller, Card, Tools};
 use ade_core::{EventBus, SessionId};
 use ade_devices::live::Live;
 use serde_json::{Value, json};
@@ -280,6 +280,10 @@ impl Tools for Toolbox {
         let of_a_run = || board::plan_of(self, session, arguments);
         let of_a_run = (tool == SCENARIO_RUN).then(of_a_run);
         of_a_run.or_else(|| cable::plan_of(self, session, tool, arguments))
+    }
+
+    fn stands(&self, card: &Card) -> bool {
+        self.shared.agreed.hears(card)
     }
 
     fn names(&self, asked: &Asked) -> Option<String> {

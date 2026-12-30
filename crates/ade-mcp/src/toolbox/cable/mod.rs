@@ -41,7 +41,10 @@ fn done(toolbox: &Toolbox, asked: &Asked) -> Result<Reply, String> {
     let (session, tool) = (asked.session, asked.tool.as_str());
     let (errand, cable) = Errand::read(toolbox, session, tool, &asked.arguments)?;
     if errand.waits_for_a_yes() {
-        toolbox.shared.agreed.lets(session, tool, &errand)?;
+        toolbox
+            .shared
+            .agreed
+            .lets(session, tool, &errand, asked.tool_use.as_deref())?;
     }
     let said = run(toolbox, session, &errand, &cable)?;
     let family = cable.make().family();
@@ -141,11 +144,12 @@ pub(super) fn plan_of(
     if !cable::is_ours(tool) {
         return None;
     }
-    let read = Errand::read(toolbox, session, tool, arguments).map(|(errand, _)| errand);
-    let told = match &read {
-        Ok(errand) => errand.told(),
-        Err(why) => why.clone(),
-    };
-    toolbox.shared.agreed.is_shown(session, tool, read.ok());
-    Some(told)
+    Some(match Errand::read(toolbox, session, tool, arguments) {
+        Ok((errand, _)) => {
+            let told = errand.told();
+            toolbox.shared.agreed.is_read(session, tool, errand);
+            told
+        }
+        Err(why) => why,
+    })
 }

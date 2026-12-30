@@ -137,6 +137,14 @@ impl Live {
                 tool_name,
                 tool_input,
                 ..
+            } if looked.is_refused => {
+                self.tools.end_refused(&by, &tool_name, &tool_input, bus);
+                self.a_step_is_over(&by);
+            }
+            HookKind::PermissionRequest {
+                tool_name,
+                tool_input,
+                ..
             } if tool_name == QUESTION_TOOL => {
                 let held = held_unless(is_shown, answer);
                 self.questions(visit, by, tool_input, held, bus);
