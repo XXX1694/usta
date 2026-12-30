@@ -1,0 +1,278 @@
+{
+  "info": {
+    "arguments": [
+      "devicectl",
+      "list",
+      "devices"
+    ],
+    "commandType": "devicectl.list.devices",
+    "environment": {
+      "TERM": "dumb"
+    },
+    "jsonVersion": 2,
+    "outcome": "success",
+    "version": "397.28"
+  },
+  "result": {
+    "devices": [
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "connected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "wired"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": true,
+          "developerModeStatus": "enabled",
+          "name": "Aisha's iPhone",
+          "osVersionNumber": "17.4.1"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008120-000A1C2E3F40001E",
+          "marketingName": "iPhone 14 Pro Max"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-1C2E3F40001E",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "disconnected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "localNetwork"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": false,
+          "developerModeStatus": "enabled",
+          "name": "Kitchen iPad",
+          "osVersionNumber": "17.5"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPad",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008110-0011223344556677",
+          "marketingName": "iPad Air"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-223344556677",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "unpaired",
+          "tunnelState": "disconnected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "wired"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008101-0001AAAA2222001E",
+          "marketingName": "iPhone 12"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-AAAA2222001E",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "disconnected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "wired"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": false,
+          "developerModeStatus": "disabled",
+          "name": "Test phone",
+          "osVersionNumber": "18.1"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008130-0002BBBB3333001E",
+          "marketingName": "iPhone 15"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-BBBB3333001E",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "unavailable",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": false,
+          "developerModeStatus": "enabled",
+          "name": "Old phone",
+          "osVersionNumber": "16.7"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008030-0003CCCC4444002E",
+          "marketingName": "iPhone 11"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-CCCC4444002E",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "connected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "wired"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": false,
+          "developerModeStatus": "enabled",
+          "name": "Locked phone",
+          "osVersionNumber": "18.2"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008140-0004DDDD5555001C",
+          "marketingName": "iPhone 16"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-DDDD5555001C",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "connected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false,
+          "transportType": "localNetwork"
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": true,
+          "developerModeStatus": "enabled",
+          "name": "Watch",
+          "osVersionNumber": "10.4"
+        },
+        "hardwareProperties": {
+          "deviceType": "appleWatch",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "physical",
+          "udid": "00008310-0005EEEE6666001E",
+          "marketingName": "Apple Watch Series 9"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-EEEE6666001E",
+        "tags": [],
+        "visibilityClass": "default"
+      },
+      {
+        "capabilities": [
+          {
+            "featureIdentifier": "com.apple.coredevice.feature.launchapplication",
+            "name": "Launch Application"
+          }
+        ],
+        "connectionProperties": {
+          "pairingState": "paired",
+          "tunnelState": "connected",
+          "authenticationType": "manualPairing",
+          "isMobileDeviceOnly": false
+        },
+        "deviceProperties": {
+          "bootedFromSnapshot": true,
+          "ddiServicesAvailable": true,
+          "developerModeStatus": "enabled",
+          "name": "A simulator",
+          "osVersionNumber": "18.2"
+        },
+        "hardwareProperties": {
+          "deviceType": "iPhone",
+          "platform": "iOS",
+          "productType": "iPhone15,3",
+          "reality": "virtual",
+          "udid": "SIM-1",
+          "marketingName": "iPhone 16"
+        },
+        "identifier": "B3C0D1E2-0000-4000-8000-SIM-1",
+        "tags": [],
+        "visibilityClass": "default"
+      }
+    ]
+  }
+}

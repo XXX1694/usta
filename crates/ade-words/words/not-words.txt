@@ -96,6 +96,7 @@ ade-devices/src/ios/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
+ade-devices/src/phones/
 ade-devices/src/private.rs
 ade-devices/src/sketch/
 ade-devices/src/setting.rs

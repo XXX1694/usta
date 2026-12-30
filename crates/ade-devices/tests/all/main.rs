@@ -29,6 +29,7 @@ mod ios_simctl;
 mod ios_ui;
 mod ios_web_page;
 mod live;
+mod phones;
 mod quiet;
 mod settings;
 mod sketch;
