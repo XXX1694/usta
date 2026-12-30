@@ -279,6 +279,7 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/
 | `box-island` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::the_composer_is_an_island_of_its_own_as_wide_as_the_chat` |
 | `box-send` | 0.1.0 | `ade-ui/tests/all/shelf.rs::a_message_goes_with_its_files_and_the_shelf_is_empty_again` |
 | `box-queue` | 0.2.0 | `ade-ui/tests/all/composer_keys.rs::a_message_written_while_the_agent_works_waits_in_the_queue` |
+| `box-force` | 0.13.0 | `ade-ui/tests/all/composer_force.rs::a_forced_message_enters_the_turn_and_the_queue_stays` |
 | `box-draft` | 0.2.0 | `ade-ui/tests/all/unsent.rs::a_draft_and_the_queue_come_back_with_their_session` |
 | `box-recall` | 0.2.0 | `ade-ui/tests/all/composer_recall.rs::arrows_walk_the_earlier_prompts_and_come_back_to_empty` |
 | `box-change` | 0.6.2 | `ade-ui/tests/all/message_change.rs::the_agent_is_stopped_first_and_the_message_goes_once` |

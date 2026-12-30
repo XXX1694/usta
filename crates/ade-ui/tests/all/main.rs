@@ -69,6 +69,7 @@ mod commits_open;
 mod composer_blocked;
 mod composer_commands;
 mod composer_drafts;
+mod composer_force;
 mod composer_island;
 mod composer_island_reach;
 mod composer_jump;

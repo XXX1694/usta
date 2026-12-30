@@ -70,6 +70,7 @@ pub fn queue_list(
     rows: impl IntoIterator<Item = AnyElement>,
     waits: Option<&'static str>,
     send_now: Option<Button>,
+    at_once: Option<Button>,
     cx: &App,
 ) -> Div {
     let when = if send_now.is_some() {
@@ -81,6 +82,11 @@ pub fn queue_list(
         button
             .label(say::session::send_now())
             .word(cx.theme().foreground, cx)
+    });
+    let at_once = at_once.filter(|_| send_now.is_none()).map(|button| {
+        button
+            .label(say::session::send_now())
+            .word(cx.theme().muted_foreground, cx)
     });
     v_flex()
         .w_full()
@@ -101,7 +107,8 @@ pub fn queue_list(
                 )
                 .children(waits.map(|told| div().min_w_0().truncate().child(told)))
                 .child(div().flex_1())
-                .children(send_now),
+                .children(send_now)
+                .children(at_once),
         )
         .children(rows)
 }
@@ -140,8 +147,9 @@ pub(in crate::session) fn queued_rows(
     });
     let waits = view.goes_when(session, cx);
     let send_now = send_now(view, session, cx).filter(|_| stands.is_none());
+    let at_once = view.queue_at_once(session, cx);
     Some(
-        queue_list(rows, waits, send_now, cx)
+        queue_list(rows, waits, send_now, at_once, cx)
             .id(ids::QUEUE)
             .test_support()
             .into_any_element(),

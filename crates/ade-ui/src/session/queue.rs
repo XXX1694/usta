@@ -1,3 +1,4 @@
+mod force;
 mod given;
 mod rows;
 mod when;
@@ -75,6 +76,9 @@ impl SessionView {
         };
         let waits = self.cockpit.read(cx).waits_for(session, cx);
         let cannot_go = waits.is_some_and(Wait::is_firm);
+        if now && self.forces(session, text, cx) {
+            return true;
+        }
         let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);

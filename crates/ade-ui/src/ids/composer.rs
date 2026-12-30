@@ -5,6 +5,7 @@ pub const COMPOSER: &str = "composer";
 pub const COMPOSER_BEGINS: &str = "composer-begins";
 pub const COMPOSER_ANSWER_KEYS: &str = "composer-answer-keys";
 pub const COMPOSER_SEND: &str = "composer-send";
+pub const COMPOSER_AT_ONCE: &str = "composer-at-once";
 pub const COMPOSER_STOP: &str = "composer-stop";
 pub const COMPOSER_CHOICES: &str = "composer-choices";
 pub const CHOICES_POPOVER: &str = "choices-popover";
@@ -25,6 +26,7 @@ pub const COMPOSER_LEAVE_AS_IT_WAS: &str = "composer-leave-as-it-was";
 pub const JUMP_TO_LATEST: &str = "jump-to-latest";
 pub const QUEUE: &str = "composer-queue";
 pub const QUEUE_CAPTION: &str = "composer-queue-caption";
+pub const QUEUE_AT_ONCE: &str = "composer-queue-at-once";
 pub const QUEUE_SEND: &str = "composer-queue-send";
 
 pub fn queued(session: SessionId, id: u64) -> ElementId {
