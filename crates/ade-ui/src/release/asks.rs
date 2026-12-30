@@ -67,6 +67,7 @@ fn question(holding: &Holding) -> (String, String) {
     let when = say::update::when_usta_restarts();
     let Holding {
         agents,
+        resting,
         terminals,
         is_unknown,
         scenarios,
@@ -75,7 +76,7 @@ fn question(holding: &Holding) -> (String, String) {
         files,
         ..
     } = *holding;
-    if agents + terminals + scenarios == 0 && !is_unknown {
+    if agents + resting + terminals + scenarios == 0 && !is_unknown {
         return match (files, unsaved) {
             (0, 0) => (say::quit::queue_is_lost(queued, when), String::new()),
             (1.., _) => (
@@ -90,6 +91,8 @@ fn question(holding: &Holding) -> (String, String) {
     }
     let (title, first) = if agents > 0 {
         (say::update::agents_are_working(agents), stops(agents))
+    } else if resting > 0 {
+        (say::update::agents_will_stop(resting), stops(resting))
     } else if terminals > 0 {
         (
             say::update::terminals_are_running(terminals),
@@ -103,7 +106,9 @@ fn question(holding: &Holding) -> (String, String) {
         (plays, say::update::restart_stops_it())
     };
     let more = [
-        (agents > 0 && terminals > 0).then(|| say::update::terminals_stop_too(terminals)),
+        (agents > 0 && resting > 0).then(|| say::update::resting_stop_too(resting)),
+        ((agents > 0 || resting > 0) && terminals > 0)
+            .then(|| say::update::terminals_stop_too(terminals)),
         (files > 0).then(|| say::quit::changes_in_files_will_be_lost(files)),
         (unsaved > 0).then(|| say::quit::chat_lines_may_be_lost(unsaved)),
         (queued > 0).then(|| say::quit::queued_will_be_lost(queued)),
@@ -184,6 +189,19 @@ mod tests {
         let wanted = "Restarting now stops them. 1 more terminal stops too. \
                       3 queued messages will be lost.";
         assert_eq!(note, wanted);
+        let (title, note) = asked(Holding {
+            resting: 1,
+            ..Holding::default()
+        });
+        assert_eq!(title, "1 resting agent will stop");
+        assert_eq!(note, "Restarting now stops it.");
+        let (title, note) = asked(Holding {
+            agents: 1,
+            resting: 2,
+            ..Holding::default()
+        });
+        assert_eq!(title, "1 agent is working");
+        assert_eq!(note, "Restarting now stops it. 2 resting agents stop too.");
         let (title, note) = asked(Holding {
             queued: 1,
             ..Holding::default()

@@ -202,8 +202,8 @@ ru = "На диске с {folder} нужно {size} свободного мес�
 
 [why_no_rights]
 with = ["folder"]
-en = "You may not change {folder}. Ask who set up this Mac, or move Usta to a folder of yours."
-ru = "Вам нельзя менять {folder}. Спросите того, кто настраивал этот Mac, или перенесите Usta в свою папку."
+en = "You may not change {folder}. Ask who set up this Mac, free that folder, or try again."
+ru = "Вам нельзя менять {folder}. Спросите того, кто настраивал этот Mac, освободите эту папку или попробуйте снова."
 
 [why_not_in_applications]
 en = "Usta runs from the disk image or a temporary place. Drag it into Applications and open it there."
@@ -243,6 +243,43 @@ ru = "Новая версия не запускается на этом Mac. О�
 [why_did_not_work]
 en = "macOS did not do what Usta asked for. The log says more."
 ru = "macOS не выполнила просьбу Usta. Подробности в журнале."
+
+[why_quit_failed]
+en = "Usta could not quit cleanly before the update. The log says more."
+ru = "Usta не смогла корректно выйти перед обновлением. Подробности в журнале."
+
+[why_exchange_failed]
+en = "Usta could not put the new copy in place. The log says more."
+ru = "Usta не смогла поставить новую копию на место. Подробности в журнале."
+
+[why_start_failed]
+en = "Usta could not start the new version. The log says more."
+ru = "Usta не смогла запустить новую версию. Подробности в журнале."
+
+[checking_the_image]
+room = { px = 130, face = "note" }
+en = "Opening the image"
+ru = "Открытие образа"
+
+[copying_beside]
+room = { px = 200, face = "note" }
+en = "Copying as .Usta.app.update"
+ru = "Копирование в .Usta.app.update"
+
+[trying_the_new_one]
+room = { px = 130, face = "note" }
+en = "Trying the new copy"
+ru = "Пробный запуск новой копии"
+
+[agents_will_stop]
+with = ["n: count"]
+en = { one = "{n} resting agent will stop", other = "{n} resting agents will stop" }
+ru = { one = "{n} отдыхающий агент остановится", few = "{n} отдыхающих агента остановятся", many = "{n} отдыхающих агентов остановятся" }
+
+[resting_stop_too]
+with = ["n: count"]
+en = { one = "{n} resting agent stops too.", other = "{n} resting agents stop too." }
+ru = { one = "Ещё остановится {n} отдыхающий агент.", few = "Ещё остановятся {n} отдыхающих агента.", many = "Ещё остановятся {n} отдыхающих агентов." }
 
 [why_by_hand]
 en = "This copy of Usta has no signature of its developer and cannot replace itself. Usta downloads the image and checks it, you drag the app into Applications."
