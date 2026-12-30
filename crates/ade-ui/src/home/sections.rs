@@ -56,7 +56,7 @@ impl Fold {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
-    Session(SessionId, HomeKey),
+    Session(SessionId),
     Collision(Both, Part),
     Unsaved,
     Nowhere(ProjectId),
@@ -228,7 +228,7 @@ impl Placed for Item {
     fn place(&self) -> Place {
         match self {
             Self::Waiting(Waiting { entry, .. }) | Self::Row(entry, ..) => {
-                Place::Session(entry.session.id, entry.section)
+                Place::Session(entry.session.id)
             }
             Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
             Self::Unsaved(_) => Place::Unsaved,

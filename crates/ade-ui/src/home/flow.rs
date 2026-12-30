@@ -1,3 +1,5 @@
+use std::collections::HashSet;
+
 use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -11,12 +13,12 @@ use super::capsule::{Head, under};
 use super::entrance::{Pace, Steps};
 use super::held::Held;
 use super::keys::{Keys, Spot};
-use super::lanes::Lane;
+use super::lanes::{Lane, Lay};
 use super::leaf::Columns;
 use super::line::{line_frame, on_a_sheet, with_room};
 use super::queue;
 use super::rows::Rows;
-use super::sections::{Fold, Item, Unfolded};
+use super::sections::{Fold, Item, Place, Unfolded};
 use super::shown::{Hand, Shown};
 use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -36,6 +38,7 @@ pub(super) struct Flow<'a> {
     pub(super) rows: &'a Entity<Rows>,
     pub(super) night_is_told: bool,
     pub(super) steps: Steps,
+    pub(super) lay: Lay,
 }
 
 pub(super) fn rooms(id: &'static str, window: &mut Window, cx: &mut App) -> Entity<Rooms<Item>> {
@@ -65,7 +68,7 @@ impl Laid {
 }
 
 impl Flow<'_> {
-    fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
+    pub(super) fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
         let (cockpit, keys) = (self.cockpit, self.keys);
         let above = item.tall() - home::CAPSULE.px();
         let line = match item {
@@ -165,13 +168,17 @@ impl Flow<'_> {
     fn block(
         &self,
         block: &Block<Item>,
+        travelling: &HashSet<Place>,
         pace: &mut Pace,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<AnyElement> {
         let lines = block.lines.iter().map(|item| {
             let shown = pace.step(item).shown(self.steps, window, cx);
-            let line = self.drawn(item, window, cx);
+            let line = match travelling.contains(&item.place()) {
+                true => with_room(item.room(), div()).into_any_element(),
+                false => self.drawn(item, window, cx),
+            };
             match shown < 1.0 {
                 true => coming(shown).flex_none().child(line).into_any_element(),
                 false => line,
@@ -188,16 +195,17 @@ impl Flow<'_> {
     fn parted(
         &self,
         block: &Block<Item>,
+        travelling: &HashSet<Place>,
         pace: &mut Pace,
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<(Lane, Vec<(Pixels, AnyElement)>)> {
         let lines = block.lines.iter().map(|item| item.lane());
         let lanes: Vec<Lane> = lines.collect();
-        let rooms: Vec<Pixels> = block.lines.iter().map(Item::room).collect();
-        let drawn = self.block(block, pace, window, cx);
+        let held: Vec<Pixels> = block.lines.iter().map(Item::room).collect();
+        let drawn = self.block(block, travelling, pace, window, cx);
         let mut parts: Vec<(Lane, Vec<(Pixels, AnyElement)>)> = Vec::new();
-        for ((lane, room), line) in lanes.into_iter().zip(rooms).zip(drawn) {
+        for ((lane, room), line) in lanes.into_iter().zip(held).zip(drawn) {
             match parts.iter_mut().find(|(known, _)| *known == lane) {
                 Some((_, lines)) => lines.push((room, line)),
                 None => parts.push((lane, vec![(room, line)])),
@@ -210,6 +218,7 @@ impl Flow<'_> {
         &self,
         items: Vec<Item>,
         rooms: &Entity<Rooms<Item>>,
+        travelling: &HashSet<Place>,
         window: &mut Window,
         cx: &mut App,
     ) -> Laid {
@@ -232,7 +241,7 @@ impl Flow<'_> {
         for (block, moved) in blocks {
             let (open, since) = match block.stay {
                 Stay::Stands => {
-                    for (lane, lines) in self.parted(&block, &mut pace, window, cx) {
+                    for (lane, lines) in self.parted(&block, travelling, &mut pace, window, cx) {
                         let natural = whole(&lines);
                         let lines = lines.into_iter().map(|(_, line)| line);
                         match block.grows {
@@ -261,7 +270,7 @@ impl Flow<'_> {
                 }
                 continue;
             }
-            for (lane, lines) in self.parted(&block, &mut pace, window, cx) {
+            for (lane, lines) in self.parted(&block, travelling, &mut pace, window, cx) {
                 let natural = whole(&lines);
                 let body = lines.into_iter().map(|(_, line)| line).collect();
                 let reveal = reveal(window, cx);
