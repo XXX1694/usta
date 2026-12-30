@@ -373,7 +373,7 @@ impl Render for Shell {
                     .children(over_the_page)
                     .children(landing),
             )
-            .children(Slides::leaves(&moving, cx))
+            .children(Slides::leaves(&moving, lies.right.across(), cx))
             .children(toasts::layer(side, cx));
         v_flex()
             .relative()

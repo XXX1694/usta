@@ -83,7 +83,7 @@ impl Shell {
         if !is_pair {
             return page
                 .child(chat)
-                .children(moving.leaves(Material::Pane, cx))
+                .children(moving.leaves_as_sheet(Material::Pane, cx))
                 .into_any_element();
         }
         let place = |half: Half| {
