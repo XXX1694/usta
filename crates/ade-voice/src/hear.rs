@@ -108,7 +108,7 @@ fn open_mic() -> Result<Hearing, HearFail> {
     let supported = device
         .default_input_config()
         .map_err(|_| HearFail::NoPermission)?;
-    let sample_rate = supported.sample_rate().0;
+    let sample_rate = supported.sample_rate();
     let channels = supported.channels() as usize;
     let format = supported.sample_format();
     let stream_config = supported.config();
