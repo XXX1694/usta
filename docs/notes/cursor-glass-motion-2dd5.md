@@ -27,3 +27,7 @@ B-47, first pass: give back height the strip took, then motion.
 - **Motion.** Flat travellers only; no glow. Reduce motion leaves every new motion at its end place in one frame. Proof is a test per motion before any film.
 
 - Pill hover waits for come-in; home travel uses `home::HAIR`
+
+## Progress
+
+- Window-share hang: long tests no longer share the machine with short; `ask_frame` asks once per clock step so Comes/travel cannot spin `run_until_parked`; `frame` drains pending animation frames.

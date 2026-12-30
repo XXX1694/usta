@@ -74,7 +74,7 @@ impl Strip {
         let moves = !view.is_reading_the_store() && !cx.reduce_motion();
         self.plate.follow(on, |_| moves, now);
         if self.plate.is_gliding() {
-            window.request_animation_frame();
+            motion::ask_frame(window, cx);
         }
         let Spread { from, long } = self.plate.seen().filter(|_| !travels)?;
         let plate = div()
@@ -116,7 +116,9 @@ impl Strip {
             Stay::Comes(_) => true,
             Stay::Leaves(_) | Stay::Moves(_) => false,
         };
-        window.request_animation_frame();
+        if !block.stay.is_over(now) {
+            motion::ask_frame(window, cx);
+        }
         if matches!(block.stay, Stay::Moves(_)) {
             let left = natural(&block.lines) * block.stay.share(now);
             drawn.push(
@@ -180,7 +182,7 @@ impl Strip {
         going
             .into_iter()
             .map(|(pill, top, way, passed, begins, ends)| {
-                window.request_animation_frame();
+                motion::ask_frame(window, cx);
                 let wears = self.wears(&pill, cx);
                 let row = self.pill(&pill, wears, window, cx);
                 let slot = pill.room();
