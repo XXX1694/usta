@@ -83,4 +83,3 @@ pub fn pack_for(code: &str) -> Pack {
 pub fn lang_for(code: &str) -> &'static str {
     Pack::lang_for(code)
 }
-
