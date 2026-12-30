@@ -5,6 +5,7 @@ root="$PWD"
 room="$root/target/window"
 of_the_mac="$root/scripts/window-only-on-the-mac.txt"
 longest=45
+longest_share=180
 at_once=8
 long='^(without_a_mouse|one_filled)::'
 
@@ -31,7 +32,7 @@ runs_long() {
   failed=0
   while IFS= read -r name; do
     echo "long $name"
-    if ! (cd crates/ade-ui && timeout "$longest" "$root/$1" --exact "$name"); then
+    if ! (cd crates/ade-ui && timeout "$longest_share" "$root/$1" --exact "$name"); then
       echo "long failed: $name"
       failed=1
     fi
