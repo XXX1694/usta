@@ -1,5 +1,6 @@
 mod doors;
 mod lay;
+mod moves;
 mod pills;
 
 use std::cell::Cell;
@@ -20,13 +21,17 @@ use crate::kept::still;
 use crate::motion::Plate;
 use crate::names::Names;
 use crate::panel::Trees;
+use crate::sidebar::Rooms;
 use crate::tokens::{island, size};
 use crate::{ids, release};
+
+use pills::Pill;
 
 pub struct Strip {
     cockpit: Entity<Cockpit>,
     trees: Trees,
     names: Names,
+    rooms: Rooms<Pill>,
     plate: Plate<SessionId>,
     walk: Walk<SessionId>,
     stops: [FocusHandle; 8],
@@ -62,6 +67,7 @@ impl Strip {
             cockpit,
             trees,
             names: Names::default(),
+            rooms: Rooms::default(),
             plate: Plate::default(),
             walk: Walk::new(cx),
             stops: [(); 8].map(|()| cx.focus_handle().tab_stop(true)),

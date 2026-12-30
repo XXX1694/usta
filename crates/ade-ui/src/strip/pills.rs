@@ -19,9 +19,8 @@ use super::doors::{divider, frame};
 use super::lay::{Lay, Sizes, Wish};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Keyboard as _;
-use crate::motion::{self, Spread};
 use crate::names::Script;
-use crate::sidebar::CarriedSession;
+use crate::sidebar::{CarriedSession, Placed};
 use crate::signal::{self, Sign, Told, own, own_running, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
@@ -36,16 +35,28 @@ const HIDDEN: &str = "strip-more";
 type Hidden = (Arc<TaskSession>, Rc<signal::Line>);
 
 #[derive(Clone)]
-struct Pill {
-    session: Arc<TaskSession>,
-    line: Rc<signal::Line>,
+pub(super) struct Pill {
+    pub(super) session: Arc<TaskSession>,
+    pub(super) line: Rc<signal::Line>,
     name: Option<SharedString>,
-    width: Pixels,
+    pub(super) width: Pixels,
 }
 
 impl Pill {
     fn is_marked(&self) -> bool {
         self.line.sign.needs_me()
+    }
+}
+
+impl Placed for Pill {
+    type Place = SessionId;
+
+    fn place(&self) -> SessionId {
+        self.session.id
+    }
+
+    fn room(&self) -> Pixels {
+        self.width + measure::BETWEEN
     }
 }
 
@@ -87,7 +98,7 @@ fn sizes() -> Sizes {
     }
 }
 
-fn is_chosen(view: &Cockpit, session: SessionId) -> bool {
+pub(super) fn is_chosen(view: &Cockpit, session: SessionId) -> bool {
     match view.view() {
         CenterView::Variants(group) => {
             let open = view.state().ways().open_one(session);
@@ -119,7 +130,7 @@ impl Strip {
         (room - around - begins).max(Pixels::ZERO)
     }
 
-    fn laid(&mut self, window: &Window, cx: &App) -> (Vec<Pill>, Vec<Hidden>) {
+    pub(super) fn laid(&mut self, window: &Window, cx: &App) -> (Vec<Pill>, Vec<Hidden>) {
         let view = self.cockpit.read(cx);
         let (sessions, now) = (listed(view), time::now());
         let lines: Vec<Rc<signal::Line>> = sessions
@@ -163,40 +174,13 @@ impl Strip {
         (pills, hidden)
     }
 
-    fn plate_under(&mut self, pills: &[Pill], window: &Window, cx: &App) -> Option<AnyElement> {
-        let view = self.cockpit.read(cx);
-        let mut left = Pixels::ZERO;
-        let mut on = None;
-        for pill in pills {
-            if is_chosen(view, pill.session.id) {
-                let spread = Spread {
-                    from: left,
-                    long: pill.width,
-                };
-                on = Some((pill.session.id, spread));
-            }
-            left += pill.width + measure::BETWEEN;
-        }
-        let moves = !view.is_reading_the_store() && !cx.reduce_motion();
-        self.plate.follow(on, |_| moves, motion::now(cx));
-        if self.plate.is_gliding() {
-            window.request_animation_frame();
-        }
-        let Spread { from, long } = self.plate.seen()?;
-        let plate = div()
-            .id(ids::STRIP_PLATE)
-            .absolute()
-            .top(measure::INSIDE)
-            .left(measure::INSIDE + from)
-            .w(long)
-            .h(measure::PILL)
-            .rounded_full()
-            .bg(Plates::of_chrome(cx).chosen)
-            .test_support();
-        Some(plate.into_any_element())
-    }
-
-    fn pill(&self, pill: &Pill, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn pill(
+        &self,
+        pill: &Pill,
+        wears: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let id = pill.session.id;
         let view = self.cockpit.read(cx);
         let chosen = is_chosen(view, id);
@@ -239,7 +223,10 @@ impl Strip {
             .rounded_full()
             .type_meta()
             .text_color(ink)
-            .when(chosen, |row| row.bg(transparent_black()).font_medium())
+            .when(chosen, |row| match wears {
+                true => row.bg(Plates::of_chrome(cx).chosen).font_medium(),
+                false => row.bg(transparent_black()).font_medium(),
+            })
             .role(Role::Button)
             .aria_label(spoken(&pill.session, &pill.line))
             .aria_selected(chosen)
@@ -262,7 +249,7 @@ impl Strip {
             .into_any_element()
     }
 
-    fn more(&self, hidden: &[Hidden], cx: &Context<Self>) -> Option<AnyElement> {
+    pub(super) fn more(&self, hidden: &[Hidden], cx: &Context<Self>) -> Option<AnyElement> {
         if hidden.is_empty() {
             return None;
         }
@@ -335,14 +322,10 @@ impl Strip {
         let open = self.cockpit.read(cx).shown_session();
         let held = self.walk.holds(window, cx);
         self.walk.lay(order, open, held);
-        let plate = self.plate_under(&pills, window, cx);
-        let drawn: Vec<AnyElement> = pills
-            .iter()
-            .map(|pill| self.pill(pill, window, cx))
-            .collect();
+        let lane = self.lane(pills, window, cx);
         let more = self.more(&hidden, cx);
         let (over, under) = (self.cockpit.clone(), self.cockpit.clone());
-        let has_pills = !drawn.is_empty() || more.is_some();
+        let has_pills = lane.is_some() || more.is_some();
         frame(cx)
             .id(ids::STRIP_PILLS)
             .relative()
@@ -355,8 +338,7 @@ impl Strip {
                 }
             })
             .on_key_down(cx.listener(Self::walked))
-            .children(plate)
-            .children(drawn)
+            .children(lane)
             .children(more)
             .when(has_pills, |pills| pills.child(divider(cx)))
             .child(self.begins(window, cx))
