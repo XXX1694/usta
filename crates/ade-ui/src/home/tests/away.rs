@@ -251,7 +251,7 @@ fn a_narrow_window_tells_the_absence_above_its_lanes(cx: &mut TestAppContext) {
     );
 
     desk.cx
-        .simulate_resize(gpui_kit::size(gpui_kit::px(880.), gpui_kit::px(684.)));
+        .simulate_resize(gpui_kit::size(gpui_kit::px(880.), gpui_kit::px(678.)));
     desk.pass(RESTED);
     let narrow = [
         desk.top_of(away),

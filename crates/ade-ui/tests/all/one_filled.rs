@@ -57,6 +57,7 @@ fn sessions(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) -> Vec<Sessio
 
 #[gpui_kit::test]
 fn no_scene_has_two_filled_buttons(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
     let mut most = 0;
     for scene in Scene::ALL {
         if matches!(scene, Scene::Board | Scene::BoardReport | Scene::Phones) {

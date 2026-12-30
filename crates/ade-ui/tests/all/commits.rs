@@ -6,7 +6,7 @@ use crate::support::history::{Told, history, id, settle, show_commits, told, wai
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::repo::{Repo, commit_all, git, write};
-use crate::support::wakeups::{live_for, watch};
+use crate::support::wakeups::{UNTIL_IT_STANDS, live_for, pass, watch};
 use crate::support::{self, command_said, feed, frame, open, wait_until};
 use ade_core::{BusEvent, Store};
 use ade_ui::cockpit::{CenterView, PanelTab};
@@ -329,6 +329,7 @@ fn a_hover_on_a_pill_highlights_the_branch_of_its_folder(cx: &mut TestAppContext
     support::open_session(&shell, cx, agent.id);
     frame(cx);
     frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
     let tree = shell.read_with(cx, |shell, _| shell.trees().commits().clone());
     let pointed = |cx: &mut VisualTestContext| {
         tree.read_with(cx, |tree, _| tree.points_at().map(PathBuf::from))

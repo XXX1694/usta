@@ -29,11 +29,14 @@ mod shown;
 mod stand;
 #[cfg(test)]
 mod tests;
+mod travel;
 mod turn;
 mod unsaved;
 mod waiting;
 mod wants;
 pub(crate) mod welcome;
+
+use std::collections::HashSet;
 
 use ade_core::time;
 use ade_words as say;
@@ -274,10 +277,16 @@ fn home(
         rows: &Rows::kept(window, cx),
         night_is_told,
         steps,
+        lay,
     };
-    let night = flow.rows(night, &night_rooms, window, cx).whole();
-    let meanwhile = flow.rows(meanwhile, &away_rooms, window, cx).whole();
-    let laid = flow.rows(items, &rooms, window, cx);
+    let empty = HashSet::new();
+    let night = flow.rows(night, &night_rooms, &empty, window, cx).whole();
+    let meanwhile = flow
+        .rows(meanwhile, &away_rooms, &empty, window, cx)
+        .whole();
+    let travelling = flow.travelling(&items, window, cx);
+    let laid = flow.rows(items.clone(), &rooms, &travelling, window, cx);
+    let travellers = flow.travellers(&items, &travelling, window, cx);
     flow.forgets_who_left(&rooms, cx);
     let projects = quiet.drawn(cockpit, &keys, now, window, cx);
     let shown = |step: Step, window: &Window, cx: &App| coming(step.shown(steps, window, cx));
@@ -297,7 +306,7 @@ fn home(
     let ready = lane(Lane::Ready, lay.width(Lane::Ready))
         .children(laid.ready)
         .children(projects);
-    let lanes = h_flex().w_full().items_start();
+    let lanes = h_flex().relative().w_full().items_start();
     let lanes = match lay.across {
         3 => lanes.gap(lay.gap).child(needs).child(working).child(ready),
         2 => lanes
@@ -306,6 +315,7 @@ fn home(
             .child(v_flex().flex_none().child(working).child(ready)),
         _ => lanes.flex_col().child(needs).child(working).child(ready),
     };
+    let lanes = lanes.children(travellers);
     let (sentence, aside) = match aside {
         Some((overview, width)) if called.is_none() => {
             let sentence = Some(sentence.into_any_element());

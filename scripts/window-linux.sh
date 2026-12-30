@@ -5,6 +5,7 @@ root="$PWD"
 room="$root/target/window"
 of_the_mac="$root/scripts/window-only-on-the-mac.txt"
 longest=45
+longest_share=300
 at_once=8
 long='^(without_a_mouse|one_filled)::'
 
@@ -24,6 +25,19 @@ names() {
 runs() {
   [ -s "$2" ] || return 0
   (cd crates/ade-ui && xargs "$root/$1" "--test-threads=$3" --exact < "$2")
+}
+
+runs_long() {
+  [ -s "$2" ] || return 0
+  failed=0
+  while IFS= read -r name; do
+    echo "long $name"
+    if ! (cd crates/ade-ui && timeout "$longest_share" "$root/$1" --exact "$name"); then
+      echo "long failed: $name"
+      failed=1
+    fi
+  done < "$2"
+  return "$failed"
 }
 
 belongs_to_the_mac() {
@@ -47,9 +61,8 @@ case "${1:-}" in
       names "$program" | belongs_to_the_mac 0 | awk -v which="${share%/*}" -v of="${share#*/}" 'NR % of == which % of' > "$room/mine"
       grep -E "$long" "$room/mine" > "$room/long" || true
       grep -vE "$long" "$room/mine" > "$room/short" || true
-      runs "$program" "$room/long" 2 > "$room/told" 2>&1 &
       runs "$program" "$room/short" 3 || failed=1
-      wait $! || failed=1
+      runs_long "$program" "$room/long" > "$room/told" 2>&1 || failed=1
       cat "$room/told"
     done
     exit "$failed"

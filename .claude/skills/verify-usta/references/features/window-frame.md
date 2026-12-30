@@ -31,7 +31,7 @@ Preconditions:
 Steps:
 
 - **Fold.** `key cmd-j`. The middle takes the room and the text does not jump.
-- **Narrow.** `resize 880 684`. Chat and panel still stand side by side, 4 apart; the pills are signs and the limits have left the strip.
+- **Narrow.** `resize 880 678`. Chat and panel still stand side by side, 4 apart; the pills are signs and the limits have left the strip.
 - **Own window.** `click id:panel-apart`. The panel leaves the window and the middle takes its room.
 - **Tabs of the panel.** `click label:Team`, then `click label:Changes`. The line glides to the word and the body comes from the side that word stands on; `key cmd-shift-g` brings Changes with no motion.
 
@@ -40,7 +40,7 @@ Steps:
 - A column keeps the width a person gave it and gives its island the gaps: a panel of 480 shows an island of 468.
 - The panel in a window of its own and the window that refuses a second Usta are not glass yet.
 - The strip moves the window wherever no capsule lies; the islands begin right under it.
-- The least window is 880 by 684: the strip took 44 from the height of the islands, and the least window grew by them.
-- Board, Variants and Code keep a head of their own inside the island; Settings and the page of a project keep theirs over the text as it scrolls.
+- The least window is 880 by 678: the strip took 44 from the height of the islands; island heads are 46, six shorter than the strip, so six of those forty-four came back.
+- Board, Variants and Code keep a head of their own inside the island (46 high); Settings and the page of a project keep theirs over the text as it scrolls.
 - A tab chosen while another still comes goes on from where that one was, it does not go dark again. Under Reduce motion and from the keyboard the body is simply there.
 - A script speaks to the first window only. What the panel does in its own window is seen by the tests `panel_window.rs`.

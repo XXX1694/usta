@@ -45,3 +45,4 @@ Steps:
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
 - An island that leaves a lane folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, the engine the list of projects shares, not driven). Put a `wait 400` between the change and the picture before judging `Working`.
+- A card that changes lane travels between the lanes (`home/travel.rs`); Reduce motion puts it in the new lane at once (`home::tests::travels`).

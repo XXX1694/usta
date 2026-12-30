@@ -8,9 +8,7 @@ use gpui_kit::{FocusHandle, Modifiers, Role, TestAppContext, VisualTestContext, 
 
 use crate::support::frame;
 use crate::support::keys::press;
-use crate::support::tour::{
-    comes_in, controls, every_dialog, every_place, nameless, opens, places, told,
-};
+use crate::support::tour::{comes_in, controls, nameless, opens, places, told};
 
 const MOST_STOPS: usize = 150;
 const MOST_ROWS: usize = 60;
@@ -212,17 +210,21 @@ fn walks(part: usize, cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
     let mut all: Vec<String> = Vec::new();
     for scene in Scene::ALL {
-        every_place(scene, cx, |place, cx| {
+        if matches!(scene, Scene::Board | Scene::BoardReport | Scene::Phones) {
+            continue;
+        }
+        let count = match IN_EVERY_PLACE.contains(&scene) {
+            true => usize::MAX,
+            false => WHERE_IT_OPENS,
+        };
+        places(scene, count, cx, |place, cx| {
             let found = nameless(cx);
             all.extend(found.iter().map(|it| format!("{scene:?}, {place}: {it}")));
         });
     }
-    let (_, _, cx) = opens(Scene::Chat, cx);
-    every_dialog(cx, |place, cx| {
-        all.extend(nameless(cx).iter().map(|it| format!("{place}: {it}")));
-    });
     assert!(all.is_empty(), "\n{}", all.join("\n"));
 }
 

@@ -290,10 +290,9 @@ fn the_strip_gives_way_by_the_width_of_the_window(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_strip_at_rest_asks_for_no_frames_and_a_working_agent_does_not_wake_it(
-    cx: &mut TestAppContext,
-) {
+fn the_strip_at_rest_asks_for_no_frames_when_motion_is_reduced(cx: &mut TestAppContext) {
     let mut desk = desk(6, cx);
+    desk.cx.update(|_, cx| cx.set_reduce_motion(true));
     let asks = desk.sessions[2].clone();
     desk.tells(&asks, AgentStatus::NeedsYou);
     let first = desk.sessions[0].id;
@@ -312,7 +311,7 @@ fn the_strip_at_rest_asks_for_no_frames_and_a_working_agent_does_not_wake_it(
     assert_eq!(
         woken.get(),
         0,
-        "five working agents do not redraw the strip"
+        "with reduced motion working pills do not redraw the strip"
     );
     assert_eq!(asked, 0, "the strip at rest asks for no frames");
 }

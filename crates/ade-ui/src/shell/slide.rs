@@ -8,11 +8,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, TestSupportExt as _, Window, div};
 
 use crate::cockpit::{CenterView, Fit, Half as Side};
+use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
 use crate::surface;
 use crate::theme::layout;
 use crate::tokens::island::Around;
+use crate::tokens::radius;
 
 pub(super) type Page = (CenterView, Option<SessionId>, bool);
 
@@ -152,8 +154,8 @@ impl Slides {
         div().relative().size_full().child(stands)
     }
 
-    pub(super) fn leaves(beside: &Moving, cx: &App) -> Option<Div> {
-        beside.leaves(Material::Pane, cx)
+    pub(super) fn leaves(panel: &Moving, across: Pixels, cx: &App) -> Option<Div> {
+        panel.leaves_as_island(across, cx)
     }
 
     pub(super) fn dividers() -> ResizeHandleRenderer {
@@ -242,11 +244,46 @@ impl Moving {
         }))
     }
 
-    pub(super) fn leaves(&self, material: Material, cx: &App) -> Option<Div> {
+    pub(super) fn leaves_as_sheet(&self, material: Material, cx: &App) -> Option<Div> {
         let is_gone = self.is_at_rest() || self.open;
         (!is_gone).then(|| {
             self.lined(self.width * self.edge.opened, cx)
                 .bg(cx.look().glass.solid(material))
+        })
+    }
+
+    pub(super) fn leaves_as_island(&self, across: Pixels, cx: &App) -> Option<Div> {
+        let is_gone = self.is_at_rest() || self.open;
+        (!is_gone).then(|| {
+            let glass = &cx.look().glass;
+            let width = (self.width - across) * self.edge.opened;
+            let body = div().size_full().opacity(self.edge.words);
+            let rim = div()
+                .absolute()
+                .inset_0()
+                .border_1()
+                .border_color(glass.hair)
+                .rounded(radius::PANE);
+            let island = div()
+                .id(ids::ISLAND_PANEL)
+                .relative()
+                .size_full()
+                .overflow_hidden()
+                .bg(glass.solid(Material::Pane))
+                .rounded(radius::PANE)
+                .child(body)
+                .child(rim);
+            let sheet = div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(width)
+                .overflow_hidden()
+                .child(island.test_support());
+            match self.side {
+                Side::Left => sheet.left_0(),
+                Side::Right => sheet.right_0(),
+            }
         })
     }
 
@@ -308,5 +345,15 @@ mod tests {
             assert_eq!(moving(side, open, 500).pushes(), px(0.));
             assert!(moving(side, open, 500).is_at_rest());
         }
+    }
+
+    #[test]
+    fn the_middle_gives_way_as_the_island_grows() {
+        let opening = moving(Side::Right, true, 0);
+        assert!(opening.reach() > px(400.), "{:?}", opening.reach());
+        let open = moving(Side::Right, true, 500);
+        assert_eq!(open.reach(), px(0.));
+        let leaving = moving(Side::Right, false, 80);
+        assert_eq!(leaving.reach(), px(0.));
     }
 }

@@ -30,7 +30,7 @@ impl Lane {
         }
     }
 
-    fn at(self) -> usize {
+    pub(super) fn at(self) -> usize {
         match self {
             Lane::Needs => 0,
             Lane::Working => 1,

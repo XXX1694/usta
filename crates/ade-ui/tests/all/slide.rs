@@ -21,6 +21,10 @@ fn left_of_the_chat(cx: &mut VisualTestContext) -> Pixels {
     bounds(cx, ids::COMPOSER).unwrap().left()
 }
 
+fn panel_width(cx: &mut VisualTestContext) -> Option<Pixels> {
+    bounds(cx, ids::ISLAND_PANEL).map(|panel| panel.size.width)
+}
+
 fn turn(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
     cockpit(shell, cx).update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
     cx.run_until_parked();
@@ -86,4 +90,54 @@ fn a_column_goes_on_by_itself_from_its_first_frame(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.render_frame(cx));
     let asked = cx.update(|window, cx| window.simulate_next_frame(cx));
     assert!(asked > 0, "it asks for its second frame itself");
+}
+
+#[gpui_kit::test]
+fn the_panel_island_grows_as_it_opens_and_shrinks_as_it_leaves(cx: &mut TestAppContext) {
+    let (shell, _, cx) = desk(cx);
+    let open = panel_width(cx).expect("the panel stands open");
+    assert!(open > px(200.), "{open:?}");
+    turn(&shell, cx);
+    pass(5, cx);
+    let leaving = panel_width(cx).expect("the island is still there as it leaves");
+    assert!(
+        leaving < open && leaving > px(40.),
+        "shrinking: {open:?} → {leaving:?}"
+    );
+    pass(8, cx);
+    let on_its_way = panel_width(cx).expect("still leaving");
+    assert!(
+        on_its_way < leaving,
+        "it keeps shrinking: {leaving:?} → {on_its_way:?}"
+    );
+    pass(UNTIL_IT_STANDS, cx);
+    assert!(panel_width(cx).is_none(), "gone when the leave rests");
+
+    turn(&shell, cx);
+    pass(5, cx);
+    let opening = panel_width(cx).expect("the island comes back");
+    assert!(
+        opening < open && opening > px(40.),
+        "growing: {opening:?} toward {open:?}"
+    );
+    pass(UNTIL_IT_STANDS, cx);
+    let rested = panel_width(cx).expect("open at rest");
+    assert!(rested > opening, "{opening:?} → {rested:?}");
+}
+
+#[gpui_kit::test]
+fn with_reduced_motion_the_panel_island_is_simply_there_or_gone(cx: &mut TestAppContext) {
+    let (shell, _, cx) = desk(cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    turn(&shell, cx);
+    frame(cx);
+    assert!(
+        panel_width(cx).is_none(),
+        "with reduced motion a closed panel is gone at once"
+    );
+    turn(&shell, cx);
+    frame(cx);
+    let open = panel_width(cx).expect("open at once");
+    pass(UNTIL_IT_STANDS, cx);
+    assert_eq!(panel_width(cx), Some(open));
 }

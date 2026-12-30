@@ -1,3 +1,5 @@
+use std::cell::Cell;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use crate::support::kept::MENU;
@@ -228,6 +230,44 @@ fn the_pills_are_one_stop_of_the_keyboard_and_left_and_right_walk_them(cx: &mut 
     press(desk.cx, "shift-f10");
     frame(desk.cx);
     assert!(desk.sees(MENU), "the menu key opens the menu of the pill");
+}
+
+#[gpui_kit::test]
+fn a_working_pill_runs_its_sign_until_motion_is_reduced(cx: &mut TestAppContext) {
+    let desk = desk(1, cx);
+    let works = desk.sessions[0].id;
+    open_session(&desk.shell, desk.cx, works);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    let_the_toolkit_rest(desk.cx);
+    let mark = desk
+        .shell
+        .read_with(desk.cx, |shell, cx| {
+            shell
+                .strip()
+                .read_with(cx, |strip, _| strip.running_of(works))
+        })
+        .expect("a working pill holds its running mark");
+    let woken = Rc::new(Cell::new(0));
+    let heard = woken.clone();
+    let _watching = desk
+        .cx
+        .update(|_, cx| cx.observe(&mark, move |_, _| heard.set(heard.get() + 1)));
+    let asked: usize = (0..40).map(|_| nudge(desk.cx)).sum();
+    assert!(
+        woken.get() > 0,
+        "a working pill asks for frames: woke {}, nudged {asked}",
+        woken.get()
+    );
+    desk.cx.update(|_, cx| cx.set_reduce_motion(true));
+    pass(UNTIL_IT_STANDS, desk.cx);
+    let_the_toolkit_rest(desk.cx);
+    woken.set(0);
+    let _ = (0..40).map(|_| nudge(desk.cx)).sum::<usize>();
+    assert_eq!(
+        woken.get(),
+        0,
+        "with reduced motion the working pill stands still"
+    );
 }
 
 #[gpui_kit::test]

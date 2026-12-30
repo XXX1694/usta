@@ -208,6 +208,10 @@ impl Held {
         Some((entry.session.id, wants.choice.clone()?))
     }
 
+    pub(super) fn stood(&self) -> Pixels {
+        self.height.unwrap_or(Pixels::ZERO)
+    }
+
     pub(super) fn measured(&mut self, height: Pixels) -> bool {
         let is_new = self.shown.is_some() && self.height != Some(height);
         if is_new {

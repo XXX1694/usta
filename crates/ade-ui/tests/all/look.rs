@@ -17,6 +17,7 @@ use gpui_kit::{
 };
 
 const HEAD: f32 = 52.;
+const ISLAND_HEAD: f32 = 46.;
 const LONG: &str = "Rewrite the onboarding flow so that a person who never saw the product understands the pricing page";
 
 struct Crowd {
@@ -97,7 +98,7 @@ fn one_strip_stands_at_the_top_and_the_heads_of_the_islands_share_a_line_under_i
         for head in [ids::SESSION_HEAD, ids::PANEL_HEAD] {
             let bounds = window.find(head).bounds();
             assert_eq!(bounds.top(), px(HEAD), "{head}");
-            assert_eq!(bounds.size.height, px(HEAD), "{head}");
+            assert_eq!(bounds.size.height, px(ISLAND_HEAD), "{head}");
         }
         let lights = match window.is_fullscreen() {
             true => px(12.),

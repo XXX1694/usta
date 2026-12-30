@@ -69,22 +69,40 @@ fn leaves_the_list(cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn a_session_that_asks_goes_up_at_once_when_no_hand_is_near(cx: &mut TestAppContext) {
+fn a_session_that_asks_travels_to_its_new_place_when_no_hand_is_near(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
     assert_eq!(crowd.listed(cx), [0, 1, 2]);
+    let from = left(cx, crowd.pill(2));
+    let to = left(cx, crowd.pill(0));
     crowd.turns(2, AgentStatus::NeedsYou, cx);
     assert_eq!(crowd.listed(cx), [2, 0, 1]);
-    frame(cx);
-    let first = left(cx, crowd.pill(2));
-    assert!(first < left(cx, crowd.pill(0)), "its pill stands first");
-    assert!(left(cx, crowd.pill(0)) < left(cx, crowd.pill(1)));
-    let at_once = left(cx, crowd.pill(2));
+    pass(6, cx);
+    let midway = left(cx, crowd.pill(2));
+    assert!(
+        midway < from && midway > to,
+        "midway between old and new left: {from:?} {midway:?} {to:?}"
+    );
     pass(TRAVEL, cx);
+    assert_eq!(left(cx, crowd.pill(2)), to, "it ends at the first place");
+    assert!(left(cx, crowd.pill(2)) < left(cx, crowd.pill(0)));
+    assert!(left(cx, crowd.pill(0)) < left(cx, crowd.pill(1)));
+}
+
+#[gpui_kit::test]
+fn with_reduce_motion_a_pill_that_asks_is_at_its_new_place_at_once(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    frame(cx);
+    let to = left(cx, crowd.pill(0));
+    crowd.turns(2, AgentStatus::NeedsYou, cx);
+    frame(cx);
+    assert_eq!(crowd.listed(cx), [2, 0, 1]);
     assert_eq!(
         left(cx, crowd.pill(2)),
-        at_once,
-        "a pill is simply at its new place: that it travels there is the next step"
+        to,
+        "with reduced motion it is simply there"
     );
+    assert!(left(cx, crowd.pill(2)) < left(cx, crowd.pill(0)));
 }
 
 #[gpui_kit::test]
