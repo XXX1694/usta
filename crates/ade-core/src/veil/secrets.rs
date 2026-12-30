@@ -242,6 +242,25 @@ pub fn names_a_secret(word: &str) -> bool {
     NAMES.iter().any(|known| name.ends_with(known)) || WHOLE_NAMES.iter().any(|it| is_whole(it))
 }
 
+pub fn speaks_of_a_secret(text: &str) -> bool {
+    let mut apart = String::with_capacity(text.len());
+    let mut was_small = false;
+    for letter in text.chars() {
+        if letter.is_uppercase() && was_small || !letter.is_alphanumeric() {
+            apart.push(' ');
+        }
+        was_small = letter.is_lowercase();
+        if letter.is_alphanumeric() {
+            apart.push(letter);
+        }
+    }
+    let words: Vec<&str> = apart.split_whitespace().collect();
+    let pair = |pair: &[&str]| names_a_secret(&pair.join(" ")) || names_a_secret(&pair.concat());
+    names_a_secret(text)
+        || words.iter().any(|word| names_a_secret(word))
+        || words.windows(2).any(pair)
+}
+
 pub(super) fn opens_a_credential(word: &str) -> bool {
     SCHEMES.iter().any(|known| word.eq_ignore_ascii_case(known))
 }
