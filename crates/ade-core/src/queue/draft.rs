@@ -64,6 +64,8 @@ pub enum DraftRefused {
     StillGoes,
     #[error("it was not written down")]
     NotKept,
+    #[error("the host is of an earlier version and does not understand it")]
+    HostIsEarlier,
 }
 
 impl QueueDraft {

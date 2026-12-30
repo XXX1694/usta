@@ -27,6 +27,7 @@ pub(crate) fn why_refused(why: DraftRefused) -> &'static str {
         DraftRefused::HoldsAKey => say::queue::schedule_holds_no_key(),
         DraftRefused::StillGoes => say::queue::refused_still_goes(),
         DraftRefused::NotKept => say::queue::refused_not_kept(),
+        DraftRefused::HostIsEarlier => say::fault::host_is_earlier(),
         DraftRefused::Unknown | DraftRefused::OtherProject | DraftRefused::NotAfterItsCopy => {
             say::queue::refused_unknown()
         }

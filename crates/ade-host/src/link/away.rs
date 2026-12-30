@@ -36,7 +36,7 @@ impl Holder {
             Order::Lend(tools) => drop(self.lent.are(tools)),
             Order::StopAll(answer) => drop(answer),
             Order::Wear(outfit) => drop(self.queue.wears(outfit)),
-            Order::Queue(ask, tell) => drop(self.queue.asks(ask, tell)),
+            Order::Queue(ask, tell) => self.queue.keeps(ask, tell),
             Order::IsEarlier => self.is_earlier = true,
             Order::LetGo => {}
         }
