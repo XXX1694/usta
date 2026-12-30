@@ -174,18 +174,15 @@ fn has_a_way_out(stand: &Stand, cx: &mut VisualTestContext) {
             Some((fault.headline().to_owned(), fault.answer()))
         })
     };
-    wait_until(cx, "the damage to be told", |cx| {
+    let not_saved = (
+        "Your session history was damaged".to_owned(),
+        Some("Start a new history"),
+    );
+    wait_until(cx, "the damage of what is saved to be told", |cx| {
         cx.executor()
             .advance_clock(std::time::Duration::from_secs(4));
-        told(cx).is_some()
+        told(cx).as_ref() == Some(&not_saved)
     });
-    assert_eq!(
-        told(cx),
-        Some((
-            "Your session history was damaged".to_owned(),
-            Some("Start a new history")
-        ))
-    );
     frame(cx);
 
     click(ids::BAR_FAULT, cx);
