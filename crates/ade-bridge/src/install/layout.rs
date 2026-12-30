@@ -155,7 +155,8 @@ impl Node {
             return Vec::new();
         }
         if !gone.contains(&false) {
-            return vec![self.span.start + 1..self.span.end - 1];
+            let whole = self.span.start + 1..self.span.end - 1;
+            return Vec::from([whole]);
         }
         let mut cuts = Vec::new();
         let mut has_one_before = false;

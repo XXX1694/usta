@@ -10,8 +10,11 @@ use super::layout;
 use super::out_of_git::{self, Line};
 use super::steps::{Does, OfTheLine, Steps, Then};
 use super::trees::{self, Trees};
-use super::{Installer, unusable};
+use super::{Health, Installer, unusable};
 use crate::error::BridgeError;
+
+const OLD_LINES_BEHIND: &str = "it is a link, and the file behind it holds lines of an older Usta: \
+     take every hook that names usta-hook out of it, or put a file in the place of the link";
 
 enum Left {
     Back(String),
@@ -23,7 +26,10 @@ enum Left {
 impl Installer {
     pub fn would_install(&self, root: &Path) -> Result<Steps, BridgeError> {
         let path = Self::settings_path(root);
-        if is_a_link(&path) || leads_outside(root, &path) {
+        if is_a_link(&path) {
+            return Err(self.why_not_through(&path, root));
+        }
+        if leads_outside(root, &path) {
             return Err(is_no_file_of_its_own(&path));
         }
         let found = text_of(&path)?;
@@ -72,6 +78,14 @@ impl Installer {
             (true, _) => None,
         };
         Ok(steps)
+    }
+
+    fn why_not_through(&self, link: &Path, root: &Path) -> BridgeError {
+        match (read(link), self.health(root)) {
+            (Err(mistake), _) if link.exists() => mistake,
+            (Ok(_), Health::Outdated) => unusable(link, OLD_LINES_BEHIND),
+            _ => is_no_file_of_its_own(link),
+        }
     }
 
     pub fn would_remove(&self, root: &Path) -> Result<Steps, BridgeError> {

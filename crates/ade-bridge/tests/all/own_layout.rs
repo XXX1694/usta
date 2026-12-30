@@ -104,3 +104,24 @@ fn a_file_that_says_one_name_twice_is_never_guessed_at() {
     installer.remove(project.path()).unwrap();
     assert_eq!(text_in(project.path()), theirs);
 }
+
+#[test]
+fn a_refused_link_says_what_stands_behind_it() {
+    let home = tempfile::tempdir().unwrap();
+    let installer = installer(home.path());
+    let older = r#"{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"/a/usta-hook"}]}]}}"#;
+    for (behind, said) in [
+        ("{\n \"env\": oops }", "line 2"),
+        (older, "put a file in the place of the link"),
+        ("{}", "it is a link, and Usta writes through no link"),
+    ] {
+        let project = project_with(&[("local.json", behind)]);
+        let link = project.path().join(SETTINGS);
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink("../local.json", &link).unwrap();
+        let why = installer.install(project.path()).unwrap_err().to_string();
+        assert!(why.contains(said), "{why}");
+        let left = fs::read_to_string(project.path().join("local.json")).unwrap();
+        assert_eq!(left, behind);
+    }
+}
