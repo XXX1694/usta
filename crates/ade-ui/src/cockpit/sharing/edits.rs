@@ -58,7 +58,7 @@ impl Edit {
             let went = self.has_landed && !was_committed;
             self.went_at = went.then_some(now);
             let seen = self.seen.as_ref();
-            let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked.elsewhere));
+            let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked));
             self.was_taken_back = went && left_nothing && rests;
         }
         self.has_landed != had_landed
@@ -91,6 +91,14 @@ impl Edits {
     fn loose(&self) -> impl Iterator<Item = &str> {
         let loose = self.files.iter().filter(|(_, edit)| !edit.has_landed);
         loose.map(|(path, _)| path.as_str())
+    }
+
+    fn new_paths_still_open(&self) -> impl Iterator<Item = &str> {
+        self.files
+            .values()
+            .filter(|edit| !edit.has_landed)
+            .filter_map(|edit| edit.seen.as_ref())
+            .filter_map(Seen::new_path)
     }
 }
 
@@ -141,6 +149,14 @@ impl Sharing {
         Some(edits.loose().next().is_some())
     }
 
+    pub(in crate::cockpit) fn new_files_still_open(&self, here: &[SessionId]) -> HashSet<String> {
+        here.iter()
+            .filter_map(|id| self.edits.get(id))
+            .flat_map(Edits::new_paths_still_open)
+            .map(str::to_owned)
+            .collect()
+    }
+
     pub(in crate::cockpit) fn edited_by_both(
         &self,
         one: SessionId,
@@ -181,6 +197,8 @@ impl Sharing {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use ade_git::Elsewhere;
 
     use super::*;
@@ -208,6 +226,7 @@ mod tests {
                 stash: None,
                 head_went: Some("the commit before".to_owned()),
             };
+            let gone = HashSet::new();
             let looked = Looked {
                 roots: [Path::new(ROOT); 2],
                 dirty,
@@ -215,6 +234,8 @@ mod tests {
                 elsewhere: &elsewhere,
                 committed: Some(at(committed).timestamp()),
                 at_work,
+                gone_from_disk: &gone,
+                a_path_appeared: false,
             };
             self.land(here, looked);
         }
@@ -319,6 +340,7 @@ mod tests {
 
     #[test]
     fn a_file_is_the_one_git_shows_only_by_its_whole_path() {
+        let gone = HashSet::new();
         let looked = Looked {
             roots: [Path::new(ROOT), Path::new("/real/harbor")],
             dirty: &["src/menu.js"],
@@ -326,6 +348,8 @@ mod tests {
             elsewhere: &Elsewhere::default(),
             committed: None,
             at_work: &[],
+            gone_from_disk: &gone,
+            a_path_appeared: false,
         };
         for shown in [FILE, "/real/harbor/src/menu.js", "src/menu.js"] {
             assert!(looked.sees(shown).is_some(), "{shown}");
