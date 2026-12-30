@@ -56,6 +56,7 @@ mod changes_road;
 mod changes_undo;
 mod chat_find;
 mod chat_sheets;
+mod chat_text;
 mod closed;
 mod closing;
 mod cockpit_state;

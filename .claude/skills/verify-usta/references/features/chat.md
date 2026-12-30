@@ -11,6 +11,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 - `chat-tasks`: the task list of the agent stands pinned on top.
 - `chat-long`: a long chat opens at its end at once.
 - `chat-find`: `cmd-f` finds words in the whole conversation, also in pages not read yet and in lines that are folded; the count says `2 of 7`, `cmd-g`, Enter, `cmd-shift-g` and `shift-enter` go round, a folded line opens, `escape` closes. On the page of the code `cmd-f` finds in the file.
+- `chat-as-text`: `Copy conversation` and `Save as Markdown…` give the whole conversation in its order: messages, answers and one line for each act, without keys and home folders.
 - `chat-still`: nothing that comes or goes moves the line that is read.
 - `chat-pictures`: sent pictures open large.
 - `chat-paths`: a path in an answer or in an output opens the file.
@@ -20,7 +21,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 ## How to get to it (user POV)
 
 - Open any session. `id:jump-to-latest` leads to the end.
-- `cmd-f` in the chat.
+- `cmd-f` in the chat; `Copy conversation` and `Save as Markdown…` stand in the menu of a session and in `cmd-k`.
 
 ## Driving it with the driver
 

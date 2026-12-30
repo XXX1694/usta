@@ -117,6 +117,7 @@ pub mod toasts;
 mod tokens;
 pub mod tongue;
 mod tools;
+pub mod transcript;
 pub mod trash;
 pub mod triage;
 mod trouble;
