@@ -1,7 +1,12 @@
 mod agreed;
 mod builds;
 mod errand;
+mod place;
 mod workshop;
+
+use std::fs;
+use std::path::PathBuf;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use ade_bridge::Asked;
 use ade_core::SessionId;
@@ -20,6 +25,7 @@ use super::Toolbox;
 use crate::cable;
 use crate::reply::Reply;
 
+const FROM_A_PHONE: &str = "from-a-phone";
 const SILENT: &str = "The app has written nothing that fits. If it does not run, open it with \
                       open_app or start it with device_run.";
 const NOT_RUNNING: &str = "The project does not run from Usta, so there is no log. The log of an \
@@ -76,8 +82,38 @@ fn run(
         Does::Clears => cable
             .clears(app)
             .map(|()| format!("Erased the data of {app} on {name}.")),
+        Does::Permits { what, may } => cable.permits(app, what, *may).map(|()| match may {
+            true => format!("{app} may use {what} now."),
+            false => format!("{app} may not use {what} any more."),
+        }),
+        Does::Opens { link } => cable
+            .opens(app, link)
+            .map(|()| format!("Opened {link} in {app}.")),
+        Does::Gets { inside } => {
+            let last = inside.rsplit('/').next().unwrap_or(inside);
+            let to = folder_for(toolbox, session)?.join(last);
+            let got = cable.gets(app, inside, &to);
+            got.map(|()| format!("Copied to {}.", to.display()))
+        }
+        Does::Puts { file, inside, .. } => cable
+            .puts(app, &file.file, inside)
+            .map(|()| format!("Put {inside} into {app} on {name}.")),
+        Does::Films { seconds } => {
+            let taken = SystemTime::now().duration_since(UNIX_EPOCH);
+            let taken = taken.map_or(0, |since| since.as_millis());
+            let to = folder_for(toolbox, session)?.join(format!("{taken}-phone.mp4"));
+            let filmed = cable.films(*seconds, &to);
+            filmed.map(|()| format!("The film is {}.", to.display()))
+        }
     };
     done.map_err(|error| error.to_string())
+}
+
+fn folder_for(toolbox: &Toolbox, session: SessionId) -> Result<PathBuf, String> {
+    let captures = toolbox.shared.captures.join(session.to_string());
+    let folder = captures.join(FROM_A_PHONE);
+    fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+    Ok(folder)
 }
 
 fn entries(

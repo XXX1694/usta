@@ -51,6 +51,17 @@ async fn a_deed_on_a_phone_is_asked_about_before_it_runs_and_looking_is_not() {
             json!({ "do": "clear_data" }),
             "erase the data of this app",
         ),
+        (
+            "device_app",
+            json!({ "do": "allow", "permission": "CAMERA" }),
+            "change what this app may do",
+        ),
+        ("device_put", json!({}), "put a file into this app"),
+        (
+            "device_record",
+            json!({}),
+            "record the screen of your phone",
+        ),
     ] {
         let (_, told) = rig
             .send("/ask/PreToolUse", &hook("PreToolUse", call(tool, input)))
@@ -61,9 +72,11 @@ async fn a_deed_on_a_phone_is_asked_about_before_it_runs_and_looking_is_not() {
         let reason = output["permissionDecisionReason"].as_str().unwrap();
         assert!(reason.contains(says), "{reason}");
     }
-    let looks = hook("PreToolUse", call("device_logs", json!({})));
-    let (_, told) = rig.send("/ask/PreToolUse", &looks).await;
-    assert!(!told.contains("permissionDecision"), "{told}");
+    for tool in ["device_logs", "device_link", "device_get"] {
+        let looks = hook("PreToolUse", call(tool, json!({})));
+        let (_, told) = rig.send("/ask/PreToolUse", &looks).await;
+        assert!(!told.contains("permissionDecision"), "{tool}: {told}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

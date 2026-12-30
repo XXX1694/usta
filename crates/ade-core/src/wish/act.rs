@@ -28,6 +28,7 @@ pub enum Consequence {
     ChangesAServer,
     SeenAtOnce,
     ChangesThePhone,
+    ShowsThePhone,
 }
 
 impl Consequence {
@@ -52,6 +53,7 @@ impl Consequence {
             Consequence::ChangesAServer => say::wish::changes_a_server(),
             Consequence::SeenAtOnce => say::wish::seen_at_once(),
             Consequence::ChangesThePhone => say::wish::changes_the_phone(),
+            Consequence::ShowsThePhone => say::wish::shows_the_phone(),
         }
     }
 }
@@ -143,6 +145,9 @@ pub enum Act {
     RunOnAPhone,
     RemoveFromAPhone,
     ClearOnAPhone,
+    ChangePermissionOnAPhone,
+    PutFileOnAPhone,
+    FilmAPhone,
     EditFile(String),
     CreateFile(String),
     ReplaceFile(String),
@@ -152,7 +157,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const FINAL: [Act; 29] = [
+    pub const FINAL: [Act; 32] = [
         Act::DeleteFiles,
         Act::DeleteFolder,
         Act::DeleteFilesAndFolders,
@@ -182,6 +187,9 @@ impl Act {
         Act::RunOnAPhone,
         Act::RemoveFromAPhone,
         Act::ClearOnAPhone,
+        Act::ChangePermissionOnAPhone,
+        Act::PutFileOnAPhone,
+        Act::FilmAPhone,
     ];
 
     pub fn weight(&self) -> Weight {
@@ -251,7 +259,11 @@ impl Act {
             Act::CopyFiles | Act::MoveFiles | Act::ChangeFilesOutside | Act::ReplaceFile(_) => {
                 Consequence::ReplacesAFile
             }
-            Act::InstallOnAPhone | Act::RunOnAPhone => Consequence::ChangesThePhone,
+            Act::InstallOnAPhone
+            | Act::RunOnAPhone
+            | Act::ChangePermissionOnAPhone
+            | Act::PutFileOnAPhone => Consequence::ChangesThePhone,
+            Act::FilmAPhone => Consequence::ShowsThePhone,
             Act::StopPrograms => Consequence::LosesWork,
             _ => return None,
         })

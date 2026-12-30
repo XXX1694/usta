@@ -1,3 +1,4 @@
+use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
@@ -9,6 +10,10 @@ use crate::logbook::{Book, Entry};
 const INSTALLS_WITHIN: Duration = Duration::from_secs(240);
 const MOST_LINES: &str = "3000";
 const DONE: &str = "Success";
+const ON_THE_WAY: &str = "/data/local/tmp/usta-file";
+const FILMED: &str = "/data/local/tmp/usta-film.mp4";
+const SLACK: Duration = Duration::from_secs(20);
+const VIEW: &str = "android.intent.action.VIEW";
 
 #[derive(Clone, Debug)]
 pub(crate) struct AndroidByCable {
@@ -59,6 +64,65 @@ impl AndroidByCable {
         let app = self.is_ours(app)?;
         let said = self.link.shell(&["pm", "clear", app], SLOW)?;
         is_done(&said, "pm clear")
+    }
+
+    pub(crate) fn permits(&self, app: &str, what: &str, may: bool) -> Result<(), DeviceError> {
+        let app = self.is_ours(app)?;
+        let deed = if may { "grant" } else { "revoke" };
+        let said = self.link.shell(&["pm", deed, app, what], QUICK)?;
+        match said.trim() {
+            "" => Ok(()),
+            other => Err(DeviceError::Failed {
+                program: format!("pm {deed}"),
+                detail: other.to_owned(),
+            }),
+        }
+    }
+
+    pub(crate) fn opens(&self, app: &str, link: &str) -> Result<(), DeviceError> {
+        let app = self.is_ours(app)?;
+        let link = input::quoted(link);
+        let words = ["am", "start", "-a", VIEW, "-d", &link, "-p", app];
+        let said = self.link.shell(&words, SLOW)?;
+        match input::complaint(&said) {
+            Some(detail) => Err(DeviceError::Failed {
+                program: "am start".to_owned(),
+                detail,
+            }),
+            None => Ok(()),
+        }
+    }
+
+    pub(crate) fn gets(&self, app: &str, inside: &str, to: &Path) -> Result<(), DeviceError> {
+        let app = self.is_ours(app)?;
+        let inside = input::quoted(inside);
+        self.link
+            .shell(&["run-as", app, "ls", "-ld", &inside], QUICK)?;
+        let bytes = self
+            .link
+            .bytes(&["exec-out", "run-as", app, "cat", &inside], SLOW)?;
+        fs::write(to, bytes)?;
+        Ok(())
+    }
+
+    pub(crate) fn puts(&self, app: &str, file: &Path, inside: &str) -> Result<(), DeviceError> {
+        let app = self.is_ours(app)?;
+        let (file, inside) = (file.to_string_lossy(), input::quoted(inside));
+        self.link.text(&["push", &file, ON_THE_WAY], SLOW)?;
+        let copies = ["run-as", app, "cp", ON_THE_WAY, &inside];
+        let copied = self.link.shell(&copies, SLOW);
+        let tidied = self.link.shell(&["rm", "-f", ON_THE_WAY], QUICK);
+        copied.and(tidied).map(drop)
+    }
+
+    pub(crate) fn films(&self, seconds: u64, to: &Path) -> Result<(), DeviceError> {
+        let (limit, to) = (seconds.to_string(), to.to_string_lossy());
+        let patience = Duration::from_secs(seconds) + SLACK;
+        let words = ["screenrecord", "--time-limit", &limit, FILMED];
+        let filmed = self.link.shell(&words, patience);
+        let brought = filmed.and_then(|_| self.link.text(&["pull", FILMED, &to], SLOW));
+        let tidied = self.link.shell(&["rm", "-f", FILMED], QUICK);
+        brought.and(tidied).map(drop)
     }
 
     pub(crate) fn log(&self, app: &str) -> Result<Vec<Entry>, DeviceError> {

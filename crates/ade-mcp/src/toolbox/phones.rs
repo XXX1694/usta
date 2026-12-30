@@ -17,7 +17,7 @@ const CHOSEN: &str = "The person chose it. Start it with device_start and open t
                       project; other apps stay with the person.";
 const CHOSEN_IPHONE: &str = "The person chose it. Usta does not show its screen yet, so it \
                              cannot be started or touched: use device_run, device_install, \
-                             device_logs and device_app.";
+                             device_logs, device_link, device_get, device_put and device_app.";
 const NONE_CHOSEN: &str = "The person has not chosen a phone. Ask them to choose it in Preview \
                            first.";
 const SEVERAL: &str = "The person chose several phones. Pass device with the id from list_devices.";

@@ -21,6 +21,8 @@ case "$*" in
   *"--pid=4242")
     echo "12-30 10:01:00.000 I/Cart    ( 4242): cart opened"
     echo "12-30 10:01:01.000 E/Cart    ( 4242): no such product" ;;
+  *"exec-out run-as com.example.shop cat "*) printf cart ;;
+  *" pull "*) for last in "$@"; do :; done; echo film > "$last" ;;
   *" install "*|*" uninstall "*|*"pm clear"*) echo Success ;;
 esac
 "#;
@@ -127,6 +129,30 @@ fn every_deed_on_a_phone_waits_for_the_card_and_goes_once() {
             "Removes com.example.shop with its data".to_owned(),
             "uninstall com.example.shop",
         ),
+        (
+            "device_app",
+            json!({ "do": "allow", "permission": "CAMERA" }),
+            "Allows com.example.shop android.permission.CAMERA".to_owned(),
+            "pm grant com.example.shop android.permission.CAMERA",
+        ),
+        (
+            "device_app",
+            json!({ "do": "forbid", "permission": "CAMERA" }),
+            "Takes android.permission.CAMERA back from com.example.shop".to_owned(),
+            "pm revoke com.example.shop android.permission.CAMERA",
+        ),
+        (
+            "device_put",
+            json!({ "file": "gradlew", "path": "files/a.txt" }),
+            "Puts gradlew into com.example.shop as files/a.txt".to_owned(),
+            "run-as com.example.shop cp",
+        ),
+        (
+            "device_record",
+            json!({ "seconds": 3 }),
+            "Records the screen for 3 s".to_owned(),
+            "screenrecord --time-limit 3",
+        ),
     ] {
         let refused = harbor.asks(tool, arguments.clone()).unwrap_err();
         assert!(refused.contains("was not asked about this"), "{refused}");
@@ -203,6 +229,35 @@ fn an_agent_reads_only_the_log_of_the_app_of_this_project() {
     assert_eq!(last.lines().count(), 1);
     let none = harbor.asks("device_logs", json!({ "contains": "zebra" }));
     assert!(none.unwrap().contains("nothing that fits"));
+}
+
+#[test]
+fn a_link_and_a_file_of_the_own_app_need_no_card_and_reach_no_other_app() {
+    let harbor = Harbor::with_a_phone();
+    let link = json!({ "link": "shop://cart/7" });
+    harbor.asks("device_link", link).unwrap();
+    assert!(
+        harbor
+            .said()
+            .contains("-d 'shop://cart/7' -p com.example.shop")
+    );
+    let path = json!({ "path": "files/cart.db" });
+    let copied = harbor.asks("device_get", path).unwrap();
+    let place = copied
+        .trim_start_matches("Copied to ")
+        .trim_end_matches('.');
+    assert!(Path::new(place).starts_with(harbor.home.path()), "{place}");
+    assert_eq!(std::fs::read_to_string(place).unwrap(), "cart");
+    let said = harbor.said();
+    for (tool, arguments) in [
+        ("device_get", json!({ "path": "/sdcard/DCIM/a.jpg" })),
+        ("device_get", json!({ "path": "../com.whatsapp/files/key" })),
+        ("device_link", json!({ "link": "file:///sdcard/a.html" })),
+        ("device_app", json!({ "do": "erase_phone" })),
+    ] {
+        assert!(harbor.asks(tool, arguments.clone()).is_err(), "{arguments}");
+    }
+    assert_eq!(harbor.said(), said, "the phone was asked for nothing");
 }
 
 #[derive(Default)]

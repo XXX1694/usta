@@ -47,14 +47,14 @@ fn deeds(args: &[String]) -> Vec<&str> {
 
 fn harm_by_name(on: Option<&str>, plug: Plug) -> Option<Harm> {
     let Some(on) = on.map(str::to_lowercase) else {
-        return Some(Harm::ToOneThatIsPluggedIn(plug));
+        return Some(Harm::WherePluggedIn(plug));
     };
     let is_elsewhere =
         on.starts_with("emulator-") || NO_PHONES.contains(&on.as_str()) || is_a_simulator(&on);
     match () {
         () if is_elsewhere => None,
         () if is_an_iphone(&on) || is_an_android(&on) => Some(Harm::ToAPhone),
-        () => Some(Harm::ToOneThatIsPluggedIn(plug)),
+        () => Some(Harm::WherePluggedIn(plug)),
     }
 }
 
@@ -89,7 +89,7 @@ pub(super) fn by_gradle(args: &[String], serial: Option<&str>) -> Option<Harm> {
         Aim::Emulator => None,
         Aim::Phone => Some(Harm::ToAPhone),
         Aim::Hidden => Some(Harm::ToWhateverIsThere),
-        Aim::Nothing => Some(Harm::ToOneThatIsPluggedIn(Plug::Android)),
+        Aim::Nothing => Some(Harm::WherePluggedIn(Plug::Android)),
     }
 }
 

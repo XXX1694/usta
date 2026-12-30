@@ -779,6 +779,7 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
 | `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
 | `live-agent-phone` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::every_deed_on_a_phone_waits_for_the_card_and_goes_once` |
+| `live-phone-extras` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::a_link_and_a_file_of_the_own_app_need_no_card_and_reach_no_other_app` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |

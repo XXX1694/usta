@@ -4,7 +4,13 @@ use super::foreign::{OURS, server_and_name};
 use super::{Guard, Kind};
 use crate::wish::Act;
 
-pub const ON_A_PHONE: [&str; 3] = ["device_install", "device_run", "device_app"];
+pub const ON_A_PHONE: [&str; 5] = [
+    "device_install",
+    "device_run",
+    "device_app",
+    "device_put",
+    "device_record",
+];
 
 pub fn on_a_phone(tool: &str, input: &Value) -> Option<Guard> {
     let (server, name) = server_and_name(tool)?;
@@ -17,8 +23,11 @@ pub fn on_a_phone(tool: &str, input: &Value) -> Option<Guard> {
         "device_run" => Act::RunOnAPhone,
         "device_app" => match input.get("do").and_then(Value::as_str) {
             Some("clear_data") => Act::ClearOnAPhone,
+            Some("allow" | "forbid") => Act::ChangePermissionOnAPhone,
             _ => Act::RemoveFromAPhone,
         },
+        "device_put" => Act::PutFileOnAPhone,
+        "device_record" => Act::FilmAPhone,
         _ => return None,
     };
     let kind = Kind::Final;
@@ -42,7 +51,12 @@ mod tests {
         assert_eq!(clears, Some(Act::ClearOnAPhone));
         let through_another = act("mcp__gemini__mcp__usta__device_run", json!({}));
         assert_eq!(through_another, Some(Act::RunOnAPhone));
-        for other in ["mcp__usta__device_logs", "mcp__notes__device_run", "Bash"] {
+        for other in [
+            "mcp__usta__device_logs",
+            "mcp__usta__device_get",
+            "mcp__notes__device_run",
+            "Bash",
+        ] {
             assert_eq!(act(other, json!({})), None, "{other}");
         }
     }

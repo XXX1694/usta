@@ -8,7 +8,11 @@ use ade_project::Apps;
 use serde_json::Value;
 
 use super::builds::Build;
-use crate::cable::{DEVICE_APP, DEVICE_INSTALL, DEVICE_LOGS, DEVICE_RUN};
+use super::place;
+use crate::cable::{
+    DEVICE_APP, DEVICE_GET, DEVICE_INSTALL, DEVICE_LINK, DEVICE_LOGS, DEVICE_PUT, DEVICE_RECORD,
+    DEVICE_RUN,
+};
 use crate::toolbox::Toolbox;
 use crate::toolbox::handle::{needed, word};
 
@@ -18,14 +22,42 @@ const NO_APP: &str = "Usta could not read from this project which app is its own
 const FEWEST: usize = 1;
 const USUAL: usize = 100;
 const MOST: usize = 400;
+const FILM: u64 = 10;
+const LONGEST_FILM: u64 = 60;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) enum Does {
-    Reads { filter: Filter, lines: usize },
-    Installs { build: Build, shown: String },
-    Runs { line: String },
+    Reads {
+        filter: Filter,
+        lines: usize,
+    },
+    Installs {
+        build: Build,
+        shown: String,
+    },
+    Runs {
+        line: String,
+    },
     Removes,
     Clears,
+    Permits {
+        what: String,
+        may: bool,
+    },
+    Opens {
+        link: String,
+    },
+    Gets {
+        inside: String,
+    },
+    Puts {
+        file: Build,
+        shown: String,
+        inside: String,
+    },
+    Films {
+        seconds: u64,
+    },
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -89,7 +121,9 @@ impl Errand {
         };
         let does = ground.does(tool, arguments)?;
         let app = match does {
-            Does::Runs { .. } | Does::Installs { .. } => app.unwrap_or_default(),
+            Does::Runs { .. } | Does::Installs { .. } | Does::Films { .. } => {
+                app.unwrap_or_default()
+            }
             Does::Reads { .. } if make == Make::Iphone => app.unwrap_or_default(),
             _ => app.ok_or(NO_APP)?,
         };
@@ -108,7 +142,11 @@ impl Errand {
     }
 
     pub(super) fn waits_for_a_yes(&self) -> bool {
-        !matches!(self.does, Does::Reads { .. })
+        let only_looks = matches!(
+            self.does,
+            Does::Reads { .. } | Does::Opens { .. } | Does::Gets { .. }
+        );
+        !only_looks
     }
 
     pub(super) fn told(&self) -> String {
@@ -118,6 +156,14 @@ impl Errand {
             Does::Runs { line } => format!("Builds and runs the project:\n{line}"),
             Does::Removes => format!("Removes {} with its data", self.app),
             Does::Clears => format!("Erases the data of {}", self.app),
+            Does::Permits { what, may: true } => format!("Allows {} {what}", self.app),
+            Does::Permits { what, may: false } => format!("Takes {what} back from {}", self.app),
+            Does::Opens { link } => format!("Opens {link} in {}", self.app),
+            Does::Gets { inside } => format!("Copies {inside} out of {}", self.app),
+            Does::Puts { shown, inside, .. } => {
+                format!("Puts {shown} into {} as {inside}", self.app)
+            }
+            Does::Films { seconds } => format!("Records the screen for {seconds} s"),
         };
         format!("On {}\n{deed}", self.name)
     }
@@ -158,7 +204,31 @@ impl Ground<'_> {
             DEVICE_APP => match needed(arguments, "do")? {
                 "remove" => Does::Removes,
                 "clear_data" => Does::Clears,
+                may @ ("allow" | "forbid") => Does::Permits {
+                    what: place::permission(word(arguments, "permission"))?,
+                    may: may == "allow",
+                },
                 other => return Err(format!("device_app does not know {other}.")),
+            },
+            DEVICE_LINK => Does::Opens {
+                link: place::link(needed(arguments, "link")?)?,
+            },
+            DEVICE_GET => Does::Gets {
+                inside: place::inside(needed(arguments, "path")?)?,
+            },
+            DEVICE_PUT => {
+                let file = Build::any_file(self.folder, needed(arguments, "file")?)?;
+                Does::Puts {
+                    shown: file.told(self.folder),
+                    inside: place::inside(needed(arguments, "path")?)?,
+                    file,
+                }
+            }
+            DEVICE_RECORD => Does::Films {
+                seconds: arguments["seconds"]
+                    .as_u64()
+                    .unwrap_or(FILM)
+                    .clamp(1, LONGEST_FILM),
             },
             other => return Err(format!("There is no tool {other}.")),
         })

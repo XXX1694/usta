@@ -56,6 +56,11 @@ impl Build {
         Self::of(whole).ok_or_else(|| format!("There is no {file}."))
     }
 
+    pub(super) fn any_file(folder: &Path, file: &str) -> Result<Self, String> {
+        let found = Self::of(within(folder, file)?).filter(|found| found.file.is_file());
+        found.ok_or_else(|| format!("{file} is not a file."))
+    }
+
     pub(super) fn usual(folder: &Path, apps: &Apps, make: Make) -> Result<Self, String> {
         let places = [Some(folder.to_owned()), of_flutter(folder, apps)];
         let places = places.into_iter().flatten().take(BESIDE);
@@ -104,7 +109,7 @@ fn apps_in(folder: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-pub(super) fn within(folder: &Path, file: &str) -> Result<PathBuf, String> {
+fn within(folder: &Path, file: &str) -> Result<PathBuf, String> {
     let outside = || format!("{file} is not inside this project.");
     let root = fs::canonicalize(folder).map_err(|_| outside())?;
     let whole = fs::canonicalize(root.join(file)).map_err(|_| format!("There is no {file}."))?;

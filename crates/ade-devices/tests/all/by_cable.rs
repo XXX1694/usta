@@ -17,6 +17,11 @@ case "$*" in
   *" install -r "*broken*) echo "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"; exit 1 ;;
   *" install -r "*) echo "Performing Streamed Install"; echo Success ;;
   *" uninstall "*|*"pm clear"*) echo Success ;;
+  *"pm grant"*DENIED) echo "java.lang.SecurityException: not a changeable permission" ;;
+  *"am start"*lost*) echo "Error: Activity not started, unable to resolve Intent" ;;
+  *" ls -ld "*missing*) echo "ls: files/missing: No such file or directory" >&2; exit 1 ;;
+  *"exec-out run-as com.example.shop cat "*) printf 'cart' ;;
+  *" pull "*) for last in "$@"; do :; done; echo film > "$last" ;;
   *"pidof -s com.example.shop") echo 4242 ;;
   *"logcat -b crash"*)
     echo "12-30 10:00:00.000 E/AndroidRuntime( 4000): FATAL EXCEPTION: main"
@@ -128,4 +133,99 @@ fn an_iphone_is_reached_through_devicectl() {
     assert!(hook.cable.log(SHOP).is_err());
     assert!(hook.cable.removes("--all").is_err());
     assert_eq!(hook.said().len(), 2, "nothing more was asked");
+}
+
+#[test]
+fn links_files_permissions_and_films_go_through_adb() {
+    let hook = hooked(Make::Android);
+    let folder = tempfile::tempdir().unwrap();
+    let to = folder.path().join("cart.db");
+    let cable = &hook.cable;
+    cable.opens(SHOP, "shop://cart/7?a=b&c=$HOME").unwrap();
+    assert!(cable.opens(SHOP, "shop://lost").is_err());
+    let camera = "android.permission.CAMERA";
+    cable.permits(SHOP, camera, true).unwrap();
+    cable.permits(SHOP, camera, false).unwrap();
+    assert!(
+        cable
+            .permits(SHOP, "android.permission.DENIED", true)
+            .is_err()
+    );
+    cable.gets(SHOP, "files/cart.db", &to).unwrap();
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "cart");
+    assert!(cable.gets(SHOP, "files/missing", &to).is_err());
+    cable.puts(SHOP, &to, "files/my cart.db").unwrap();
+    let film = folder.path().join("a.mp4");
+    cable.films(3, &film).unwrap();
+    assert!(film.exists());
+    let said = hook.said().join("\n");
+    for words in [
+        "am start -a android.intent.action.VIEW -d 'shop://cart/7?a=b&c=$HOME' -p com.example.shop",
+        "shell pm grant com.example.shop android.permission.CAMERA",
+        "shell pm revoke com.example.shop android.permission.CAMERA",
+        "exec-out run-as com.example.shop cat 'files/cart.db'",
+        "run-as com.example.shop cp /data/local/tmp/usta-file 'files/my cart.db'",
+        "shell rm -f /data/local/tmp/usta-file",
+        "shell screenrecord --time-limit 3 /data/local/tmp/usta-film.mp4",
+        "shell rm -f /data/local/tmp/usta-film.mp4",
+    ] {
+        assert!(said.contains(words), "{words} in {said}");
+    }
+    let other = "com.whatsapp";
+    for refused in [
+        cable.opens(other, "https://wa.me/7"),
+        cable.gets(other, "files/key", &to),
+        cable.puts(other, &to, "files/key"),
+        cable.permits(other, camera, true),
+    ] {
+        assert!(refused.is_err());
+    }
+    let said = hook.said().join("\n");
+    assert!(!said.contains("run-as com.whatsapp") && !said.contains("wa.me"));
+}
+
+#[test]
+fn links_and_files_of_an_iphone_go_through_devicectl() {
+    let hook = hooked(Make::Iphone);
+    let cable = &hook.cable;
+    let mac = Path::new("/tmp/cart.db");
+    cable.opens(SHOP, "shop://cart/7").unwrap();
+    cable.gets(SHOP, "Documents/cart.db", mac).unwrap();
+    cable.puts(SHOP, mac, "Documents/cart.db").unwrap();
+    let of = format!("--device {UDID}");
+    let place = format!("--domain-type appDataContainer --domain-identifier {SHOP}");
+    assert_eq!(
+        hook.said(),
+        [
+            format!("devicectl device process launch {of} --payload-url shop://cart/7 {SHOP}"),
+            format!(
+                "devicectl device copy from {of} {place} --source Documents/cart.db \
+                 --destination /tmp/cart.db"
+            ),
+            format!(
+                "devicectl device copy to {of} {place} --source /tmp/cart.db --destination \
+                 Documents/cart.db"
+            ),
+        ]
+    );
+    assert!(cable.permits(SHOP, "camera", true).is_err());
+    assert!(cable.films(3, mac).is_err());
+}
+
+#[test]
+fn a_phone_over_the_air_is_reached_like_one_on_a_cable() {
+    let folder = tempfile::tempdir().unwrap();
+    let sdk = Sdk::with(program(folder.path(), "adb", ADB), None);
+    let lookout = Lookout::with(Some(sdk), None);
+    let over_tls = "adb-R58N12ABCDE-x1Y2._adb-tls-connect._tcp";
+    for serial in ["192.168.1.20:5555", over_tls] {
+        let cable = ByCable::to(&lookout, Make::Android, serial).unwrap();
+        cable.clears(SHOP).unwrap();
+        let said = std::fs::read_to_string(folder.path().join("said")).unwrap();
+        assert!(
+            said.contains(&format!("-s {serial} shell pm clear")),
+            "{said}"
+        );
+    }
+    assert!(ByCable::to(&lookout, Make::Android, "emulator-5554").is_err());
 }

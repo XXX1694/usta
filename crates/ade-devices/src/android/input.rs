@@ -93,7 +93,7 @@ fn pieces(text: &str) -> Vec<&str> {
     pieces
 }
 
-fn quoted(text: &str) -> String {
+pub(super) fn quoted(text: &str) -> String {
     format!("'{}'", text.replace('\'', "'\\''"))
 }
 

@@ -1,5 +1,6 @@
 mod builds;
 mod plugged;
+mod reads;
 
 use std::collections::HashMap;
 
@@ -10,6 +11,7 @@ use crate::describe::shell_line;
 use crate::shell_parts::{UNKNOWN, assignment, is_a_number, is_a_shell, name_of, parts};
 
 pub(crate) use plugged::Sockets;
+use reads::{is_about_this_mac, only_reads};
 
 pub const REASON: &str = "This is the phone of a person. From the shell an agent only reads its \
 state, its log and its properties: devices, get-state, logcat, shell getprop, shell pidof. For the \
@@ -64,22 +66,6 @@ const BEFORE_A_PROGRAM: [&str; 31] = [
 const TAKE_A_VALUE: [&str; 6] = ["-u", "-g", "-s", "-I", "--sdk", "-sdk"];
 const SETS: [&str; 4] = ["declare", "typeset", "readonly", "local"];
 const FORGETS: [&str; 3] = ["for", "read", "unset"];
-const READS: [&str; 2] = ["devices", "get-state"];
-const OF_THIS_MAC: [&str; 9] = [
-    "connect",
-    "disconnect",
-    "help",
-    "keygen",
-    "kill-server",
-    "mdns",
-    "pair",
-    "start-server",
-    "version",
-];
-const READS_INSIDE: [&str; 2] = ["getprop", "pidof"];
-const ENDS_FLAGS_OF_A_LOG: &str = "bvtTemrns";
-const CHANGES_A_LOG: &str = "cfGP";
-const CHANGES_A_LOG_AT_LENGTH: [&str; 4] = ["--clear", "--file", "--buffer-size", "--prune"];
 const CHANGES: [&str; 14] = [
     "install",
     "install-multiple",
@@ -113,14 +99,14 @@ pub enum Plug {
 pub enum Harm {
     ToAPhone,
     ToWhateverIsThere,
-    ToOneThatIsPluggedIn(Plug),
+    WherePluggedIn(Plug),
 }
 
 pub async fn verdict(input: &Value, sockets: &Sockets) -> Option<Value> {
     let why = match harm_of(shell_line(input)?)? {
         Harm::ToAPhone => REASON,
         Harm::ToWhateverIsThere => NAMELESS,
-        Harm::ToOneThatIsPluggedIn(plug) => {
+        Harm::WherePluggedIn(plug) => {
             let sockets = sockets.clone();
             let looks = tokio::task::spawn_blocking(move || sockets.hold(plug));
             looks.await.unwrap_or(true).then_some(PLUGGED)?
@@ -135,8 +121,8 @@ pub fn harm_of(command: &str) -> Option<Harm> {
     let worst = [
         Harm::ToAPhone,
         Harm::ToWhateverIsThere,
-        Harm::ToOneThatIsPluggedIn(Plug::Any),
-        Harm::ToOneThatIsPluggedIn(Plug::Android),
+        Harm::WherePluggedIn(Plug::Any),
+        Harm::WherePluggedIn(Plug::Android),
     ];
     worst.into_iter().find(is_there)
 }
@@ -353,51 +339,12 @@ fn harm_by_adb(args: &[String], handed_on: Option<&str>) -> Option<Harm> {
         Aim::Nothing if does(&CHANGES, rest) => Some(Harm::ToWhateverIsThere),
         Aim::Nothing => {
             let is_quiet = only_reads(rest) || is_about_this_mac(rest);
-            (!is_quiet).then_some(Harm::ToOneThatIsPluggedIn(Plug::Android))
+            (!is_quiet).then_some(Harm::WherePluggedIn(Plug::Android))
         }
         _ if only_reads(rest) => None,
         Aim::Phone => Some(Harm::ToAPhone),
         Aim::Hidden => Some(Harm::ToWhateverIsThere),
     }
-}
-
-fn is_about_this_mac(act: &[String]) -> bool {
-    let first = act.first().map_or("", String::as_str);
-    OF_THIS_MAC.contains(&first)
-}
-
-fn only_reads(act: &[String]) -> bool {
-    let Some((first, args)) = act.split_first() else {
-        return true;
-    };
-    match first.as_str() {
-        "logcat" => !args.iter().any(|word| changes_the_log(word)),
-        "shell" => only_reads_inside(args),
-        other => READS.contains(&other),
-    }
-}
-
-fn changes_the_log(word: &str) -> bool {
-    if word.starts_with("--") {
-        return CHANGES_A_LOG_AT_LENGTH
-            .iter()
-            .any(|flag| word.starts_with(flag));
-    }
-    let flags = word.strip_prefix('-').unwrap_or_default().chars();
-    let mut flags = flags.take_while(|flag| !ENDS_FLAGS_OF_A_LOG.contains(*flag));
-    flags.any(|flag| CHANGES_A_LOG.contains(flag))
-}
-
-fn only_reads_inside(args: &[String]) -> bool {
-    let flags = args.iter().take_while(|word| word.starts_with('-')).count();
-    let said = args[flags..].join(" ");
-    let asked = parts(&said);
-    let leads_elsewhere = said.contains(['>', '<', '`']) || said.contains("$(");
-    let reads = |part: &Vec<String>| {
-        let first = part.first();
-        first.is_some_and(|first| READS_INSIDE.contains(&first.as_str()))
-    };
-    !leads_elsewhere && !asked.is_empty() && asked.iter().all(reads)
 }
 
 #[cfg(test)]

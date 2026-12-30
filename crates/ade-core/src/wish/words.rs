@@ -90,6 +90,11 @@ impl Act {
             Act::RunOnAPhone => say::wish::to_run_on_a_phone().to_owned(),
             Act::RemoveFromAPhone => say::wish::to_remove_from_a_phone().to_owned(),
             Act::ClearOnAPhone => say::wish::to_clear_on_a_phone().to_owned(),
+            Act::ChangePermissionOnAPhone => {
+                say::wish::to_change_permission_on_a_phone().to_owned()
+            }
+            Act::PutFileOnAPhone => say::wish::to_put_file_on_a_phone().to_owned(),
+            Act::FilmAPhone => say::wish::to_film_a_phone().to_owned(),
             Act::EditFile(file) => say::wish::to_edit_file(file),
             Act::CreateFile(file) => say::wish::to_create_file(file),
             Act::ReplaceFile(file) => say::wish::to_replace_file(file),
@@ -186,6 +191,11 @@ impl Act {
             Act::RunOnAPhone => say::wish::now_run_on_a_phone().to_owned(),
             Act::RemoveFromAPhone => say::wish::now_remove_from_a_phone().to_owned(),
             Act::ClearOnAPhone => say::wish::now_clear_on_a_phone().to_owned(),
+            Act::ChangePermissionOnAPhone => {
+                say::wish::now_change_permission_on_a_phone().to_owned()
+            }
+            Act::PutFileOnAPhone => say::wish::now_put_file_on_a_phone().to_owned(),
+            Act::FilmAPhone => say::wish::now_film_a_phone().to_owned(),
             Act::EditFile(file) => say::wish::now_edit_file(file),
             Act::CreateFile(file) => say::wish::now_create_file(file),
             Act::ReplaceFile(file) => say::wish::now_replace_file(file),
