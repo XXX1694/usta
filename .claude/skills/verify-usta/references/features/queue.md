@@ -5,6 +5,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 ## Sub-features
 
 - `queue-add`: a form takes the words, the project, the agent, the check and the start.
+- `queue-issue`: a link or a number of an issue brings its title, its text and a branch named after it, and the pull request of the task closes it.
 - `queue-start`: begins when a place is free, after another task or at an hour; `Overnight, at 02:00` stands beside the choice.
 - `queue-two`: runs two at once, the number is chosen in the settings of the queue.
 - `queue-reserve`: stops at the part of the plan the person keeps, a fifth by default.
@@ -33,6 +34,7 @@ Preconditions:
 Steps:
 
 - **Form.** Play `scripts/shots/task-form.txt`, then `scripts/shots/task-written.txt`. `id:new-task-add` lights up with the first word.
+- **Issue.** In a project with a server and a signed-in `gh` or `glab`, `type #12`. The title, the author, the text and the branch stand under the field; `enter` before the answer waits for it. A number nobody knows says why and stays text.
 - **Hour.** In the form `click id:new-task-start` and choose `At a time`. The hour stands at 02:00 and a wrong one is told at once.
 - **Pause.** `click id:queue-pause`. The head says `Paused.` and offers `Go on`.
 
@@ -42,6 +44,7 @@ Steps:
 - With the lid closed or under 20 % of battery nothing new begins. `Work with the lid closed` in Settings changes the first, only on power, without another display and while the Mac is not hot; the tooltip of `Working` on Home says which of them holds now, and a refusal of macOS or a lid macOS did not take back is a notice of the window. Nobody has tried it with a real lid.
 - No test and no driver run may hold a real lid: only the program `usta-host` gets one, `ade_host::run` and `Mac::itself()` get a lid that does nothing. Never switch `Work with the lid closed` on in a run with a real host and an agent at work on a Mac that is not yours to change.
 - A task that needs a copy of its own waits while less than 15 GB are free on the Mac, and says so. It also waits while the queue keeps twelve copies of its project, and then its row says `all 12 copies taken: look at ended tasks`, or `all 12 copies are in use` when none of the twelve ended; the tooltip of the row says the whole sentence under the whole name of the task. The window counts as the host does, by the slots of the sessions, with the copies of variants. The two counts part in two places: a task whose session the window no longer keeps (it keeps eight ended ones) is judged by the task alone, and the news of a task and of its session come one after the other.
+- A task from an issue somebody else wrote asks before each command, as a new session does, so the night may stop at a question. The form says so.
 - A task that found no free copy when it began ends with `No copy of the project was free.`
 - The queue lives in the host. With `USTA_HOST=0` Home says that there is none.
 - The demo shows the queue and runs nothing.

@@ -1,5 +1,6 @@
 use rusqlite::{Connection, Row, named_params};
 
+use super::issues;
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
 use crate::queue::{AfterRule, OnSchedule, QueuedTask, TaskAfter, TaskCheck, TaskPlace};
@@ -141,7 +142,7 @@ pub(super) fn upsert(connection: &Connection, task: &QueuedTask) -> Result<(), S
             ":due_at": task.call.map(|call| millis(call.due)),
         },
     )?;
-    Ok(())
+    issues::keep(connection, task)
 }
 
 fn text(row: &Row<'_>, column: &'static str) -> Result<Option<String>, StoreError> {
@@ -230,6 +231,7 @@ fn read(row: &Row<'_>) -> Result<QueuedTask, StoreError> {
         effort: decode_tag(row.get("effort")?)?,
         mode: decode_tag(row.get("mode")?)?,
         phone: phone(row.get("phone")?),
+        issue: None,
         step: decode_tag(row.get("state")?)?,
         reason: reason.as_deref().map(serde_json::from_str).transpose()?,
         session_id: optional_id(
@@ -259,6 +261,7 @@ pub(super) fn all(connection: &Connection) -> Result<Vec<QueuedTask>, StoreError
     while let Some(row) = rows.next()? {
         tasks.push(read(row)?);
     }
+    issues::join(connection, &mut tasks)?;
     Ok(tasks)
 }
 
@@ -271,5 +274,11 @@ pub(super) fn one(
         "SELECT {COLUMNS} FROM queue_tasks WHERE {column} = ?1"
     ))?;
     let mut rows = statement.query([value])?;
-    rows.next()?.map(read).transpose()
+    let Some(row) = rows.next()? else {
+        return Ok(None);
+    };
+    let mut task = [read(row)?];
+    issues::join(connection, &mut task)?;
+    let [task] = task;
+    Ok(Some(task))
 }

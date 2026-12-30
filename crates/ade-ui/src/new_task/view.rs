@@ -92,12 +92,15 @@ impl NewTaskForm {
             projects.fold(menu, |menu, project| {
                 let (form, id) = (form.clone(), project.id);
                 let item = Listed::of(project).item();
-                menu.item(item.checked(current == Some(id)).on_click(move |_, _, cx| {
-                    form.update(cx, |form, cx| {
-                        form.takes_the_project(id, cx);
-                    })
-                    .ok();
-                }))
+                menu.item(
+                    item.checked(current == Some(id))
+                        .on_click(move |_, window, cx| {
+                            form.update(cx, |form, cx| {
+                                form.takes_the_project(id, window, cx);
+                            })
+                            .ok();
+                        }),
+                )
             })
         })
     }
@@ -292,6 +295,7 @@ impl Render for NewTaskForm {
             .w_full()
             .gap(space::S1)
             .child(labelled(say::new_session::task(), text, cx).pb(space::S2))
+            .children(self.issue_row(cx))
             .child(labelled(say::new_session::project(), project, cx))
             .child(self.start_row(cx))
             .children((!self.is_on_a_schedule()).then(|| self.place_row(cx)))

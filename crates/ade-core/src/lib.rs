@@ -127,7 +127,7 @@ pub use queue::{
     MOST_COPIES, MOST_RESETS, MacNow, Morning, Move, NotNow, Notice, OnSchedule, Outcome, PlanSeen,
     PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules,
     QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES, Routine, RoutineDays, RoutineDo,
-    RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter, TaskCheck, TaskPlace,
+    RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter, TaskCheck, TaskIssue, TaskPlace,
     began_its_copy, copies_held, keep_their_copies, may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};

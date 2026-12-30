@@ -1,3 +1,4 @@
+mod issues;
 mod routines;
 mod runs;
 mod task;
@@ -22,7 +23,7 @@ pub(super) fn forget_session(connection: &Connection, session: &str) -> Result<(
         &format!("DELETE FROM queue_tasks WHERE session_id = ?1 AND {OVER}"),
         params![session],
     )?;
-    Ok(())
+    issues::forget_those_of_nobody(connection)
 }
 
 pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(), StoreError> {
@@ -32,7 +33,7 @@ pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(
             params![project],
         )?;
     }
-    Ok(())
+    issues::forget_those_of_nobody(connection)
 }
 
 pub(super) fn keep_tasks(connection: &Connection, tasks: &[QueuedTask]) -> Result<(), StoreError> {
@@ -125,10 +126,12 @@ impl Store {
     }
 
     pub fn take_out_of_the_queue(&self, id: QueueTaskId) -> Result<bool, StoreError> {
-        let gone = self.lock()?.execute(
+        let connection = self.lock()?;
+        let gone = connection.execute(
             "DELETE FROM queue_tasks WHERE id = ?1",
             params![id.to_string()],
         )?;
+        issues::forget_those_of_nobody(&connection)?;
         Ok(gone > 0)
     }
 

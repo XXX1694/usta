@@ -100,6 +100,7 @@ impl VariantsDraft {
             effort: variant.effort,
             mode: self.mode,
             phone: self.phone,
+            issue: None,
         }
     }
 }

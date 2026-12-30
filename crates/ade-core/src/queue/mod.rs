@@ -1,5 +1,6 @@
 mod ask;
 mod draft;
+mod issue;
 mod lid;
 mod morning;
 mod moves;
@@ -17,6 +18,7 @@ mod tests;
 
 pub use ask::{QueueAsk, QueueDo, RoutineDo};
 pub use draft::{DraftRefused, QueueDraft, may_be_removed};
+pub use issue::TaskIssue;
 pub use lid::{LID_GUARDS, LidGuard, LidHold, MacNow};
 pub use morning::{Cost, Facts, Morning, Notice, Outcome};
 pub use moves::{MOST_RESETS, Move, NotNow, QueueNews};

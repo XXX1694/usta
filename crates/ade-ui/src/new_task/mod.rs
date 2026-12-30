@@ -1,3 +1,4 @@
+mod issue;
 mod routine;
 mod sent;
 mod told;
@@ -15,6 +16,7 @@ use gpui_kit::component::input::{InputEvent, InputState, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, SharedString, Subscription, Window};
 
+use self::issue::Sighted;
 use crate::cockpit::{CenterView, Choices, Cockpit};
 use crate::{demo, dialogs, layout_memory, prefs};
 
@@ -66,6 +68,9 @@ pub struct NewTaskForm {
     check: Check,
     start: Start,
     before: Option<QueueTaskId>,
+    issue: Option<Sighted>,
+    left: Option<String>,
+    is_hurried: bool,
     is_sending: bool,
     problem: Option<SharedString>,
     _subscriptions: Vec<Subscription>,
@@ -160,6 +165,7 @@ impl NewTaskForm {
         };
         let (mut text, mut command) = Default::default();
         let mut clock = AT_NIGHT.to_owned();
+        let mut issue = None;
         if let Some(draft) = draft {
             (choices.model, choices.effort) = (draft.model, draft.effort);
             choices.mode = draft.mode;
@@ -185,6 +191,7 @@ impl NewTaskForm {
                 TaskCheck::None => Check::Nothing,
             };
             text = draft.text;
+            issue = draft.issue.map(|issue| Sighted::taken_before(*issue));
         }
         let text: Entity<TextareaState> = cx.new(|cx| {
             TextareaState::new(window, cx)
@@ -222,13 +229,19 @@ impl NewTaskForm {
                 form.is_mended(event, cx);
             };
         let subscriptions = vec![
-            cx.observe(&cockpit, |_, _, cx| cx.notify()),
+            cx.observe_in(&cockpit, window, |form, _, window, cx| {
+                form.look_for_an_issue(window, cx);
+                cx.notify();
+            }),
             cx.subscribe(&own_check, mends),
             cx.subscribe(&clock, mends),
             cx.subscribe(&hour, mends),
-            cx.subscribe(&text, |form, _, event, cx| form.is_mended(event, cx)),
+            cx.subscribe_in(&text, window, |form, _, event, window, cx| {
+                form.is_mended(event, cx);
+                form.look_for_an_issue(window, cx);
+            }),
         ];
-        Self {
+        let form = Self {
             cockpit,
             purpose,
             text,
@@ -243,10 +256,15 @@ impl NewTaskForm {
             check,
             start,
             before,
+            issue,
+            left: None,
+            is_hurried: false,
             is_sending: false,
             problem: None,
             _subscriptions: subscriptions,
-        }
+        };
+        form.learn_the_server(cx);
+        form
     }
 
     fn is_mended(&mut self, event: &InputEvent, cx: &mut Context<Self>) {
@@ -256,8 +274,16 @@ impl NewTaskForm {
         cx.notify();
     }
 
-    fn takes_the_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        self.project = Some(project);
+    fn takes_the_project(
+        &mut self,
+        project: ProjectId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.project.replace(project) != Some(project) {
+            self.leaves_the_issue_behind(window, cx);
+        }
+        self.learn_the_server(cx);
         self.problem = None;
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.looks_where_claude_was_opened(Some(project), cx);
@@ -328,6 +354,7 @@ impl NewTaskForm {
         draft.model = self.choices.model;
         draft.effort = self.choices.effort;
         draft.mode = self.choices.mode;
+        draft.issue = self.taken_issue();
         Ok(draft)
     }
 

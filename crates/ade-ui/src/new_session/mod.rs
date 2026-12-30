@@ -1,4 +1,5 @@
 mod fields;
+mod found;
 mod guests;
 mod issue;
 mod issue_view;
@@ -13,6 +14,7 @@ mod view;
 mod written;
 
 pub(crate) use fields::Listed;
+pub(crate) use found::{Found, Shown, branch_for};
 pub(crate) use view::in_one_word;
 pub use written::{open_adding, open_with};
 

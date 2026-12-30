@@ -1,4 +1,4 @@
-use ade_core::{DraftRefused, title_of};
+use ade_core::{DraftRefused, QueuedTask, time};
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
@@ -10,6 +10,9 @@ use crate::toasts::{self, Toast};
 impl NewTaskForm {
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_sending || self.written(cx).is_empty() || self.has_a_wrong_hour(cx) {
+            return;
+        }
+        if self.waits_for_the_issue() {
             return;
         }
         let wants = match self.wants(cx) {
@@ -63,8 +66,10 @@ impl NewTaskForm {
             true => say::queue::on_a_schedule(),
             false => say::queue::in_the_queue_now(),
         };
-        let written = self.written(cx);
-        let name = title_of(&written).unwrap_or(written);
+        let Ok(draft) = self.draft(cx) else {
+            return;
+        };
+        let name = QueuedTask::new(draft, 0, time::now()).name();
         let opens = move |_: &mut Window, cx: &mut App| {
             cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
         };

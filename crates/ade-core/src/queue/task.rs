@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
-use super::{OnSchedule, QueueDraft, QueueReason, QueueStep};
+use super::{OnSchedule, QueueDraft, QueueReason, QueueStep, TaskIssue};
 use crate::ids::{ProjectId, QueueTaskId, SessionId};
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
@@ -64,6 +64,8 @@ pub struct QueuedTask {
     pub mode: PermissionMode,
     #[serde(default)]
     pub phone: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<Box<TaskIssue>>,
     pub step: QueueStep,
     #[serde(default)]
     pub reason: Option<QueueReason>,
@@ -105,6 +107,7 @@ impl QueuedTask {
             effort: draft.effort,
             mode: draft.mode,
             phone: draft.phone,
+            issue: draft.issue,
             step: QueueStep::Waiting,
             reason: None,
             session_id: None,
@@ -133,6 +136,7 @@ impl QueuedTask {
             effort: self.effort,
             mode: self.mode,
             phone: self.phone,
+            issue: self.issue.clone(),
         }
     }
 

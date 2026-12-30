@@ -85,6 +85,9 @@ impl Cockpit {
     }
 
     pub(super) fn follow_the_queue(&mut self, changes: &[Change], cx: &mut Context<Self>) {
+        if changes.contains(&Change::Queue) {
+            self.knows_the_issues_of_the_queue();
+        }
         let is_new = |project: &ProjectId| !self.unopened.known.contains_key(project);
         let has_a_new_one = self.projects_of_the_queue().iter().any(is_new);
         if changes.contains(&Change::Queue) && has_a_new_one {

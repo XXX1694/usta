@@ -1,7 +1,8 @@
+use ade_core::forge::{Author, IssueId, IssueLink, Repo, Standing};
 use ade_core::ids::{QueueTaskId, RoutineId};
 use ade_core::queue::{
     AfterRule, PlanSeen, PlanWindow, QueueNews, QueueRun, RunWhy, SendState, SendWhy, TaskAfter,
-    TaskCheck, TaskPlace,
+    TaskCheck, TaskIssue, TaskPlace,
 };
 use ade_core::{
     Cause, Effort, Facts, Limit, ModelChoice, Morning, PermissionMode, Project, ProjectId,
@@ -71,6 +72,41 @@ fn a_task_comes_back_whole_in_every_shape() {
         .unwrap();
     assert_eq!(store.queued(task.id).unwrap(), Some(task.clone()));
     assert_eq!(task.reason, Some(QueueReason::Model("opus".to_owned())));
+}
+
+#[test]
+fn a_task_of_an_issue_keeps_the_issue() {
+    let store = Store::open_in_memory().unwrap();
+    let repo = Repo::at("https://gitlab.com/harbor/app").unwrap();
+    let issue = TaskIssue {
+        link: IssueLink {
+            id: IssueId { repo, number: 12 },
+            title: "Percent field accepts 120".to_owned(),
+            closed_at: None,
+        },
+        author: Author {
+            login: "devon".to_owned(),
+            standing: Standing::Outsider,
+        },
+        text: "Type 120.".to_owned(),
+        branch: "issue-12-percent-field-accepts".to_owned(),
+    };
+    let draft = QueueDraft {
+        issue: Some(Box::new(issue)),
+        ..QueueDraft::new(ProjectId::new(), "Work on issue 12")
+    };
+    let task = put(&store, draft.clone());
+    let kept = store.queued(task.id).unwrap().unwrap();
+    assert_eq!(kept.draft(), draft);
+    let again = kept.clone().changed(kept.draft(), time::now());
+    assert_eq!(again.issue, draft.issue, "a change leaves it where it is");
+    let mut plain = again;
+    plain.issue = None;
+    let plain = std::slice::from_ref(&plain);
+    store.keep_queued(plain, None, None).unwrap();
+    assert_eq!(store.queue().unwrap(), plain, "taken away for good");
+    assert!(store.take_out_of_the_queue(task.id).unwrap());
+    assert_eq!(store.schema_version().unwrap(), 22, "no step was added");
 }
 
 #[test]
