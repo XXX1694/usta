@@ -85,5 +85,7 @@ pub fn free_space(folder: &Path) -> Option<u64> {
         return None;
     }
     let found = unsafe { found.assume_init() };
-    Some(u64::from(found.f_bavail).saturating_mul(found.f_frsize))
+    let blocks = u128::from(found.f_bavail);
+    let size = u128::from(found.f_frsize);
+    u64::try_from(blocks.saturating_mul(size)).ok()
 }

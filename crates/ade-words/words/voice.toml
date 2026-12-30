@@ -1,0 +1,52 @@
+[hold_to_talk]
+en = "Hold to talk"
+ru = "Удерживайте, чтобы говорить"
+
+[listening]
+en = "Listening…"
+ru = "Слушаю…"
+
+[working]
+en = "Turning speech into text…"
+ru = "Превращаю речь в текст…"
+
+[downloading]
+with = ["percent"]
+en = "Downloading the voice pack… {percent}%"
+ru = "Скачиваю голосовой пакет… {percent}%"
+
+[cancel_download]
+en = "Cancel download"
+ru = "Отменить скачивание"
+
+[no_network]
+en = "No network to download the voice pack"
+ru = "Нет сети, чтобы скачать голосовой пакет"
+
+[no_microphone]
+en = "No microphone"
+ru = "Нет микрофона"
+
+[no_permission]
+en = "Allow the microphone in System Settings"
+ru = "Разрешите микрофон в настройках системы"
+
+[unavailable]
+en = "Voice input needs a microphone on this Mac"
+ru = "Голосовой ввод нужен микрофон на этом Mac"
+
+[damaged]
+en = "The voice pack is damaged; try again"
+ru = "Голосовой пакет повреждён; попробуйте ещё раз"
+
+[failed]
+en = "Could not hear that"
+ru = "Не удалось разобрать"
+
+[mic]
+en = "Voice input"
+ru = "Голосовой ввод"
+
+[mic_also]
+en = "Hold F4 or the microphone to dictate into the message"
+ru = "Удерживайте F4 или микрофон, чтобы надиктовать сообщение"

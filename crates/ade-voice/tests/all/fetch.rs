@@ -1,0 +1,88 @@
+use std::fs;
+use std::sync::Arc;
+use std::thread;
+use std::time::Duration;
+
+use ade_voice::{Door, FetchFail, Going, Pack, Web};
+
+use crate::support::{Hub, Yard};
+
+#[test]
+fn a_missing_network_is_a_clear_refusal() {
+    let yard = Yard::new();
+    let web = Web::at("https://127.0.0.1:1/", "dead");
+    let door = Door::with_web(yard.path(), web);
+    let going = Going::default();
+    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    assert!(
+        matches!(
+            fail,
+            FetchFail::Offline | FetchFail::Stopped { .. } | FetchFail::Tool
+        ),
+        "{fail}"
+    );
+    assert!(!door.has(Pack::EnRuUk));
+}
+
+#[test]
+fn only_the_model_paths_are_requested() {
+    let hub = Hub::serves(&[("models/secret.bin", b"no".to_vec())]);
+    let web = Web::at(&hub.url, "rev");
+    assert!(web.allows(&format!("{}rev/models/en-ru-uk.tzf.gz", hub.url)));
+    assert!(!web.allows(&format!("{}rev/../secret", hub.url)));
+    assert!(!web.allows("https://evil.example/models/en-ru-uk.tzf.gz"));
+    assert!(hub.seen().is_empty());
+}
+
+#[test]
+fn a_cancelled_download_stops() {
+    let size = Pack::EnRuUk.parts()[0].bytes;
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let _server = thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let mut buf = [0u8; 1024];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let head = format!("HTTP/1.1 200 OK\r\nContent-Length: {size}\r\n\r\n");
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+            let chunk = vec![0u8; 32 * 1024];
+            loop {
+                if std::io::Write::write_all(&mut stream, &chunk).is_err() {
+                    break;
+                }
+                thread::sleep(Duration::from_millis(40));
+            }
+        }
+    });
+    let yard = Yard::new();
+    let mut web = Web::at(format!("http://{addr}/"), "rev");
+    web.speaks = "=http";
+    let door = Door::with_web(yard.path(), web);
+    let going = Arc::new(Going::default());
+    let cancel = going.clone();
+    thread::spawn(move || {
+        thread::sleep(Duration::from_millis(120));
+        cancel.cancel();
+    });
+    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    assert!(
+        matches!(fail, FetchFail::Cancelled | FetchFail::Stopped { .. }),
+        "{fail}"
+    );
+}
+
+#[test]
+fn a_damaged_file_is_refused() {
+    let yard = Yard::new();
+    let asr = Pack::EnRuUk.parts()[0];
+    let hub = Hub::serves(&[("models/en-ru-uk.tzf.gz", vec![0x1f; asr.bytes as usize])]);
+    let mut web = Web::at(&hub.url, "rev");
+    web.speaks = "=http";
+    let door = Door::with_web(yard.path(), web);
+    let going = Going::default();
+    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    assert_eq!(fail, FetchFail::Damaged);
+    assert!(!door.has(Pack::EnRuUk));
+    let _ = fs::remove_dir_all(yard.path().join("voice"));
+}

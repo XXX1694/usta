@@ -1,0 +1,20 @@
+# cursor/voice-tinyasr-slice1-d60d
+
+## Changelog
+
+- Голосовой ввод в поле сессии: зажал F4 или микрофон — слушает, отпустил — текст в поле без отправки. Пакеты TinyASR скачиваются по требованию.
+
+## Progress
+
+- Срез 1 Б-75: крейт `ade-voice` (запись, TinyASR, скачивание с SHA-256), проводка во ввод сессии, слова en/ru/kk, `NSMicrophoneUsageDescription` обновлён в `Info.plist`.
+- TinyASR git `c2e03f26442ab2e4b9e14c3919a85eede2f86d84`; веса HF `TelegramMessenger/TinyASR` rev `0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239`.
+- Тесты: без микрофона / без сети / отмена / битый пакет; распознавание FLEURS ru/kk (`#[ignore]` + прогон с `/tmp/tinyasr-models`).
+- Живой микрофон и `--smoke` с диктовкой — только на Mac владельца.
+- Замер на Linux (только TinyASR + `en-ru-uk`): release-тест-бинарь `ade-voice` 3,0 МиБ; `libade_voice.rlib` 479 КиБ; `libtinyasr` ~4,4 МиБ; пик RSS при распознавании FLEURS ru ≈ 101 МиБ (`VmHWM` 103600 KiB). Полный `Usta.dmg` без пакетов — срез 5 / Mac.
+- `scripts/check.sh` на Linux: `fmt` ok; `clippy`/`tests`/`smoke` падают на macOS-only коде (`ade-devices` chrome, `ade-files`/`ade-release` renamex) — не из этого среза. Точечно: `cargo clippy -p ade-core -p ade-voice --all-targets -- -D warnings`, тесты `ade-voice` (+ ignored с моделями), `ade-words voice::`, `ade-ui voice::`.
+
+## Design
+
+- Один крейт `ade-voice` для всех будущих полей (срезы 2–4 только подключают дверь).
+- Пакеты в `{data}/voice/<pack>/`, не в dmg.
+- Клавиша среза 1: F4 (удержание) или кнопка микрофона у ввода.

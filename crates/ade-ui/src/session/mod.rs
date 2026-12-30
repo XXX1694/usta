@@ -70,6 +70,7 @@ pub(crate) mod subagent;
 mod tasks;
 mod thinking;
 mod unsent;
+mod voice;
 mod walk;
 mod win;
 mod workline;
@@ -172,6 +173,7 @@ pub struct SessionView {
     triage: Option<WeakEntity<Triage>>,
     side_sheet: side_talk::SideSheet,
     line: Entity<WorkLine>,
+    voice: voice::Voice,
     _subscriptions: [Subscription; 11],
 }
 
@@ -322,6 +324,7 @@ impl SessionView {
             triage: None,
             side_sheet: side_talk::SideSheet::default(),
             line,
+            voice: voice::Voice::default(),
             _subscriptions: subscriptions,
         }
     }
