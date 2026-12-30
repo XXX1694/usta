@@ -200,7 +200,7 @@ fn download(
         }
         Some(WRITE_ERROR) => Err(FetchFail::NoRights {
             folder: into.parent().unwrap_or(into).to_owned(),
-            detail: "write failed".into(),
+            detail: "io".into(),
         }),
         Some(HTTP_ERROR) => Err(FetchFail::Offline),
         Some(_) | None => {

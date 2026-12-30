@@ -1,5 +1,4 @@
 use std::sync::Arc;
-use std::time::Duration;
 
 use ade_core::SessionId;
 use ade_voice::{Door, FetchFail, Going, HearFail, Hearing, Pack, SayFail};
@@ -15,10 +14,9 @@ use gpui_kit::{
 
 use super::SessionView;
 use crate::ids;
+use crate::tokens::motion::VOICE_TELLS;
 use crate::tokens::{Type, space};
 use crate::words::Words as _;
-
-const TELLS_EVERY: Duration = Duration::from_millis(100);
 
 #[derive(Default)]
 pub(super) struct Voice {
@@ -91,6 +89,7 @@ impl SessionView {
         div()
             .id(ids::COMPOSER_MIC)
             .flex_none()
+            .aria_label(say::voice::mic())
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|view, _, window, cx| view.voice_down(window, cx)),
@@ -287,7 +286,7 @@ impl SessionView {
         cx.notify();
         self.voice.tells = Some(cx.spawn_in(window, async move |this, cx| {
             loop {
-                cx.background_executor().timer(TELLS_EVERY).await;
+                cx.background_executor().timer(VOICE_TELLS).await;
                 let done = this
                     .update(cx, |view, cx| {
                         cx.notify();

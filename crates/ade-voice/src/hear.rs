@@ -22,7 +22,7 @@ pub struct Hearing {
 
 impl std::fmt::Debug for Hearing {
     fn fmt(&self, to: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        to.debug_struct("Hearing")
+        to.debug_struct("hearing")
             .field("kept", &self.kept.len())
             .finish_non_exhaustive()
     }
