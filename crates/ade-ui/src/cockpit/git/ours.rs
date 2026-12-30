@@ -37,13 +37,24 @@ impl Cockpit {
         (!self.gits.along.contains(root)).then(|| OwnConfigs::at(&home))
     }
 
-    fn previous_new_files(&self, root: &Path) -> Vec<String> {
+    fn previous_new_files(&self, root: &Path) -> HashSet<String> {
         let tracked = self.gits.roots.get(root);
         let view = tracked.and_then(|tracked| tracked.view.as_ref());
-        let new = view.into_iter().flat_map(|view| &view.files);
-        new.filter(|file| file.kind == ChangeKind::Untracked)
+        let mut paths: HashSet<String> = view
+            .into_iter()
+            .flat_map(|view| &view.files)
+            .filter(|file| file.kind == ChangeKind::Untracked)
             .map(|file| file.path.clone())
-            .collect()
+            .collect();
+        let here: Vec<_> = self
+            .state
+            .sessions()
+            .iter()
+            .filter(|session| session.project_root == *root)
+            .map(|session| session.id)
+            .collect();
+        paths.extend(self.sharing.new_files_still_open(&here));
+        paths
     }
 
     pub(super) fn reading_of(

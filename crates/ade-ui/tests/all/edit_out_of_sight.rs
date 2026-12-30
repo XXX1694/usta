@@ -1,7 +1,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, DiffStat, Project, TaskSession, TraceKind, TracePayload};
+use ade_core::{
+    AgentStatus, BusEvent, DiffStat, Project, TaskSession, TraceKind, TracePayload, time,
+};
 use ade_ui::ids;
 use chrono::TimeDelta;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -23,17 +25,21 @@ struct Edited<'a> {
     of: TaskSession,
 }
 
-fn said(of: &TaskSession, file: &str) -> Vec<BusEvent> {
+fn said_at(of: &TaskSession, file: &str, ago: TimeDelta) -> Vec<BusEvent> {
     let text = "Add a cappuccino for 1100".to_owned();
     let asked = trace(of, TraceKind::Prompt, &text).with_payload(TracePayload::Text { text });
     let BusEvent::Trace(edit) = edit(of, &of.project_root.join(file)) else {
         panic!("an edit is a trace");
     };
     let mut edit = (*edit).clone();
-    edit.started_at -= TimeDelta::seconds(10);
+    edit.started_at -= ago;
     edit.finished_at = Some(edit.started_at);
     let asked = BusEvent::Trace(Arc::new(asked.finished()));
     vec![asked, BusEvent::Trace(Arc::new(edit))]
+}
+
+fn said(of: &TaskSession, file: &str) -> Vec<BusEvent> {
+    said_at(of, file, TimeDelta::seconds(10))
 }
 
 fn edited<'a>(file: &str, cx: &'a mut TestAppContext) -> Edited<'a> {
@@ -187,6 +193,73 @@ fn a_new_file_renamed_by_hand_is_not_taken_for_undone(cx: &mut TestAppContext) {
     seen.says_that_the_work_lives_on();
     assert!(moved.exists(), "the work lies under another name");
     assert!(!seen.root.join(NOTES).exists());
+}
+
+#[gpui_kit::test]
+fn a_new_file_moved_onto_a_tracked_path_is_not_taken_for_undone(cx: &mut TestAppContext) {
+    let mut seen = edited(NOTES, cx);
+
+    std::fs::rename(seen.root.join(NOTES), seen.root.join(MENU)).unwrap();
+    seen.of.diff = DiffStat::default();
+    seen.of.touch();
+    seen.desk
+        .hears(vec![BusEvent::Session(Arc::new(seen.of.clone()))]);
+    let (cockpit, known) = (seen.desk.cockpit.clone(), seen.of.clone());
+    wait_until(seen.desk.cx, "git to show the tracked path changed", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            cockpit.has_loose_work(&known) == Some(false)
+                && cockpit
+                    .git_of(&known)
+                    .is_some_and(|git| git.files.iter().any(|file| file.path == MENU))
+        })
+    });
+
+    seen.says_that_the_work_lives_on();
+    assert!(seen.root.join(MENU).exists());
+    assert!(!seen.root.join(NOTES).exists());
+}
+
+#[gpui_kit::test]
+fn a_new_file_deleted_before_git_could_be_sure_is_taken_back_later(cx: &mut TestAppContext) {
+    let start = time::now();
+    time::hold(start);
+    let repo = Repo::new();
+    repo.write(MENU, "tea: 700\n");
+    commit_all_at(&repo.root, "menu", LONG_AGO);
+    let project = Project::new("harbor", &repo.root);
+    let of = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
+    let root = of.project_root.clone();
+    let mut desk = stand(project, vec![of.clone()], Some(repo), cx);
+    write(&root, NOTES, "tea: 700\ncappuccino: 1100\n");
+    let mut seen = Edited { desk, root, of };
+    seen.waits_for_git_to_show(1);
+    seen.desk
+        .hears(said_at(&seen.of, NOTES, TimeDelta::seconds(0)));
+    seen.waits_for_the_row(LIVES_ON);
+
+    std::fs::remove_file(seen.root.join(NOTES)).unwrap();
+    let (cockpit, known) = (seen.desk.cockpit.clone(), seen.of.clone());
+    cockpit.update(seen.desk.cx, |cockpit, cx| {
+        cockpit.refresh_git(&known.project_root, cx);
+    });
+    wait_until(seen.desk.cx, "git to drop the new file", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            cockpit
+                .git_of(&known)
+                .is_some_and(|git| git.files.is_empty())
+        })
+    });
+    assert_eq!(
+        seen.holds_loose_work(),
+        Some(true),
+        "git may still be behind the edit"
+    );
+
+    time::hold(start + TimeDelta::seconds(10));
+    cockpit.update(seen.desk.cx, |cockpit, cx| {
+        cockpit.refresh_git(&known.project_root, cx);
+    });
+    seen.waits_for_the_row(NOTHING_LEFT);
 }
 
 #[gpui_kit::test]

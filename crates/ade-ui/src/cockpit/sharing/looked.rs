@@ -15,7 +15,7 @@ pub(in crate::cockpit) struct Looked<'a> {
     pub(in crate::cockpit) committed: Option<i64>,
     pub(in crate::cockpit) at_work: &'a [SessionId],
     pub(in crate::cockpit) gone_from_disk: &'a HashSet<String>,
-    pub(in crate::cockpit) a_new_file_appeared: bool,
+    pub(in crate::cockpit) a_path_appeared: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,7 +49,7 @@ impl<'a> Shown<'a> {
         view: &'a GitView,
         at_work: &'a [SessionId],
         gone_from_disk: &'a HashSet<String>,
-        a_new_file_appeared: bool,
+        a_path_appeared: bool,
     ) -> Looked<'a> {
         Looked {
             roots: [root, &view.snapshot.root],
@@ -59,7 +59,7 @@ impl<'a> Shown<'a> {
             committed: view.snapshot.committed_at,
             at_work,
             gone_from_disk,
-            a_new_file_appeared,
+            a_path_appeared,
         }
     }
 }
@@ -79,6 +79,10 @@ impl Looked<'_> {
 }
 
 impl Seen {
+    pub(super) fn new_path(&self) -> Option<&str> {
+        self.is_new.then_some(self.path.as_str())
+    }
+
     pub(super) fn went_nowhere(&self, looked: &Looked<'_>) -> bool {
         if !looked.elsewhere.took_nothing_since(&self.beside) {
             return false;
@@ -86,7 +90,7 @@ impl Seen {
         if !self.is_new {
             return true;
         }
-        looked.gone_from_disk.contains(&self.path) && !looked.a_new_file_appeared
+        looked.gone_from_disk.contains(&self.path) && !looked.a_path_appeared
     }
 }
 
@@ -108,7 +112,7 @@ mod tests {
         new: &'a [&'a str],
         elsewhere: &'a Elsewhere,
         gone: &'a HashSet<String>,
-        a_new_file_appeared: bool,
+        a_path_appeared: bool,
     ) -> Looked<'a> {
         Looked {
             roots: [Path::new(ROOT); 2],
@@ -118,7 +122,7 @@ mod tests {
             committed: None,
             at_work: &[],
             gone_from_disk: gone,
-            a_new_file_appeared,
+            a_path_appeared,
         }
     }
 
@@ -127,9 +131,9 @@ mod tests {
         new: &[&str],
         elsewhere: &Elsewhere,
         gone: &HashSet<String>,
-        a_new_file_appeared: bool,
+        a_path_appeared: bool,
     ) -> Option<Seen> {
-        looked(dirty, new, elsewhere, gone, a_new_file_appeared).sees("/work/harbor/src/menu.js")
+        looked(dirty, new, elsewhere, gone, a_path_appeared).sees("/work/harbor/src/menu.js")
     }
 
     #[test]
@@ -168,10 +172,16 @@ mod tests {
             new.went_nowhere(&deleted),
             "a new file that left the disk was thrown away"
         );
-        let renamed = looked(&[], &[], &quiet, &gone, true);
+        let renamed = looked(
+            &["notes/latte.md"],
+            &["notes/latte.md"],
+            &quiet,
+            &gone,
+            true,
+        );
         assert!(
             !new.went_nowhere(&renamed),
-            "a new file that appeared may hold the work under another name"
+            "a path that appeared may hold the work under another name"
         );
         assert_eq!(
             seen(&["src/menu.js"], &["src/other.js"], &quiet, &none, false),

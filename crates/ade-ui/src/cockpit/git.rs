@@ -262,6 +262,9 @@ impl Cockpit {
             return;
         };
         match read {
+            Ok((view, _)) if again => {
+                tracked.fault = None;
+            }
             Ok((view, _)) => {
                 tracked.fault = None;
                 let files = view.files.len();

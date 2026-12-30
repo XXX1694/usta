@@ -92,6 +92,14 @@ impl Edits {
         let loose = self.files.iter().filter(|(_, edit)| !edit.has_landed);
         loose.map(|(path, _)| path.as_str())
     }
+
+    fn new_paths_still_open(&self) -> impl Iterator<Item = &str> {
+        self.files
+            .values()
+            .filter(|edit| !edit.has_landed)
+            .filter_map(|edit| edit.seen.as_ref())
+            .filter_map(Seen::new_path)
+    }
 }
 
 impl Sharing {
@@ -139,6 +147,14 @@ impl Sharing {
     pub(in crate::cockpit) fn has_loose_edits(&self, id: SessionId) -> Option<bool> {
         let edits = self.edits.get(&id)?;
         Some(edits.loose().next().is_some())
+    }
+
+    pub(in crate::cockpit) fn new_files_still_open(&self, here: &[SessionId]) -> HashSet<String> {
+        here.iter()
+            .filter_map(|id| self.edits.get(id))
+            .flat_map(Edits::new_paths_still_open)
+            .map(str::to_owned)
+            .collect()
     }
 
     pub(in crate::cockpit) fn edited_by_both(
@@ -219,7 +235,7 @@ mod tests {
                 committed: Some(at(committed).timestamp()),
                 at_work,
                 gone_from_disk: &gone,
-                a_new_file_appeared: false,
+                a_path_appeared: false,
             };
             self.land(here, looked);
         }
@@ -333,7 +349,7 @@ mod tests {
             committed: None,
             at_work: &[],
             gone_from_disk: &gone,
-            a_new_file_appeared: false,
+            a_path_appeared: false,
         };
         for shown in [FILE, "/real/harbor/src/menu.js", "src/menu.js"] {
             assert!(looked.sees(shown).is_some(), "{shown}");
