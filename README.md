@@ -47,7 +47,7 @@
 - **Looking over.** ⌘⇧A leads through everything that waits for you, one after another. A screen shows how it looked before and after, and a check that fell names the message after which it broke.
 - **Several ways.** Give one task to two, three or four agents at once, compare what came out and keep one.
 - **The phone.** Send a session to your phone and answer from there.
-- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. A task can come back on a schedule. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits.
+- **The night.** Put tasks in a queue, close the window and go. Agents work without it, two at a time, and leave a fifth of your plan to you. In the morning Home says what is done, what was checked and what failed. A task can come back on a schedule. The Mac stays awake for them while its lid is open; with the lid closed, or on a battery under 20 %, the queue waits. A switch in Settings asks macOS to go on with the lid closed while the Mac is plugged in.
 - **Back to here.** Every message of yours leads back to the files as they were before it. What you changed yourself stays.
 - **Trouble in plain words.** No network, a used up plan, a lost sign-in: what happened, and the next step on a button.
 
@@ -81,7 +81,7 @@ Usta has no server and no account. It counts one thing, how many people use it, 
 - Claude Code talks to Anthropic as it always does, and shows a session on your phone the same way if you sent it there. Another agent talks to its own company.
 - A report about a problem is a text you see, copy and post yourself.
 
-Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta writes the lines again whenever Claude Code is started there.
+Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta writes the lines again whenever Claude Code is started there. With *Work with the lid closed* switched on, Usta changes one thing in macOS while an agent works: a closed lid no longer brings sleep. That needs no password and installs nothing, and a restart of the Mac undoes it.
 
 ## Known limits
 

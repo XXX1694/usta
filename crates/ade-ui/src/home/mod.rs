@@ -1,5 +1,6 @@
 mod answering;
 mod ask;
+mod awake;
 mod away;
 mod capsule;
 mod choice;

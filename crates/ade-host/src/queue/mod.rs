@@ -5,6 +5,7 @@ mod deliver;
 mod drive;
 mod learn;
 mod let_go;
+mod lid;
 mod line;
 mod mends;
 mod morning;
@@ -60,6 +61,7 @@ pub(crate) struct Grounds {
     pub(crate) windows: watch::Receiver<usize>,
     pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
+    pub(crate) lid_closed: watch::Sender<bool>,
     pub(crate) feels: Probe,
     pub(crate) room: Room,
     pub(crate) data: PathBuf,

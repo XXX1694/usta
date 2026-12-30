@@ -6,6 +6,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::Entry;
+use super::awake::stays_awake;
 use super::away::Away;
 use super::capsule::{Head, under};
 use super::entrance::{Pace, Steps};
@@ -75,8 +76,9 @@ impl Flow<'_> {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away && !self.night_is_told);
                 let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
+                let lid = cockpit.read(cx).state().queue().rules().lid;
                 let head = Head {
-                    hint: is_kept.then(say::home::stays_awake),
+                    hint: is_kept.then(|| stays_awake(lid)),
                     ..Head::of(*key, *count, cx)
                 };
                 under(above, head.drawn(aside, cx))

@@ -49,6 +49,34 @@ ru = "Работают"
 en = "This Mac stays awake while they work."
 ru = "Mac не уснёт, пока они работают."
 
+[stays_awake_closed]
+en = "This Mac stays awake while they work, with the lid closed too. It is switched off in Settings, under System."
+ru = "Mac не уснёт, пока они работают, и с закрытой крышкой. Это выключается в настройках, в разделе «Система»."
+
+[lid_on_battery]
+en = "This Mac stays awake while they work. On battery it sleeps when the lid closes."
+ru = "Mac не уснёт, пока они работают. От батареи он засыпает, когда крышку закрывают."
+
+[lid_when_hot]
+en = "This Mac stays awake while they work. It is hot, so it sleeps when the lid closes."
+ru = "Mac не уснёт, пока они работают. Он горячий и поэтому засыпает, когда крышку закрывают."
+
+[lid_refused]
+en = "This Mac stays awake while they work. macOS did not let Usta keep it awake with the lid closed."
+ru = "Mac не уснёт, пока они работают. macOS не дала Usta удержать его с закрытой крышкой."
+
+[lid_with_a_display]
+en = "This Mac stays awake while they work. With another display connected macOS decides about the lid itself."
+ru = "Mac не уснёт, пока они работают. С внешним монитором macOS сама решает, что делать при закрытой крышке."
+
+[lid_unread]
+en = "This Mac stays awake while they work. Usta could not read its power, heat or displays, so it leaves the lid to macOS."
+ru = "Mac не уснёт, пока они работают. Usta не смогла узнать питание, температуру или экраны и поэтому оставляет крышку на усмотрение macOS."
+
+[lid_not_given_back]
+en = "macOS did not take the lid back from Usta: closed, this Mac may stay awake. Put it to sleep from the Apple menu and wake it, or restart it."
+ru = "macOS не приняла крышку обратно: закрытый Mac может не уснуть. Усыпите его из меню Apple и разбудите или перезагрузите."
+
 [ready]
 en = "Ready"
 ru = "Готово"

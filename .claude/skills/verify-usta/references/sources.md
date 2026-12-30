@@ -149,6 +149,7 @@ Code: `ade-ui/src/home/queue`, `ade-ui/src/new_task`, `ade-ui/src/queue`, `ade-h
 | `queue-pause` | 0.7.0 | `ade-ui/src/queue/head/tests.rs::the_most_important_line_wins_and_offers_what_to_do` |
 | `queue-recovers` | 0.7.0 | `ade-host/tests/all/night.rs::a_night_of_eight_tasks_and_every_trouble_ends_with_a_true_morning` |
 | `queue-awake` | 0.7.0 | `ade-host/tests/all/awake.rs::a_host_with_an_agent_at_work_keeps_the_mac_awake_and_a_killed_one_does_not` |
+| `queue-lid` | 0.13.0 | `ade-host/tests/all/lid.rs::the_switch_of_a_window_holds_the_lid_while_an_agent_works_and_off_gives_it_back` |
 | `queue-trust` | 0.7.0 | `ade-ui/tests/all/unopened.rs::a_project_nobody_opened_claude_in_says_so_before_the_night` |
 
 ## morning
@@ -853,6 +854,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |
 | `set-editor` | 0.11.0 | none |
 | `set-motion` | 0.2.0 | `ade-ui/tests/all/motion.rs::with_reduced_motion_a_group_folds_at_once` |
+| `set-lid` | 0.13.0 | `ade-ui/tests/all/lid_closed.rs::the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps` |
 | `set-file` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_settings_file_that_cannot_be_read_is_said_and_left_alone` |
 | `set-escape` | 0.9.0 | `ade-ui/tests/all/first_day.rs::escape_leads_out_of_the_settings_to_where_one_was` |
 

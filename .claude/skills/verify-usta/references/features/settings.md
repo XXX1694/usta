@@ -9,6 +9,7 @@ One page that applies at once: new sessions, Claude Code, look, terminal, editor
 - `set-terminal`: size of the letters and Option as Meta.
 - `set-editor`: Vim keys and the languages that are formatted on save.
 - `set-motion`: reduce motion, as in macOS or by hand.
+- `set-lid`: `Work with the lid closed` under System, off until the person switches it on, with words that name when the lid brings sleep again.
 - `set-file`: a settings file with a mistake is told and never written over.
 - `set-escape`: Escape goes back to where one was.
 
@@ -28,6 +29,7 @@ Steps:
 
 - **Open.** Play `scripts/shots/settings.txt`. The chapters stand under each other in one column.
 - **Far below.** `scroll id:settings-scroll 0 -2600 pixel`. Shortcuts, usage and Usta come.
+- **The lid.** Scroll to System and `click id:settings-lid-closed`. Run it with `USTA_HOST=0`: the picture needs no host, and a host would hold the real lid of this Mac as soon as an agent works.
 
 ## Gotchas
 

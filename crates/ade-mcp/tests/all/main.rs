@@ -9,6 +9,7 @@ mod demo_phone;
 mod drawings;
 mod gatekeeper;
 mod limits;
+mod power;
 mod private;
 mod proxy;
 mod quitting;

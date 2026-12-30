@@ -15,7 +15,7 @@ use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
 
-use crate::awake::{MacDoor, Need, keeps_awake, who_needs_more, who_works};
+use crate::awake::{Need, keeps_this_mac_awake, who_needs_more, who_works};
 use crate::clerk::{Clerk, Errand};
 use crate::copies::knows_the_trusted_folders;
 use crate::door::Door;
@@ -71,7 +71,12 @@ pub async fn run_feeling(
     is_ready: impl FnOnce(),
     mac: Mac,
 ) -> io::Result<()> {
-    let Mac { feels, doors, room } = mac;
+    let Mac {
+        feels,
+        doors,
+        room,
+        lid,
+    } = mac;
     knows_the_trusted_folders(&place.data);
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
@@ -85,7 +90,7 @@ pub async fn run_feeling(
     let works = who_works(&bus, move |session| there.has_lost_its_agent(session));
     let needs = who_needs_more(works, need.subscribe());
     let needs = who_needs_more(needs, phone.need.clone());
-    let awake = keeps_awake(needs, MacDoor::default());
+    let (awake, lid_closed) = keeps_this_mac_awake(needs, lid, &place.folder);
     let mut door = Door::opens(place, lock)?;
     let windows = watch::Sender::new(0);
     let grounds = bridge.as_ref().map(|bridge| Grounds {
@@ -99,6 +104,7 @@ pub async fn run_feeling(
         windows: windows.subscribe(),
         stands: awake.stands.clone(),
         need: need.clone(),
+        lid_closed,
         feels,
         room,
         data: place.data.clone(),

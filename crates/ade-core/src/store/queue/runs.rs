@@ -2,7 +2,7 @@ use rusqlite::{Connection, OptionalExtension, Row, params};
 
 use crate::error::StoreError;
 use crate::ids::QueueTaskId;
-use crate::queue::{PlanSeen, PlanSpent, PlanWindow, QueueRules, QueueRun, QueueSend};
+use crate::queue::{LidHold, PlanSeen, PlanSpent, PlanWindow, QueueRules, QueueRun, QueueSend};
 use crate::store::Store;
 use crate::store::codec::{decode_tag, encode_tag, millis, optional_id, parse_id, timestamp};
 
@@ -168,6 +168,7 @@ impl Store {
             spends_until: until
                 .map(|until| timestamp("spends_until", until))
                 .transpose()?,
+            lid: LidHold::Rests,
         })
     }
 

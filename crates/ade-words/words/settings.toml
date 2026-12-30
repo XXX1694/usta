@@ -530,3 +530,32 @@ ru = "Форматировать при сохранении"
 [in_no_language]
 en = "Off"
 ru = "Выключено"
+
+[lid_closed]
+en = "Work with the lid closed"
+ru = "Работать с закрытой крышкой"
+
+[lid_closed_does]
+en = "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute it leaves the lid to macOS again: {back}."
+ru = "Пока агент работает, Usta просит macOS не засыпать от закрытой крышки. В течение минуты она снова оставляет крышку на усмотрение macOS: {back}."
+with = ["back"]
+
+[lid_back_with_a_display]
+en = "with another display"
+ru = "с внешним монитором"
+
+[lid_back_on_battery]
+en = "on battery"
+ru = "при работе от батареи"
+
+[lid_back_when_hot]
+en = "when the Mac is hot"
+ru = "когда Mac горячий"
+
+[lid_back_at_rest]
+en = "when the agents rest"
+ru = "когда агенты отдыхают"
+
+[lid_closed_told]
+en = "Usta asks the power management of macOS to skip the sleep of the closed lid. No password is asked and nothing is installed; a restart of the Mac puts everything back. Apple does not document this request: if macOS refuses it, Usta says so and the Mac sleeps as before. With an external display Usta does not touch the lid at all. Another program that holds the lid the same way is not seen by Usta, and its hold ends when Usta gives the lid back. If Usta is ended by force, the closed Mac may stay awake until it is put to sleep from the Apple menu and woken, or restarted; opening the lid is not enough. Leave the closed Mac on a hard surface, not in a bag."
+ru = "Usta просит управление питанием macOS не усыплять Mac при закрытии крышки. Пароль не нужен, ничего не устанавливается; перезагрузка Mac всё возвращает. Apple не описывает этот запрос: если macOS откажет, Usta скажет об этом, и Mac будет засыпать как раньше. С внешним монитором Usta крышку не трогает. Другую программу, которая держит крышку так же, Usta не видит: когда Usta отдаёт крышку, держать перестаёт и та. Если Usta завершить принудительно, закрытый Mac может не уснуть, пока его не усыпят из меню Apple и не разбудят или не перезагрузят; открыть крышку недостаточно. Оставляйте закрытый Mac на твёрдой поверхности, не в сумке."

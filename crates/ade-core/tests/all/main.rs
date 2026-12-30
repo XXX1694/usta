@@ -96,5 +96,6 @@ mod trouble;
 mod veil_over_bus;
 mod whole;
 mod why;
+mod wish_power;
 mod wishes;
 mod worn;

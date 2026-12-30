@@ -35,7 +35,10 @@ mod windows;
 pub mod wire;
 
 pub use ade_acp::{Described, known as known_guests, named as known_guest};
-pub use awake::is_on_battery;
+pub use awake::{
+    Given, Lid, MacLid, NoLid, gives_back_a_lid_left_alone, gives_the_lid_back, is_on_battery,
+    watches_the_lid, watches_with_the_lid,
+};
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};

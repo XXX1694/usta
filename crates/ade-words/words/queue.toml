@@ -505,6 +505,10 @@ ru = "Агент"
 en = "Leave the Mac plugged in, with its lid open"
 ru = "Оставьте Mac на зарядке с открытой крышкой"
 
+[power_and_any_lid]
+en = "Leave the Mac plugged in; its lid may be closed"
+ru = "Оставьте Mac на зарядке, крышку можно закрыть"
+
 [looks_like_a_key]
 en = "This looks like a key. The agent gets it as written. Usta forgets it when the task is over."
 ru = "Похоже на ключ. Агент получит его как есть. Usta забудет его, когда задача закончится."

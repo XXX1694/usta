@@ -75,6 +75,7 @@ impl Head {
             .role(Role::Heading)
             .aria_label(self.title)
             .when_some(self.hint, |heading, hint| {
+                let heading = heading.aria_description(hint);
                 heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
             })
             .flex_none()

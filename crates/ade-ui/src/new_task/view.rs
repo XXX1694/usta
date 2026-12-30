@@ -149,7 +149,7 @@ impl NewTaskForm {
             let bright = is_wrong.then_some(cx.theme().foreground);
             let told = SharedString::from(match is_wrong {
                 true => say::queue::refused_time(),
-                false => say::queue::lid_and_power(),
+                false => self.what_the_mac_needs(cx),
             });
             hint(told.clone(), cx)
                 .id(ids::NEW_TASK_NEEDS)

@@ -27,6 +27,7 @@ mod fonts;
 mod history;
 mod keys;
 mod leads;
+mod lid;
 mod looks;
 mod phone;
 mod projects;
@@ -257,6 +258,7 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 sounds_choice(chosen.sounds, cx),
                 cx,
             ),
+            lid::row(chosen, cx),
             page::setting(
                 say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),

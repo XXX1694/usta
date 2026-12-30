@@ -127,6 +127,7 @@ impl Terminals {
             kit,
             worktrees,
             phone,
+            lid_closed: prefs::read(cx).lid_closed,
         }
     }
 

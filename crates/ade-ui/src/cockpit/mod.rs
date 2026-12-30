@@ -42,6 +42,7 @@ mod known;
 mod lacks;
 mod last_turns;
 mod left_open;
+mod lid;
 mod link;
 mod manage;
 mod navigation;
