@@ -927,6 +927,7 @@ Code: `ade-release`, `ade-ui/src/release`, `ade-ui/src/feather`, `ade-ui/src/new
 | `up-back` | 0.6.1 | `ade-release/tests/all/finish.rs::a_new_usta_that_does_not_start_gives_the_place_back` |
 | `up-signed` | 0.6.1 | `ade-release/tests/all/refused.rs::what_nobody_of_usta_has_signed_is_refused` |
 | `up-news` | 0.6.1 | `ade-ui/tests/all/news.rs::what_is_new_is_shown_once_after_an_update` |
+| `up-news-rest` | 0.13.0 | `ade-ui/tests/all/news.rs::an_update_over_many_versions_tells_three_and_opens_the_rest` |
 | `up-feathers` | 0.6.1 | `ade-ui/tests/all/news.rs::about_shows_the_wing_and_the_keys_walk_along_it` |
 
 ## open-counter

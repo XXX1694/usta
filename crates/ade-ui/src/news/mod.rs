@@ -1,5 +1,6 @@
 mod clip;
 mod film;
+mod rest;
 mod told;
 
 use ade_release::Release;
@@ -12,7 +13,8 @@ use gpui_kit::{AnyElement, App, Div, Pixels, SharedString, TestSupportExt, Windo
 
 use self::clip::Clip;
 use self::film::{film, still};
-use self::told::{NEWEST_FIRST, Piece, between};
+use self::rest::Rest;
+use self::told::{MOST, NEWEST_FIRST, Piece, between};
 use crate::feather::{Mood, feather};
 use crate::release::count;
 use crate::text_size::within;
@@ -91,7 +93,9 @@ fn window_of(count: usize) -> Size {
     }
 }
 
-fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mut App) {
+fn open(here: Release, mut pieces: Vec<&'static Piece>, window: &mut Window, cx: &mut App) {
+    let others = pieces.split_off(pieces.len().min(MOST));
+    let rest = (!others.is_empty()).then(|| cx.new(|_| Rest::of(others)));
     let first = cx.focus_handle();
     let focus = first.clone();
     let tells = count::is_to_tell(cx);
@@ -127,6 +131,7 @@ fn open(here: Release, pieces: Vec<&'static Piece>, window: &mut Window, cx: &mu
                     .gap(space::S6)
                     .child(head(&here, cx))
                     .child(columns)
+                    .children(rest.clone())
                     .child(foot)
                     .test_support(),
             )

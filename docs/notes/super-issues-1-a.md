@@ -3,6 +3,7 @@
 - One folder is one project, also when its path is written with a slash at its end.
 - A comment on a line of a file with a space in its path points Claude at that file and that line.
 - The morning summary can be copied: `Copy summary` beside `Mark all as seen`, or `Copy the morning summary` in the palette, also after everything was seen. It is a short text by project with the links of the pull requests, without keys and home folders.
+- What is new: after an update over several versions the window says how many more changes there are and unfolds all of them.
 
 ## Progress
 
@@ -15,3 +16,5 @@
 - **Б-49, the morning summary as a text.** `home/summary.rs` builds it from what Home shows: the first line is the sentence of the night, each line is the result and the notice of `Over`, or the line of the session, so the words are those of the screen and of its language. Sorted as Home sorts: who waits, what failed, not checked, checked. Queue tasks are taken by the time they ended (the absence, or 24 hours without one) and not by whether they were seen, so the text stays the same after `Mark all as seen` for as long as the task is in the queue. After that the heading leaves Home with its rows; the palette is the way that stays. `home::tests::summary`: two projects with a done, a failed and a waiting task; the same text after the mark; a session without the queue.
 - `ade_core::veil::for_others` is new: words a person gives to others lose keys (`•••`) and the home folder (`~`) and keep the rest. `scrubbed` of the report on a trouble cuts a line at the first path, which would lose the words behind it.
 - **New Kazakh phrases for a reader (Б-12):** `home.copy_summary`, `home.summary_copied`, `home.no_summary`, `commands.copy_the_morning`, `commands.copy_the_morning_also`.
+- **Б-57, the whole list of What is new.** `told::between` gives everything that came since, the window shows three and `news/rest.rs` unfolds the rest in at most 176 px, so the window still fits into 640 px of height. No version has more than three pieces (a test holds it), so an update by one version looks as before. `news::an_update_over_many_versions_tells_three_and_opens_the_rest` walks it in three languages. The list knows the pieces of `told.rs`, not the changelog; 0.12.0 has no piece there, so an update from 0.11 to 0.12 still opens no window.
+- **New Kazakh phrase for a reader (Б-12):** `news.more`.
