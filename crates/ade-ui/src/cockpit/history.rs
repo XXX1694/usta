@@ -60,6 +60,7 @@ impl Cockpit {
         for shown in self.in_use() {
             self.load_history(shown, cx);
         }
+        self.reads_what_tasks_took(cx);
         self.reads_the_lines(cx);
         self.reads_the_last_turns(cx);
         for root in self.roots_read() {

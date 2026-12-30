@@ -1,3 +1,5 @@
+mod queue;
+
 use std::collections::HashMap;
 
 use chrono::{DateTime, TimeDelta, Utc};
@@ -5,6 +7,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::model::ModelChoice;
 use crate::queue::{PlanSeen, PlanWindow};
+
+pub use self::queue::{Ahead, OfTheQueue};
 
 pub const ENOUGH: usize = 5;
 pub const PRICES_OF: TimeDelta = TimeDelta::days(30);
@@ -61,6 +65,13 @@ pub struct Span {
 }
 
 impl Span {
+    fn without(self, spent: f64) -> Self {
+        Self {
+            low: (self.low - spent).max(0.),
+            high: (self.high - spent).max(0.),
+        }
+    }
+
     fn times(self, by: f64) -> Self {
         Self {
             low: self.low * by,
@@ -145,8 +156,12 @@ fn enough(values: &[f64]) -> bool {
 }
 
 impl Ground<'_> {
-    fn price_of(&self, model: ModelChoice) -> Result<(Span, bool), usize> {
-        let Some(prices) = self.prices.get(&model) else {
+    fn price_of(
+        &self,
+        model: ModelChoice,
+        prices: &HashMap<ModelChoice, Prices>,
+    ) -> Result<(Span, bool), usize> {
+        let Some(prices) = prices.get(&model) else {
             return Err(0);
         };
         let (values, is_from_everywhere) = match enough(&prices.here) {
@@ -174,42 +189,59 @@ impl Ground<'_> {
     }
 }
 
-impl Forecast {
-    pub fn of(models: &[ModelChoice], ground: &Ground<'_>) -> Self {
-        let mut dollars: Option<Span> = None;
-        let (mut not_known, mut is_from_everywhere) = (Vec::new(), false);
-        for (no, model) in (1..).zip(models) {
-            match ground.price_of(*model) {
-                Ok((price, from_everywhere)) => {
-                    let before = dollars.unwrap_or(Span { low: 0., high: 0. });
-                    dollars = Some(Span {
-                        low: before.low + price.low,
-                        high: before.high + price.high,
-                    });
-                    is_from_everywhere |= from_everywhere;
-                }
-                Err(finished) => not_known.push(NotKnown {
-                    no,
-                    model: *model,
-                    finished,
-                }),
+#[derive(Default)]
+struct Sum {
+    dollars: Option<Span>,
+    not_known: Vec<NotKnown>,
+    is_from_everywhere: bool,
+}
+
+impl Sum {
+    fn adds(&mut self, no: u8, model: ModelChoice, price: Result<(Span, bool), usize>, spent: f64) {
+        match price {
+            Ok((price, from_everywhere)) => {
+                let price = price.without(spent);
+                let before = self.dollars.unwrap_or(Span { low: 0., high: 0. });
+                self.dollars = Some(Span {
+                    low: before.low + price.low,
+                    high: before.high + price.high,
+                });
+                self.is_from_everywhere |= from_everywhere;
             }
+            Err(finished) => self.not_known.push(NotKnown {
+                no,
+                model,
+                finished,
+            }),
         }
+    }
+
+    fn on(self, ground: &Ground<'_>) -> Forecast {
         let windows = [PlanWindow::FiveHour, PlanWindow::Weekly];
         let windows = windows.map(|window| OfAWindow {
-            percent: Option::zip(dollars, ground.percent_for_a_dollar(&window))
+            percent: Option::zip(self.dollars, ground.percent_for_a_dollar(&window))
                 .map(|(dollars, rate)| dollars.times(rate)),
             used: ground.used(&window),
             window,
         });
-        Self {
-            dollars,
+        Forecast {
+            dollars: self.dollars,
             windows: windows.into(),
-            not_known,
-            is_from_everywhere,
+            not_known: self.not_known,
+            is_from_everywhere: self.is_from_everywhere,
             pays_by_key: ground.pays_by_key,
             reserve: ground.reserve,
         }
+    }
+}
+
+impl Forecast {
+    pub fn of(models: &[ModelChoice], ground: &Ground<'_>) -> Self {
+        let mut sum = Sum::default();
+        for (no, model) in (1..).zip(models) {
+            sum.adds(no, *model, ground.price_of(*model, ground.prices), 0.);
+        }
+        sum.on(ground)
     }
 
     fn nearest(&self) -> Option<(&OfAWindow, Span)> {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::ids::QueueTaskId;
 use crate::time;
 
 const PRICES: [f64; 5] = [0.8, 1.1, 1.4, 2.0, 2.6];
@@ -181,4 +182,70 @@ fn what_may_reach_the_reserve_is_told_and_the_nearer_window_speaks() {
         (window, used, may_reach),
         (PlanWindow::Weekly, Some(71), None)
     );
+}
+
+impl Told {
+    fn for_the_queue(&self, spent: &[f64]) -> (Vec<QueueTaskId>, OfTheQueue) {
+        let ids: Vec<QueueTaskId> = spent.iter().map(|_| QueueTaskId::new()).collect();
+        let ahead = ids.iter().zip(spent).map(|(id, spent)| Ahead {
+            id: *id,
+            model: ModelChoice::Opus,
+            prices: &self.prices,
+            spent: *spent,
+        });
+        let ahead: Vec<Ahead<'_>> = ahead.collect();
+        let ground = Ground {
+            prices: &self.prices,
+            steps: &self.steps,
+            seen: &self.seen,
+            pays_by_key: self.pays_by_key,
+            reserve: 20,
+            now: self.now,
+        };
+        (ids, OfTheQueue::of(&ahead, &ground))
+    }
+}
+
+#[test]
+fn the_queue_is_told_by_the_same_forecast() {
+    let told = Told::as_in_the_contract();
+    let (_, queue) = told.for_the_queue(&[0.; 3]);
+    assert_eq!(queue.whole, told.for_the(&[ModelChoice::Opus; 3]));
+    assert_eq!(queue.left_out, []);
+    let (_, begun) = told.for_the_queue(&[9., 0., 0.]);
+    assert_eq!(begun.whole, {
+        let two = told.for_the(&[ModelChoice::Opus; 2]);
+        assert_ne!(two, queue.whole);
+        two
+    });
+}
+
+#[test]
+fn the_tasks_behind_the_reserve_are_named_in_their_order() {
+    let mut told = Told::as_in_the_contract();
+    told.seen = vec![seen(PlanWindow::FiveHour, 75, told.now)];
+    let (ids, queue) = told.for_the_queue(&[0.; 4]);
+    assert_eq!(
+        queue.left_out,
+        ids[2..],
+        "two fit into the last five percent"
+    );
+    told.seen = vec![seen(PlanWindow::FiveHour, 73, told.now)];
+    let (_, queue) = told.for_the_queue(&[0.; 3]);
+    assert_eq!(queue.left_out, []);
+    assert_eq!(queue.whole.expected(), percent(4, 8, 73, Some(20)));
+    told.pays_by_key = true;
+    told.seen = vec![seen(PlanWindow::FiveHour, 99, told.now)];
+    assert_eq!(told.for_the_queue(&[0.; 4]).1.left_out, []);
+}
+
+#[test]
+fn with_little_known_nobody_is_named() {
+    let mut told = Told::as_in_the_contract();
+    told.seen = vec![seen(PlanWindow::FiveHour, 79, told.now)];
+    told.steps.clear();
+    let (_, queue) = told.for_the_queue(&[0.; 5]);
+    assert_eq!(queue.left_out, []);
+    let few = Expected::FewSteps { used: Some(79) };
+    assert_eq!(queue.whole.expected(), few);
 }

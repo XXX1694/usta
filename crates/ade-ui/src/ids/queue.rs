@@ -5,6 +5,7 @@ use gpui_kit::ElementId;
 
 pub const QUEUE_HEAD: &str = "queue-head";
 pub const QUEUE_STANDS: &str = "queue-stands";
+pub const QUEUE_FORECAST: &str = "queue-forecast";
 pub const QUEUE_ACT: &str = "queue-act";
 pub const QUEUE_TASK_TOLD: &str = "queue-task-told";
 pub const QUEUE_OPENS_CLAUDE: &str = "queue-opens-claude";

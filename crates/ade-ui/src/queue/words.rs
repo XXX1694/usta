@@ -15,7 +15,7 @@ pub fn name(task: &QueuedTask) -> String {
     task.name()
 }
 
-fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
+pub(super) fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
     let whole = name(queued.task(id)?);
     let short: String = whole.chars().take(LONGEST_NAME).collect();
     Some(match short.len() < whole.len() {

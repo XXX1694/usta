@@ -251,6 +251,7 @@ mod question_stays;
 mod question_tall;
 mod questions;
 mod queue;
+mod queue_forecast;
 mod queue_form;
 mod queue_issue;
 mod queue_list;
