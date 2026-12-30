@@ -16,6 +16,24 @@ ru = { one = "{^n} в очереди.", few = "{^n} в очереди.", many = 
 en = "Add a task"
 ru = "Добавить задачу"
 
+[so_many_tasks]
+with = ["n: count"]
+en = { one = "{n} task", other = "{n} tasks" }
+ru = { one = "{n} задача", few = "{n} задачи", many = "{n} задач" }
+
+[add_so_many]
+with = ["n: count"]
+en = { one = "Add {n} task", other = "Add {n} tasks" }
+ru = { one = "Добавить {n} задачу", few = "Добавить {n} задачи", many = "Добавить {n} задач" }
+
+[tasks_of_the_list]
+en = "Tasks of the list"
+ru = "Задачи списка"
+
+[keep_as_one]
+en = "Keep as one task"
+ru = "Оставить одной задачей"
+
 [pause]
 en = "Pause"
 ru = "Пауза"

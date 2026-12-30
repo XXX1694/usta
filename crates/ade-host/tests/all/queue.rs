@@ -101,6 +101,23 @@ async fn a_task_of_an_issue_brings_its_text_its_branch_and_its_link() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_list_comes_in_whole_and_in_order_or_not_at_all() {
+    let mut yard = Yard::opens().await;
+    yard.asks(QueueDo::Pause).await;
+    let empty = vec![yard.draft("one"), yard.draft("  "), yard.draft("three")];
+    yard.asks(QueueDo::Several(empty)).await;
+    let texts = ["first", "second", "third"];
+    let drafts = texts.map(|text| yard.draft(text)).into();
+    yard.asks(QueueDo::Several(drafts)).await;
+    yard.until("the last of the list", |task| task.text == "third")
+        .await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let queue = store.queue().unwrap().into_iter();
+    let kept: Vec<String> = queue.map(|task| task.text).collect();
+    assert_eq!(kept, texts, "nothing of the list with a hole in it");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn two_work_at_once_and_the_third_comes_when_one_is_done() {
     let mut yard = Yard::opens().await;
     let mut all = Vec::new();

@@ -1,11 +1,10 @@
-use std::time::Duration;
-
 use ade_core::forge::IssueId;
 use ade_core::{Lack, TaskIssue};
 use gpui_kit::component::input::Position;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Task, Window};
 
+use super::list::List;
 use super::{NewTaskForm, Place};
 use crate::cockpit::SeenIssue;
 use crate::folio::labelled;
@@ -63,6 +62,17 @@ impl Sighted {
         Self::at(id, String::new(), Found::Here(Box::new(taken)))
     }
 
+    pub(super) fn hears(&mut self, read: Result<SeenIssue, Lack>) {
+        self.found = match read {
+            Ok(seen) => Found::Here(Box::new(Taken::of(seen))),
+            Err(lack) => Found::Missing(lack),
+        };
+    }
+
+    pub(super) fn words(&self) -> Option<String> {
+        self.taken().map(|issue| issue.link.asks_for_work())
+    }
+
     pub(super) fn taken(&self) -> Option<&TaskIssue> {
         match &self.found {
             Found::Here(taken) => Some(&taken.issue),
@@ -79,24 +89,25 @@ impl NewTaskForm {
         }
     }
 
-    fn sights(
-        &self,
-        written: &str,
-        pause: Duration,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Option<Sighted> {
+    pub(super) fn names_an_issue(&self, written: &str, cx: &App) -> Option<Sighted> {
+        let here = self.cockpit.read(cx).server_of(self.project?)?;
+        let id = IssueId::named(written, Some(here))?;
+        let found = match id.repo == *here {
+            true => Found::Awaited,
+            false => Found::Elsewhere(id.repo.clone()),
+        };
+        Some(Sighted::at(id, written.to_owned(), found))
+    }
+
+    fn sights(&self, written: &str, window: &Window, cx: &Context<Self>) -> Option<Sighted> {
         let project = self.project?;
-        let here = self.cockpit.read(cx).server_of(project)?.clone();
-        let id = IssueId::named(written, Some(&here))?;
-        let written = written.to_owned();
-        if id.repo != here {
-            let found = Found::Elsewhere(id.repo.clone());
-            return Some(Sighted::at(id, written, found));
+        let mut sighted = self.names_an_issue(written, cx)?;
+        if !sighted.found.is_on_its_way() {
+            return Some(sighted);
         }
-        let mut sighted = Sighted::at(id.clone(), written, Found::Awaited);
+        let id = sighted.id.clone();
         sighted._reads = Some(cx.spawn_in(window, async move |this, cx| {
-            cx.background_executor().timer(pause).await;
+            cx.background_executor().timer(waits::HANDS_REST).await;
             let read = this.update(cx, |this, cx| {
                 if let Some(sighted) = this.issue.as_mut().filter(|it| it.id == id) {
                     sighted.found = Found::Reading;
@@ -137,7 +148,7 @@ impl NewTaskForm {
         if self.is_sending || self.left.as_ref() == Some(&written) {
             return;
         }
-        self.issue = self.sights(&written, waits::HANDS_REST, window, cx);
+        self.issue = self.sights(&written, window, cx);
         if self.issue.is_some() {
             cx.notify();
         }
@@ -155,15 +166,10 @@ impl NewTaskForm {
             return;
         };
         cx.notify();
-        let taken = match read {
-            Ok(seen) => Taken::of(seen),
-            Err(lack) => {
-                sighted.found = Found::Missing(lack);
-                return;
-            }
+        sighted.hears(read);
+        let Some(words) = sighted.words() else {
+            return;
         };
-        let words = taken.issue.link.asks_for_work();
-        sighted.found = Found::Here(Box::new(taken));
         self.says_instead(words, window, cx);
         if is_hurried {
             self.send(window, cx);
@@ -194,13 +200,14 @@ impl NewTaskForm {
         taken.cloned().map(Box::new)
     }
 
-    pub(super) fn waits_for_the_issue(&mut self) -> bool {
+    pub(super) fn waits_for_an_issue(&mut self) -> bool {
         let on_its_way = |sighted: &Sighted| sighted.found.is_on_its_way();
-        self.is_hurried = self.issue.as_ref().is_some_and(on_its_way);
+        let of_the_list = self.list.as_ref().is_some_and(List::waits_for_an_issue);
+        self.is_hurried = of_the_list || self.issue.as_ref().is_some_and(on_its_way);
         self.is_hurried
     }
 
-    fn works_in_a_new_copy(&self, cx: &App) -> bool {
+    pub(super) fn works_in_a_new_copy(&self, cx: &App) -> bool {
         match self.place {
             _ if self.is_on_a_schedule() => true,
             Place::NewCopy => true,

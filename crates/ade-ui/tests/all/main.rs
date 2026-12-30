@@ -253,6 +253,7 @@ mod questions;
 mod queue;
 mod queue_form;
 mod queue_issue;
+mod queue_list;
 mod queue_told;
 mod quit_git;
 mod quit_question;

@@ -143,6 +143,7 @@ Code: `ade-ui/src/home/queue`, `ade-ui/src/new_task`, `ade-ui/src/queue`, `ade-h
 | - | - | - |
 | `queue-add` | 0.7.0 | `ade-ui/tests/all/queue_form.rs::five_tasks_go_into_the_queue_with_the_keyboard_alone` |
 | `queue-issue` | 0.13.0 | `ade-ui/tests/all/queue_issue.rs::a_link_and_a_number_show_the_title_and_the_branch` |
+| `queue-list` | 0.13.0 | `ade-ui/tests/all/queue_list.rs::five_pasted_lines_are_five_tasks_in_their_order` |
 | `queue-start` | 0.7.0 | `ade-ui/tests/all/queue_form.rs::the_hour_of_a_task_is_a_value_and_not_a_hint` |
 | `queue-two` | 0.7.0 | `ade-host/tests/all/queue.rs::two_work_at_once_and_the_third_comes_when_one_is_done` |
 | `queue-reserve` | 0.7.0 | `ade-host/src/queue/places/tests.rs::the_reserve_is_kept_until_the_person_spends_it` |

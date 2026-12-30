@@ -2,7 +2,7 @@ use ade_core::forge::{Author, IssueId, IssueLink, Repo, Standing};
 use ade_core::ids::{QueueTaskId, RoutineId};
 use ade_core::queue::{
     AfterRule, PlanSeen, PlanWindow, QueueNews, QueueRun, RunWhy, SendState, SendWhy, TaskAfter,
-    TaskCheck, TaskIssue, TaskPlace,
+    TaskCheck, TaskIssue, TaskPlace, one_below_another,
 };
 use ade_core::{
     Cause, Effort, Facts, Limit, ModelChoice, Morning, PermissionMode, Project, ProjectId,
@@ -119,6 +119,18 @@ fn a_request_told_twice_puts_one_task() {
     let again = QueuedTask::new(draft, 1, time::now());
     assert_eq!(store.put_in_the_queue(&again, request).unwrap(), put);
     assert_eq!(store.queue().unwrap(), [task]);
+}
+
+#[test]
+fn tasks_put_together_are_all_there_once() {
+    let store = Store::open_in_memory().unwrap();
+    let project = ProjectId::new();
+    let drafts = ["One", "Two", "Three"].map(|text| QueueDraft::new(project, text));
+    let tasks = one_below_another(drafts.into(), 0, time::now());
+    let request = Uuid::now_v7();
+    assert!(store.put_together_in_the_queue(&tasks, request).unwrap());
+    assert!(!store.put_together_in_the_queue(&tasks, request).unwrap());
+    assert_eq!(store.queue().unwrap(), tasks);
 }
 
 #[test]

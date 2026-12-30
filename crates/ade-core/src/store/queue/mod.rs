@@ -71,6 +71,30 @@ impl Store {
         Ok(task.clone())
     }
 
+    pub fn put_together_in_the_queue(
+        &self,
+        tasks: &[QueuedTask],
+        request: Uuid,
+    ) -> Result<bool, StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        let request = request.to_string();
+        if task::one(&transaction, "request", &request)?.is_some() {
+            return Ok(false);
+        }
+        for task in tasks {
+            task::upsert(&transaction, task)?;
+        }
+        if let Some(first) = tasks.first() {
+            transaction.execute(
+                "UPDATE queue_tasks SET request = ?2 WHERE id = ?1",
+                params![first.id.to_string(), request],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(true)
+    }
+
     pub fn keep_queued(
         &self,
         tasks: &[QueuedTask],

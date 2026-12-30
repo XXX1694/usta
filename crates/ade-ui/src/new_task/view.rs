@@ -110,7 +110,8 @@ impl NewTaskForm {
             return self.schedule_row(None::<Div>, cx);
         }
         let has_above = self.task_above(cx).is_some();
-        let may_repeat = self.purpose == Purpose::Add && Part::Schedule.is_open();
+        let may_repeat =
+            self.purpose == Purpose::Add && self.list.is_none() && Part::Schedule.is_open();
         let is_offered = |start: &Start| match start {
             Start::After(_) => has_above,
             Start::Repeats => may_repeat,
@@ -263,11 +264,13 @@ impl NewTaskForm {
             _ if self.is_on_a_schedule() => say::queue::put_on_a_schedule(),
             Purpose::Add | Purpose::Again(..) => say::queue::add_to_the_queue(),
         };
+        let label = self.label_for_the_list().unwrap_or_else(|| label.into());
         let is_unready = self.written(cx).is_empty() || self.has_a_wrong_hour(cx);
-        let is_off = self.is_sending || is_unready;
+        let is_off = self.is_sending || is_unready || self.takes_nothing_of_the_list();
         let add = Button::new(ids::NEW_TASK_ADD)
             .label(label)
             .commit(is_off, cx)
+            .track_focus(&self.add_focus)
             .on_click(cx.listener(|form, _, window, cx| form.send(window, cx)));
         let close = Button::new(ids::NEW_TASK_CLOSE)
             .label(say::new_session::cancel())
@@ -286,7 +289,10 @@ impl NewTaskForm {
 impl Render for NewTaskForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let what = say::new_session::what_should_claude_do();
-        let text = lines(ids::NEW_TASK_TEXT, &self.text, what);
+        let text = match &self.list {
+            Some(list) => self.rows_of(list, cx).into_any_element(),
+            None => lines(ids::NEW_TASK_TEXT, &self.text, what).into_any_element(),
+        };
         let project = h_flex().w_full().child(self.project_field(cx));
         v_flex()
             .id(ids::NEW_TASK_FORM)
