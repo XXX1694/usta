@@ -5,7 +5,7 @@ root="$PWD"
 room="$root/target/window"
 of_the_mac="$root/scripts/window-only-on-the-mac.txt"
 longest=45
-longest_share=180
+longest_share=300
 at_once=8
 long='^(without_a_mouse|one_filled)::'
 

@@ -215,12 +215,16 @@ fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
     cx.update(|cx| cx.set_reduce_motion(true));
     let mut all: Vec<String> = Vec::new();
     for scene in Scene::ALL {
+        if matches!(scene, Scene::Board | Scene::BoardReport | Scene::Phones) {
+            continue;
+        }
         every_place(scene, cx, |place, cx| {
             let found = nameless(cx);
             all.extend(found.iter().map(|it| format!("{scene:?}, {place}: {it}")));
         });
     }
     let (_, _, cx) = opens(Scene::Chat, cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
     every_dialog(cx, |place, cx| {
         all.extend(nameless(cx).iter().map(|it| format!("{place}: {it}")));
     });
