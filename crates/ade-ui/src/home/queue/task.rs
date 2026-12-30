@@ -229,6 +229,7 @@ impl Line {
             .w_full()
             .h(size::META_LINE * lines as f32)
             .line_clamp(lines)
+            .text_ellipsis()
             .type_meta()
             .tabular()
             .text_color(theme.muted_foreground)
