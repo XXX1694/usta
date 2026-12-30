@@ -313,6 +313,10 @@ Report: {}
 '
 CodePage || (CodePage > Input)
 CodePage AtAPlace
+Chat || (Chat > Input)
+Finding || (Finding > Input)
+Chat Finding
+Chat
 qwertyuiop[]asdfghjkl;'zxcvbnm,.`QWERTYUIOP{}ASDFGHJKL:\"ZXCVBNM<>~
 (CodePage && AtAPlace) || ((CodePage && AtAPlace) > Input)
 usta-host run --data <folder> [--store <file>] [--journal <folder>]\nusta-host stop --data <folder>\nusta-host --version
