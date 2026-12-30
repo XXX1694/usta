@@ -6,6 +6,7 @@ use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, nudge, pass
 use crate::support::{feed, frame, open, open_session, project, session};
 use ade_core::{AgentStatus, BusEvent, PlanUsage, SessionId, TaskSession};
 use ade_ui::cockpit::{CenterView, Cockpit};
+use ade_ui::look::ActiveLook as _;
 use ade_ui::{Shell, ids};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
@@ -314,6 +315,118 @@ fn the_strip_at_rest_asks_for_no_frames_and_a_working_agent_does_not_wake_it(
         "five working agents do not redraw the strip"
     );
     let _ = asked;
+}
+
+#[gpui_kit::test]
+fn from_eleven_eighty_four_who_needs_you_shows_its_keys_and_an_amber_dot(
+    cx: &mut TestAppContext,
+) {
+    let mut desk = desk(3, cx);
+    let (open, asks, also) = (
+        desk.sessions[0].clone(),
+        desk.sessions[1].clone(),
+        desk.sessions[2].clone(),
+    );
+    desk.tells(&asks, AgentStatus::NeedsYou);
+    desk.tells(&also, AgentStatus::NeedsYou);
+    open_session(&desk.shell, desk.cx, open.id);
+    desk.wide(1184., 800.);
+    assert_eq!(
+        desk.name_of(ids::TITLE_WAITING).as_deref(),
+        Some("2 need you")
+    );
+    let worded = desk.of(ids::TITLE_WAITING).size.width;
+    let waits = desk.cx.update(|_, cx| cx.look().state.waits);
+    let waiting = desk.of(ids::TITLE_WAITING);
+    let mut found = None;
+    for step in 8..(f32::from(waiting.size.width) as i32) {
+        let at = gpui_kit::point(waiting.right() - px(step as f32), waiting.center().y);
+        if let Some(mark) = crate::support::pointer::ground_on_top(desk.cx, at)
+            .and_then(|ground| ground.as_solid())
+            && (mark.h - waits.h).abs() < 0.05
+        {
+            found = Some(mark);
+            break;
+        }
+    }
+    assert!(found.is_some(), "an amber dot when somebody else waits");
+    desk.wide(1000., 800.);
+    let figure = desk.of(ids::TITLE_WAITING).size.width;
+    assert!(
+        figure < worded,
+        "under 1184 the words and keys leave: {figure:?} < {worded:?}"
+    );
+    assert_eq!(
+        desk.name_of(ids::TITLE_WAITING).as_deref(),
+        Some("2 need you"),
+        "its spoken name stays whole"
+    );
+}
+
+#[gpui_kit::test]
+fn a_pill_is_selected_when_open_and_projects_are_expanded_when_listed(
+    cx: &mut TestAppContext,
+) {
+    let desk = desk(2, cx);
+    let first = desk.sessions[0].id;
+    open_session(&desk.shell, desk.cx, first);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    let selected = desk.cx.update(|window, _| window.find(ids::pill(first)).selected());
+    assert_eq!(selected, Some(true));
+    let other = desk.sessions[1].id;
+    let other_selected = desk
+        .cx
+        .update(|window, _| window.find(ids::pill(other)).selected());
+    assert_eq!(other_selected, Some(false));
+    let closed = desk
+        .cx
+        .update(|window, _| window.find(ids::STRIP_PROJECTS).expanded());
+    assert_eq!(closed, Some(false));
+    press(desk.cx, "cmd-b");
+    pass(UNTIL_IT_STANDS, desk.cx);
+    let open = desk
+        .cx
+        .update(|window, _| window.find(ids::STRIP_PROJECTS).expanded());
+    assert_eq!(open, Some(true));
+}
+
+#[gpui_kit::test]
+fn a_focused_pill_keeps_the_keyboard_and_is_a_button(cx: &mut TestAppContext) {
+    let desk = desk(2, cx);
+    let first = desk.sessions[0].id;
+    open_session(&desk.shell, desk.cx, first);
+    onto_the_search_row(desk.cx);
+    press(desk.cx, "shift-tab");
+    press(desk.cx, "shift-tab");
+    assert!(has_focus(desk.cx, ids::pill(first)));
+    let role = desk.cx.update(|window, _| window.find(ids::pill(first)).role());
+    assert_eq!(
+        role,
+        Some(gpui_kit::Role::Button),
+        "a pill takes the keyboard ring of a button"
+    );
+}
+
+#[gpui_kit::test]
+fn a_waiting_pill_is_marked_for_full_ink(cx: &mut TestAppContext) {
+    let mut desk = desk(3, cx);
+    let (open, asks, calm) = (
+        desk.sessions[0].clone(),
+        desk.sessions[1].clone(),
+        desk.sessions[2].clone(),
+    );
+    desk.tells(&asks, AgentStatus::NeedsYou);
+    open_session(&desk.shell, desk.cx, open.id);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    assert!(
+        desk.sees(ids::pill_waits(asks.id)),
+        "a waiting pill is marked, so it takes full ink"
+    );
+    assert!(
+        !desk.sees(ids::pill_waits(calm.id)),
+        "a calm pill stays quiet"
+    );
+    assert_ne!(desk.shown(), Some(asks.id), "and it is not the open one");
 }
 
 #[gpui_kit::test]

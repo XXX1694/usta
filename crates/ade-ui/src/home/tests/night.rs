@@ -295,4 +295,14 @@ fn in_the_morning_the_capsule_counts_what_lies_under_it(cx: &mut TestAppContext)
         "the step that fell lies in the ladder above the lanes, not under this capsule"
     );
     assert!(desk.sees(ids::session_menu("home", asks.id)));
+    let strip = desk.cx.update(|window, _| {
+        window
+            .try_find(ids::TITLE_WAITING)
+            .and_then(|it| it.label().map(ToString::to_string))
+    });
+    assert_eq!(
+        strip.as_deref(),
+        Some("1 needs you"),
+        "the strip counts the same as the capsule, not the sentence"
+    );
 }
