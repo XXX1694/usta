@@ -115,8 +115,13 @@ impl Steps {
         let left = left.filter(|of_a_copy| !of_a_copy.told().is_empty());
         let (own, plain): (Vec<&Steps>, Vec<&Steps>) =
             left.partition(|of_a_copy| trees::is_one_of(&of_a_copy.root, projects));
+        let unread = self
+            .unread_copies
+            .iter()
+            .filter(|copy| trees::is_one_of(copy, projects))
+            .count();
         let changes_its_own = !self.deeds.is_empty() || self.line.is_some();
-        usize::from(changes_its_own || !plain.is_empty()) + own.len()
+        usize::from(changes_its_own || !plain.is_empty()) + own.len() + unread
     }
 
     pub fn not_its_copies(&self) -> &[PathBuf] {

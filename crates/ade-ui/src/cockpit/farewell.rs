@@ -112,21 +112,34 @@ impl Farewell {
     }
 
     pub fn told_of_one(&self) -> String {
+        let only_unread = self.back + self.gone + self.anew == 0
+            && self.in_copies + self.gone_in_copies == 0
+            && self.unread == 1;
         let settings = match self {
             Self { back: 1, .. } => say::projects::settings_come_back(),
             Self { gone: 1, .. } => say::projects::settings_go(),
             Self { anew: 1, .. } => say::projects::settings_written_anew(),
-            Self { unread: 1, .. } => say::projects::settings_stay_as_they_are(),
+            _ if only_unread => say::projects::settings_stay_as_they_are(),
             _ => say::projects::files_stay(),
         };
         let of_the_copies = match (self.gone_in_copies > 0, self.in_copies > 0) {
-            (true, _) => Some(say::projects::copies_go_too()),
-            (false, true) => Some(say::projects::copies_too()),
+            (true, true) => Some(format!(
+                "{} {}",
+                say::projects::copies_go_too(),
+                say::projects::copies_too()
+            )),
+            (true, false) => Some(say::projects::copies_go_too().to_owned()),
+            (false, true) => Some(say::projects::copies_too().to_owned()),
             (false, false) => None,
         };
-        let of_the_line = (self.line > 0).then(say::projects::line_stays);
-        let more = of_the_copies.into_iter().chain(of_the_line);
-        let more = more.map(str::to_owned).chain(self.told_of_the_strangers());
+        let of_unread =
+            (self.unread > 0 && !only_unread).then(|| say::settings::stay_as_they_are(self.unread));
+        let of_the_line = (self.line > 0).then(|| say::projects::line_stays().to_owned());
+        let more = of_the_copies
+            .into_iter()
+            .chain(of_unread)
+            .chain(of_the_line)
+            .chain(self.told_of_the_strangers());
         std::iter::once(settings.to_owned())
             .chain(more)
             .collect::<Vec<_>>()
@@ -354,4 +367,43 @@ fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
         say::cockpit::ustas_lines_stay_in(),
         why,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Farewell;
+
+    #[test]
+    fn one_project_names_unread_copies_beside_its_own_change() {
+        let said = Farewell {
+            gone: 1,
+            unread: 2,
+            ..Farewell::default()
+        }
+        .told_of_one();
+        assert!(
+            said.contains("only .claude/settings.local.json goes"),
+            "{said}"
+        );
+        assert!(
+            said.contains("2 files cannot be changed and stay as they are"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn one_project_names_both_kinds_of_copy_changes() {
+        let said = Farewell {
+            gone: 1,
+            gone_in_copies: 1,
+            in_copies: 1,
+            ..Farewell::default()
+        }
+        .told_of_one();
+        assert!(
+            said.contains("files that held only Usta's lines go too"),
+            "{said}"
+        );
+        assert!(said.contains("lose Usta's lines too"), "{said}");
+    }
 }

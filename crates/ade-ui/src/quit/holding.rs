@@ -43,6 +43,13 @@ impl Holding {
         *self == Self::default()
     }
 
+    pub fn is_ready_to_restart(&self) -> bool {
+        Self {
+            resting: 0,
+            ..*self
+        } == Self::default()
+    }
+
     pub fn is_only_git(&self) -> bool {
         let only_git = Self {
             git: true,

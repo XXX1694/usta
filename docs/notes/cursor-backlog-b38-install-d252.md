@@ -7,7 +7,9 @@
 - An install that cannot keep aside what stood there names Usta's data folder, not the project's settings file; if the hooks are already there, the window does not say it cannot hear Claude.
 - While an update is checked, the bar names each step: checking the file, opening the image, copying as `.Usta.app.update`, trying the new copy.
 - A quiet update that fails at a quit is shown as a failure, with its own words when the failing step was quit, exchange or start.
-- A restart for an update asks about resting agents too.
+- A restart for an update asks about resting agents too; waiting for work to finish ignores resting sessions so the wait can end.
+- Leaving every project counts an unread worktree once when that worktree is also a project.
+- Removing one project names unread worktrees beside its own file change, and names both kinds of copy changes when both happen.
 
 ## Progress
 
@@ -26,4 +28,5 @@
 - **Shelf refusal names the shelf.** `BridgeError::NotKept { path: shelf folder }`.
 - **Host exclude goes through the installer when install failed.** `Installer::hides_its_settings` writes the line and notes it; successful install already did.
 - **Update phases on `Going`.** `Phase::{Hash, Image, Copy, Trial}` shown while `is_checking`.
-- **Resting agents are held.** `Holding::resting` from `Counted`; the restart question names them.
+- **Resting agents are held.** `Holding::resting` from `Counted`; the restart question names them. `Holding::is_ready_to_restart` ignores resting so a patient wait can finish.
+- **Unread copies that are projects.** `would_remove_all` drops roots listed in another plan's `unread_copies` as well as `copies()`; `Steps::stands_for` still counts those unread roots that are projects.

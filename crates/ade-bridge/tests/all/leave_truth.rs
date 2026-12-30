@@ -84,6 +84,32 @@ fn an_unread_copy_is_named_before_the_leave() {
 }
 
 #[test]
+fn an_unread_copy_that_is_also_a_project_is_planned_once() {
+    let (_room, room) = room();
+    let (home, project, copy) = (room.join("home"), room.join("shop"), room.join("copy"));
+    repository(&project);
+    copy_of(&project, &copy, "one");
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    installer.install(&copy).unwrap();
+    let in_the_copy = Installer::settings_path(&copy);
+    let roots = [project.clone(), copy.clone()];
+
+    fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o000)).unwrap();
+    let plans = installer.would_remove_all(&roots);
+    fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert_eq!(plans.len(), 1, "the copy is covered by the project plan");
+    let steps = plans[0].as_ref().unwrap();
+    assert_eq!(steps.unread_copies(), std::slice::from_ref(&copy));
+    assert_eq!(
+        steps.stands_for(&roots),
+        2,
+        "both projects stay in the title"
+    );
+}
+
+#[test]
 fn a_failed_install_into_a_copy_still_notes_the_line_the_host_would_write() {
     let (_room, room) = room();
     let (home, project, copy) = (room.join("home"), room.join("shop"), room.join("copy"));

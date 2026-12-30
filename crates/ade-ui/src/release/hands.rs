@@ -73,6 +73,7 @@ impl Grounds {
         let (room, signer) = (self.room.as_path(), &self.signer);
         if way != Way::Itself {
             let image = ade_release::fetch(&self.web, offer, room, going)?;
+            going.shows(Phase::Image);
             ade_release::examine(&image, offer, signer, room)?;
             return Ok(Brought::Image(image));
         }

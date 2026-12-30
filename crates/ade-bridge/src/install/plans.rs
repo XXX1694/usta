@@ -75,7 +75,12 @@ impl Installer {
         let left_with_another: Vec<PathBuf> = plans
             .iter()
             .flatten()
-            .flat_map(|steps| steps.copies().map(Path::to_path_buf))
+            .flat_map(|steps| {
+                steps
+                    .copies()
+                    .map(Path::to_path_buf)
+                    .chain(steps.unread_copies().iter().cloned())
+            })
             .collect();
         let own = |(root, _): &(&PathBuf, _)| !trees::is_one_of(root, &left_with_another);
         let plans = roots.iter().zip(plans).filter(own);

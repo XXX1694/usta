@@ -51,7 +51,7 @@ pub(super) fn ask_about(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut
         move |_| note.clone(),
         window,
         cx,
-        move |window, cx| wait_for(Holding::is_nothing, &patient, window, cx),
+        move |window, cx| wait_for(Holding::is_ready_to_restart, &patient, window, cx),
         move |window, cx| match Holding::by(&hasty, cx).git {
             true => wait_for(|holding| !holding.git, &hasty, window, cx),
             false => go(&hasty, cx),
@@ -229,5 +229,21 @@ mod tests {
         });
         let wanted = "Unsaved changes in 1 file are lost when Usta restarts";
         assert_eq!(title, wanted);
+    }
+
+    #[test]
+    fn resting_agents_do_not_block_the_wait_after_work_ends() {
+        let resting = Holding {
+            resting: 2,
+            ..Holding::default()
+        };
+        assert!(!resting.is_nothing());
+        assert!(resting.is_ready_to_restart());
+        let still_working = Holding {
+            agents: 1,
+            resting: 2,
+            ..Holding::default()
+        };
+        assert!(!still_working.is_ready_to_restart());
     }
 }
