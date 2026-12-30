@@ -193,6 +193,7 @@ fn a_check_and_an_image_are_built_in_the_folder_of_their_own_copy() {
         fs::remove_file(yard.path("scripts").join(name)).ok();
         fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
     }
+    yard.with_check_lint_stands();
     yard.git(&["add", "-A"]);
     yard.commit("the real scripts");
     let elsewhere = yard.path("bin/shared");
