@@ -295,8 +295,15 @@ impl Update {
             Err(Fault::Cancelled) => Stage::Out,
             Err(fault) if self.is_quiet() => {
                 self.gives_up(&fault, cx);
-                tracing::warn!(kind = fault.kind(), "the quiet update did not come");
-                Stage::Failed(Trouble::Fault(fault))
+                match &fault {
+                    Fault::Tool {
+                        tool: "quit" | "exchange" | "start",
+                    } => {
+                        tracing::warn!(kind = fault.kind(), "the quiet update did not come");
+                        Stage::Failed(Trouble::Fault(fault))
+                    }
+                    _ => Stage::Out,
+                }
             }
             Err(fault) => {
                 tracing::warn!(kind = fault.kind(), "the update did not come");

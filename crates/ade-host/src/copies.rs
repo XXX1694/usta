@@ -144,8 +144,8 @@ impl Yard {
                 error.to_string()
             });
             if failed.is_some() {
-                if let Err(error) = hooks.hides_its_settings(&slot.path) {
-                    tracing::warn!(%error, slot = %slot.path.display(), "the hook settings are not excluded from git in the worktree");
+                if hooks.hides_its_settings(&slot.path).is_err() {
+                    tracing::warn!(slot = %slot.path.display(), "the hook settings are not excluded from git in the worktree");
                 }
             } else if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
                 tracing::warn!(kind = %error.in_short(), "the hook settings are not excluded from git in the worktree");
