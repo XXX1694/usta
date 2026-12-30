@@ -6,15 +6,15 @@
 <text x="44.0" y="101.0" text-anchor="end">1</text>
 <path stroke="#737c87" stroke-opacity="0.25" d="M52 22.0H852"/>
 <text x="44.0" y="26.0" text-anchor="end">2</text>
-<path fill="#12988a" fill-opacity="1" d="M797.0 172V26.0Q797.0 22.0 801.0 22.0H803.0Q807.0 22.0 807.0 26.0V172Z"/>
-<text x="802.0" y="16.0" text-anchor="middle">2</text>
-<text x="144.9" y="190.0" text-anchor="middle">2026-11-10</text>
-<text x="244.9" y="190.0" text-anchor="middle">2026-11-17</text>
-<text x="344.9" y="190.0" text-anchor="middle">2026-11-24</text>
-<text x="444.9" y="190.0" text-anchor="middle">2026-12-01</text>
-<text x="544.9" y="190.0" text-anchor="middle">2026-12-08</text>
-<text x="644.9" y="190.0" text-anchor="middle">2026-12-15</text>
-<text x="744.9" y="190.0" text-anchor="middle">2026-12-22</text>
-<text x="860.0" y="190.0" text-anchor="end">2026-12-29</text>
+<path fill="#12988a" fill-opacity="1" d="M782.7 172V26.0Q782.7 22.0 786.7 22.0H788.7Q792.7 22.0 792.7 26.0V172Z"/>
+<text x="787.7" y="16.0" text-anchor="middle">2</text>
+<text x="144.9" y="190.0" text-anchor="middle">2026-11-11</text>
+<text x="244.9" y="190.0" text-anchor="middle">2026-11-18</text>
+<text x="344.9" y="190.0" text-anchor="middle">2026-11-25</text>
+<text x="444.9" y="190.0" text-anchor="middle">2026-12-02</text>
+<text x="544.9" y="190.0" text-anchor="middle">2026-12-09</text>
+<text x="644.9" y="190.0" text-anchor="middle">2026-12-16</text>
+<text x="744.9" y="190.0" text-anchor="middle">2026-12-23</text>
+<text x="860.0" y="190.0" text-anchor="end">2026-12-30</text>
 </g>
 </svg>

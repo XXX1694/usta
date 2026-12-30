@@ -7,7 +7,7 @@ Anyone may look, without an account. · Смотреть может каждый
 | People · Люди | **0** | **0** | **2** |
 | New · Новые | 0 | 0 | 2 |
 
-2026-12-29, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-29, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
+2026-12-30, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-30, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
 
 ## People a day · Людей в день
 
