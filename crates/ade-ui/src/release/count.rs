@@ -6,15 +6,15 @@ use std::time::Duration;
 
 use ade_core::counted::Mark;
 use ade_core::time;
-use ade_release::{Signer, Web, plist_value};
+use ade_release::{Release, Signer, Web, plist_value};
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Global, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Global, TestSupportExt, Window, div};
 
 use super::{AGENT, CURL, Heard, LONGEST, MOST_BYTES, heard_from};
 use crate::launch::Launch;
-use crate::tokens::Type;
+use crate::tokens::{Type, space};
 use crate::{demo, ids, layout_memory, offscreen, prefs};
 
 const TAG: &str = "usage";
@@ -30,6 +30,7 @@ pub const PAGE: &str = "https://github.com/XXX1694/usta/tree/stats";
 pub struct Counts {
     pub is_official: Arc<dyn Fn() -> bool + Send + Sync>,
     pub adds: Arc<dyn Fn(Mark) -> bool + Send + Sync>,
+    pub adds_the_version: Arc<dyn Fn(String) -> bool + Send + Sync>,
 }
 
 struct Counting;
@@ -47,6 +48,7 @@ pub(crate) fn begin(launch: &Launch, cx: &mut App) {
         let counts = Counts {
             is_official: Arc::new(move || is_official(&bundle)),
             adds: Arc::new(add),
+            adds_the_version: Arc::new(add_the_version),
         };
         count(counts, cx);
     }
@@ -71,8 +73,17 @@ fn is_official(bundle: &Path) -> bool {
     came_from_a_tag(bundle) && Signer::usta().has_signed(bundle)
 }
 
-fn asks_for(mark: Mark) -> Command {
-    let Web { home, speaks } = Web::github();
+fn address_of(file: &str) -> String {
+    let Web { home, .. } = Web::github();
+    format!("{home}{TAG}/{file}")
+}
+
+fn version_file(tag: &str) -> String {
+    format!("v{tag}.txt")
+}
+
+fn asks_for(file: &str) -> Command {
+    let Web { speaks, .. } = Web::github();
     let mut asked = Command::new(CURL);
     asked
         .args(["-q", "-s", "-f", "-L", "--max-redirs", MOST_TURNS])
@@ -80,12 +91,16 @@ fn asks_for(mark: Mark) -> Command {
         .args(["--max-time", LONGEST])
         .args(["--max-filesize", &MOST_BYTES.to_string()])
         .args(["-A", AGENT])
-        .arg(format!("{home}{TAG}/{}", mark.file()));
+        .arg(address_of(file));
     asked
 }
 
 fn add(mark: Mark) -> bool {
-    matches!(heard_from(asks_for(mark)), Heard::Answer(_))
+    matches!(heard_from(asks_for(mark.file())), Heard::Answer(_))
+}
+
+fn add_the_version(tag: String) -> bool {
+    matches!(heard_from(asks_for(&version_file(&tag))), Heard::Answer(_))
 }
 
 pub fn count(counts: Counts, cx: &mut App) {
@@ -93,7 +108,9 @@ pub fn count(counts: Counts, cx: &mut App) {
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(LOOKS_EVERY).await;
-            if cx.update(|cx| owed(cx)).is_empty() {
+            let owed = cx.update(owed);
+            let version = cx.update(owed_version);
+            if owed.is_empty() && version.is_none() {
                 continue;
             }
             let is_official = Arc::clone(&counts.is_official);
@@ -104,15 +121,31 @@ pub fn count(counts: Counts, cx: &mut App) {
                 });
                 return;
             }
+            let mut failed = false;
             for mark in cx.update(takes_the_day) {
                 if !cx.update(|cx| is_on(cx)) {
+                    failed = true;
                     break;
                 }
                 let adds = Arc::clone(&counts.adds);
                 if !cx.background_spawn(async move { adds(mark) }).await {
+                    failed = true;
                     break;
                 }
                 cx.update(|cx| note(mark, cx));
+            }
+            if failed {
+                continue;
+            }
+            if let Some(tag) = version {
+                if !cx.update(|cx| is_on(cx)) {
+                    continue;
+                }
+                let adds = Arc::clone(&counts.adds_the_version);
+                let same = tag.clone();
+                if cx.background_spawn(async move { adds(same) }).await {
+                    cx.update(|cx| note_the_version(tag, cx));
+                }
             }
         }
     })
@@ -124,6 +157,28 @@ fn owed(cx: &App) -> Vec<Mark> {
         return Vec::new();
     }
     layout_memory::current(cx).counted.owes(time::now())
+}
+
+fn owed_version(cx: &App) -> Option<String> {
+    if !is_on(cx) || cx.active_window().is_none() {
+        return None;
+    }
+    let tag = super::here(cx)
+        .or_else(here_from_the_bundle)
+        .map(|here| here.tag())?;
+    layout_memory::current(cx)
+        .counted
+        .owes_the_version(&tag)
+        .then_some(tag)
+}
+
+fn here_from_the_bundle() -> Option<Release> {
+    let program = std::env::current_exe().ok()?;
+    let bundle = demo::bundle_of(&program)?;
+    let info = fs::read_to_string(bundle.join(INFO)).ok()?;
+    let version = plist_value(&info, "CFBundleShortVersionString")?;
+    let build = plist_value(&info, BUILD);
+    Release::installed(&version, build.as_deref())
 }
 
 fn takes_the_day(cx: &mut App) -> Vec<Mark> {
@@ -138,8 +193,24 @@ fn note(mark: Mark, cx: &mut App) {
     layout_memory::change(cx, |kept| kept.counted.note(mark, time::now()));
 }
 
+fn note_the_version(tag: String, cx: &mut App) {
+    layout_memory::change(cx, |kept| kept.counted.note_the_version(tag));
+}
+
 fn is_on(cx: &App) -> bool {
     prefs::read(cx).counts_me && prefs::fault(cx).is_none()
+}
+
+pub(crate) fn say_it_on_home(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
+    is_to_tell(cx).then(|| {
+        window.defer(cx, |_, cx| has_told(cx));
+        div()
+            .w_full()
+            .pt(space::S4)
+            .text_center()
+            .child(told(cx))
+            .into_any_element()
+    })
 }
 
 pub(crate) fn counts(cx: &App) -> bool {
@@ -256,36 +327,53 @@ mod tests {
         assert_eq!(demo::bundle_of(built), None);
     }
 
+    fn wanted<'a>(address: &'a str) -> [&'a str; 17] {
+        [
+            "-q",
+            "-s",
+            "-f",
+            "-L",
+            "--max-redirs",
+            "3",
+            "--proto",
+            "=https",
+            "--proto-redir",
+            "=https",
+            "--max-time",
+            "10",
+            "--max-filesize",
+            "1048576",
+            "-A",
+            "Usta",
+            address,
+        ]
+    }
+
     #[test]
     fn a_request_is_the_name_of_one_file_and_says_nothing_of_the_person() {
         for mark in Mark::ALL {
-            let asked = asks_for(mark);
+            let asked = asks_for(mark.file());
             let said: Vec<_> = asked.get_args().filter_map(|it| it.to_str()).collect();
-            let address = format!(
-                "https://github.com/XXX1694/usta/releases/download/usage/{}",
-                mark.file()
-            );
-            let wanted = [
-                "-q",
-                "-s",
-                "-f",
-                "-L",
-                "--max-redirs",
-                "3",
-                "--proto",
-                "=https",
-                "--proto-redir",
-                "=https",
-                "--max-time",
-                "10",
-                "--max-filesize",
-                "1048576",
-                "-A",
-                "Usta",
-                &address,
-            ];
-            assert_eq!(said, wanted);
+            let address = address_of(mark.file());
+            assert_eq!(said, wanted(&address));
             assert_eq!(asked.get_envs().count(), 0);
+            assert!(
+                address.starts_with("https://github.com/XXX1694/usta/releases/download/usage/"),
+                "{address}"
+            );
         }
+    }
+
+    #[test]
+    fn a_version_is_a_file_of_its_tag_on_the_same_release() {
+        assert_eq!(version_file("0.12.0-beta.39"), "v0.12.0-beta.39.txt");
+        let address = address_of(&version_file("0.12.0-beta.39"));
+        let asked = asks_for(&version_file("0.12.0-beta.39"));
+        let said: Vec<_> = asked.get_args().filter_map(|it| it.to_str()).collect();
+        assert_eq!(said, wanted(&address));
+        assert_eq!(
+            address,
+            "https://github.com/XXX1694/usta/releases/download/usage/v0.12.0-beta.39.txt"
+        );
     }
 }

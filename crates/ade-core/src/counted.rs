@@ -41,6 +41,7 @@ pub struct Counted {
     pub week: Option<String>,
     pub month: Option<String>,
     pub first: Option<String>,
+    pub version: Option<String>,
 }
 
 impl Counted {
@@ -54,6 +55,10 @@ impl Counted {
         marks.filter(|mark| self.lacks(*mark, now)).collect()
     }
 
+    pub fn owes_the_version(&self, tag: &str) -> bool {
+        self.told_at.is_some() && self.version.as_deref() != Some(tag)
+    }
+
     pub fn note(&mut self, mark: Mark, now: DateTime<Utc>) {
         let stamp = Some(mark.stamp(now));
         match mark {
@@ -62,6 +67,10 @@ impl Counted {
             Mark::Month => self.month = stamp,
             Mark::First => self.first = stamp,
         }
+    }
+
+    pub fn note_the_version(&mut self, tag: String) {
+        self.version = Some(tag);
     }
 
     fn lacks(&self, mark: Mark, now: DateTime<Utc>) -> bool {
@@ -137,5 +146,16 @@ mod tests {
         assert_eq!(after(1), [Mark::Day, Mark::Month]);
         assert_eq!(after(3), [Mark::Day, Mark::Month]);
         assert_eq!(after(4), [Mark::Day, Mark::Week, Mark::Month]);
+    }
+
+    #[test]
+    fn a_version_is_owed_once_per_tag_after_it_was_said() {
+        let now = at("2026-12-26T09:00:00Z");
+        assert!(!Counted::default().owes_the_version("0.12.0-beta.39"));
+        let mut counted = told_at(now);
+        assert!(counted.owes_the_version("0.12.0-beta.39"));
+        counted.note_the_version("0.12.0-beta.39".into());
+        assert!(!counted.owes_the_version("0.12.0-beta.39"));
+        assert!(counted.owes_the_version("0.13.0-beta.40"));
     }
 }

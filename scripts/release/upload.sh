@@ -21,3 +21,4 @@ case "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || true)
     gh release create "$tag" "$image" --verify-tag --title "Usta ${tag#v}" --notes-file "$notes" --generate-notes ${before:+--notes-start-tag "$before"} --latest
     ;;
 esac
+sh "$(dirname "$0")/../usage/version.sh" "$tag"

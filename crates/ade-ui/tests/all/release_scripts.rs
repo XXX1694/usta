@@ -83,6 +83,7 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
         let acts = asked
             .lines()
             .filter(|line| !line.starts_with("release view"))
+            .filter(|line| !line.starts_with("release upload usage"))
             .filter(|line| !line.starts_with("release list") && !line.starts_with("api "));
         acts.map(|line| line.split(' ').nth(1).unwrap().to_owned())
             .collect::<Vec<_>>()
@@ -90,6 +91,13 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
     assert_eq!(upload(None), ["create"]);
     assert_eq!(upload(Some("true")), ["upload", "edit"]);
     assert!(upload(Some("false")).is_empty());
+    fs::write(yard.path("bin/gh.usage"), "").unwrap();
+    assert!(upload(Some("false")).is_empty());
+    let uploaded = fs::read_to_string(yard.path("bin/gh.usage.uploaded")).unwrap();
+    assert!(
+        uploaded.contains("v0.5.0-beta.28.txt"),
+        "version file goes with the image: {uploaded}"
+    );
 }
 
 #[test]
