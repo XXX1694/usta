@@ -1,8 +1,10 @@
 use std::ops::Range;
 
 use ade_core::timeline::target_of;
-use ade_core::{Delivery, ToolStatus, TraceEvent, TracePayload, deeds};
+use ade_core::{Delivery, ServerCall, TraceEvent, TracePayload, deeds};
 use ade_words as say;
+
+use crate::call_told;
 
 const TAB: &str = "    ";
 
@@ -81,20 +83,13 @@ impl Counter {
     }
 }
 
-fn says_something(text: &str) -> bool {
+pub(crate) fn says_something(text: &str) -> bool {
     text.contains(|letter: char| !letter.is_whitespace())
 }
 
 pub fn has_detail(event: &TraceEvent) -> bool {
     match &event.payload {
-        TracePayload::Tool {
-            tool,
-            output,
-            status,
-            ..
-        } if deeds::of(tool).is_some() => {
-            *status == ToolStatus::Failed && output.as_deref().is_some_and(says_something)
-        }
+        TracePayload::Tool { .. } if ServerCall::of(event).is_some() => true,
         TracePayload::Tool { output, .. } => {
             target_of(event).is_some() || output.as_deref().is_some_and(says_something)
         }
@@ -111,12 +106,11 @@ pub fn has_detail(event: &TraceEvent) -> bool {
 }
 
 pub fn event_detail(event: &TraceEvent, limit: usize) -> Vec<DetailLine> {
+    if let Some(call) = ServerCall::of(event) {
+        return call_told::lines(&call, event.subagent(), limit);
+    }
     let mut lines = Vec::new();
     match &event.payload {
-        TracePayload::Tool { tool, output, .. } if deeds::of(tool).is_some() => {
-            let failed = output.iter().filter(|_| has_detail(event));
-            lines.extend(failed.flat_map(|output| plain(output)));
-        }
         TracePayload::Tool { output, .. } => {
             lines.extend(target_of(event).map(quiet));
             lines.extend(output.iter().flat_map(|output| plain(output)));
@@ -194,7 +188,7 @@ pub fn first_lines<'a>(diffs: impl Iterator<Item = &'a str>, limit: usize) -> Ve
     cut(lines, whole, limit)
 }
 
-fn clip(lines: Vec<DetailLine>, limit: usize) -> Vec<DetailLine> {
+pub(crate) fn clip(lines: Vec<DetailLine>, limit: usize) -> Vec<DetailLine> {
     let whole = lines.len();
     cut(lines, whole, limit)
 }
@@ -209,11 +203,11 @@ fn cut(mut lines: Vec<DetailLine>, whole: usize, limit: usize) -> Vec<DetailLine
     lines
 }
 
-fn quiet(text: &str) -> DetailLine {
+pub(crate) fn quiet(text: &str) -> DetailLine {
     DetailLine::new(text, LineTone::Quiet)
 }
 
-fn plain(text: &str) -> impl Iterator<Item = DetailLine> + '_ {
+pub(crate) fn plain(text: &str) -> impl Iterator<Item = DetailLine> + '_ {
     text.trim_end()
         .lines()
         .map(|line| DetailLine::new(line, LineTone::Plain))
@@ -250,7 +244,7 @@ fn note(line: &str) -> Option<String> {
 mod tests {
     use std::time::{Duration, Instant};
 
-    use ade_core::{GateStatus, SessionId, Stage, TraceKind};
+    use ade_core::{GateStatus, SessionId, Stage, ToolStatus, TraceKind};
 
     use super::*;
 
@@ -308,25 +302,6 @@ mod tests {
         let green = "12 passed, 0 failed\nDone in 3 s\n\n";
         assert_eq!(first_trouble(green).as_deref(), Some("Done in 3 s"));
         assert_eq!(first_trouble(&"error ".repeat(40)).as_deref(), None);
-    }
-
-    #[test]
-    fn what_a_device_tool_tells_the_agent_stays_with_the_agent() {
-        let started = |status, said: &str| {
-            told(TracePayload::Tool {
-                tool: "usta: device_start".to_owned(),
-                input: serde_json::json!({ "device": "ios:6388779C" }),
-                output: Some(said.to_owned()),
-                status,
-            })
-        };
-        let done = started(ToolStatus::Completed, "Started ios:6388779C.");
-        assert!(!has_detail(&done) && event_detail(&done, 40).is_empty());
-        let failed = started(ToolStatus::Failed, "It does not start.");
-        assert!(has_detail(&failed));
-        let lines = event_detail(&failed, 40);
-        assert_eq!(lines.len(), 1);
-        assert_eq!(lines[0].text, "It does not start.");
     }
 
     #[test]

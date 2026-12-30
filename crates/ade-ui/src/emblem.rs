@@ -1,4 +1,4 @@
-use ade_core::{RowKind, TraceEvent};
+use ade_core::{RowKind, ServerCall, TraceEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
 use gpui_kit::component::tooltip::Tooltip;
@@ -28,6 +28,10 @@ pub fn emblem(
 }
 
 pub fn deed_icon(kind: RowKind, events: &[impl AsRef<TraceEvent>]) -> IconName {
+    let is_a_call = |event: &TraceEvent| ServerCall::of(event).is_some_and(|call| !call.is_ours());
+    if kind == RowKind::Tool && events.iter().all(|event| is_a_call(event.as_ref())) {
+        return IconName::Plug;
+    }
     if kind != RowKind::Work {
         return tool_icon(kind);
     }

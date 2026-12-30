@@ -45,6 +45,7 @@ pub mod queue;
 pub mod recorder;
 pub mod reply;
 pub mod rested;
+mod server_call;
 pub mod session;
 mod shell;
 pub mod shell_steps;
@@ -136,6 +137,7 @@ pub use queue::{
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
 pub use rested::rested;
+pub use server_call::{CallState, ServerCall};
 pub use session::{
     AgentKind, AgentStatus, DiffStat, Doing, GateStatus, PermissionMode, Stage, TaskSession,
     title_of,

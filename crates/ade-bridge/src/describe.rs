@@ -11,6 +11,7 @@ use crate::private::kept;
 
 const SUMMARY_LIMIT: usize = 96;
 const DETAIL_LIMIT: usize = 400;
+const PICTURE: &str = "[image]";
 const LINE_BREAK: &str = " ↵ ";
 
 pub fn file_name(path: &str) -> &str {
@@ -364,7 +365,15 @@ fn written(blocks: &Value) -> Option<String> {
         .iter()
         .filter_map(|block| text(block, "text"))
         .collect();
-    (!texts.is_empty()).then(|| texts.join("\n\n"))
+    let is_a_picture = |block: &Value| text(block, "type") == Some("image");
+    match texts.is_empty() {
+        false => Some(texts.join("\n\n")),
+        true => blocks
+            .as_array()?
+            .iter()
+            .any(is_a_picture)
+            .then(|| PICTURE.to_owned()),
+    }
 }
 
 pub fn clip(text: &str, limit: usize) -> String {

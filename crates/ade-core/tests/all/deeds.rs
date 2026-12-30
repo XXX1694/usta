@@ -268,7 +268,7 @@ fn the_first_group_of_the_real_run_speaks_like_a_person() {
     let rows = rows(&turn);
     assert_eq!(rows.len(), 1);
     let head = rows[0].label();
-    assert_eq!(head.text, "Made 6 device actions, used Memory");
+    assert_eq!(head.text, "Made 6 device actions, used Memory, 1 MCP error");
     assert_eq!(
         head.note.as_deref(),
         Some("Tapping through Settings on iPhone 17 Pro")

@@ -39,6 +39,7 @@ impl SessionView {
     pub(super) fn begins_with(&mut self, session: Option<SessionId>, cx: &App) {
         self.shown = session;
         self.expanded.clear();
+        self.whole_calls.clear();
         self.crews = Default::default();
         self.leaving.clear();
         self.last_seen = None;

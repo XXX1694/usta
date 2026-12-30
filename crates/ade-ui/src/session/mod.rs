@@ -8,6 +8,7 @@ mod blank;
 mod board_line;
 mod broke;
 mod by_usta;
+mod called;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
@@ -122,6 +123,7 @@ pub struct SessionView {
     list: ListState,
     steady: Steady<EventId>,
     expanded: HashSet<EventId>,
+    whole_calls: HashSet<EventId>,
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     readings: HashMap<EventId, Reading>,
@@ -280,6 +282,7 @@ impl SessionView {
             list,
             steady,
             expanded: HashSet::new(),
+            whole_calls: HashSet::new(),
             choices: HashMap::new(),
             replied: HashSet::new(),
             readings: HashMap::new(),

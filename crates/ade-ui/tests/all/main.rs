@@ -278,6 +278,7 @@ mod saved_prompts;
 mod scenes;
 mod schedule;
 mod second_chances;
+mod server_calls;
 mod server_logs;
 mod servers;
 mod services;

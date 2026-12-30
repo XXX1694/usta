@@ -1,0 +1,48 @@
+[named]
+en = "MCP"
+ru = "MCP"
+
+[running]
+en = "running"
+ru = "идёт"
+
+[waits]
+en = "waits for your permission"
+ru = "ждёт вашего разрешения"
+
+[done]
+en = "done"
+ru = "готово"
+
+[failed]
+en = "error"
+ru = "ошибка"
+
+[by_an_agent]
+with = ["name"]
+en = "called by {name}"
+ru = "вызвал {name}"
+
+[by_the_main_agent]
+en = "called by the main agent"
+ru = "вызвал главный агент"
+
+[input]
+en = "Input"
+ru = "Вход"
+
+[answer]
+en = "Answer"
+ru = "Ответ"
+
+[error]
+en = "Error"
+ru = "Ошибка"
+
+[show_whole]
+en = "Show whole"
+ru = "Показать целиком"
+
+[show_less]
+en = "Show less"
+ru = "Свернуть"

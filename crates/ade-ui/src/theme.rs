@@ -51,6 +51,7 @@ pub mod layout {
     pub const GALLERY_WIDTH: Rems = rems(64.);
     pub const NOTE_SHARE: f32 = 0.45;
     pub const DETAIL_LINES: usize = 28;
+    pub const WHOLE_LINES: usize = 2_000;
     pub const GOAL_LINES: usize = 2;
     pub const SIDE_QUESTION_LINES: usize = 3;
     pub const TOAST_LINES: usize = 3;
