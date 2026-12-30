@@ -295,7 +295,15 @@ impl Update {
             Err(Fault::Cancelled) => Stage::Out,
             Err(fault) if self.is_quiet() => {
                 self.gives_up(&fault, cx);
-                Stage::Out
+                match &fault {
+                    Fault::Tool {
+                        tool: "quit" | "exchange" | "start",
+                    } => {
+                        tracing::warn!(kind = fault.kind(), "the quiet update did not come");
+                        Stage::Failed(Trouble::Fault(fault))
+                    }
+                    _ => Stage::Out,
+                }
             }
             Err(fault) => {
                 tracing::warn!(kind = fault.kind(), "the update did not come");
@@ -309,11 +317,11 @@ impl Update {
     pub(super) fn tell_how_far(&mut self, going: &Arc<Going>, cx: &mut Context<Self>) {
         let own = Arc::clone(going);
         self._tells = Some(cx.spawn(async move |this, cx| {
-            let mut told = (own.percent(), own.is_checking());
+            let mut told = (own.percent(), own.is_checking(), own.phase());
             loop {
                 cx.background_executor().timer(TELLS_EVERY).await;
                 let goes_on = this.update(cx, |update, cx| {
-                    let now = (own.percent(), own.is_checking());
+                    let now = (own.percent(), own.is_checking(), own.phase());
                     if now != told {
                         told = now;
                         cx.notify();

@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use ade_release::Fault;
+use ade_release::{Fault, Phase};
 use ade_words as say;
 
 use super::hands::Way;
@@ -67,7 +67,7 @@ fn megabytes(bytes: u64) -> String {
 pub(super) fn told(stage: &Stage, way: Way, old: &str, holding: &Holding) -> Told {
     match stage {
         Stage::Out => out(way),
-        Stage::Coming(going) if going.is_checking() => plain(say::update::checking(), None),
+        Stage::Coming(going) if going.is_checking() => plain(checking(going.phase()), None),
         Stage::Coming(going) => {
             let line = say::update::downloading(going.percent());
             plain(line, Some(Act::Cancel))
@@ -103,9 +103,19 @@ fn out(way: Way) -> Told {
     }
 }
 
+fn checking(phase: Option<Phase>) -> &'static str {
+    match phase {
+        Some(Phase::Image) => say::update::checking_the_image(),
+        Some(Phase::Copy) => say::update::copying_beside(),
+        Some(Phase::Trial) => say::update::trying_the_new_one(),
+        Some(Phase::Hash) | None => say::update::checking(),
+    }
+}
+
 fn waits_for(holding: &Holding) -> String {
     match holding {
         Holding { agents, .. } if *agents > 0 => say::update::after_agents(*agents),
+        Holding { resting, .. } if *resting > 0 => say::update::after_agents(*resting),
         Holding { terminals, .. } if *terminals > 0 => say::update::after_terminals(*terminals),
         Holding {
             is_unknown: true, ..
@@ -187,10 +197,77 @@ fn failed(trouble: &Trouble) -> (String, Act, String) {
             Act::Retry,
             say::update::why_another_version(),
         ),
+        Fault::Tool { tool: "quit" } => said(
+            say::update::did_not_work(),
+            Act::Retry,
+            say::update::why_quit_failed(),
+        ),
+        Fault::Tool { tool: "exchange" } => said(
+            say::update::did_not_work(),
+            Act::Retry,
+            say::update::why_exchange_failed(),
+        ),
+        Fault::Tool { tool: "start" } => said(
+            say::update::did_not_work(),
+            Act::Retry,
+            say::update::why_start_failed(),
+        ),
         Fault::Cancelled | Fault::Elsewhere(_) | Fault::Tool { .. } => said(
             say::update::did_not_work(),
             Act::Retry,
             say::update::why_did_not_work(),
         ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use super::*;
+    use crate::release::stage::Stage;
+    use ade_release::Going;
+
+    #[test]
+    fn checking_names_each_step() {
+        let going = Arc::new(Going::default());
+        let line_of = |going: &Arc<Going>| {
+            told(
+                &Stage::Coming(Arc::clone(going)),
+                Way::Itself,
+                "0.1.0",
+                &Holding::default(),
+            )
+            .line
+        };
+        going.shows(Phase::Hash);
+        assert_eq!(line_of(&going), "Checking the file");
+        going.shows(Phase::Image);
+        assert_eq!(line_of(&going), "Opening the image");
+        going.shows(Phase::Copy);
+        assert_eq!(line_of(&going), "Copying as .Usta.app.update");
+        going.shows(Phase::Trial);
+        assert_eq!(line_of(&going), "Trying the new copy");
+    }
+
+    #[test]
+    fn a_tool_failure_says_which_step_failed() {
+        for (tool, why) in [
+            (
+                "quit",
+                "Usta could not quit cleanly before the update. The log says more.",
+            ),
+            (
+                "exchange",
+                "Usta could not put the new copy in place. The log says more.",
+            ),
+            (
+                "start",
+                "Usta could not start the new version. The log says more.",
+            ),
+        ] {
+            let (_, _, said) = failed(&Trouble::Fault(Fault::Tool { tool }));
+            assert_eq!(said, why, "{tool}");
+        }
     }
 }

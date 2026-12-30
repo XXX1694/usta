@@ -909,6 +909,7 @@ Code: `ade-release`, `ade-ui/src/release`, `ade-ui/src/feather`, `ade-ui/src/new
 | `up-quit` | 0.9.0 | `ade-ui/tests/all/update/quits.rs::what_is_ready_goes_in_when_usta_is_closed` |
 | `up-button` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::an_update_goes_from_its_offer_to_the_restart` |
 | `up-asks` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::a_restart_asks_before_it_stops_an_agent_that_works` |
+| `up-checks` | 0.12.0 | `ade-ui/src/release/told.rs::checking_names_each_step` |
 | `up-back` | 0.6.1 | `ade-release/tests/all/finish.rs::a_new_usta_that_does_not_start_gives_the_place_back` |
 | `up-signed` | 0.6.1 | `ade-release/tests/all/refused.rs::what_nobody_of_usta_has_signed_is_refused` |
 | `up-news` | 0.6.1 | `ade-ui/tests/all/news.rs::what_is_new_is_shown_once_after_an_update` |

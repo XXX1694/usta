@@ -8,6 +8,7 @@ use crate::editor::page::leaving;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Holding {
     pub agents: usize,
+    pub resting: usize,
     pub terminals: usize,
     pub is_unknown: bool,
     pub scenarios: usize,
@@ -24,6 +25,7 @@ impl Holding {
         let agents = counted.working + counted.left_running;
         Self {
             agents,
+            resting: counted.resting,
             terminals: counted.running.saturating_sub(agents),
             is_unknown: apart::living_unseen(cockpit, cx).is_none(),
             scenarios: view.desk().read(cx).scenarios_going().len(),
@@ -41,6 +43,13 @@ impl Holding {
         *self == Self::default()
     }
 
+    pub fn is_ready_to_restart(&self) -> bool {
+        Self {
+            resting: 0,
+            ..*self
+        } == Self::default()
+    }
+
     pub fn is_only_git(&self) -> bool {
         let only_git = Self {
             git: true,
@@ -53,6 +62,7 @@ impl Holding {
 pub(super) struct Counted {
     pub(super) working: usize,
     pub(super) left_running: usize,
+    pub(super) resting: usize,
     pub(super) running: usize,
 }
 
@@ -95,6 +105,7 @@ impl Counted {
         Self {
             working: counts(&is_at_work),
             left_running: counts(&|session| !is_at_work(session) && left_a_command(session)),
+            resting,
             running: seen.max(unseen),
         }
     }
