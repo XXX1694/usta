@@ -4,10 +4,15 @@ from datetime import date, datetime, timedelta, timezone
 RELEASE = "usage"
 FILES = {"day.txt": "day", "week.txt": "week", "month.txt": "month", "first.txt": "first"}
 IMAGE = ".dmg"
+VERSION = ".txt"
 FIRST_IMAGE = "v0.9.0-beta.36"
 HEAD = ["time", "name", "count"]
 SHAPE = "%Y-%m-%dT%H:%MZ"
 READ_AFTER = timedelta(hours=1)
+
+
+def is_a_version(name):
+    return name.startswith("v") and name.endswith(VERSION) and name not in FILES
 
 
 def version(tag):
@@ -19,15 +24,30 @@ def is_shown(tag):
     return version(tag) >= version(FIRST_IMAGE)
 
 
+def on_version(name):
+    return "on-" + name[: -len(VERSION)]
+
+
 def read_counts(lines):
     counts = {}
     for line in lines:
         tag, name, count = line.rstrip("\n").split("\t")
         if tag == RELEASE and name in FILES:
             counts[FILES[name]] = int(count)
+        elif tag == RELEASE and is_a_version(name):
+            counts[on_version(name)] = int(count)
         elif tag != RELEASE and name.endswith(IMAGE) and is_shown(tag):
             counts[tag] = counts.get(tag, 0) + int(count)
     return counts
+
+
+def versions(rows):
+    counts = last_counts(rows)
+    return {
+        name[len("on-") :]: count
+        for name, count in counts.items()
+        if name.startswith("on-v")
+    }
 
 
 def read_rows(path):
@@ -120,7 +140,11 @@ def hours(rows, name, today, count):
 
 def images(rows, ours):
     counts = last_counts(rows)
-    tags = [name for name in counts if name not in FILES.values()]
+    tags = [
+        name
+        for name in counts
+        if name not in FILES.values() and not name.startswith("on-")
+    ]
     return {tag: max(0, counts[tag] - ours.get(tag, 0)) for tag in tags}
 
 

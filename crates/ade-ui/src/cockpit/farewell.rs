@@ -18,6 +18,7 @@ pub struct Farewell {
     pub gone: usize,
     pub anew: usize,
     pub in_copies: usize,
+    pub gone_in_copies: usize,
     pub folders: usize,
     pub unread: usize,
     pub line: usize,
@@ -37,7 +38,7 @@ impl Farewell {
         };
         let (own, told) = (Installer::settings_path(steps.root()), steps.told());
         let is_of_a_copy = |path: &Path| path != own && path.file_name() == own.file_name();
-        let in_copies = told.iter().filter(|step| is_of_a_copy(&step.path));
+        let of_a_copy = told.iter().filter(|step| is_of_a_copy(&step.path));
         let line_goes = told.iter().any(|step| step.path.ends_with(EXCLUDE));
         let (back, gone, anew) = match steps.does_to(&own) {
             Some(Does::GivesBack) => (1, 0, 0),
@@ -46,18 +47,26 @@ impl Farewell {
             None => (0, 0, 0),
         };
         let said_with_the_file = back + gone + anew > 0 && steps.keeps_the_line_in_git();
-        let in_copies = in_copies.count();
+        let gone_in_copies = of_a_copy
+            .clone()
+            .filter(|step| step.does == Does::Removes)
+            .count();
+        let in_copies = of_a_copy
+            .filter(|step| matches!(step.does, Does::Changes | Does::Makes | Does::GivesBack))
+            .count();
         let only_a_folder = gone == 0
             && own
                 .parent()
                 .is_some_and(|folder| steps.does_to(folder) == Some(Does::Removes));
+        let unread = steps.unread_copies().len();
         Self {
             back,
             gone,
             anew,
             in_copies,
+            gone_in_copies,
             folders: usize::from(only_a_folder),
-            unread: 0,
+            unread,
             line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
             line_goes: usize::from(line_goes),
             projects: steps.stands_for(projects),
@@ -66,7 +75,7 @@ impl Farewell {
     }
 
     pub fn files(&self) -> usize {
-        self.back + self.gone + self.anew + self.in_copies
+        self.back + self.gone + self.anew + self.in_copies + self.gone_in_copies
     }
 
     pub fn projects(&self) -> usize {
@@ -79,6 +88,7 @@ impl Farewell {
         let apart = [
             said(self.gone, say::settings::go),
             said(self.anew, say::settings::written_anew),
+            said(self.gone_in_copies, say::settings::go_in_copies),
             said(self.in_copies, say::settings::in_copies),
             said(self.folders, say::settings::folder_goes),
             said(self.unread, say::settings::stay_as_they_are),
@@ -102,17 +112,34 @@ impl Farewell {
     }
 
     pub fn told_of_one(&self) -> String {
+        let only_unread = self.back + self.gone + self.anew == 0
+            && self.in_copies + self.gone_in_copies == 0
+            && self.unread == 1;
         let settings = match self {
             Self { back: 1, .. } => say::projects::settings_come_back(),
             Self { gone: 1, .. } => say::projects::settings_go(),
             Self { anew: 1, .. } => say::projects::settings_written_anew(),
-            Self { unread: 1, .. } => say::projects::settings_stay_as_they_are(),
+            _ if only_unread => say::projects::settings_stay_as_they_are(),
             _ => say::projects::files_stay(),
         };
-        let of_the_copies = (self.in_copies > 0).then(say::projects::copies_too);
-        let of_the_line = (self.line > 0).then(say::projects::line_stays);
-        let more = of_the_copies.into_iter().chain(of_the_line);
-        let more = more.map(str::to_owned).chain(self.told_of_the_strangers());
+        let of_the_copies = match (self.gone_in_copies > 0, self.in_copies > 0) {
+            (true, true) => Some(format!(
+                "{} {}",
+                say::projects::copies_go_too(),
+                say::projects::copies_too()
+            )),
+            (true, false) => Some(say::projects::copies_go_too().to_owned()),
+            (false, true) => Some(say::projects::copies_too().to_owned()),
+            (false, false) => None,
+        };
+        let of_unread =
+            (self.unread > 0 && !only_unread).then(|| say::settings::stay_as_they_are(self.unread));
+        let of_the_line = (self.line > 0).then(|| say::projects::line_stays().to_owned());
+        let more = of_the_copies
+            .into_iter()
+            .chain(of_unread)
+            .chain(of_the_line)
+            .chain(self.told_of_the_strangers());
         std::iter::once(settings.to_owned())
             .chain(more)
             .collect::<Vec<_>>()
@@ -127,6 +154,7 @@ impl Sum for Farewell {
             gone: sum.gone + one.gone,
             anew: sum.anew + one.anew,
             in_copies: sum.in_copies + one.in_copies,
+            gone_in_copies: sum.gone_in_copies + one.gone_in_copies,
             folders: sum.folders + one.folders,
             unread: sum.unread + one.unread,
             line: sum.line + one.line,
@@ -339,4 +367,43 @@ fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
         say::cockpit::ustas_lines_stay_in(),
         why,
     )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Farewell;
+
+    #[test]
+    fn one_project_names_unread_copies_beside_its_own_change() {
+        let said = Farewell {
+            gone: 1,
+            unread: 2,
+            ..Farewell::default()
+        }
+        .told_of_one();
+        assert!(
+            said.contains("only .claude/settings.local.json goes"),
+            "{said}"
+        );
+        assert!(
+            said.contains("2 files cannot be changed and stay as they are"),
+            "{said}"
+        );
+    }
+
+    #[test]
+    fn one_project_names_both_kinds_of_copy_changes() {
+        let said = Farewell {
+            gone: 1,
+            gone_in_copies: 1,
+            in_copies: 1,
+            ..Farewell::default()
+        }
+        .told_of_one();
+        assert!(
+            said.contains("files that held only Usta's lines go too"),
+            "{said}"
+        );
+        assert!(said.contains("lose Usta's lines too"), "{said}");
+    }
 }

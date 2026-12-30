@@ -143,6 +143,14 @@ impl Cockpit {
             self.hooks_failed(project);
             match hooks.ground {
                 Some(ground) => self.learn_ground(project, Some(ground), cx),
+                None if hooks.health == Health::Installed => self.report(
+                    Trouble::new(
+                        format!("hooks-{project}"),
+                        say::cockpit::ustas_lines_stay_in(),
+                        said,
+                    ),
+                    cx,
+                ),
                 None => self.report(
                     Trouble::new(
                         format!("hooks-{project}"),

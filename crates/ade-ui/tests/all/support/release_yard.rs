@@ -21,7 +21,19 @@ const SCRIPTS: [&str; 8] = [
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
 "release list") cat "$0.tags" ;;
-"release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
+"release view")
+  case "$3" in
+  usage)
+    [ -f "$0.usage" ] || exit 1
+    case "$*" in *"--json assets"*) echo '{"assets":[]}'; exit 0 ;; esac
+    cat "$0.usage"
+    ;;
+  *) cat "$0.draft" 2>/dev/null || exit 1 ;;
+  esac
+  ;;
+"release upload")
+  case "$3" in usage) echo "uploaded $4" >> "$0.usage.uploaded" ;; esac
+  ;;
 "run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *"--workflow person"*) cat "$0.walked" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
 "run view") case "$*" in *"sort | join"*) cat "$0.passed" 2>/dev/null ;; *"check / "*) cat "$0.parts" 2>/dev/null ;; *"person / "*) cat "$0.walk" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
 "run download") touch "$7/Usta.dmg" ;;
@@ -69,6 +81,12 @@ impl Yard {
         for name in ["publish.sh", "green.sh", "walked.sh"] {
             fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
         }
+        fs::create_dir_all(yard.path("scripts/usage")).unwrap();
+        fs::copy(
+            from.join("usage/version.sh"),
+            yard.path("scripts/usage/version.sh"),
+        )
+        .unwrap();
         let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
         fs::write(yard.path("Cargo.toml"), manifest).unwrap();
         fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();

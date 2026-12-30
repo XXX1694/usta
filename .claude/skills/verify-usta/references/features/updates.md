@@ -7,8 +7,9 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 - `up-ahead`: loads a new version quietly and says so when it is ready.
 - `up-quit`: goes in at a quit, when nobody works.
 - `up-button`: the old way by a button. A failure it knows has its own words and its own button, the rest says `Did not work` and points to the log.
-- `up-asks`: never stops an agent that works without a question. An agent that rests is stopped with the restart.
+- `up-asks`: never stops an agent that works without a question. An agent that rests is named in the same question before the restart.
 - `up-back`: goes back to the old version when the new one does not start. A new one that started stays also when the folder of the update is full, and nothing goes in place that could not be marked as new.
+- `up-checks`: after the download the bar names each step: checking the file, opening the image, copying as `.Usta.app.update`, trying the new copy. A quiet failure at a quit is shown as a failure with its own words, not only written in the log.
 - `up-signed`: takes only what Usta has signed.
 - `up-news`: shows once what is new.
 - `up-feathers`: a feather for every version.

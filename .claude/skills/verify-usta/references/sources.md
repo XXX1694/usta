@@ -267,7 +267,7 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -282,6 +282,7 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/queue`, `ade-ui/src/
 | `box-choices` | 0.7.0 | `ade-ui/tests/all/composer_keys.rs::keys_open_the_effort_switch_the_model_and_the_mode` |
 | `box-goal` | 0.1.0 | `ade-ui/tests/all/composer_commands.rs::a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped` |
 | `box-clear` | 0.1.0 | `ade-ui/tests/all/composer_targets.rs::clear_goes_to_the_session_whose_dialog_was_open` |
+| `box-voice` | 0.12.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive` |
 
 ## chat
 
@@ -913,6 +914,7 @@ Code: `ade-release`, `ade-ui/src/release`, `ade-ui/src/feather`, `ade-ui/src/new
 | `up-quit` | 0.9.0 | `ade-ui/tests/all/update/quits.rs::what_is_ready_goes_in_when_usta_is_closed` |
 | `up-button` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::an_update_goes_from_its_offer_to_the_restart` |
 | `up-asks` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::a_restart_asks_before_it_stops_an_agent_that_works` |
+| `up-checks` | 0.12.0 | `ade-ui/src/release/told.rs::checking_names_each_step` |
 | `up-back` | 0.6.1 | `ade-release/tests/all/finish.rs::a_new_usta_that_does_not_start_gives_the_place_back` |
 | `up-signed` | 0.6.1 | `ade-release/tests/all/refused.rs::what_nobody_of_usta_has_signed_is_refused` |
 | `up-news` | 0.6.1 | `ade-ui/tests/all/news.rs::what_is_new_is_shown_once_after_an_update` |
@@ -925,7 +927,8 @@ Code: `ade-ui/src/release/count.rs`, `ade-ui/src/settings/counted.rs`, `ade-core
 | Sub-feature | Since | Test |
 | - | - | - |
 | `count-day` | 0.9.0 | `ade-ui/tests/all/count.rs::a_day_of_use_is_one_visit_however_long_it_lasts` |
-| `count-told` | 0.9.0 | `ade-ui/tests/all/count.rs::nobody_is_counted_before_the_line_was_on_the_screen` |
+| `count-told` | 0.9.0 | `ade-ui/tests/all/count.rs::a_home_with_sessions_still_says_the_counter_once` |
+| `count-version` | 0.12.0 | `ade-ui/tests/all/count.rs::a_version_is_asked_once_after_the_day_marks` |
 | `count-off` | 0.9.0 | `ade-ui/tests/all/count.rs::switched_off_is_not_one_request` |
 | `count-numbers` | 0.9.0 | `ade-ui/tests/all/count.rs::settings_lead_to_the_open_numbers` |
 

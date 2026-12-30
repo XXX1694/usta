@@ -66,6 +66,10 @@ ru = "Файлы на диске останутся, и .claude/settings.local.j
 en = "Its working copies lose Usta's lines too."
 ru = "Из его рабочих копий строки Usta тоже уйдут."
 
+[copies_go_too]
+en = "In its working copies the files that held only Usta's lines go too."
+ru = "В его рабочих копиях файлы, где были одни строки Usta, тоже удалятся."
+
 [line_stays]
 en = "The line for it stays in .git/info/exclude."
 ru = "Строка о нём останется в .git/info/exclude."

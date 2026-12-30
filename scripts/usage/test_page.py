@@ -15,9 +15,10 @@ OURS = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 1}
 MORNING = [0, 0, 1, 3, 7, 9, 8, 6, 5, 4, 4, 3, 3, 4, 5, 4, 3, 3, 2, 2, 1, 1, 0, 0]
 
 
-def lines(day=0, week=0, month=0, first=0, images=()):
+def lines(day=0, week=0, month=0, first=0, images=(), versions=()):
     counters = {"day": day, "week": week, "month": month, "first": first}
     told = [f"usage\t{name}.txt\t{count}\n" for name, count in counters.items()]
+    told += [f"usage\t{tag}.txt\t{count}\n" for tag, count in versions]
     return told + [f"{tag}\tUsta.dmg\t{count}\n" for tag, count in images]
 
 
@@ -57,10 +58,18 @@ def invented(folder, until=SATURDAY, length=75):
 
 class Reading(unittest.TestCase):
     def test_only_the_counters_and_the_images_are_read(self):
-        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
+        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)], [("v0.12.0-beta.39", 5)])
         told += ["v0.9.0-beta.36\tnotes.md\t99\n", "usage\tother.txt\t5\n"]
-        wanted = {"day": 4, "week": 3, "month": 2, "first": 1, "v0.9.0-beta.36": 7}
+        wanted = {
+            "day": 4,
+            "week": 3,
+            "month": 2,
+            "first": 1,
+            "v0.9.0-beta.36": 7,
+            "on-v0.12.0-beta.39": 5,
+        }
         self.assertEqual(counted.read_counts(told), wanted)
+        self.assertEqual(counted.versions([("2026-12-26T14:07Z", "on-v0.12.0-beta.39", 5)]), {"v0.12.0-beta.39": 5})
 
     def test_a_download_before_the_counter_is_not_read(self):
         old = [("v0.8.0-beta.35", 3), ("v0.1.0-beta", 7), ("v0.9.0-beta.35", 1)]
@@ -135,7 +144,7 @@ class Drawing(unittest.TestCase):
         for name, drawn in self.drawn().items():
             if name.endswith(".svg"):
                 ElementTree.fromstring(drawn)
-        self.assertIn("| People · Люди | **0** | **0** | **0** |", self.drawn()["README.md"])
+        self.assertIn("| People counted · Посчитанные | **0** | **0** | **0** |", self.drawn()["README.md"])
 
     def test_the_same_numbers_change_nothing(self):
         told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
@@ -150,8 +159,26 @@ class Drawing(unittest.TestCase):
         drawn = self.drawn()
         self.assertIn("5 с версии 0.9.0, без наших проверок: 2.", drawn["README.md"])
         self.assertIn("Сборки разработчиков и роботов проекта не считаются.", drawn["README.md"])
+        self.assertIn("только то, что получил открытый счётчик", drawn["README.md"])
         self.assertIn(">5</text>", drawn["images.svg"])
         self.assertNotIn("0.8.0", drawn["images.svg"] + drawn["usage.csv"])
+
+    def test_a_version_file_is_shown_apart_from_downloads(self):
+        told = lines(
+            4,
+            3,
+            2,
+            1,
+            [("v0.12.0-beta.39", 16)],
+            [("v0.12.0-beta.39", 5), ("v0.11.0-beta.38", 3)],
+        )
+        page.draw(self.folder, REPOSITORY, told, SATURDAY, {})
+        drawn = self.drawn()
+        self.assertIn("v0.12.0-beta.39 · 5", drawn["README.md"])
+        self.assertIn("v0.11.0-beta.38 · 3", drawn["README.md"])
+        self.assertIn("on-v0.12.0-beta.39", drawn["usage.csv"])
+        self.assertIn(">5</text>", drawn["versions.svg"])
+        self.assertIn(">16</text>", drawn["images.svg"])
 
     def test_the_page_says_the_numbers_and_shows_every_picture(self):
         invented(self.folder, length=9)
@@ -159,7 +186,7 @@ class Drawing(unittest.TestCase):
         rows = counted.read_rows(self.folder / "usage.csv")
         people = counted.days(rows, "day", SATURDAY.date(), 1)[0][1]
         self.assertGreater(people, 0)
-        self.assertIn(f"| People · Люди | **{people}** |", drawn["README.md"])
+        self.assertIn(f"| People counted · Посчитанные | **{people}** |", drawn["README.md"])
         self.assertIn(f">{people}</text>", drawn["today.svg"])
         for name in page.PICTURES:
             self.assertIn(f"({name}.svg)", drawn["README.md"])

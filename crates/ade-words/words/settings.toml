@@ -355,6 +355,11 @@ with = ["n: count"]
 en = { one = "{n} file cannot be changed and stays as it is.", other = "{n} files cannot be changed and stay as they are." }
 ru = { one = "{n} файл нельзя изменить, он останется как есть.", few = "{n} файла нельзя изменить, они останутся как есть.", many = "{n} файлов нельзя изменить, они останутся как есть." }
 
+[go_in_copies]
+with = ["n: count"]
+en = { one = "In the working copies {n} more file goes: it held only Usta's lines.", other = "In the working copies {n} more files go: they held only Usta's lines." }
+ru = { one = "В рабочих копиях удалится ещё {n} файл: в нём были только строки Usta.", few = "В рабочих копиях удалятся ещё {n} файла: в них были только строки Usta.", many = "В рабочих копиях удалятся ещё {n} файлов: в них были только строки Usta." }
+
 [in_copies]
 with = ["n: count"]
 en = { one = "In the working copies {n} more file loses Usta's lines.", other = "In the working copies {n} more files lose Usta's lines." }

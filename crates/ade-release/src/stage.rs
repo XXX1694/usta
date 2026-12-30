@@ -35,10 +35,12 @@ pub fn stage(
     room: &Path,
     going: &Going,
 ) -> Result<Staged, Fault> {
+    going.shows(crate::fetch::Phase::Image);
     let opened = Image::open(image, room, signer)?;
     let app = opened.app()?;
     let beside = place.beside();
     let held = made_room(&app, &beside, place)?;
+    going.shows(crate::fetch::Phase::Copy);
     let staged = copied(&app, &beside, place)
         .and_then(|()| going.goes_on())
         .and_then(|()| proven(&beside, offer, place, signer))
