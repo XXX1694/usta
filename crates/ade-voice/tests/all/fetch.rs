@@ -15,10 +15,7 @@ fn a_missing_network_is_a_clear_refusal() {
     let going = Going::default();
     let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
     assert!(
-        matches!(
-            fail,
-            FetchFail::Offline | FetchFail::Stopped { .. } | FetchFail::Tool
-        ),
+        matches!(fail, FetchFail::Offline | FetchFail::Tool),
         "{fail}"
     );
     assert!(!door.has(Pack::EnRuUk));

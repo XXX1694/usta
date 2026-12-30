@@ -18,9 +18,16 @@ const HOME: &str = "https://huggingface.co/TelegramMessenger/TinyASR/resolve/";
 const AGENT: &str = "Usta";
 const PART: &str = "part";
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
+const CANNOT_PROXY: i32 = 5;
+const CANNOT_RESOLVE: i32 = 6;
+const CANNOT_CONNECT: i32 = 7;
 const HTTP_ERROR: i32 = 22;
 const WRITE_ERROR: i32 = 23;
+const TIMED_OUT: i32 = 28;
 const CANNOT_GO_ON: i32 = 33;
+const SSL_FAILED: i32 = 35;
+const GOT_NOTHING: i32 = 52;
+const RECV_FAILED: i32 = 56;
 const TOO_MUCH: i32 = 63;
 const PIECE: usize = 256 * 1024;
 
@@ -203,7 +210,10 @@ fn download(
             folder: into.parent().unwrap_or(into).to_owned(),
             detail: "io".into(),
         }),
-        Some(HTTP_ERROR) => Err(FetchFail::Offline),
+        Some(
+            CANNOT_PROXY | CANNOT_RESOLVE | CANNOT_CONNECT | HTTP_ERROR | TIMED_OUT | SSL_FAILED
+            | GOT_NOTHING | RECV_FAILED,
+        ) => Err(FetchFail::Offline),
         Some(_) | None => {
             going.came(before.saturating_add(here), whole);
             if going.is_cancelled() {

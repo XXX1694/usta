@@ -23,6 +23,7 @@
 - Bugbot: early release still recognizes; hold waves drop stale mic opens off the UI thread; Fn+F4 allowed; window leave / shell F4 key-up ends hold; resume after Working; continuous resample; stream errors surface a reason; finished `.part` + 416 is not Offline.
 - compile (Mac): `cpal::SampleRate` is `u32`, not a tuple — `sample_rate()` without `.0`.
 - Feature map: `session/voice` after the module split. Signing test looks for `release create` after `usage/version.sh` asks `gh release view usage`.
+- Bugbot: curl resolve/connect/timeout is `FetchFail::Offline`, so the composer shows the no-network reason.
 
 ## Design
 
