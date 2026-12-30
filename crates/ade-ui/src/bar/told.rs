@@ -19,9 +19,13 @@ fn settings(is_open: bool) -> Cell {
 fn only_what_is_in_the_way(facts: &Facts) -> Row {
     let of_the_app = facts.in_the_way.iter();
     let of_the_app = of_the_app.filter(|_| facts.has_a_fault_of_the_app());
+    let right = [
+        facts.queue.as_ref().map(around::queue),
+        around::missed(facts.missed),
+    ];
     Row {
         left: of_the_app.map(around::in_the_way).collect(),
-        right: around::missed(facts.missed).into_iter().collect(),
+        right: right.into_iter().flatten().collect(),
     }
 }
 

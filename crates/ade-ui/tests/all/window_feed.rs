@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, EventBus, TaskSession, TraceEvent, TraceKind, TracePayload};
 use ade_ui::cockpit::CenterView;
-use ade_ui::ids;
+use ade_ui::{ids, prefs};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
@@ -72,6 +72,40 @@ fn a_window_that_falls_behind_says_how_much_it_missed(cx: &mut TestAppContext) {
             "it stands in the bar"
         );
     });
+}
+
+#[gpui_kit::test]
+fn a_hidden_bar_still_comes_for_missed_updates(cx: &mut TestAppContext) {
+    let bus = EventBus::new(4);
+    let (shell, cx) = open_on(cx, &bus);
+    cx.update(|_, cx| {
+        prefs::change(cx, |prefs| prefs.status_bar = false);
+    });
+    let (_, running, _, events) = world();
+    for event in events {
+        bus.publish(event);
+    }
+    frame(cx);
+    assert!(
+        cx.update(|window, _| window.try_find(ids::BAR).is_none()),
+        "the bar stays away while nothing is missed"
+    );
+    for index in 0..12 {
+        bus.publish_trace(said(&running, &format!("step {index}")));
+    }
+    frame(cx);
+    crate::support::wakeups::pass(8, cx);
+    cx.update(|window, _| {
+        let missed = window.find(ids::TITLE_MISSED);
+        assert!(missed.visible());
+        assert_eq!(missed.label(), Some("8 updates missed"));
+        let bar = window.find(ids::BAR).bounds();
+        assert!(
+            bar.contains(&missed.bounds().center()),
+            "the bar comes even where it is switched off"
+        );
+    });
+    let _ = shell;
 }
 
 #[gpui_kit::test]

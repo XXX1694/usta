@@ -50,7 +50,7 @@ impl Facts {
     }
 
     pub fn must_be_told(&self) -> bool {
-        self.has_a_fault_of_the_app() || self.missed > 0
+        self.has_a_fault_of_the_app() || self.missed > 0 || self.queue.is_some()
     }
 
     pub fn of(cockpit: &Entity<Cockpit>, services: &Entity<ServicesView>, cx: &App) -> Self {
