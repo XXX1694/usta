@@ -1,10 +1,11 @@
-use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use ade_devices::android::Sdk;
 use ade_devices::phones::{Lookout, Make};
 use ade_devices::{ByCable, Program};
 use tempfile::TempDir;
+
+use crate::script::script;
 
 const SHOP: &str = "com.example.shop";
 const SERIAL: &str = "R58N12ABCDE";
@@ -29,7 +30,19 @@ case "$*" in
   *"--pid=4242") echo "12-30 10:01:00.000 I/Cart    ( 4242): cart opened" ;;
 esac
 "#;
-const XCRUN: &str = "#!/bin/sh\necho \"$*\" >> \"$(dirname \"$0\")/said\"\n";
+const XCRUN: &str = r#"#!/bin/sh
+echo "$*" | sed 's/ -q --json-output .*//' >> "$(dirname "$0")/said"
+for last in "$@"; do :; done
+case "$*" in
+  *"info apps"*) cat > "$last" <<'APPS'
+{ "info": { "outcome": "success" }, "result": { "apps": [
+  { "appClip": false, "builtByDeveloper": true, "bundleIdentifier": "com.example.shop" },
+  { "appClip": false, "builtByDeveloper": false, "bundleIdentifier": "com.whatsapp" }
+] } }
+APPS
+  ;;
+esac
+"#;
 
 pub struct Hook {
     folder: TempDir,
@@ -38,8 +51,7 @@ pub struct Hook {
 
 fn program(folder: &Path, name: &str, text: &str) -> Program {
     let path = folder.join(name);
-    std::fs::write(&path, text).unwrap();
-    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+    script(&path, text);
     Program::at(path)
 }
 
@@ -117,6 +129,30 @@ fn the_log_holds_the_crashes_and_the_lines_of_the_app() {
     );
 }
 
+fn looks_for_the_shop() -> String {
+    format!("devicectl device info apps --device {UDID} --bundle-id {SHOP}")
+}
+
+#[test]
+fn an_app_from_the_store_on_an_iphone_is_not_touched() {
+    let hook = hooked(Make::Iphone);
+    let (cable, mac) = (&hook.cable, Path::new("/tmp/key"));
+    for app in ["com.whatsapp", "com.not.there"] {
+        for refused in [
+            cable.opens(app, "https://wa.me/7"),
+            cable.gets(app, "Documents/key", mac),
+            cable.puts(app, mac, "Documents/key"),
+            cable.removes(app),
+        ] {
+            let why = refused.unwrap_err().to_string();
+            assert!(why.contains("an app a developer put there"), "{why}");
+        }
+    }
+    let said = hook.said();
+    let only_looked = said.iter().all(|line| line.contains("device info apps"));
+    assert!(only_looked, "{said:?}");
+}
+
 #[test]
 fn an_iphone_is_reached_through_devicectl() {
     let hook = hooked(Make::Iphone);
@@ -126,13 +162,14 @@ fn an_iphone_is_reached_through_devicectl() {
         hook.said(),
         [
             format!("devicectl device install app --device {UDID} /work/Runner.app"),
+            looks_for_the_shop(),
             format!("devicectl device uninstall app --device {UDID} {SHOP}"),
         ]
     );
     assert!(hook.cable.clears(SHOP).is_err());
     assert!(hook.cable.log(SHOP).is_err());
     assert!(hook.cable.removes("--all").is_err());
-    assert_eq!(hook.said().len(), 2, "nothing more was asked");
+    assert_eq!(hook.said().len(), 3, "nothing more was asked");
 }
 
 #[test]
@@ -197,11 +234,14 @@ fn links_and_files_of_an_iphone_go_through_devicectl() {
     assert_eq!(
         hook.said(),
         [
+            looks_for_the_shop(),
             format!("devicectl device process launch {of} --payload-url shop://cart/7 {SHOP}"),
+            looks_for_the_shop(),
             format!(
                 "devicectl device copy from {of} {place} --source Documents/cart.db \
                  --destination /tmp/cart.db"
             ),
+            looks_for_the_shop(),
             format!(
                 "devicectl device copy to {of} {place} --source /tmp/cart.db --destination \
                  Documents/cart.db"

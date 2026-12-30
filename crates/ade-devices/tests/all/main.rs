@@ -18,6 +18,7 @@ mod android_sdk;
 mod android_stream;
 mod android_stream_hand;
 mod android_stream_late;
+mod build_name;
 mod by_cable;
 mod device_gone;
 mod ios_axe;
