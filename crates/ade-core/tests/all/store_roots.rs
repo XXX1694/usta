@@ -95,6 +95,46 @@ fn a_folder_kept_with_a_slash_at_its_end_is_known_without_it() {
 }
 
 #[test]
+fn an_old_store_with_both_spellings_of_a_folder_still_saves_both() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("usta.db");
+    let (first, second) = (
+        project("app", "/work/app", 0),
+        project("app again", "/work/other", 5),
+    );
+    let store = Store::open(&path).unwrap();
+    store.upsert_project(&first).unwrap();
+    store.upsert_project(&second).unwrap();
+    let raw = Connection::open(&path).unwrap();
+    raw.execute(
+        "UPDATE projects SET root = '/work/app/' WHERE id = ?1",
+        params![second.id.to_string()],
+    )
+    .unwrap();
+
+    for (at, known) in store.projects().unwrap().into_iter().enumerate() {
+        assert_eq!(known.root.to_str(), Some("/work/app"));
+        let position = 7 + u32::try_from(at).unwrap();
+        store
+            .upsert_project(&known.with_position(position))
+            .unwrap();
+    }
+
+    let positions: Vec<u32> = store
+        .projects()
+        .unwrap()
+        .iter()
+        .map(|it| it.position)
+        .collect();
+    assert_eq!(positions, [7, 8]);
+    let mut other = project("other", "/work/third", 9);
+    store.upsert_project(&other).unwrap();
+    other.root = "/work/app".into();
+    let moved = store.upsert_project(&other);
+    assert!(matches!(moved, Err(StoreError::RootTaken { .. })));
+}
+
+#[test]
 fn a_project_updated_in_place_keeps_its_own_folder() {
     let store = Store::open_in_memory().unwrap();
     let ledger = project("ledger", "/work/ledger", 0);

@@ -70,14 +70,26 @@ fn owner_of_root(connection: &Connection, project: &Project) -> Result<Option<St
     Ok(None)
 }
 
+fn own_root(connection: &Connection, project: &Project) -> Result<Option<String>, StoreError> {
+    let mut own = connection.prepare("SELECT root FROM projects WHERE id = ?1")?;
+    let root = own.query_row(params![project.id.to_string()], |row| {
+        row.get::<_, String>(0)
+    });
+    let kept = root.optional()?;
+    Ok(kept.filter(|root| Path::new(root) == project.root))
+}
+
 pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), StoreError> {
     let folder = written_one_way(&project.root);
-    let root = folder.to_string_lossy();
+    let mut root = folder.to_string_lossy();
     if let Some(owner) = owner_of_root(connection, project)? {
-        return Err(StoreError::RootTaken {
-            root: root.into_owned(),
-            owner,
-        });
+        let Some(own) = own_root(connection, project)? else {
+            return Err(StoreError::RootTaken {
+                root: root.into_owned(),
+                owner,
+            });
+        };
+        root = own.into();
     }
     connection.execute(
         "INSERT INTO projects \
