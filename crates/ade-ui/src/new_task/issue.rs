@@ -1,5 +1,6 @@
 use ade_core::forge::IssueId;
 use ade_core::{Lack, TaskIssue};
+use ade_words as say;
 use gpui_kit::component::input::Position;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Task, Window};
@@ -71,6 +72,23 @@ impl Sighted {
 
     pub(super) fn words(&self) -> Option<String> {
         self.taken().map(|issue| issue.link.asks_for_work())
+    }
+
+    pub(super) fn beware(&self) -> Vec<String> {
+        let Found::Here(taken) = &self.found else {
+            return Vec::new();
+        };
+        let author = &taken.issue.author;
+        let asks = Shown::asks_first(author);
+        let is_outside = author.standing.is_outside();
+        let of_the_author = asks.then(|| author.login.clone());
+        let outside = is_outside.then(|| say::pr::outside().to_owned());
+        let closed = (!taken.is_open).then(|| say::issue::closed_already(self.id.number));
+        let hidden = taken.hid_something.then(say::pr::hidden_text_removed);
+        let asks = asks.then(say::servers::claude_will_ask_here);
+        let told = [of_the_author, outside, closed];
+        let last = [hidden, asks].map(|told| told.map(str::to_owned));
+        told.into_iter().chain(last).flatten().collect()
     }
 
     pub(super) fn taken(&self) -> Option<&TaskIssue> {

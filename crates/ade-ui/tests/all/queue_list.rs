@@ -1,7 +1,7 @@
 use std::time::Duration;
 
-use ade_core::forge::Outcome;
-use ade_ui::ids;
+use ade_core::forge::{Outcome, Standing};
+use ade_ui::{ids, saved};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardItem, ElementId, TestAppContext, VisualTestContext};
@@ -12,6 +12,7 @@ use crate::support::forge::{Server, pr_42};
 use crate::support::keys::press;
 use crate::support::settings::click;
 use crate::support::stored::Stand;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{frame, wait_until};
 
 const NOTE: &str = "- Receipts for expenses\n- [ ] Cover the exporter\n3. https://github.com/harbor/app/issues/12\n* #14\n• Shell completions\n";
@@ -105,6 +106,106 @@ fn a_list_can_stay_one_task(cx: &mut TestAppContext) {
     press(cx, "enter");
     waits_for_so_many(&stand, 1, cx);
     assert_eq!(tasks(&stand, cx)[0].text, text);
+}
+
+fn puts_itself_by_and_comes_back(stand: &Stand, cx: &mut VisualTestContext) {
+    wait_until(cx, "the way to the checks", |cx| {
+        stands(ids::NEW_TASK_ADDS_CHECKS, cx)
+    });
+    click(ids::NEW_TASK_ADDS_CHECKS, cx);
+    wait_until(cx, "the form to close", |cx| {
+        !cx.update(|window, cx| window.has_active_dialog(cx))
+    });
+    pass(UNTIL_IT_STANDS, cx);
+    opens_the_form(stand, cx);
+}
+
+fn a_form_that_leads_away(stand: &Stand, cx: &mut VisualTestContext) {
+    opens_the_form(stand, cx);
+    if !stands(ids::NEW_TASK_ADDS_CHECKS, cx) {
+        cx.update(|window, cx| window.click(ids::NEW_TASK_CHECK, cx));
+        frame(cx);
+        press(cx, "down");
+        press(cx, "enter");
+    }
+}
+
+#[gpui_kit::test]
+fn lines_typed_one_by_one_stay_one_task_when_the_form_comes_back(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    a_form_that_leads_away(&stand, cx);
+    click(ids::NEW_TASK_TEXT, cx);
+    cx.simulate_input("first the server");
+    press(cx, "shift-enter");
+    cx.simulate_input("then the page");
+    puts_itself_by_and_comes_back(&stand, cx);
+    assert!(!stands(ids::NEW_TASK_LIST, cx));
+    press(cx, "enter");
+    waits_for_so_many(&stand, 1, cx);
+    assert_eq!(tasks(&stand, cx)[0].text, "first the server\nthen the page");
+}
+
+#[gpui_kit::test]
+fn a_list_comes_back_as_a_list_with_its_ticks(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    a_form_that_leads_away(&stand, cx);
+    click(ids::NEW_TASK_TEXT, cx);
+    pastes("- one\n- two\n- three", cx);
+    click(ids::new_task_row(1), cx);
+    puts_itself_by_and_comes_back(&stand, cx);
+    assert!(stands(ids::NEW_TASK_LIST, cx));
+    press(cx, "enter");
+    waits_for_so_many(&stand, 2, cx);
+    assert_eq!(texts(&stand, cx), ["one", "three"]);
+}
+
+#[gpui_kit::test]
+fn a_saved_request_of_several_lines_stays_one_task(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    let text = "Run the checks\nFix what fails\nSay what is left";
+    cx.update(|window, cx| saved::keep(text, None, window, cx));
+    opens_the_form(&stand, cx);
+    click(ids::SAVED_PROMPTS_CHOICE, cx);
+    for key in ["down", "enter"] {
+        press(cx, key);
+    }
+    frame(cx);
+    cx.simulate_input("!");
+    assert!(!stands(ids::NEW_TASK_LIST, cx));
+    press(cx, "enter");
+    waits_for_so_many(&stand, 1, cx);
+    assert_eq!(tasks(&stand, cx)[0].text.replace('!', ""), text);
+}
+
+fn label(id: ElementId, cx: &mut VisualTestContext) -> Option<String> {
+    frame(cx);
+    cx.update(|window, _| window.try_find(id)?.label().map(str::to_owned))
+}
+
+#[gpui_kit::test]
+fn a_row_says_whose_words_it_takes(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (mut closed, mut hiding) = an_issue(12, "Percent field accepts 120", "Type 120.");
+    (closed.is_open, hiding.hid_something) = (false, true);
+    let (mut own, body) = an_issue(14, "Rates are old", "Since May.");
+    own.author.standing = Standing::Me;
+    *server.issues.lock().unwrap() = vec![(closed, hiding), (own, body)];
+    let (_stand, _repo, cx) = a_queue_beside_a_server(&server, cx);
+    pastes("- #12\n- #14\n- words", cx);
+    wait_until(cx, "the last issue", |cx| {
+        cx.executor().advance_clock(Duration::from_millis(500));
+        let told = label(ids::new_task_row_told(1), cx);
+        told.is_some_and(|told| told.contains("issue-14"))
+    });
+    assert_eq!(
+        label(ids::new_task_row_beware(0), cx).as_deref(),
+        Some(
+            "devon · outside · Issue 12 is already closed · Hidden text was removed · \
+             Claude will ask before each command here."
+        )
+    );
+    assert_eq!(label(ids::new_task_row_beware(1), cx), None);
+    assert_eq!(label(ids::new_task_row_beware(2), cx), None);
 }
 
 #[gpui_kit::test]

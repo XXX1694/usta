@@ -3,9 +3,10 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{App, Context, ElementId, Role, SharedString, TestSupportExt, div};
 
 use super::NewTaskForm;
+use super::issue::Sighted;
 use super::list::{List, Row};
 use crate::ids;
 use crate::page::hint;
@@ -13,6 +14,8 @@ use crate::theme::layout;
 use crate::tokens::{Type, press, space};
 use crate::widgets::plain;
 use crate::words::Words as _;
+
+const BETWEEN: &str = " · ";
 
 impl Row {
     fn name(&self) -> SharedString {
@@ -67,19 +70,31 @@ impl NewTaskForm {
             .on_click(cx.listener(move |form, _, _, cx| {
                 form.turns_a_row(at, !is_wanted, cx);
             }));
-        let told = self.told_of(row, cx).map(|told| {
+        let quietly = |id: ElementId, told: SharedString| {
             hint(told.clone(), cx)
-                .id(ids::new_task_row_told(at))
+                .id(id)
                 .role(Role::Status)
                 .aria_label(told)
                 .test_support()
-        });
+        };
+        let told = self.told_of(row, cx);
+        let told = told.map(|told| quietly(ids::new_task_row_told(at), told));
+        let beware = row.issue.as_ref().map(Sighted::beware).unwrap_or_default();
+        let beware = (!beware.is_empty())
+            .then(|| quietly(ids::new_task_row_beware(at), beware.join(BETWEEN).into()));
         h_flex()
             .w_full()
             .items_start()
             .gap(space::S3)
             .child(tick)
-            .child(v_flex().flex_1().min_w_0().child(words).children(told))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(words)
+                    .children(told)
+                    .children(beware),
+            )
     }
 
     pub(super) fn rows_of(&self, list: &List, cx: &Context<Self>) -> impl IntoElement + use<> {

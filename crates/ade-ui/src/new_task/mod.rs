@@ -87,7 +87,14 @@ pub struct NewTaskForm {
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
     let put_by = cockpit.update(cx, |cockpit, _| cockpit.takes_the_draft_put_by());
-    show(cockpit, Purpose::Add, put_by, window, cx);
+    let (draft, was) = put_by.map_or_else(Default::default, |put_by| {
+        (Some(put_by.draft), (put_by.ticks, put_by.stays_one))
+    });
+    if let Some(form) = show(cockpit, Purpose::Add, draft, window, cx) {
+        form.update(cx, |form, cx| {
+            form.stands_as_it_was_put_by(was, window, cx);
+        });
+    }
 }
 
 pub fn edit(cockpit: &Entity<Cockpit>, id: QueueTaskId, window: &mut Window, cx: &mut App) {
@@ -117,12 +124,12 @@ fn show(
     draft: Option<QueueDraft>,
     window: &mut Window,
     cx: &mut App,
-) {
+) -> Option<Entity<NewTaskForm>> {
     if !cockpit.read(cx).has_a_queue() {
         if !demo::refuses(window, cx) {
             cockpit.update(cx, |cockpit, cx| cockpit.has_nobody_to_queue_with(cx));
         }
-        return;
+        return None;
     }
     let title = match purpose {
         Purpose::Add => say::queue::new_task(),
@@ -146,7 +153,11 @@ fn show(
             .child(form.clone())
             .footer(answers)
     });
-    opened.update(cx, |form, cx| form.takes_the_focus(window, cx));
+    opened.update(cx, |form, cx| {
+        form.look_for_an_issue(window, cx);
+        form.takes_the_focus(window, cx);
+    });
+    Some(opened)
 }
 
 impl NewTaskForm {
@@ -248,10 +259,12 @@ impl NewTaskForm {
             cx.subscribe(&hour, mends),
             cx.subscribe_in(&text, window, |form, _, event, window, cx| {
                 form.is_mended(event, cx);
-                form.was_written(window, cx);
+                if matches!(event, InputEvent::Change) {
+                    form.was_written(window, cx);
+                }
             }),
         ];
-        let mut form = Self {
+        let form = Self {
             cockpit,
             purpose,
             text,
@@ -278,8 +291,6 @@ impl NewTaskForm {
             _subscriptions: subscriptions,
         };
         form.learn_the_server(cx);
-        let put_by = form.last.clone();
-        form.offers_a_list(&put_by, window, cx);
         form
     }
 

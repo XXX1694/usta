@@ -49,6 +49,10 @@ impl Row {
 }
 
 impl List {
+    pub(super) fn ticks(&self) -> Vec<bool> {
+        self.rows.iter().map(|row| row.is_wanted).collect()
+    }
+
     pub(super) fn wanted(&self) -> impl Iterator<Item = &Row> {
         self.rows.iter().filter(|row| row.is_wanted)
     }
@@ -106,6 +110,24 @@ impl NewTaskForm {
         self.takes_the_focus(window, cx);
         cx.notify();
         true
+    }
+
+    pub(super) fn stands_as_it_was_put_by(
+        &mut self,
+        (ticks, stays_one): (Option<Vec<bool>>, bool),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.stays_one = stays_one;
+        let text = self.last.clone();
+        let Some(ticks) = ticks.filter(|_| self.offers_a_list(&text, window, cx)) else {
+            return;
+        };
+        if let Some(list) = &mut self.list {
+            for (row, is_wanted) in list.rows.iter_mut().zip(ticks) {
+                row.is_wanted = is_wanted;
+            }
+        }
     }
 
     pub(super) fn takes_the_focus(&self, window: &mut Window, cx: &mut Context<Self>) {

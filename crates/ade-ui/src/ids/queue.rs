@@ -79,6 +79,10 @@ pub fn new_task_row_words(at: usize) -> ElementId {
     of("new-task-row-words", at)
 }
 
+pub fn new_task_row_beware(at: usize) -> ElementId {
+    of("new-task-row-beware", at)
+}
+
 pub fn new_task_row_told(at: usize) -> ElementId {
     of("new-task-row-told", at)
 }

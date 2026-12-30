@@ -8,15 +8,18 @@ use crate::tokens::space;
 
 impl NewTaskForm {
     fn puts_in(&mut self, text: &str, window: &mut Window, cx: &mut Context<Self>) {
-        self.text.update(cx, |field, cx| {
+        let whole = self.text.update(cx, |field, cx| {
             let written = field.value().trim_end().to_owned();
             let whole = match written.is_empty() {
                 true => text.to_owned(),
                 false => format!("{written}\n{text}"),
             };
-            field.set_value(whole, window, cx);
+            field.set_value(whole.clone(), window, cx);
             field.focus(window, cx);
+            whole
         });
+        self.last = whole;
+        self.look_for_an_issue(window, cx);
         self.problem = None;
         cx.notify();
     }

@@ -171,6 +171,7 @@ pub use state::{Change, CockpitState, rests};
 pub use taking::{Offer, Taking};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub(crate) use unopened::PutBy;
 pub(crate) use unsaved::{ToSave, unsaved_told};
 pub use variants::{Before, Lacks};
 pub(crate) use waits::{PanelStood, Place};
