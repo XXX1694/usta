@@ -132,6 +132,44 @@ fn a_right_click_on_a_pill_opens_the_menu_of_its_session(cx: &mut TestAppContext
 }
 
 #[gpui_kit::test]
+fn a_pill_of_a_session_beside_wears_the_plate_of_glass(cx: &mut TestAppContext) {
+    let mut desk = desk(3, cx);
+    let order = desk.listed();
+    open_session(&desk.shell, desk.cx, order[0]);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    desk.cx.update(|window, cx| {
+        window.click_with_modifiers(ids::pill(order[1]), Modifiers::alt(), cx);
+    });
+    pass(UNTIL_IT_STANDS, desk.cx);
+    let stands = desk
+        .cockpit
+        .read_with(desk.cx, |cockpit, _| cockpit.beside_shown());
+    assert_eq!(stands, Some(order[1]));
+    let selected = |desk: &mut Desk<'_>, id| {
+        desk.cx
+            .update(|window, _| window.find(ids::pill(id)).selected())
+    };
+    assert_eq!(selected(&mut desk, order[0]), Some(true));
+    assert_eq!(selected(&mut desk, order[1]), Some(false));
+    assert!(desk.sees(ids::STRIP_PLATE));
+    let glass = desk.cx.update(|_, cx| cx.look().glass);
+    let lit = |desk: &mut Desk<'_>, id| {
+        let pill = desk.of(ids::pill(id));
+        ground_on_top(desk.cx, pill.center())
+            .and_then(|ground| ground.as_solid())
+            .is_some_and(|mark| (mark.h - glass.plate_lit.h).abs() < 0.05)
+    };
+    assert!(
+        lit(&mut desk, order[1]),
+        "the beside pill wears the plate of glass"
+    );
+    assert!(
+        !lit(&mut desk, order[2]),
+        "a calm pill stays without the plate"
+    );
+}
+
+#[gpui_kit::test]
 fn a_pill_carried_onto_the_chat_opens_its_session_beside(cx: &mut TestAppContext) {
     let mut desk = desk(3, cx);
     let order = desk.listed();

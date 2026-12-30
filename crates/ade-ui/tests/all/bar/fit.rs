@@ -156,12 +156,12 @@ fn a_hidden_bar_still_says_how_many_are_in_the_queue(cx: &mut TestAppContext) {
     );
     assert!(
         desk.says(ids::BAR_QUEUE).contains("in the queue")
-            || desk.says(ids::BAR_QUEUE).contains("в очереди")
-            || desk
-                .says(ids::BAR_QUEUE)
-                .chars()
-                .any(|c| c.is_ascii_digit()),
+            || desk.says(ids::BAR_QUEUE).contains("в очереди"),
         "{}",
         desk.says(ids::BAR_QUEUE)
+    );
+    assert!(
+        !desk.shows(ids::BAR_BRANCH) && !desk.shows(ids::BAR_VERSION),
+        "a forced bar says only what is in the way"
     );
 }
