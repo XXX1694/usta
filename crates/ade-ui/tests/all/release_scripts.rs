@@ -221,7 +221,10 @@ fn a_check_and_an_image_are_built_in_the_folder_of_their_own_copy() {
         let path = format!("{}:/usr/bin:/bin", yard.path("bin").display());
         let mut sh = Command::new("/bin/sh");
         let sh = sh.arg(yard.path("scripts").join(name)).env("PATH", path);
-        sh.env("CARGO_TARGET_DIR", &elsewhere).output().unwrap()
+        sh.env("CARGO_TARGET_DIR", &elsewhere)
+            .env_remove("USTA_TEST_JOBS")
+            .output()
+            .unwrap()
     };
     let passes = |count: &str| fs::write(yard.path("bin/cargo.passes"), count).unwrap();
     passes("5");

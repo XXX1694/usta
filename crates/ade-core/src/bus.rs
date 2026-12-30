@@ -135,6 +135,7 @@ impl Drop for Listening {
 pub struct EventBus {
     sender: broadcast::Sender<BusEvent>,
     listeners: Arc<Mutex<Listeners>>,
+    who: u64,
 }
 
 impl fmt::Debug for EventBus {
@@ -154,11 +155,20 @@ impl EventBus {
         Self {
             sender,
             listeners: Arc::default(),
+            who: FROM_HERE,
         }
     }
 
     pub fn publish(&self, event: BusEvent) -> usize {
-        self.publish_from(FROM_HERE, event)
+        let event = self.hidden().over(event);
+        self.tells(&held(&self.listeners), self.who, event)
+    }
+
+    pub fn not_heard_by(&self, queue: &BusQueue) -> Self {
+        Self {
+            who: queue.listening.id,
+            ..self.clone()
+        }
     }
 
     pub fn hides(&self, folder: &Path, values: Values) {
@@ -184,13 +194,8 @@ impl EventBus {
             return false;
         };
         let event = listeners.hidden.over(event);
-        self.tells(&listeners, FROM_HERE, event);
+        self.tells(&listeners, self.who, event);
         true
-    }
-
-    fn publish_from(&self, who: u64, event: BusEvent) -> usize {
-        let event = self.hidden().over(event);
-        self.tells(&held(&self.listeners), who, event)
     }
 
     fn tells(&self, listeners: &Listeners, who: u64, event: BusEvent) -> usize {
@@ -253,10 +258,12 @@ impl EventBus {
 
     pub fn queue(&self, wanted: impl Fn(&BusEvent) -> bool + Send + Sync + 'static) -> BusQueue {
         let (tell, heard) = mpsc::unbounded_channel();
-        let listening = self.listen(move |event| {
-            if wanted(event) {
-                let _ = tell.send(event.clone());
-            }
+        let listening = self.listen_as(|own| {
+            Box::new(move |event, who| {
+                if who != own && wanted(event) {
+                    let _ = tell.send(event.clone());
+                }
+            })
         });
         BusQueue {
             heard,
@@ -301,6 +308,7 @@ impl BusQueue {
         Some(EventBus {
             sender: self.sender.upgrade()?,
             listeners: self.listening.at.upgrade()?,
+            who: FROM_HERE,
         })
     }
 

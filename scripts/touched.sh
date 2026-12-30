@@ -27,6 +27,10 @@ for ref in origin/beta $(git for-each-ref --format='%(refname:short)' 'refs/remo
 done
 [ -n "$base" ] || { echo "parts=$whole"; exit 0; }
 changed="$(git diff --name-only "$base" HEAD)"
+if echo "$changed" | grep -qE '^(\.github/workflows/(check|compile)\.yml|scripts/(check|touched|run-tests|window-linux)\.sh|scripts/(only-on-the-mac|window-only-on-the-mac)\.txt)$'; then
+  echo "parts=$whole"
+  exit 0
+fi
 of_the_mac='ade-files|ade-host|ade-release|ade-devices'
 touched="$(echo "$changed" | sed -n 's|^crates/\([a-z-]*\)/.*|\1|p' | sort -u)"
 if echo "$changed" | grep -qE '^(Cargo\.(toml|lock)|scripts/check\.sh)$'; then
@@ -50,10 +54,6 @@ done
 crates="$(echo "$touched" | grep -v '^$' | grep -vxE 'ade-ui|ade-words|ade-draw' | sort | tr '\n' ' ' | sed 's/ $//' || true)"
 only() { echo "$crates" | tr ' ' '\n' | grep "$@" | tr '\n' ' ' | sed 's/ $//' || true; }
 mac="$(only -xE "$of_the_mac")"
-case "$branch" in
-  super/train-*) ;;
-  super/*) echo "$changed" | grep -qE "^crates/($of_the_mac)/" || mac="" ;;
-esac
 echo "linux=$(only -vxE "$of_the_mac")"
 parts=""
 case "$branch" in

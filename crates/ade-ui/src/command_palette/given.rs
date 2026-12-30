@@ -9,7 +9,7 @@ use gpui_kit::{App, Entity, SharedString, Window};
 use super::arranged::section;
 use super::face::Face;
 use super::found::nothing_row;
-use super::open_with;
+use super::grown::open_with;
 use super::rank::Sought;
 use super::rows::{AtRest, Kind, Row, Section, Target};
 use super::{Finder, Palette};

@@ -1,5 +1,6 @@
 command_palette = "Командалар"
 new_session = "Жаңа сессия"
+new_session_with_these_words = "Осы сөздермен жаңа сессия"
 new_session_also = "жасау бастау ашу агент чат"
 next_needs_you = "Сізді күтетін келесі сессия"
 next_needs_you_also = "сессия келесі сұрақ жауап ревью"

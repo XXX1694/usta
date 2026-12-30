@@ -127,13 +127,28 @@ pub fn until(
     what: &str,
     mut done: impl FnMut(&mut VisualTestContext) -> bool,
 ) {
+    until_told(cx, what, |cx| (!done(cx)).then(String::new));
+}
+
+pub fn until_told(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut missing: impl FnMut(&mut VisualTestContext) -> Option<String>,
+) {
     let deadline = Instant::now() + LONGEST;
     loop {
         frame(cx);
-        if done(cx) {
+        let Some(missing) = missing(cx) else {
             return;
-        }
-        assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        };
+        let told = match missing.is_empty() {
+            true => String::new(),
+            false => format!(": {missing}"),
+        };
+        assert!(
+            Instant::now() < deadline,
+            "timed out waiting for {what}{told}"
+        );
         std::thread::sleep(Duration::from_millis(10));
         cx.executor().advance_clock(PASSES);
     }

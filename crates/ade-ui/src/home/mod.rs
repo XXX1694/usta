@@ -4,6 +4,7 @@ mod away;
 mod capsule;
 mod choice;
 mod collide;
+pub(crate) mod command;
 mod cut;
 mod entrance;
 mod entry;
@@ -357,6 +358,7 @@ fn home(
         .min_w_0()
         .h_full()
         .child(div().flex_1().min_h_0().child(scrolled))
+        .child(command::island(cockpit, lay.gap, window, cx))
         .children(tip_line(cockpit, cx));
     let is_called = called.is_some();
     h_flex()
