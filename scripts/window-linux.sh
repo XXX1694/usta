@@ -26,6 +26,19 @@ runs() {
   (cd crates/ade-ui && xargs "$root/$1" "--test-threads=$3" --exact < "$2")
 }
 
+runs_long() {
+  [ -s "$2" ] || return 0
+  failed=0
+  while IFS= read -r name; do
+    echo "long $name"
+    if ! (cd crates/ade-ui && timeout "$longest" "$root/$1" --exact "$name"); then
+      echo "long failed: $name"
+      failed=1
+    fi
+  done < "$2"
+  return "$failed"
+}
+
 belongs_to_the_mac() {
   awk 'NR == FNR { if (/::$/) under[$0]; else one[$0]; next }
     { mac = $0 in one; for (it in under) if (index($0, it) == 1) mac = 1 }
@@ -48,7 +61,7 @@ case "${1:-}" in
       grep -E "$long" "$room/mine" > "$room/long" || true
       grep -vE "$long" "$room/mine" > "$room/short" || true
       runs "$program" "$room/short" 3 || failed=1
-      runs "$program" "$room/long" 1 > "$room/told" 2>&1 || failed=1
+      runs_long "$program" "$room/long" > "$room/told" 2>&1 || failed=1
       cat "$room/told"
     done
     exit "$failed"
