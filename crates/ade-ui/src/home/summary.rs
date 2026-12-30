@@ -13,7 +13,7 @@ use super::queue::Over;
 use super::shown::text_of;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::queue;
-use crate::queue::morning::Night;
+use crate::queue::morning::{Night, When};
 use crate::signal::Sign;
 use crate::toasts::{self, Toast};
 
@@ -58,10 +58,9 @@ impl Projects {
 }
 
 fn is_told(task: &QueuedTask, away: &Away) -> bool {
-    let ended_lately = |at| match away.absence() {
-        Some(_) => away.covers(at),
-        None => time::now() - at <= LATELY,
-    };
+    let is_after_a_night = away.when() == When::Overnight;
+    let is_late = |at| !is_after_a_night && time::now() - at <= LATELY;
+    let ended_lately = |at| away.covers(at) || is_late(at);
     let is_news = task.seen_at.is_none();
     task.step.is_over() && (is_news || task.ended_at.is_some_and(ended_lately))
 }
@@ -69,6 +68,17 @@ fn is_told(task: &QueuedTask, away: &Away) -> bool {
 fn over<'a>(cockpit: &'a Cockpit, away: &Away) -> impl Iterator<Item = &'a Arc<QueuedTask>> {
     let tasks = cockpit.state().queue().tasks().iter();
     tasks.filter(move |task| is_told(task, away))
+}
+
+fn when(cockpit: &Cockpit, away: &Away) -> When {
+    let was_seen_before = |task: &Arc<QueuedTask>| {
+        let is_covered = task.ended_at.is_some_and(|at| away.covers(at));
+        task.seen_at.is_some() && !is_covered
+    };
+    match over(cockpit, away).any(was_seen_before) {
+        true => When::Lately,
+        false => away.when(),
+    }
 }
 
 pub(super) fn is_in_the_queue(cockpit: &Cockpit) -> bool {
@@ -174,7 +184,7 @@ pub(crate) fn text(cockpit: &Entity<Cockpit>, cx: &App) -> Option<String> {
     }
     let head = night.map_or_else(
         || format!("{}.", say::home::while_away()),
-        |night| night.told(away.when()),
+        |night| night.told(when(view, &away)),
     );
     let mut projects = Projects::known(view);
     for task in tasks {

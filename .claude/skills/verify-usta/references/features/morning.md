@@ -34,5 +34,5 @@ Steps:
 ## Gotchas
 
 - `Not checked` is an honest end and no failure: the task had no check, or a file changed after it.
-- The summary holds what ended while nobody was there, or in the last 24 hours when Usta was not left. The heading goes with its last row, then only the palette copies.
+- The summary holds what ended overnight, or, after a shorter absence and without one, what ended in the last 24 hours. The heading goes with its last row, then only the palette copies.
 - A row that was seen leaves. Take a fresh scene for a second proof.

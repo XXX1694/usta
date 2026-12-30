@@ -129,6 +129,33 @@ fn the_summary_can_still_be_copied_when_everything_was_seen(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_short_break_after_the_night_takes_nothing_away(cx: &mut TestAppContext) {
+    let Night { mut desk, tasks } = a_night_in_two_projects(cx);
+    let seen = tasks.into_iter().filter(|task| task.step.is_over());
+    let seen = seen.map(|mut task| {
+        task.seen_at = Some(time::now());
+        BusEvent::QueueTask(Arc::new(task))
+    });
+    desk.hears(seen.collect());
+    let left = time::now() + TimeDelta::minutes(30);
+    time::hold(left + TimeDelta::minutes(11));
+    desk.sleeps_and_returns(left, Vec::new());
+    let told = desk.summary(Tongue::English).unwrap();
+    let (head, projects) = told.split_once("\n\n").unwrap();
+    assert_eq!(projects, ENGLISH);
+    assert_eq!(head, "Lately 1 of 3 are done, 1 checked.");
+
+    let left = left + TimeDelta::hours(30);
+    time::hold(left + TimeDelta::minutes(11));
+    desk.sleeps_and_returns(left, Vec::new());
+    assert_eq!(
+        desk.summary(Tongue::English),
+        None,
+        "a day later it is over"
+    );
+}
+
+#[gpui_kit::test]
 fn a_session_that_ended_meanwhile_is_told_too_and_a_quiet_day_has_nothing(cx: &mut TestAppContext) {
     let start = time::now();
     let mut desk = desk(cx);
