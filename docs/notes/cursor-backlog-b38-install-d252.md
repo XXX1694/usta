@@ -16,7 +16,7 @@
 - **Left for the owner:** 1 (where to show `would_install` before add), 15 (leave until next Claude vs until Install hooks).
 - **Left for a Mac / signing:** 2, 3, 21 and the Mac-only halves of 4/5/11 (`ade-release` integration: finish, hang, host after swap, mark on a full disk).
 - **Left as known debt (not closed):** 6 (formatting / read-only rewrite), 7 (`.git/usta`), 8 (ask once about unmarked 0.11 lines), 9 (wall-clock thirty days), 10 (symlink edge cases), 13 (stale Remove knowledge / sessions in the question), 16 (moved worktree), 17 (bare / submodule).
-- Proof on this Linux VM: `cargo fmt --check`; `cargo clippy -p ade-bridge -p ade-core -p ade-project -p ade-words --all-targets -- -D warnings`; `cargo test -p ade-bridge --test all leave_truth` (5), `kept_before` (10), `the_line_stays` (2), `--lib` (194); `cargo test -p ade-ui --lib release::` (18); `cargo test -p ade-ui --test all farewell` (14); `cargo test -p ade-words --lib` (1). Mac-only crates (`ade-release`, `ade-host`, `ade-devices`) are proven by pushing the same commit to `super/ci-b38-install` (check.yml).
+- Proof on this Linux VM: `cargo fmt --check`; `cargo clippy -p ade-bridge -p ade-core -p ade-project -p ade-words --all-targets -- -D warnings`; `cargo test -p ade-bridge --test all leave_truth` (5), `kept_before` (10), `the_line_stays` (2), `--lib` (194); `cargo test -p ade-ui --lib release::` (18); `cargo test -p ade-ui --test all farewell` (14); `cargo test -p ade-words --lib` (1). Mac-only crates (`ade-release`, `ade-host`, `ade-devices`) are proven by pushing the PR head to `super/ci-b38-install` (check.yml); a new commit is required because re-pushing an already-known SHA does not start Actions.
 
 ## Design
 

@@ -71,6 +71,10 @@ fn an_unread_copy_is_named_before_the_leave() {
     fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o000)).unwrap();
     let steps = installer.would_remove(&project).unwrap();
     assert_eq!(steps.unread_copies(), std::slice::from_ref(&copy));
+    assert!(
+        !steps.copies().any(|root| root == copy),
+        "an unread copy is not also counted as a planned leave"
+    );
     assert!(steps.keeps_its_own_line_in_git());
     steps.are_done().unwrap();
     fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o644)).unwrap();
