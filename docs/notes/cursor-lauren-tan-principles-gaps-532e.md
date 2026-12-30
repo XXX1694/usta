@@ -12,6 +12,7 @@
 - Made both lint scripts fail closed and portable for macos-26: `no-comments` uses `find`/`grep` (no `rg`), `crate-arrows` reads `cargo metadata --no-deps --offline` (catches table-form and target deps; no `tomllib`).
 - Pointed critical-machine proof at the existing exhaustive gatekeeper tests in `ade-mcp`; no TLA+ or Lean model added (large refactor for little gain on this pass).
 - Did not edit the backlog or product crates beyond scripts and agent docs.
+- Merged fresh `origin/beta` (0.12.0 and later) into this branch with no conflicts; `no-comments` and `crate-arrows` still pass on the merged tree.
 
 ## Design
 
