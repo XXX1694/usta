@@ -53,6 +53,28 @@ fn the_tooltip_of_a_pill_says_what_its_session_says_now(cx: &mut TestAppContext)
     assert_eq!(tooltip_says(cx), ["Finished"], "the pointer did not move");
 }
 
+#[gpui_kit::test]
+fn the_tooltip_of_a_pinned_pill_says_it_is_pinned(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor");
+    let working = session(&harbor, "Face ID", AgentStatus::Working).with_tasks(Vec::new());
+    let known = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(working.clone())),
+    ];
+    feed(&shell, cx, known);
+    crate::support::cockpit(&shell, cx).update(cx, |cockpit, cx| {
+        cockpit.toggle_pin(working.id, cx);
+    });
+
+    points_at_until_told(cx, ids::pill(working.id));
+    let said = tooltip_says(cx);
+    assert!(
+        said.iter().any(|line| line == "Pinned"),
+        "a pinned pill says so: {said:?}"
+    );
+}
+
 fn reads(of: &TaskSession, file: &str) -> BusEvent {
     let mut reading = of.clone();
     reading.does(format!("Reading {file}"));
