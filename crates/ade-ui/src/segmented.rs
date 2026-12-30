@@ -1,4 +1,4 @@
-mod underline;
+mod ground;
 
 use ade_words as say;
 use gpui_kit::base::{Tab, Tabs};
@@ -6,7 +6,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div, px};
 
-use self::underline::Marked;
+use self::ground::Marked;
 use crate::agent_look::Sign;
 use crate::figures::count as rolled;
 use crate::fill;
@@ -166,9 +166,9 @@ fn track(
         Spread::Lane => usual_pad(),
     };
     let marked = Marked::default();
-    let line = marked
+    let ground = marked
         .clone()
-        .underline(ElementId::from((ElementId::from(id), "line")), selected);
+        .ground(ElementId::from((ElementId::from(id), "ground")), selected);
     Tabs::new(id)
         .relative()
         .flex()
@@ -176,6 +176,7 @@ fn track(
         .h(size::ROW_SM)
         .mx(-pad)
         .gap(space::S1)
+        .child(ground)
         .children(segments.into_iter().enumerate().map(|(at, segment)| {
             let pick = pick.clone();
             let focus = focus.clone();
@@ -194,7 +195,7 @@ fn track(
                 .px(pad)
                 .rounded(radius::MD)
                 .text_color(if missing { idle } else { quiet })
-                .when(!missing, |tab| {
+                .when(!missing && !chosen, |tab| {
                     tab.hover(move |tab| tab.text_color(bright).bg(hover.opacity(HOVERED)))
                         .active(move |tab| tab.bg(pressed))
                 })
@@ -221,7 +222,6 @@ fn track(
                                 .map(|why| div().type_caption().font_normal().child(why)),
                         ),
                 )
-                .when(chosen, |tab| tab.child(marked.word(pad)))
+                .when(chosen, |tab| tab.child(marked.place()))
         }))
-        .child(line)
 }
