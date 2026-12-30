@@ -183,10 +183,9 @@ impl SessionView {
 
     fn voice_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.voice.held = true;
-        if matches!(
-            self.voice.phase,
-            Phase::Listening | Phase::Working | Phase::Downloading
-        ) || self.voice.work.is_some()
+        if matches!(self.voice.phase, Phase::Listening | Phase::Working)
+            || matches!(self.voice.phase, Phase::Downloading)
+            || self.voice.work.is_some()
         {
             return;
         }
@@ -206,16 +205,39 @@ impl SessionView {
             self.voice_download(door, pack, window, cx);
             return;
         }
-        match door.hear() {
-            Ok(hearing) => {
-                self.voice.hearing = Some(hearing);
-                self.voice.phase = Phase::Listening;
-            }
-            Err(HearFail::NoDevice) => self.voice.phase = Phase::Reason(Reason::NoMicrophone),
-            Err(HearFail::NoPermission) => self.voice.phase = Phase::Reason(Reason::NoPermission),
-            Err(HearFail::Unavailable) => self.voice.phase = Phase::Reason(Reason::Unavailable),
-        }
+        self.voice.phase = Phase::Listening;
         cx.notify();
+        let open = cx.background_spawn(async move { door.hear() });
+        self.voice.work = Some(cx.spawn_in(window, async move |this, cx| {
+            let result = open.await;
+            this.update_in(cx, |view, _, cx| {
+                view.voice.work = None;
+                if !view.voice.held {
+                    if matches!(view.voice.phase, Phase::Listening) {
+                        view.voice.phase = Phase::Idle;
+                    }
+                    cx.notify();
+                    return;
+                }
+                match result {
+                    Ok(hearing) => {
+                        view.voice.hearing = Some(hearing);
+                        view.voice.phase = Phase::Listening;
+                    }
+                    Err(HearFail::NoDevice) => {
+                        view.voice.phase = Phase::Reason(Reason::NoMicrophone);
+                    }
+                    Err(HearFail::NoPermission) => {
+                        view.voice.phase = Phase::Reason(Reason::NoPermission);
+                    }
+                    Err(HearFail::Unavailable) => {
+                        view.voice.phase = Phase::Reason(Reason::Unavailable);
+                    }
+                }
+                cx.notify();
+            })
+            .ok();
+        }));
     }
 
     fn voice_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -314,6 +336,10 @@ impl SessionView {
                         view.voice_down(window, cx);
                     }
                     Ok(()) => view.voice.phase = Phase::Idle,
+                    Err(FetchFail::Cancelled) if view.voice.held => {
+                        view.voice.phase = Phase::Idle;
+                        view.voice_down(window, cx);
+                    }
                     Err(FetchFail::Cancelled) => {
                         view.voice.phase = Phase::Reason(Reason::Cancelled);
                     }
@@ -336,6 +362,9 @@ impl SessionView {
             going.cancel();
         }
         self.voice.held = false;
+        if matches!(self.voice.phase, Phase::Downloading) {
+            self.voice.phase = Phase::Reason(Reason::Cancelled);
+        }
         cx.notify();
     }
 
