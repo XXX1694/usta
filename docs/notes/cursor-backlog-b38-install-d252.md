@@ -19,6 +19,7 @@
 - **Left for a Mac / signing:** 2, 3, 21 and the Mac-only halves of 4/5/11 (`ade-release` integration: finish, hang, host after swap, mark on a full disk).
 - **Left as known debt (not closed):** 6 (formatting / read-only rewrite), 7 (`.git/usta`), 8 (ask once about unmarked 0.11 lines), 9 (wall-clock thirty days), 10 (symlink edge cases), 13 (stale Remove knowledge / sessions in the question), 16 (moved worktree), 17 (bare / submodule).
 - Proof on this Linux VM: `cargo fmt --check`; `cargo clippy -p ade-bridge -p ade-core -p ade-project -p ade-words --all-targets -- -D warnings`; `cargo test -p ade-bridge --test all leave_truth` (5), `kept_before` (10), `the_line_stays` (2), `--lib` (194); `cargo test -p ade-ui --lib release::` (18); `cargo test -p ade-ui --test all farewell` (14); `cargo test -p ade-words --lib` (1). Mac-only crates (`ade-release`, `ade-host`, `ade-devices`) are proven by pushing the PR head to `super/ci-b38-install` (check.yml); a new commit is required because re-pushing an already-known SHA does not start Actions.
+- Merged `origin/beta` after #51 and #79: only conflict was `ade-core` `free_space` helper naming — kept beta's `space`. Pre-merge Mac check green on `5f2b15da5` (run 52709084198).
 
 ## Design
 

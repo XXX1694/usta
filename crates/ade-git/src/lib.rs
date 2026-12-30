@@ -9,6 +9,7 @@ mod credential;
 mod diff;
 mod discard;
 mod edits;
+mod elsewhere;
 mod error;
 mod foresight;
 mod halfway;
@@ -69,6 +70,7 @@ pub use credential::asks_gh_who_you_are;
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use edits::{CameAlong, bring_edits};
+pub use elsewhere::Elsewhere;
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -117,8 +119,8 @@ pub use since::{
 };
 pub use snag::{Snag, snag, untrusted_folder};
 pub use snapshot::{
-    ChangeKind, Elsewhere, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch,
-    has_commits, is_repository, look, snapshot, tip,
+    ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,
+    is_repository, look, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
 pub use take_in::{InTheWay, TakenIn, join_in, lags_behind, take_in};
