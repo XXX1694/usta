@@ -66,6 +66,11 @@ with = ["n: count"]
 en = { one = "{n} tool", other = "{n} tools" }
 ru = { one = "{n} инструмент", few = "{n} инструмента", many = "{n} инструментов" }
 
+[server_errors]
+with = ["n: count"]
+en = { one = "{n} MCP error", other = "{n} MCP errors" }
+ru = { one = "{n} ошибка MCP", few = "{n} ошибки MCP", many = "{n} ошибок MCP" }
+
 [times]
 with = ["what", "n: count"]
 en = { one = "{what} {n} time", other = "{what} {n} times" }

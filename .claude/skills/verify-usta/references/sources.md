@@ -308,6 +308,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
+| `chat-mcp` | 0.13.0 | `ade-ui/tests/all/server_calls.rs::a_call_alone_says_its_server_tool_state_and_time` |
 | `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
@@ -725,6 +726,7 @@ Code: `ade-ui/src/project/knowledge`, `ade-project/src/knowledge`, `ade-ui/src/d
 | `know-write` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost` |
 | `know-memory` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::a_note_goes_to_the_trash_only_after_a_yes` |
 | `know-note-line` | 0.9.0 | `ade-ui/tests/all/knowledge.rs::a_note_claude_would_not_find_offers_its_line` |
+| `know-prices` | 0.13.0 | `ade-ui/tests/all/server_prices.rs::the_page_counts_the_tools_of_servers_only_when_asked` |
 | `know-draft` | 0.7.0 | `ade-ui/tests/all/knowledge_drafts.rs::words_not_saved_come_back_and_never_go_over_a_change_from_outside` |
 | `know-decide` | 0.7.0 | `ade-ui/tests/all/decided.rs::an_answer_is_kept_as_a_decision_and_its_mark_stays` |
 

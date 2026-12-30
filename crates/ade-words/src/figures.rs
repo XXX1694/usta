@@ -46,6 +46,14 @@ pub fn clock(seconds: u64) -> String {
     }
 }
 
+pub fn moment(milliseconds: u64) -> String {
+    let in_tenths = milliseconds.saturating_add(50) / 100;
+    match in_tenths {
+        0..TENTHS_SHOWN => units::seconds(tenths(in_tenths.max(1), false)),
+        _ => clock(milliseconds / 1_000),
+    }
+}
+
 pub fn length(seconds: u64) -> String {
     let (hours, minutes) = (seconds / HOUR, seconds / MINUTE % 60);
     match (hours, minutes, seconds % MINUTE) {

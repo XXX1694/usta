@@ -9,6 +9,7 @@ mod berkut;
 pub mod board;
 mod brands;
 mod bridge;
+mod call_told;
 pub mod carried;
 mod choice;
 pub mod closed;

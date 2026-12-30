@@ -21,6 +21,7 @@ pub use subagent::{Subagent, SubagentState};
 pub(crate) use subagent::{failed_by_its_report, is_launch, was_denied};
 
 use crate::ids::EventId;
+use crate::server_call::ServerCall;
 use crate::trace::{TraceEvent, TraceKind};
 use outputs::Earlier;
 use rows::Rows;
@@ -268,6 +269,17 @@ impl Timeline {
 
     pub fn awaiting_user(&self) -> Option<&TimelineItem> {
         self.items().iter().rev().find(|item| item.awaits_user())
+    }
+
+    pub fn waits_for_you(&self, call: &TraceEvent) -> bool {
+        let Some(told) = ServerCall::of(call).filter(|_| call.is_running()) else {
+            return false;
+        };
+        let mut asked = self.items().iter().filter_map(|item| match item {
+            TimelineItem::Permission(event) => Some(event),
+            _ => None,
+        });
+        asked.any(|event| event.parent_id == call.parent_id && told.is_asked_about_in(event))
     }
 
     pub fn pinned_at_front(&self) -> usize {

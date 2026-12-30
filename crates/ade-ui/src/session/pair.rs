@@ -93,6 +93,7 @@ impl SessionView {
         swap(&mut self.reads_on, &mut other.reads_on);
         swap(&mut self.sought, &mut other.sought);
         swap(&mut self.expanded, &mut other.expanded);
+        swap(&mut self.whole_calls, &mut other.whole_calls);
         swap(&mut self.folds, &mut other.folds);
         swap(&mut self.crews, &mut other.crews);
         swap(&mut self.choices, &mut other.choices);

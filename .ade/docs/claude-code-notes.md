@@ -176,3 +176,11 @@ What the CLI put into the first request beside the words. "Read" means that a ca
 | `@"my docs/release notes.md:12" …` | nothing |
 | `@src/lib.rs:12 …` | nothing, the agent sees the words only |
 | `"my docs/release notes.md":12 …` | nothing |
+
+## What the tools of MCP servers weigh (2026-12-30, 2.1.358, the real CLI against a local stand-in for the API)
+
+- `claude -p "/context"` asks no model: it calls only `/v1/messages/count_tokens` and prints Markdown. `### MCP Tools` holds one row for each tool: `| mcp__alpha__tool_0 | alpha | 235 |`. Without an answer of the API the numbers are an estimate of the CLI and still come. Whether a plan counts these calls against its limit was not seen.
+- `### Estimated usage by category` tells what goes into a request: `MCP tools` is sent every time, `MCP tools (deferred)` only when a tool is looked for. By default all of them are deferred.
+- **`-p` starts servers of `.mcp.json` that nobody approved, also in a folder that is not trusted.** `--settings '{"disabledMcpjsonServers":["name"]}'` keeps one from starting. Usta names every server that was not approved and does not count at all in a folder that is not trusted.
+- `--settings '{"disableAllHooks":true}'` keeps the hooks of the person and of Usta silent, `--no-session-persistence` leaves no conversation behind.
+- On disk Claude Code keeps no list of the tools of a server: transcripts name the tools that were called, not their descriptions.

@@ -7,6 +7,7 @@ use serde_json::Value;
 use super::row::{RowKind, RowLabel};
 use crate::deeds::{self, Tense};
 use crate::letter::{self, Letter};
+use crate::server_call::ServerCall;
 use crate::trace::{ToolStatus, TraceEvent, TracePayload};
 
 const NOTE_LIMIT: usize = 64;
@@ -48,11 +49,18 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
         (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
         _ => None,
     };
+    let text = [Some(text), server_errors(events)];
     RowLabel {
-        text,
+        text: text.into_iter().flatten().collect::<Vec<_>>().join(", "),
         code,
         note: None,
     }
+}
+
+fn server_errors(events: &[Arc<TraceEvent>]) -> Option<String> {
+    let calls = events.iter().filter_map(|event| ServerCall::of(event));
+    let failed = calls.filter(ServerCall::failed).count();
+    (failed > 0).then(|| say::labels::server_errors(failed))
 }
 
 type Counted = (usize, fn(usize) -> String);
@@ -91,7 +99,8 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     ];
     let parts = told.into_iter().filter(|(number, _)| *number > 0);
     let parts = parts.map(|(number, says)| says(number)).chain(used(events));
-    let parts: Vec<String> = parts.map(|part| say::small(&part)).collect();
+    let parts = parts.map(|part| say::small(&part));
+    let parts: Vec<String> = parts.chain(server_errors(events)).collect();
     let note = events
         .iter()
         .rev()

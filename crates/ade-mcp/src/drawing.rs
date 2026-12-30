@@ -4,9 +4,10 @@ use serde_json::{Value, json};
 use crate::catalog::Entry;
 use crate::rule::SUGGEST_RULE;
 
-pub const INSTRUCTIONS: &str = "The user reads Usta's chat; charts of other tools (easel) do not \
-show there. Explain how something is built, flows or compares with draw_diagram, draw_chart or \
-draw_picture, never ASCII art. If a sentence is enough, write it.";
+pub const INSTRUCTIONS: &str = "The user reads Usta's chat; artifacts and charts of other tools \
+(easel) do not show there. Explain how something is built, flows or compares with draw_diagram, \
+draw_chart or draw_picture, never ASCII art. An infographic (инфографика) goes to draw_picture, \
+draw_chart or a page in Preview. If a sentence is enough, write it.";
 
 pub fn is_drawing(tool: &str) -> bool {
     TOOLS.contains(&tool)
@@ -137,7 +138,8 @@ pub fn entries() -> Vec<Entry> {
         },
         Entry {
             name: CHART,
-            about: "Draw a chart in the chat, in Usta's own look, from real numbers. Use \
+            about: "Draw a chart in the chat, in Usta's own look, from real numbers, also \
+                    when an infographic (инфографика) of numbers is asked for. Use \
                     this one and not mcp__easel__chart: the user reads the chat, and a chart \
                     of another tool does not appear in it. Line or area is for change over \
                     time, bar for comparing (long names lie down by themselves), then \
@@ -224,14 +226,16 @@ pub fn entries() -> Vec<Entry> {
         Entry {
             name: PICTURE,
             about: "Draw an illustration in the chat as SVG, for what a diagram or a chart \
-                    cannot show: a mechanism, a cross-section, a floor plan, a screen \
-                    sketch. The page is black (#050505): light lines #ededed and #9b9b9b, \
-                    #2ddcc8 for the one thing that matters, flat fills such as #141414, \
-                    lines of 1 to 2 px, no shadows, no frame around the whole. A viewBox \
-                    about 600 wide that the drawing fills to its edges, text of 12 to 14 px \
-                    that stays clear of the lines. Shapes, paths, text, gradients and clip \
-                    paths are drawn; scripts, images, links, filters and animations are left \
-                    out.",
+                    cannot show: an infographic (инфографика), a mechanism, a cross-section, a \
+                    floor plan, a screen sketch. Asked for an infographic, call this tool and \
+                    make no artifact and no code file; one that is only numbers is draw_chart; \
+                    one too large for the chat is a page served over http and opened in Preview \
+                    with open_app. The page is black (#050505): light lines #ededed and #9b9b9b, \
+                    #2ddcc8 for the one thing that matters, flat fills such as #141414, lines of \
+                    1 to 2 px, no shadows, no frame around the whole. A viewBox about 600 wide \
+                    that the drawing fills to its edges, text of 12 to 14 px that stays clear of \
+                    the lines. Shapes, paths, text, gradients and clip paths are drawn; scripts, \
+                    images, links, filters and animations are left out.",
             input: json!({
                 "type": "object",
                 "properties": heading(json!({

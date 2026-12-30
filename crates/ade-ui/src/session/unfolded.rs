@@ -4,14 +4,14 @@ use ade_core::timeline::event_label;
 use ade_core::{EventId, RowKind, TraceEvent, TracePayload};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, SharedString, TestSupportExt};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt};
 
 use super::SessionView;
+use super::called;
 use super::paths::lead;
 use crate::code::{code_block, lang_of, output_block};
 use crate::detail::event_detail;
 use crate::ids;
-use crate::theme::layout;
 use crate::tokens::{Type, space};
 use crate::widgets::mono;
 
@@ -20,7 +20,7 @@ pub(super) fn detail(
     key: EventId,
     (kind, events): (RowKind, &[Arc<TraceEvent>]),
     merged: bool,
-    cx: &App,
+    cx: &Context<SessionView>,
 ) -> AnyElement {
     let theme = cx.theme();
     let marker = view.marker(key);
@@ -31,7 +31,7 @@ pub(super) fn detail(
         .pb(space::S3)
         .gap(space::S2)
         .children(events.iter().map(|event| {
-            let mut lines = event_detail(event, layout::DETAIL_LINES);
+            let mut lines = event_detail(event, view.lines_of(event, marker.is_some()));
             let marker = marker.as_ref();
             let has_it = marker.is_some_and(|marker| marker.marks_lines(&mut lines));
             let label = event_label(kind, event);
@@ -47,7 +47,8 @@ pub(super) fn detail(
                             .type_meta()
                             .text_color(theme.muted_foreground)
                             .child(SharedString::from(label.text))
-                            .children(label.code.map(|code| mono(code, cx).min_w_0().truncate())),
+                            .children(label.code.map(|code| mono(code, cx).min_w_0().truncate()))
+                            .children(called::sign(view, event, cx).map(|call| call.state)),
                     )
                 })
                 .when(!lines.is_empty(), |block| {
@@ -58,6 +59,7 @@ pub(super) fn detail(
                         _ => code_block(&lines, lang_of(event), cx),
                     })
                 })
+                .children(called::whole(view, event, marker.is_some(), cx))
         }))
         .test_support()
         .into_any_element()

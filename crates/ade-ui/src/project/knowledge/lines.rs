@@ -8,12 +8,14 @@ use ade_words as say;
 use ade_words::figures::grouped;
 
 use super::line::{Act, Fold, Line, Opens, Removal, Section};
+use super::servers::{Weighing, servers};
 use super::{decided, rule, told};
 use crate::cockpit::{KeptDecision, Looked};
 
 const MOST_CLASHES: usize = 5;
 
 pub struct Unfolded<'a> {
+    pub weighing: &'a Weighing,
     pub folds: &'a HashSet<Fold>,
     pub clash: Option<&'a str>,
     pub all_clashes: bool,
@@ -37,9 +39,11 @@ pub fn lines(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
     for (fold, sort) in [
         (Fold::Skills, Sort::Skill),
         (Fold::Agents, Sort::Agent),
-        (Fold::Servers, Sort::Server),
         (Fold::Usta, Sort::Told),
     ] {
+        if fold == Fold::Usta {
+            told.extend(servers(looked, unfolded));
+        }
         told.extend(folded(looked, unfolded, fold, sort, Section::AtStart));
     }
     told.extend(on_touch.into_iter().map(|rule| {
@@ -160,7 +164,6 @@ fn folded(
         is_open: Some(is_open),
         label: (fold != Fold::Usta).then(|| grouped(sources.len())),
         right: match fold {
-            Fold::Servers => Some(say::knowledge::part_of_claude_code().to_owned()),
             Fold::Hooks => Some(say::knowledge::run_commands().to_owned()),
             _ => (weight > 0).then(|| told::weight(weight)),
         },
@@ -291,7 +294,7 @@ fn of_a_note(note: &Note, section: Section) -> Line {
     }
 }
 
-fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
+pub(super) fn of_a_source(looked: &Looked, source: &Source, section: Section) -> Line {
     let kit = kit_item(looked, source);
     let can_be_shown = source.file.is_some() || !source.about.is_empty();
     let is_the_state = source.file.as_ref() == Some(&looked.places.state);

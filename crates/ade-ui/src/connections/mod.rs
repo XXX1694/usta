@@ -2,6 +2,7 @@ mod connect;
 mod errand;
 mod page;
 mod row;
+mod weights;
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -20,6 +21,8 @@ use crate::tokens::services::ANSWER_COMES;
 
 pub(crate) use connect::{connect, sign_in};
 pub(crate) use page::{check_in, connections};
+pub(crate) use weights::weigh_in;
+pub use weights::{Weighed, Weights};
 
 const PERSON: &str = "anya";
 
@@ -68,6 +71,7 @@ pub struct Connections {
     tools: HashMap<Tool, Reach>,
     checking: Option<(ProjectId, Task<()>)>,
     looking: Option<Task<()>>,
+    weights: Weights,
 }
 
 impl Tool {
