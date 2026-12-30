@@ -14,7 +14,7 @@ pub(crate) enum Stay {
 }
 
 impl Stay {
-    pub(crate) fn is_over(self, now: Instant) -> bool {
+    pub(super) fn is_over(self, now: Instant) -> bool {
         match self {
             Self::Stands => false,
             Self::Comes(since) => now.saturating_duration_since(since) >= OPENS,

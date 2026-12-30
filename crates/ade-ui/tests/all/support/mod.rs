@@ -121,15 +121,6 @@ pub fn feed(shell: &Entity<Shell>, cx: &mut VisualTestContext, events: Vec<BusEv
 pub fn frame(cx: &mut VisualTestContext) {
     cx.run_until_parked();
     cx.update(|window, cx| window.render_frame(cx));
-    for _ in 0..wakeups::UNTIL_IT_STANDS {
-        let asked = cx.update(|window, cx| window.simulate_next_frame(cx));
-        if asked == 0 {
-            break;
-        }
-        cx.executor().advance_clock(wakeups::TICK);
-        cx.run_until_parked();
-        cx.update(|window, cx| window.render_frame(cx));
-    }
 }
 
 pub fn open_session(shell: &Entity<Shell>, cx: &mut VisualTestContext, id: SessionId) {
