@@ -9,7 +9,7 @@ use crate::ages;
 use crate::bar::{self, Around, Bar};
 use crate::board::{self, BoardPage};
 use crate::carried;
-use crate::cockpit::{CenterView, Change, Cockpit, Fit, PanelWanted, Trouble};
+use crate::cockpit::{CenterView, Change, Cockpit, PanelWanted, Trouble};
 use crate::column_head::{self, Rule};
 use crate::commits::{Chronicle, Reader};
 use crate::demo;
