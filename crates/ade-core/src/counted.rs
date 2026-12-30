@@ -55,8 +55,10 @@ impl Counted {
         marks.filter(|mark| self.lacks(*mark, now)).collect()
     }
 
-    pub fn owes_the_version(&self, tag: &str) -> bool {
-        self.told_at.is_some() && self.version.as_deref() != Some(tag)
+    pub fn owes_the_version(&self, tag: &str, now: DateTime<Utc>) -> bool {
+        let since = self.told_at.map(|told| now.timestamp() - told);
+        let had_time = since.is_some_and(|since| !(0..TIME_TO_SWITCH_IT_OFF).contains(&since));
+        had_time && self.version.as_deref() != Some(tag)
     }
 
     pub fn note(&mut self, mark: Mark, now: DateTime<Utc>) {
@@ -149,13 +151,15 @@ mod tests {
     }
 
     #[test]
-    fn a_version_is_owed_once_per_tag_after_it_was_said() {
+    fn a_version_is_owed_once_per_tag_after_the_time_to_switch_it_off() {
         let now = at("2026-12-26T09:00:00Z");
-        assert!(!Counted::default().owes_the_version("0.12.0-beta.39"));
-        let mut counted = told_at(now);
-        assert!(counted.owes_the_version("0.12.0-beta.39"));
+        assert!(!Counted::default().owes_the_version("0.12.0-beta.39", now));
+        let counted = told_at(now);
+        assert!(!counted.owes_the_version("0.12.0-beta.39", now + TimeDelta::minutes(9)));
+        assert!(counted.owes_the_version("0.12.0-beta.39", now + TimeDelta::minutes(10)));
+        let mut counted = counted;
         counted.note_the_version("0.12.0-beta.39".into());
-        assert!(!counted.owes_the_version("0.12.0-beta.39"));
-        assert!(counted.owes_the_version("0.13.0-beta.40"));
+        assert!(!counted.owes_the_version("0.12.0-beta.39", now + TimeDelta::minutes(10)));
+        assert!(counted.owes_the_version("0.13.0-beta.40", now + TimeDelta::minutes(10)));
     }
 }

@@ -147,9 +147,8 @@ pub fn count(counts: Counts, cx: &mut App) {
                 }
                 let adds = Arc::clone(&counts.adds_the_version);
                 let same = tag.clone();
-                if cx.background_spawn(async move { adds(same) }).await {
-                    cx.update(|cx| note_the_version(tag, cx));
-                }
+                let _ = cx.background_spawn(async move { adds(same) }).await;
+                cx.update(|cx| note_the_version(tag, cx));
             }
         }
     })
@@ -172,7 +171,7 @@ fn owed_version(cx: &App) -> Option<String> {
         .map(|here| here.tag())?;
     layout_memory::current(cx)
         .counted
-        .owes_the_version(&tag)
+        .owes_the_version(&tag, time::now())
         .then_some(tag)
 }
 

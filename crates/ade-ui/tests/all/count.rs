@@ -294,18 +294,22 @@ fn settings_lead_to_the_open_numbers(cx: &mut TestAppContext) {
     assert_eq!(cx.opened_url().as_deref(), Some(PAGE));
 }
 
-#[gpui_kit::test]
-fn a_version_is_asked_once_after_the_day_marks(cx: &mut TestAppContext) {
-    let github = GitHub::default();
-    let (_shell, cx) = counts(&github, cx);
-    is_told(cx);
+fn watches(version: &str, build: &str, cx: &mut VisualTestContext) {
     let hands = Hands {
         finds: Arc::new(|| Way::Itself),
         brings: Arc::new(|_, _, _| Err(Fault::Damaged)),
         ..Hands::default()
     };
     let door: release::Door = Arc::new(|| Heard::Nobody);
-    cx.update(|_, cx| release::watch("0.12.0", Some("39"), door, hands, cx));
+    cx.update(|_, cx| release::watch(version, Some(build), door, hands, cx));
+}
+
+#[gpui_kit::test]
+fn a_version_is_asked_once_after_the_day_marks(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    is_told(cx);
+    watches("0.12.0", "39", cx);
     minutes(1, cx);
     assert_eq!(github.asked(), Mark::ALL);
     assert_eq!(github.versions(), ["0.12.0-beta.39"]);
@@ -313,4 +317,36 @@ fn a_version_is_asked_once_after_the_day_marks(cx: &mut TestAppContext) {
     hours(A_DAY, cx);
     assert_eq!(github.asked(), [Mark::Day]);
     assert!(github.versions().is_empty(), "once per tag");
+}
+
+#[gpui_kit::test]
+fn a_version_waits_the_ten_minutes_to_switch_the_counter_off(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    watches("0.12.0", "39", cx);
+    minutes(9, cx);
+    assert!(github.asked().is_empty());
+    assert!(github.versions().is_empty());
+    minutes(2, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    assert_eq!(github.versions(), ["0.12.0-beta.39"]);
+}
+
+#[gpui_kit::test]
+fn a_version_that_did_not_come_through_is_not_asked_again(cx: &mut TestAppContext) {
+    let github = GitHub::default();
+    let (_shell, cx) = counts(&github, cx);
+    is_told(cx);
+    watches("0.12.0", "39", cx);
+    github.goes_away(true);
+    minutes(1, cx);
+    assert_eq!(github.asked(), [Mark::Day], "day fails first");
+    assert!(github.versions().is_empty(), "version waits for the day marks");
+    minutes(1, cx);
+    assert_eq!(github.versions(), ["0.12.0-beta.39"]);
+    assert_eq!(kept(cx).version.as_deref(), Some("0.12.0-beta.39"));
+    github.goes_away(false);
+    hours(A_DAY, cx);
+    assert_eq!(github.asked(), Mark::ALL);
+    assert!(github.versions().is_empty(), "one try per tag");
 }

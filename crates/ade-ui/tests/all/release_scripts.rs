@@ -98,6 +98,15 @@ fn a_draft_that_a_stopped_run_left_is_finished_and_a_release_is_not_touched() {
         uploaded.contains("v0.5.0-beta.28.txt"),
         "version file goes with the image: {uploaded}"
     );
+    script(
+        &yard.path("scripts/usage/version.sh"),
+        "echo failed >&2; exit 1",
+    );
+    let told = yard.run("release/upload.sh", &["v0.5.0-beta.28", &image]);
+    assert!(
+        told.status.success(),
+        "a missing version file must not undo the image: {told:?}"
+    );
 }
 
 #[test]
