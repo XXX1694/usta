@@ -61,6 +61,7 @@ pub(super) struct AgentLinks {
     stopped: HashMap<SessionId, Instant>,
     given_back: HashSet<SessionId>,
     queued: HashMap<SessionId, usize>,
+    pub(super) typed: HashMap<SessionId, usize>,
     pub(super) answering: Option<SessionId>,
     pub(super) begun: Option<SessionId>,
     auto: Option<bool>,
@@ -85,6 +86,7 @@ impl AgentLinks {
         self.stopped.remove(&id);
         self.given_back.remove(&id);
         self.queued.remove(&id);
+        self.typed.remove(&id);
     }
 }
 

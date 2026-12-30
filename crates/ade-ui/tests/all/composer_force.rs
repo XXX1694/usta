@@ -4,12 +4,15 @@ use ade_core::{AgentStatus, SessionId};
 use ade_ui::cockpit::Cockpit;
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 
+use crate::questions::{ASKS, CHOICE, WIPED, answers_in_the_terminal};
 use crate::support::agent::{
     SENDS_NOW, at_once, permission, ready, settle, speaks, status, write, written,
 };
-use crate::support::{agent_screen, open, use_fake_agent, wait_until};
+use crate::support::failing::{Stage, headline};
+use crate::support::mac::until;
+use crate::support::{agent_screen, frame, later, open, use_fake_agent, wait_until};
 
 const THE_KEY: &str = "^X^S";
 const ESC: &str = "^[";
@@ -33,7 +36,8 @@ fn working<'a>(
     (shell, cockpit, id, cx)
 }
 
-fn shows(id: &'static str, cx: &mut VisualTestContext) -> bool {
+fn shows(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> bool {
+    let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
@@ -130,6 +134,33 @@ fn a_card_still_holds_what_is_forced(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_turn_that_ends_under_a_forced_message_lets_nothing_else_into_the_field(
+    cx: &mut TestAppContext,
+) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cockpit, id, cx) = working(SENDS_NOW, folder.path(), cx);
+    write(cx, "then add tests", "enter");
+    let key = at_once(cx);
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("use cents", cx);
+        window.press(key, cx);
+    });
+    assert!(cockpit.read_with(cx, |cockpit, _| cockpit.is_being_typed_to(id)));
+    status(&shell, id, AgentStatus::Idle, cx);
+    assert_eq!(
+        cockpit.read_with(cx, |cockpit, _| cockpit.queued_for(id)),
+        1
+    );
+    hears(&shell, id, "use cents^M", cx);
+    let told = agent_screen(&shell, id, cx);
+    assert!(!told.contains("then add tests"), "{told}");
+    hears(&shell, id, "then add tests^M", cx);
+    let told = agent_screen(&shell, id, cx);
+    assert!(told.contains("use cents^M"), "{told}");
+}
+
+#[gpui_kit::test]
 fn a_command_and_a_resting_agent_get_a_plain_enter(cx: &mut TestAppContext) {
     let folder = tempfile::tempdir().unwrap();
     let (shell, _, id, cx) = working(SENDS_NOW, folder.path(), cx);
@@ -145,4 +176,38 @@ fn a_command_and_a_resting_agent_get_a_plain_enter(cx: &mut TestAppContext) {
     write(cx, "use cents", key);
     hears(&shell, id, "use cents^M", cx);
     assert!(!agent_screen(&shell, id, cx).contains(THE_KEY));
+}
+
+#[gpui_kit::test]
+fn a_forced_message_never_answers_a_question_of_an_older_claude(cx: &mut TestAppContext) {
+    let stage = Stage::new(&format!(
+        "start; hear; prompt; {}\nhear; {}; hear; rest\n",
+        CHOICE, WIPED
+    ));
+    let (desk, cx) = stage.opens(cx);
+    let id = desk.begins(stage.folder.path(), cx);
+    desk.is_ready(id, cx);
+    speaks(&desk.cockpit, BEFORE_THE_KEY, cx);
+    desk.says("fix the total", cx);
+    until(cx, "the choice", |cx| {
+        agent_screen(&desk.shell, id, cx).contains("Tab to amend")
+            && desk.session(id, cx).agent_status == AgentStatus::Working
+    });
+    let key = at_once(cx);
+    cx.update(|window, cx| {
+        window.click(ids::COMPOSER, cx);
+        window.input("and the docs", cx);
+        window.press(key, cx);
+    });
+    later(cx);
+    frame(cx);
+    assert!(shows(ids::queued(id, 0), cx), "it waits in the queue");
+    until(cx, "the question to be told", |cx| headline(cx) == ASKS);
+    answers_in_the_terminal(&desk, "1", cx);
+    until(cx, "the answer", |_| stage.typed().len() == 2);
+    assert_eq!(
+        stage.typed(),
+        ["fix the total", "1"],
+        "no Escape came first"
+    );
 }

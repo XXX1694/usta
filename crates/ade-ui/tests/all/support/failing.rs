@@ -32,6 +32,7 @@ tell() {
 }
 start() { tell SessionStart ',"source":"startup"'; echo ready; }
 hear() { IFS= read -r said || exit 0; printf '%s\n' "$said" | cat -v >> "$stage/typed"; }
+hears_at_once() { said="$(dd bs=4096 count=1 2>/dev/null)"; printf '%s\n' "$said" | cat -v >> "$stage/typed"; }
 prompt() { tell UserPromptSubmit ",\"prompt\":\"$(printf '%s' "$said" | tr -d '\033')\""; }
 fail() { tell StopFailure ",\"error\":\"$1\",\"last_assistant_message\":\"$2\""; }
 answer() { tell Stop ",\"stop_hook_active\":false,\"last_assistant_message\":\"$1\""; }

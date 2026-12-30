@@ -128,9 +128,10 @@ impl SessionView {
         let Some(session) = self.shown.filter(|_| !text.trim().is_empty()) else {
             return false;
         };
-        let stopped = self
-            .cockpit
-            .update(cx, |cockpit, cx| cockpit.interrupt(session, cx));
+        let stopped = !self.is_being_asked(session, cx)
+            && self
+                .cockpit
+                .update(cx, |cockpit, cx| cockpit.interrupt(session, cx));
         match stopped {
             true => self.queue_first(session, text, cx),
             false => return self.queue_or_submit(text, false, cx),
