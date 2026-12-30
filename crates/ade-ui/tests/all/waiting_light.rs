@@ -356,7 +356,15 @@ fn a_session_wears_its_own_sign_wherever_it_is_listed(cx: &mut TestAppContext) {
         assert_eq!(Some(seen), worn(&mut desk, session).map(Dots::from));
         let (own, shape) = (look.sessions.inks[seen.ink], seen.lit.count_ones() as usize);
         for place in ["strip", "home"] {
-            let (lit, unlit, other, _) = dots(desk.cx, ids::own_sign(place, session), own);
+            let (lit, unlit, other, all) = dots(desk.cx, ids::own_sign(place, session), own);
+            let runs = place == "strip" && session == desk.works.id;
+            if runs {
+                assert!(
+                    all > 0 && lit + unlit < all,
+                    "the working pill runs: {place} {lit}+{unlit} of {all}"
+                );
+                continue;
+            }
             let is_whole = lit > 0 && other == 0 && lit * (9 - shape) == unlit * shape;
             assert!(
                 is_whole,

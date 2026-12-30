@@ -22,7 +22,7 @@ use crate::focus::Keyboard as _;
 use crate::motion::{self, Spread};
 use crate::names::Script;
 use crate::sidebar::CarriedSession;
-use crate::signal::{self, Sign, Told, own, spoken};
+use crate::signal::{self, Sign, Told, own, own_running, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, strip as measure};
@@ -216,11 +216,15 @@ impl Strip {
                 .test_text(name)
         });
         let waits = state_mark(id, pill.line.sign, false, cx);
+        let sign = match matches!(pill.line.sign, Sign::Works(_)) {
+            true => own_running(id, PLACE, cx),
+            false => own(id, PLACE),
+        };
         let words = h_flex()
             .id(ids::pill_words(id))
             .size_full()
             .gap(measure::PILL_GAP)
-            .child(own(id, PLACE))
+            .child(sign)
             .children(name)
             .children(waits)
             .tooltip(Told::when_asked(id, whole.clone(), &self.cockpit));

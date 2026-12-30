@@ -33,8 +33,9 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
 use crate::marks::SHELL_ICON;
+use crate::pulse::in_time;
 use crate::session_sign::sign_of;
-use crate::tokens::size;
+use crate::tokens::{motion, size};
 use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
 
@@ -121,12 +122,27 @@ pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
 }
 
 pub fn own(session: SessionId, place: &'static str) -> AnyElement {
+    own_with(session, place, sign_of(session, None).into_any_element())
+}
+
+pub fn own_running(session: SessionId, place: &'static str, cx: &App) -> AnyElement {
+    let child = match cx.reduce_motion() {
+        true => sign_of(session, None).into_any_element(),
+        false => in_time(motion::SIGN_RUNS, move |at| {
+            sign_of(session, Some(at)).into_any_element()
+        })
+        .into_any_element(),
+    };
+    own_with(session, place, child)
+}
+
+fn own_with(session: SessionId, place: &'static str, child: AnyElement) -> AnyElement {
     h_flex()
         .id(ids::own_sign(place, session))
         .flex_none()
         .size(size::ICON)
         .justify_center()
-        .child(sign_of(session, None))
+        .child(child)
         .test_support()
         .into_any_element()
 }
