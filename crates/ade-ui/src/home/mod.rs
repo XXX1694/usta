@@ -5,6 +5,7 @@ mod away;
 mod capsule;
 mod choice;
 mod collide;
+pub(crate) mod command;
 mod cut;
 mod entrance;
 mod entry;
@@ -336,12 +337,13 @@ fn home(
         .child(lanes);
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
-    let columns = div().flex_1().min_w_0().h_full().child(page::scrolled(
-        ids::HOME_SCROLL,
-        &scroll,
-        body,
-        cx,
-    ));
+    let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx);
+    let columns = v_flex()
+        .flex_1()
+        .min_w_0()
+        .h_full()
+        .child(div().flex_1().min_h_0().child(scrolled))
+        .child(command::island(cockpit, lay.gap, window, cx));
     let is_called = called.is_some();
     h_flex()
         .relative()

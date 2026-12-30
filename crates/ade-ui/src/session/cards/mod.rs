@@ -1,4 +1,5 @@
 mod asker;
+mod below;
 mod body;
 mod decision;
 mod face;
@@ -17,12 +18,14 @@ mod steps;
 mod trust;
 mod worded;
 
+pub(super) use below::Towards;
 pub(super) use decision::told_of;
 pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, LastSeen, room};
 pub(super) use permission::{allowed_command, permission};
 pub(super) use question::question;
+
 pub(crate) use rest::{Rest, aimed, not_yet, watched};
 pub(super) use spent::Spent;
 
@@ -55,6 +58,20 @@ fn quiet(id: ElementId, text: impl Into<SharedString>, cx: &App) -> AnyElement {
         .child(text.into())
         .test_support()
         .into_any_element()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in super::super) enum Stands {
+    InTheFeed,
+    Below,
+}
+
+fn below() -> Div {
+    v_flex()
+        .relative()
+        .pt(space::S4)
+        .pb(space::S2)
+        .gap(space::S3)
 }
 
 pub(crate) fn slip(waiting: bool, cx: &App) -> Div {

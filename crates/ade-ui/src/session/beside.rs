@@ -92,7 +92,7 @@ impl SessionView {
         }
     }
 
-    pub(crate) fn shows_card(&self, card: EventId) -> bool {
+    pub fn shows_card(&self, card: EventId) -> bool {
         let seen = self.cards.is_seen(card);
         seen.unwrap_or_else(|| self.follows_the_end())
     }
@@ -114,6 +114,9 @@ impl SessionView {
         }
         let view = self.list.viewport_bounds();
         let is_seen = |(row, key): (usize, EventId)| {
+            if self.stands_below(key) {
+                return (key, true);
+            }
             let foot = self.foot_of(row, key);
             let is_seen = foot.is_some_and(|(foot, height)| {
                 let above = height.min(view.size.height) * MOST_OF_A_CARD;
