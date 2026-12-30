@@ -94,6 +94,7 @@ mod variants;
 mod waits;
 mod ways;
 mod whereabouts;
+mod whole;
 mod why;
 mod wiped;
 mod worklines;

@@ -303,6 +303,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
+| `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
 | `chat-pictures` | 0.5.0 | `ade-ui/tests/all/shelf.rs::a_picture_opens_large_and_the_arrows_go_through_them` |
 | `chat-paths` | 0.8.0 | `ade-ui/tests/all/output_paths.rs::a_file_in_the_output_of_a_command_opens_with_a_press` |

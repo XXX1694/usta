@@ -1,26 +1,21 @@
-use std::cell::Cell;
 use std::path::PathBuf;
-use std::rc::Rc;
 
 use ade_core::{EventId, TraceEvent, enclosed};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::{ElementExt as _, SelectableText};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, Div, ListAlignment, ListState, Pixels, Role, SharedString,
-    TestSupportExt, Window, div, list,
-};
+use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
 use super::by_usta::{ink_of_the_rule, signed};
 use super::chapter::{measure_of, opens_a_chapter};
 use super::items::{body_of, hour};
 use super::message_acts::{self, beside_the_hour};
+pub(super) use super::paste::Paste;
+use super::paste::{page, paragraphs};
 use super::reader::to_the_end;
 use super::sheet::rule;
 use super::shelf::enclosed_files;
@@ -28,7 +23,6 @@ use crate::fill;
 use crate::flight::flying;
 use crate::ids;
 use crate::motion::risen;
-use crate::theme::layout;
 use crate::tokens::{Type, face, inner_ring, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
@@ -36,26 +30,6 @@ const ROW_CHARS: usize = 72;
 const FOLDS_OVER: usize = 14;
 const FOLDED_ROWS: usize = 11;
 const PAGED_OVER: usize = 60;
-const PAGE_SHARE: f32 = 0.5;
-
-pub(super) struct Paste {
-    lines: Rc<[SharedString]>,
-    list: ListState,
-    seen: Rc<Cell<(usize, Pixels)>>,
-}
-
-impl Paste {
-    fn new(text: &str) -> Self {
-        let lines: Rc<[SharedString]> = written(text)
-            .map(|line| SharedString::from(line.to_owned()))
-            .collect();
-        Self {
-            list: ListState::new(lines.len(), ListAlignment::Top, layout::LIST_OVERDRAW),
-            lines,
-            seen: Rc::default(),
-        }
-    }
-}
 
 pub(super) fn written(text: &str) -> impl Iterator<Item = &str> {
     text.lines().filter(|line| !line.trim().is_empty())
@@ -112,23 +86,6 @@ fn all_of(text: &str) -> String {
     }
 }
 
-fn selectable(key: EventId, at: usize, line: SharedString, cx: &App) -> SelectableText {
-    SelectableText::new(ids::prompt_line(key, at), line)
-        .document_order(at as u64)
-        .selection_color(cx.theme().selection)
-}
-
-fn paragraphs(key: EventId, lines: impl IntoIterator<Item = SharedString>, cx: &App) -> AnyElement {
-    let lines = lines.into_iter().enumerate();
-    v_flex()
-        .w_full()
-        .gap(space::S1)
-        .cursor_text()
-        .children(lines.map(|(at, line)| div().w_full().child(selectable(key, at, line, cx))))
-        .contain_text_selection(ids::prompt_words(key))
-        .into_any_element()
-}
-
 impl SessionView {
     pub(super) fn keep_paste(&mut self, event: &TraceEvent) {
         let text = enclosed::opened(body_of(event)).words;
@@ -155,43 +112,6 @@ impl SessionView {
     }
 }
 
-fn page(key: EventId, paste: &Paste, window: &Window) -> AnyElement {
-    let (lines, list_state, seen) = (paste.lines.clone(), paste.list.clone(), paste.seen.clone());
-    let wheeled = paste.list.clone();
-    div()
-        .id(ids::prompt_page(key))
-        .relative()
-        .w_full()
-        .h(window.viewport_size().height * PAGE_SHARE)
-        .on_scroll(move |_, _, cx| {
-            let top = wheeled.logical_scroll_top();
-            let at = (top.item_ix, top.offset_in_item);
-            if seen.replace(at) != at {
-                cx.stop_propagation();
-            }
-        })
-        .child(
-            div()
-                .size_full()
-                .child(
-                    list(list_state.clone(), move |at, _, cx| {
-                        let line = lines.get(at).cloned();
-                        div()
-                            .w_full()
-                            .pb(space::S1)
-                            .cursor_text()
-                            .children(line.map(|line| selectable(key, at, line, cx)))
-                            .into_any_element()
-                    })
-                    .size_full(),
-                )
-                .contain_text_selection(ids::prompt_words(key)),
-        )
-        .test_support()
-        .vertical_scrollbar(&list_state)
-        .into_any_element()
-}
-
 fn more(
     key: EventId,
     ix: usize,
@@ -215,7 +135,7 @@ fn more(
             .truncate()
             .type_caption()
             .text_color(theme.muted_foreground)
-            .child(SharedString::from(to_the_end(paste.lines.len())))
+            .child(SharedString::from(to_the_end(paste.line_count())))
     });
     let fold = h_flex()
         .id(ids::prompt_more(key))
@@ -263,14 +183,14 @@ pub(super) fn prompt(
     let open = long && view.is_expanded(key);
     let paste = view.pastes.get(&key).filter(|_| open);
     let said = match paste {
-        Some(paste) => page(key, paste, window),
+        Some(paste) => page(view, key, paste, window),
         None if long && !open => {
             let lines = beginning(text).into_iter().map(SharedString::from);
-            paragraphs(key, lines, cx)
+            paragraphs(view, key, lines, cx)
         }
         None => {
             let lines = written(text).map(|line| SharedString::from(line.to_owned()));
-            paragraphs(key, lines, cx)
+            paragraphs(view, key, lines, cx)
         }
     };
     let chapter = opens_a_chapter(text);

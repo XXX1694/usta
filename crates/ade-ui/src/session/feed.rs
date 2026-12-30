@@ -20,6 +20,7 @@ impl SessionView {
         if selected != self.shown {
             self.keep_draft(cx);
             self.recall = None;
+            self.find = None;
             if !self.trades_places(selected, cx) {
                 self.begins_with(selected, cx);
             }
@@ -117,6 +118,7 @@ impl SessionView {
         if let Change::Timeline { session, .. } = change {
             self.drop_answered(session, window, cx);
             self.first_is_told(session, cx);
+            self.find_follows(session, cx);
         }
         match change {
             Change::Timeline {

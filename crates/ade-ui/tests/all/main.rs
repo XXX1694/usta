@@ -54,6 +54,7 @@ mod changes_pr;
 mod changes_race;
 mod changes_road;
 mod changes_undo;
+mod chat_find;
 mod chat_sheets;
 mod closed;
 mod closing;

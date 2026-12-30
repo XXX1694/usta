@@ -15,6 +15,7 @@ Every key can be changed in Settings → Shortcuts: click it, or press Enter on 
 | `⌃Tab`, `⌘⇧]` / `⌃⇧Tab`, `⌘⇧[` | Next / previous session |
 | `⌘L` | To the message box |
 | `Enter` / `⌘Enter` | While the agent works: into the queue / at once, in this turn |
+| `⌘F` | Find in this conversation; `⌘G` / `⌘⇧G` next / previous, `Esc` closes |
 | `⌘U`, `⌘V` | Add files to the message, paste a picture |
 | `⌘+`, `⌘−`, `⌘0` | Larger, smaller, usual text |
 | `⌘B` / `⌘J` | Projects / side panel |

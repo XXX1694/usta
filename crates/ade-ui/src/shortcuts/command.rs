@@ -339,6 +339,7 @@ pub fn every_command() -> Vec<Command> {
         .chain(areas::commands())
         .chain(text::commands())
         .chain(talk::commands())
+        .chain(find::commands())
         .chain(requests::commands());
     let more = beside::commands().into_iter().chain(more);
     let more = bar::commands().into_iter().chain(more);

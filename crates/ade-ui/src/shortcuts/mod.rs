@@ -18,6 +18,7 @@ mod bar;
 mod beside;
 mod code;
 mod command;
+mod find;
 mod ide;
 mod lines;
 mod menu;
@@ -33,6 +34,7 @@ pub use bar::{ShowBar, ToggleBar};
 pub use beside::{CloseColumn, OpenBeside, PanelApart, ToTheLeft, ToTheRight};
 pub use code::*;
 pub use command::{Command, commands, commands_for, every_command, the_palette, titled};
+pub use find::*;
 pub use ide::*;
 pub use lines::*;
 pub use menu::*;
@@ -113,6 +115,7 @@ fn usual_bindings() -> Vec<KeyBinding> {
         .chain(ide::bindings())
         .chain(menu::bindings())
         .chain(talk::bindings())
+        .chain(find::bindings())
         .chain(requests::bindings())
         .chain(text::bindings())
         .chain(code::bindings())
@@ -206,6 +209,7 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     menu::bind(shell, handle, cx);
     step::bind(shell, handle, cx);
     talk::bind(shell, handle, cx);
+    find::bind(shell, handle, cx);
     requests::bind(shell, handle, cx);
     let cockpit = shell.read(cx).cockpit().clone();
     let closing = cockpit.clone();

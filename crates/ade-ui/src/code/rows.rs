@@ -4,7 +4,7 @@ use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Div, ElementId, Pixels, SharedString, TestSupportExt, UnderlineStyle, div,
+    App, Div, ElementId, Hsla, Pixels, SharedString, TestSupportExt, UnderlineStyle, div,
     transparent_black,
 };
 
@@ -12,6 +12,7 @@ use super::text::Margin;
 use super::{CodeText, quiet_text, source_text, source_text_after};
 use crate::detail::{DetailLine, LineTone};
 use crate::fill;
+use crate::session::find::ink;
 use crate::syntax::{Lang, Version, Versions};
 use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space};
@@ -187,6 +188,15 @@ fn without_sign(line: &DetailLine) -> &str {
     line.text.strip_prefix(signs).unwrap_or(&line.text)
 }
 
+fn lit(line: &DetailLine, shift: usize, cx: &App) -> Vec<(Range<usize>, Hsla)> {
+    let places = line.found.iter();
+    let places = places.map(|(place, is_here)| {
+        let place = place.start.saturating_sub(shift)..place.end.saturating_sub(shift);
+        (place, ink(*is_here, cx))
+    });
+    places.collect()
+}
+
 pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div> {
     let numbering = Numbering::of(lines.iter().map(|line| line.new));
     let number = |line: &DetailLine| numbering.number(line.old, line.new);
@@ -221,11 +231,14 @@ pub fn code_rows(lines: &[DetailLine], lang: Option<Lang>, cx: &App) -> Vec<Div>
             };
             Some(match (line.tone, signed) {
                 (LineTone::Quiet, _) => {
-                    plain_row(quiet_text(&line.text, cx)).text_color(cx.theme().muted_foreground)
+                    let text = quiet_text(&line.text, cx).with_found(lit(line, 0, cx));
+                    plain_row(text).text_color(cx.theme().muted_foreground)
                 }
-                (_, false) => plain_row(after(&line.text)),
+                (_, false) => plain_row(after(&line.text).with_found(lit(line, 0, cx))),
                 (_, true) => {
-                    let text = after(without_sign(line));
+                    let bare = without_sign(line);
+                    let shift = line.text.len() - bare.len();
+                    let text = after(bare).with_found(lit(line, shift, cx));
                     diff_cell(side_of(line), number(line), width, text, cx).w_full()
                 }
             })
@@ -274,10 +287,10 @@ pub fn output_block(
     };
     let rows = lines.iter().enumerate().map(|(at, told)| {
         if told.tone == LineTone::Quiet {
-            let row = plain_row(quiet_text(&told.text, cx));
+            let row = plain_row(quiet_text(&told.text, cx).with_found(lit(told, 0, cx)));
             return row.text_color(quiet).into_any_element();
         }
-        let text = source_text(&told.text, None, cx);
+        let text = source_text(&told.text, None, cx).with_found(lit(told, 0, cx));
         let Some(lead) = lead(at, &told.text) else {
             return plain_row(text).into_any_element();
         };

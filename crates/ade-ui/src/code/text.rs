@@ -6,7 +6,7 @@ use std::rc::Rc;
 use gpui_kit::{
     App, AvailableSpace, Bounds, Element, ElementId, GlobalElementId, HighlightStyle, Hsla,
     InspectorElementId, LayoutId, Pixels, ShapedLine, SharedString, Style, TextAlign, TextRun,
-    TextStyle, UnderlineStyle, Window, point, px, relative, size,
+    TextStyle, UnderlineStyle, Window, fill, point, px, relative, size,
 };
 
 use super::wrap::{Row, wrap};
@@ -33,6 +33,7 @@ pub struct CodeText {
     text: SharedString,
     highlights: Highlights,
     margin: Option<Margin>,
+    found: Vec<(Range<usize>, Hsla)>,
 }
 
 #[derive(Default)]
@@ -56,7 +57,24 @@ impl CodeText {
             text,
             highlights,
             margin: None,
+            found: Vec::new(),
         }
+    }
+
+    pub fn with_found(mut self, found: Vec<(Range<usize>, Hsla)>) -> Self {
+        self.found = found;
+        self
+    }
+
+    fn lights(&self, line: &ShapedLine, row: Range<usize>) -> Vec<(Range<Pixels>, Hsla)> {
+        let begins = line.x_for_index(row.start);
+        let within = self.found.iter().filter_map(|(place, ink)| {
+            let from = place.start.max(row.start);
+            let to = place.end.min(row.end);
+            let across = line.x_for_index(from) - begins..line.x_for_index(to) - begins;
+            (from < to).then_some((across, *ink))
+        });
+        within.collect()
     }
 
     pub fn with_a_link(mut self, place: Range<usize>, line: UnderlineStyle) -> Self {
@@ -211,6 +229,15 @@ impl Element for CodeText {
         let wrapped = laid.wrapped.borrow();
         let mask = window.content_mask().bounds;
         let height = laid.line_height;
+        for (index, row) in wrapped.rows.iter().enumerate() {
+            let top = bounds.top() + height * index as f32;
+            let left = bounds.left() + laid.text_start + row.indent;
+            for (across, ink) in self.lights(&laid.line, row.text.clone()) {
+                let origin = point(left + across.start, top);
+                let extent = size(across.end - across.start, height);
+                window.paint_quad(fill(Bounds::new(origin, extent), ink));
+            }
+        }
         let mut draw = |line: &ShapedLine, left: Pixels, top: Pixels| {
             if top > mask.bottom() || top + height < mask.top() {
                 return;

@@ -761,3 +761,11 @@ ru = "Прошлые версии файла"
 [past_versions_also]
 en = "history undo restore earlier back"
 ru = "история вернуть отмена восстановить раньше"
+
+[find_in_the_chat]
+en = "Find in this conversation"
+ru = "Найти в этом разговоре"
+
+[find_in_the_chat_also]
+en = "find search chat messages words"
+ru = "найти поиск чат сообщения слова"

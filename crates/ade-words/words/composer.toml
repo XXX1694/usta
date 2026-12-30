@@ -14,3 +14,11 @@ ru = "Что значит «готово»"
 with = ["agent"]
 en = "Message {agent}"
 ru = "Сообщение для {agent}"
+
+[find_in_the_chat]
+en = "Find in this conversation"
+ru = "Найти в этом разговоре"
+
+[found_nothing]
+en = "Nothing found"
+ru = "Не найдено"

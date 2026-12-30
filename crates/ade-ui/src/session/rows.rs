@@ -1,31 +1,28 @@
 use std::sync::Arc;
 
-use ade_core::timeline::event_label;
-use ade_core::{EventId, GateStatus, RowKind, RowLabel, ToolRow, TraceEvent, TracePayload};
+use ade_core::{GateStatus, RowKind, RowLabel, ToolRow, TraceEvent, TracePayload};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, Window, div};
 
 use super::SessionView;
 use super::back;
 use super::board_line;
 use super::entry::{Line, Said, Toggle, line};
 use super::figure;
-use super::paths::lead;
 use super::rule;
 use super::sheet::Sheet;
+use super::unfolded::detail;
 use super::walk::opens;
 use crate::cockpit::Cockpit;
-use crate::code::{code_block, lang_of, output_block};
-use crate::detail::{event_detail, first_trouble};
+use crate::detail::first_trouble;
 use crate::emblem::deed_icon;
 use crate::ids;
 use crate::status::{gate_sign, gate_told, gate_word};
-use crate::theme::layout;
-use crate::tokens::{Type, space};
-use crate::widgets::{diff_stat, mono};
+use crate::tokens::space;
+use crate::widgets::diff_stat;
 
 const WHO_SENT_IT: &str = "Usta";
 
@@ -64,7 +61,10 @@ fn folded(
                 .children(view.sighted(key)),
         )
         .when(expandable && reveal.shown(), |body| {
-            body.child(sheet.row(None, reveal.wrap(detail(key, kind, events, merged, cx))))
+            body.child(sheet.row(
+                None,
+                reveal.wrap(detail(view, key, (kind, events), merged, cx)),
+            ))
         })
         .into_any_element()
 }
@@ -177,49 +177,6 @@ pub(super) fn tools(
         toggle: None,
     };
     folded(view, ix, line, (kind, events), sheet, window, cx)
-}
-
-fn detail(
-    key: EventId,
-    kind: RowKind,
-    events: &[Arc<TraceEvent>],
-    merged: bool,
-    cx: &App,
-) -> AnyElement {
-    let theme = cx.theme();
-    v_flex()
-        .id(ids::timeline_detail(key))
-        .w_full()
-        .pt(space::S1)
-        .pb(space::S3)
-        .gap(space::S2)
-        .children(events.iter().map(|event| {
-            let lines = event_detail(event, layout::DETAIL_LINES);
-            let label = event_label(kind, event);
-            v_flex()
-                .w_full()
-                .gap(space::S1)
-                .when(merged, |block| {
-                    block.child(
-                        h_flex()
-                            .gap(space::S2)
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(SharedString::from(label.text))
-                            .children(label.code.map(|code| mono(code, cx).min_w_0().truncate())),
-                    )
-                })
-                .when(!lines.is_empty(), |block| {
-                    block.child(match &event.payload {
-                        TracePayload::Command { .. } | TracePayload::Gate { .. } => {
-                            output_block(&lines, |at, line| lead(event.id, at, line, cx), cx)
-                        }
-                        _ => code_block(&lines, lang_of(event), cx),
-                    })
-                })
-        }))
-        .test_support()
-        .into_any_element()
 }
 
 type Told = (Option<Said>, Option<AnyElement>, RowLabel);

@@ -51,3 +51,5 @@ pub const TASK_MAY_COME_BACK: Duration = Duration::from_secs(10);
 pub const GIT_RUNS_LONG: Duration = Duration::from_secs(3);
 pub const PASTE_SETTLES: Duration = Duration::from_millis(150);
 pub const AGENT_MENU_CLOSES: Duration = Duration::from_millis(250);
+pub const FIND_AFTER_A_LETTER: Duration = Duration::from_millis(150);
+pub const FIND_AFTER_A_STEP: Duration = Duration::from_secs(2);

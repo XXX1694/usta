@@ -14,6 +14,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::chapter::opens_a_chapter;
+use super::find::Lit;
 use super::items::{Shape, body_of, first_word};
 use super::paths::linked;
 use super::said::dressed;
@@ -28,6 +29,7 @@ struct Kept {
     state: Entity<TextViewState>,
     linked: Option<(usize, String)>,
     drawn_at: u64,
+    lit: Option<Lit>,
     _watched: Subscription,
 }
 
@@ -130,8 +132,23 @@ impl SessionView {
             state,
             linked: None,
             drawn_at: turn,
+            lit: None,
         };
         self.texts.kept.insert(id, kept);
+    }
+
+    pub(super) fn lights_the_found(&mut self, id: EventId, cx: &mut Context<Self>) {
+        let Some(kept) = self.texts.kept.get_mut(&id) else {
+            return;
+        };
+        match &self.find {
+            Some(find) => find.lights_a_text(id, &kept.state, &mut kept.lit, cx),
+            None if kept.lit.take().is_some() => {
+                let state = kept.state.clone();
+                state.update(cx, |state, cx| state.clear_range_highlights(cx));
+            }
+            None => {}
+        }
     }
 
     pub(super) fn is_still_read(&self, id: EventId, cx: &App) -> bool {
