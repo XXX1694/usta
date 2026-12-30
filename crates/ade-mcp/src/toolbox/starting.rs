@@ -14,7 +14,7 @@ const RUN_DROPPED: &str = " The verification run was dropped because the tools n
 const CLOSED: &str = "This session was closed while the device started.";
 
 pub(super) fn list(bench: &Bench) -> Reply {
-    let listed = bench.machine.list();
+    let listed = bench.machine.list_for(Some(bench.session));
     bench.names.learn(&listed);
     let mut lines: Vec<String> = listed.iter().map(|listed| listed.line()).collect();
     let work = bench.work();

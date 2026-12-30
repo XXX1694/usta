@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 
+use ade_core::SessionId;
 use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError};
 
@@ -252,10 +253,22 @@ impl Machine for Registry {
         self.machine.list()
     }
 
+    fn list_for(&self, whose: Option<SessionId>) -> Vec<Listed> {
+        self.machine.list_for(whose)
+    }
+
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.start_for(None, device)
+    }
+
+    fn start_for(
+        &self,
+        whose: Option<SessionId>,
+        device: &str,
+    ) -> Result<Box<dyn Device>, DeviceError> {
         let id = device.trim().to_lowercase();
         if id.is_empty() || id == WEB {
-            return self.machine.start(device);
+            return self.machine.start_for(whose, device);
         }
         let turn = Arc::clone(locked(&self.turns).entry(id.clone()).or_default());
         let _turn = locked(&turn);
@@ -264,7 +277,7 @@ impl Machine for Registry {
                 self.book
                     .once_nobody_leaves(|common| locked(&common.asked_as).contains(&id)),
             );
-            let started = self.machine.start(device)?;
+            let started = self.machine.start_for(whose, device)?;
             if started.platform() == WEB {
                 return Ok(started);
             }
@@ -278,12 +291,12 @@ impl Machine for Registry {
         self.machine.abandon();
     }
 
-    fn lets_in(&self, phone: &str) {
-        self.machine.lets_in(phone);
+    fn lets_in(&self, session: SessionId, phone: &str) {
+        self.machine.lets_in(session, phone);
     }
 
-    fn shuts_out(&self, phone: &str) {
-        self.machine.shuts_out(phone);
+    fn shuts_out(&self, session: SessionId, phone: &str) {
+        self.machine.shuts_out(session, phone);
     }
 
     fn rules(&self) -> Option<Rules> {
