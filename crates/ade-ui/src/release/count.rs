@@ -108,8 +108,8 @@ pub fn count(counts: Counts, cx: &mut App) {
     cx.spawn(async move |cx| {
         loop {
             cx.background_executor().timer(LOOKS_EVERY).await;
-            let owed = cx.update(owed);
-            let version = cx.update(owed_version);
+            let owed = cx.update(|cx| owed(cx));
+            let version = cx.update(|cx| owed_version(cx));
             if owed.is_empty() && version.is_none() {
                 continue;
             }
