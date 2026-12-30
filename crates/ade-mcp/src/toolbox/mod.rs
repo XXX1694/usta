@@ -51,6 +51,7 @@ use naming::Names;
 use registry::Registry;
 
 const CAPTURES: &str = "captures";
+const CRASHES: &str = "crashes";
 const STOPPED: &str = "The tool stopped before it could answer.";
 
 struct Shared {
@@ -197,6 +198,10 @@ impl Toolbox {
             bench.send_away(&started);
         }
         Ok(())
+    }
+
+    pub fn folder_of_crashes(&self, session: SessionId) -> PathBuf {
+        self.shared.captures.join(session.to_string()).join(CRASHES)
     }
 
     pub fn lend_a_phone(&self, session: SessionId, phone: &str) -> Result<(), String> {

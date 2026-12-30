@@ -1,0 +1,7 @@
+--------- beginning of crash
+12-30 11:00:00.000 E/AndroidRuntime( 900): FATAL EXCEPTION: main
+12-30 11:00:00.000 E/AndroidRuntime( 900): Process: com.whatsapp, PID: 900
+12-30 11:00:00.000 E/AndroidRuntime( 900): java.lang.IllegalStateException: whatsapp
+12-30 12:00:00.000 E/AndroidRuntime( 4100): FATAL EXCEPTION: main
+12-30 12:00:00.000 E/AndroidRuntime( 4100): Process: com.example.shop, PID: 4100
+12-30 12:00:00.000 E/AndroidRuntime( 4100): java.lang.IllegalStateException: no cart

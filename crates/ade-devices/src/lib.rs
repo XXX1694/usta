@@ -9,6 +9,7 @@ mod kept;
 mod lack;
 pub mod live;
 mod loans;
+pub mod logbook;
 mod parting;
 pub mod phones;
 mod private;

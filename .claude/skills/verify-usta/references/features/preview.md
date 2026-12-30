@@ -8,6 +8,7 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 - `live-android`: the Android emulator, without its window.
 - `live-by-cable`: phones on a cable or in the same Wi-Fi stand under `By cable` with their state and what to do; a chosen Android phone shows its screen as screenshots and takes touches.
 - `live-choose`: `id:preview-device` chooses a simulator, an emulator or a phone; the choice is kept for the project.
+- `live-log`: the log of the app on a phone under the screen, by level and by a word, crashes stand out, the chosen lines go to the agent.
 - `live-web`: a page in a Chrome of Usta.
 - `live-requests`: the requests of a backend.
 - `live-touch`: touches, two fingers, the wheel, typing and the buttons of the device.
@@ -41,6 +42,6 @@ Steps:
 
 - The phone of the demo is drawn, no device runs. It proves the window and nothing about Xcode.
 - Proven live with one simulator (iOS 26.4) and one emulator (API 35). Real phones were tried only against pretended `adb` and `devicectl`, never against a phone.
-- An iPhone shows no screen and takes no touches here, only Run. An agent uses an Android phone only after the person chose it, only in a debug build, and changes nothing on it.
+- An iPhone shows no screen and takes no touches here, only Run, its log and its crashes. An agent uses an Android phone only after the person chose it, only in a debug build, and changes nothing on it.
 - The picture of the simulator uses private parts of Xcode; a new Xcode may bring the slower one.
 - Never open the window of a simulator or an emulator.

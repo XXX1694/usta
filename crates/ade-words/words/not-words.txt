@@ -94,6 +94,7 @@ ade-devices/src/demo
 ade-devices/src/device.rs
 ade-devices/src/error.rs
 ade-devices/src/ios/
+ade-devices/src/logbook/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
@@ -201,6 +202,7 @@ ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
 ade-ui/src/panel/services/add.rs
+ade-ui/src/panel/phone_log/give.rs
 ade-ui/src/panel/services/give.rs
 ade-ui/src/smoke.rs
 ade-ui/src/stage

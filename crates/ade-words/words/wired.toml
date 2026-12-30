@@ -90,8 +90,8 @@ en = "{name} has no picture here yet"
 ru = "{name}: картинки здесь пока нет"
 
 [iphone_runs_it]
-en = "Run puts the project on it"
-ru = "Run запускает на нём проект"
+en = "Run puts the project on it, the log stands below"
+ru = "Run запускает на нём проект, журнал стоит ниже"
 
 [hot_reload]
 en = "Hot reload"
@@ -104,3 +104,56 @@ ru = "Hot restart"
 [reload_on_save]
 en = "Hot reload on save"
 ru = "Hot reload при сохранении"
+
+[log]
+en = "Log"
+ru = "Журнал"
+
+[log_of]
+with = ["app"]
+en = "Log of {app}"
+ru = "Журнал {app}"
+
+[warnings]
+en = "Warnings"
+ru = "Предупреждения"
+
+[find_in_the_log]
+en = "Find in the log"
+ru = "Найти в журнале"
+
+[clear_the_log]
+en = "Clear"
+ru = "Очистить"
+
+[crashes]
+en = "Crashes"
+ru = "Падения"
+
+[crashes_are_read]
+en = "Reading the crashes…"
+ru = "Читаю падения…"
+
+[no_crashes]
+en = "No crashes of this app on the iPhone"
+ru = "На iPhone нет падений этого приложения"
+
+[crashes_not_read]
+en = "The crashes could not be read. Unlock the iPhone."
+ru = "Падения не прочитаны. Разблокируйте iPhone."
+
+[app_is_not_open]
+en = "The app is not open on the phone yet"
+ru = "Приложение на телефоне ещё не открыто"
+
+[log_is_lost]
+en = "The phone does not answer"
+ru = "Телефон не отвечает"
+
+[nothing_like_this]
+en = "Nothing like this in the log"
+ru = "В журнале такого нет"
+
+[log_is_empty]
+en = "Nothing in the log yet"
+ru = "В журнале пока пусто"

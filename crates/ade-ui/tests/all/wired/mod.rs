@@ -8,6 +8,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use self::desk::{ANDROID, FLUTTER, IPHONE, NOT_SIGNED, RUNS, desk, roll, written_in};
+use crate::support::agent::written;
 use crate::support::settings::click;
 use crate::support::{frame, wait_until};
 
@@ -176,4 +177,64 @@ fn a_build_without_a_team_says_what_to_do_in_xcode(cx: &mut TestAppContext) {
     assert_eq!(answer.as_deref(), Some("Open Xcode"));
     frame(cx);
     cx.update(|window, _| assert!(window.find(ids::fault_main(ids::SERVER)).visible()));
+}
+
+#[gpui_kit::test]
+fn the_log_of_the_app_is_narrowed_and_given_to_the_agent(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(FLUTTER, cx);
+    desk.shows(Surface::IosSim, cx);
+    desk.chooses(Some((IPHONE, "Test phone")), cx);
+    cx.update(|window, _| assert!(window.try_find(ids::PHONE_LOG).is_none(), "nothing ran"));
+    desk.runs(cx);
+    let log = desk
+        .shell
+        .read_with(cx, |shell, cx| shell.panel().read(cx).phone_log().clone());
+    wait_until(cx, "the log", |cx| {
+        cx.update(|window, _| window.try_find(ids::PHONE_LOG).is_some())
+    });
+    click(ids::PHONE_LOG, cx);
+    let texts = |cx: &mut VisualTestContext| -> Vec<(String, bool)> {
+        log.read_with(cx, |log, _| {
+            let lines = log.lines().iter();
+            lines
+                .map(|line| (line.text.to_string(), line.is_a_crash))
+                .collect()
+        })
+    };
+    wait_until(cx, "its lines", |cx| {
+        cx.executor().advance_clock(Duration::from_secs(1));
+        texts(cx)
+            .iter()
+            .any(|(text, _)| text.contains("still here"))
+    });
+    let crash: Vec<String> = texts(cx)
+        .into_iter()
+        .filter_map(|(text, is_a_crash)| is_a_crash.then_some(text))
+        .collect();
+    assert_eq!(crash.len(), 2, "{crash:?}");
+    assert!(crash[0].contains("Unhandled Exception") && crash[1].contains("Cart.pay"));
+    log.update(cx, |log, cx| {
+        log.show_from(ade_devices::logbook::Level::Error, cx);
+    });
+    frame(cx);
+    assert_eq!(texts(cx).len(), 2);
+    let first = log.read_with(cx, |log, _| log.lines()[0].number);
+    log.update(cx, |log, cx| {
+        log.choose(first, false, cx);
+        log.give(cx);
+    });
+    let given = |cx: &mut VisualTestContext| {
+        desk.shell.read_with(cx, |shell, cx| {
+            let session = shell.session().read(cx);
+            session.attached(desk.session).first().cloned()
+        })
+    };
+    wait_until(cx, "the draft", |cx| given(cx).is_some());
+    assert!(written(&desk.shell, cx).contains("from its log"));
+    let text = std::fs::read_to_string(given(cx).unwrap()).unwrap();
+    assert!(text.contains("Unhandled Exception"), "{text}");
+    assert!(
+        !text.contains("Cart.pay") && !text.contains("cart opened"),
+        "{text}"
+    );
 }

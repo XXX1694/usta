@@ -50,6 +50,17 @@ pub const PREVIEW_DEVICE_NOTE: &str = "preview-device-note";
 pub const PREVIEW_BY_CABLE: &str = "preview-by-cable";
 pub const PREVIEW_RELOAD: &str = "preview-reload";
 pub const PREVIEW_RESTART: &str = "preview-restart";
+pub const PHONE_LOG: &str = "phone-log";
+pub const PHONE_LOG_LEVELS: &str = "phone-log-levels";
+pub const PHONE_LOG_FIND: &str = "phone-log-find";
+pub const PHONE_LOG_LINES: &str = "phone-log-lines";
+pub const PHONE_LOG_CLEAR: &str = "phone-log-clear";
+pub const PHONE_LOG_CRASHES: &str = "phone-log-crashes";
+pub const PHONE_LOG_FOOT: &str = "phone-log-foot";
+pub const PHONE_LOG_GIVE: &str = "phone-log-give";
+pub fn phone_log_line(number: u64) -> ElementId {
+    scoped("phone-log-line", number.to_string())
+}
 pub fn phone_row(phone: &str) -> ElementId {
     scoped("phone-row", phone.to_owned())
 }

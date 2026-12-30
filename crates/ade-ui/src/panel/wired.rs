@@ -344,6 +344,8 @@ pub(super) fn below(
     let has_a_screen = !panel.screens_on(session, surface).is_empty();
     let fault = cockpit.fault_of_the_run_on_a_device(session, cx);
     let fault = fault.filter(|_| has_a_screen);
+    let has_a_log = cockpit.log_source(session, Some(surface), cx).is_some();
     let fault = fault.map(|fault| below_it(ids::SERVER, fault, panel, cx));
-    fault.into_iter().collect()
+    let log = has_a_log.then(|| panel.phone_log.clone().into_any_element());
+    fault.into_iter().chain(log).collect()
 }

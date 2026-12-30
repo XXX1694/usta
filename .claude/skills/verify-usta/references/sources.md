@@ -760,7 +760,7 @@ Code: `ade-services/src/base`, `ade-ui/src/project/bases.rs`, `ade-ui/src/cockpi
 
 ## preview
 
-Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/wired.rs`, `ade-ui/src/cockpit/wired.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
+Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/wired.rs`, `ade-ui/src/panel/phone_log`, `ade-ui/src/cockpit/wired.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -768,6 +768,7 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-android` | 0.2.0 | `ade-ui/tests/all/preview_touch.rs::each_phone_shows_on_its_own_tab_and_a_click_reaches_it` |
 | `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
 | `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
+| `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |
