@@ -74,6 +74,7 @@ mod stop;
 pub(crate) mod subagent;
 mod tasks;
 mod thinking;
+mod told_calls;
 mod unfolded;
 mod unsent;
 mod walk;
@@ -124,6 +125,7 @@ pub struct SessionView {
     steady: Steady<EventId>,
     expanded: HashSet<EventId>,
     whole_calls: HashSet<EventId>,
+    told_calls: told_calls::ToldCalls,
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     readings: HashMap<EventId, Reading>,
@@ -278,6 +280,7 @@ impl SessionView {
             steady,
             expanded: HashSet::new(),
             whole_calls: HashSet::new(),
+            told_calls: Default::default(),
             choices: HashMap::new(),
             replied: HashSet::new(),
             readings: HashMap::new(),

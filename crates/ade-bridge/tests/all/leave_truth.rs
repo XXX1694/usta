@@ -23,12 +23,12 @@ fn a_persons_empty_file_without_a_record_is_not_deleted() {
     let steps = installer.would_remove(&project).unwrap();
     assert_eq!(
         steps.does_to(&in_the_copy),
-        Some(Does::Changes),
+        Some(Does::Trims),
         "without a record the empty file stays"
     );
     assert_eq!(
         steps.does_to(&in_the_project),
-        Some(Does::Changes),
+        Some(Does::Trims),
         "the same for the project itself"
     );
     steps.are_done().unwrap();

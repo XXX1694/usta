@@ -3,7 +3,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_bridge::{Forwarder, Health, Installer};
-use ade_core::{BusEvent, Project};
+use ade_core::{AgentKind, AgentStatus, BusEvent, Project};
 use ade_project::settings_file;
 use ade_ui::cockpit::Farewell;
 use ade_ui::{ids, projects, toasts};
@@ -12,7 +12,7 @@ use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
 use crate::support::settings::click;
 use crate::support::stand::{Stand, asked, later, stand};
-use crate::support::{feed, frame};
+use crate::support::{feed, frame, session};
 
 const THEIRS: &str = "{ \"model\": \"opus\",\n\t\"env\": {\"B\": \"2\", \"A\": \"1\"} }";
 const BROKEN: &str = "{ \"hooks\": [ oops";
@@ -61,7 +61,6 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
          Usta writes its lines again when Claude Code is started there.\n\n\
          2 files go: they held only Usta's lines.\n\
-         1 file is written anew, in Usta's layout.\n\
          1 file cannot be changed and stays as it is.\n\
          In 1 project the line for this file stays in .git/info/exclude."
     );
@@ -69,9 +68,11 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
 
     assert_eq!(fs::read_to_string(&files[0]).unwrap(), THEIRS);
     assert!(!files[1].parent().unwrap().exists());
-    let anew = fs::read_to_string(&files[2]).unwrap();
-    assert!(anew.contains("sonnet") && !anew.contains("usta-hook"));
-    assert_ne!(anew, THEIRS.replace("opus", "sonnet"));
+    assert_eq!(
+        fs::read_to_string(&files[2]).unwrap(),
+        THEIRS.replace("opus", "sonnet"),
+        "what is not told as written anew keeps its layout"
+    );
     assert_eq!(fs::read_to_string(&files[3]).unwrap(), BROKEN);
     assert!(!files[4].exists());
     assert_eq!(fs::read_to_string(&exclude).unwrap(), FROM_AN_EARLIER_USTA);
@@ -218,6 +219,82 @@ fn a_line_of_usta_that_stays_is_said_also_when_its_file_is_clean(cx: &mut TestAp
         farewell.told_of_one(),
         "The files on disk stay. The line for it stays in .git/info/exclude."
     );
+}
+
+#[gpui_kit::test]
+fn a_leave_says_that_a_session_goes_on_and_what_stays_in_the_git_folder(cx: &mut TestAppContext) {
+    let (stand, shell, cx) = stand(cx);
+    let (shop, apart) = (stand.folder("shop"), stand.folder("apart"));
+    fs::create_dir_all(apart.join("usta/checkpoints")).unwrap();
+    fs::write(shop.join(".git"), format!("gitdir: {}\n", apart.display())).unwrap();
+    let id = stand.add(&shop, cx);
+    let known = stand.cockpit.read_with(cx, |cockpit, _| {
+        let project = cockpit.state().project(id).unwrap();
+        Project::clone(project)
+    });
+    let one = |title: &str, agent: AgentKind, status: AgentStatus| {
+        let mut session = session(&known, title, status);
+        session.agent = agent;
+        BusEvent::Session(Arc::new(session))
+    };
+    feed(
+        &shell,
+        cx,
+        vec![
+            one("Rounding", AgentKind::Claude, AgentStatus::Working),
+            one("Ended", AgentKind::Claude, AgentStatus::Done),
+            one("Terminal", AgentKind::Shell, AgentStatus::Working),
+        ],
+    );
+    settings_shown(&stand, cx);
+
+    click(ids::SETTINGS_LEAVE, cx);
+    let note = asked_with(cx);
+    for said in [
+        "The git folder of 1 project lies elsewhere, so Usta does not know its working copies. \
+         If there are any, Usta's lines stay in them.",
+        "In 1 project the earlier states of files stay in .git/usta until you delete them.",
+        "1 session is open: it goes on, and Usta still hears it.",
+    ] {
+        assert!(note.contains(said), "{note}");
+    }
+    click(ids::QUESTION_ANSWER, cx);
+    later(cx);
+    assert!(apart.join("usta/checkpoints").is_dir());
+
+    let looked = stand
+        .cockpit
+        .read_with(cx, |cockpit, cx| cockpit.what_removing_does(id, cx));
+    let of_one = cx.foreground_executor().block_test(looked).told_of_one();
+    assert_eq!(
+        of_one,
+        "The files on disk stay. The earlier states of its files stay in .git/usta \
+         until you delete them."
+    );
+}
+
+#[gpui_kit::test]
+fn settings_see_what_came_into_a_project_since_the_start(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let shop = stand.folder("shop");
+    stand.add(&shop, cx);
+    settings_shown(&stand, cx);
+    click(ids::SETTINGS_LEAVE, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    later(cx);
+    let to_leave = |cx: &mut VisualTestContext| {
+        let cockpit = &stand.cockpit;
+        cockpit.read_with(cx, |cockpit, _| cockpit.projects_to_leave())
+    };
+    assert_eq!(to_leave(cx), 0);
+    let beside = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    beside.install(&shop).unwrap();
+    stand
+        .cockpit
+        .update(cx, |cockpit, cx| cockpit.leave_settings(cx));
+    frame(cx);
+    settings_shown(&stand, cx);
+    assert_eq!(to_leave(cx), 1);
 }
 
 pub fn as_a_copy_of(project: &Path, copy: &Path) {

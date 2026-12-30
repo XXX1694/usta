@@ -11,7 +11,7 @@ use ade_ui::{ids, toasts};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 
-use crate::support::stand::{asked, stand};
+use crate::support::stand::{asked, later, stand};
 use crate::support::{cockpit, feed, frame, open_on, use_fake_agent, wait_until};
 
 const THEIRS: &str = "{ \"model\": \"opus\" }";
@@ -150,4 +150,46 @@ fn linked_settings_wait_for_nobody_and_offer_no_install_in_the_menu(cx: &mut Tes
                 .is_none()
         );
     });
+}
+
+#[gpui_kit::test]
+fn a_link_is_no_trouble_while_usta_is_heard_and_a_mistake_behind_it_is_named(
+    cx: &mut TestAppContext,
+) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, wiki, docs) = (
+        stand.folder("shop"),
+        stand.folder("wiki"),
+        stand.folder("docs"),
+    );
+    let of_usta = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    of_usta.install(&docs).unwrap();
+    let (kept, _) = linked(&shop);
+    fs::copy(settings_file(&docs), &kept).unwrap();
+    let (kept, _) = linked(&wiki);
+    fs::write(&kept, "{\n \"hooks\": [ oops").unwrap();
+
+    let (shop, wiki) = (stand.add(&shop, cx), stand.add(&wiki, cx));
+    later(cx);
+    assert_eq!(stand.health(shop, cx), Some(Health::Installed));
+    assert_eq!(stand.said(shop, cx), None);
+    let (said, _) = stand.said(wiki, cx).expect("the mistake is told");
+    assert_eq!(said, "This project's Claude settings have a mistake");
+}
+
+#[gpui_kit::test]
+fn a_link_the_person_replaced_by_a_file_is_told_no_more(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let root = stand.folder("shop");
+    let (_kept, link) = linked(&root);
+    let shop = stand.add(&root, cx);
+    later(cx);
+    assert!(stand.said(shop, cx).is_some());
+
+    fs::remove_file(&link).unwrap();
+    fs::write(&link, THEIRS).unwrap();
+    for _ in 0..5 {
+        later(cx);
+    }
+    assert_eq!(stand.said(shop, cx), None);
 }

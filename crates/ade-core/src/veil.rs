@@ -13,8 +13,8 @@ pub use handed::for_others;
 pub use noted::{noted, panicked};
 pub use over::HIDDEN;
 pub use printed::without_named;
-pub use secrets::names_a_secret;
 pub(crate) use secrets::names_a_secret as is_the_name_of_a_secret;
+pub use secrets::{names_a_secret, speaks_of_a_secret};
 pub use values::{Reading, Values};
 
 use scan::{Care, clean};

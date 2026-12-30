@@ -1,6 +1,6 @@
 ## Changelog
 
-- **Calls of MCP servers in the chat.** A call says at once whether it runs, waits for your permission, is done or failed, and how long it took. Unfolded it tells which agent or helper called it, what went in and what came back, in lines you can read instead of raw JSON; a long part is cut and `Show whole` shows all of it. Keys and passwords stay hidden. A folded step says how many MCP errors were in it.
+- **Calls of MCP servers in the chat.** A call says at once whether it runs, waits for your permission, is done or failed, and how long it took. Unfolded it tells which agent or helper called it, what went in and what came back, in lines you can read instead of raw JSON; a long part is cut and `Show whole` shows all of it. Keys and passwords stay hidden, also a value whose neighbour names a secret (`name: DB_PASSWORD`, `element: Password field`). A folded step says how many MCP errors were in it.
 - **What MCP servers cost.** The Knowledge page tells under `MCP` how many tokens the tool descriptions of each server take, the dearest first, and the sum over all that are on. Usta knows its own tools at once; for the others stands "no data" until you press `Count the tokens`. It also says what of it goes into every request and what Claude Code loads only when a tool is needed.
 - Asked for an infographic, Claude is told to draw it in the chat or to open a page in Preview, not to make an artifact or a file.
 
@@ -17,6 +17,7 @@
 - `knowledge::prices::*` in `ade-project`, `weights::*` in `ade-services`, `server_prices::*` in `ade-ui`.
 - **Б-91, the word infographic** (issue #90), only the wording. The instructions of Usta's server and the descriptions of `draw_picture` and `draw_chart` name «infographic / инфографика», say that no artifact and no code file takes its place, and that a large one is a page in Preview. The instructions stay within the 2,048 characters Claude Code reads; for that a few sentences about devices became shorter. **The live proof is missing:** nobody has yet asked a real, signed-in Claude Code in a session of Usta for an infographic, so the issue stays open.
 - **New Kazakh phrases for a reader (Б-12):** all of `called.toml`, `labels.server_errors`, and in `knowledge.toml` from `no_data` to `could_not_count`.
+- **After the review of Б-93.** In an object whose `name`, `key`, `element`, `label`, `field`, `variable`, `selector`, `target`, `placeholder`, `id` or `type` speaks of a secret, `value`, `values`, `text` and `default` are hidden (`veil::speaks_of_a_secret` reads the words of a phrase and of camelCase; `call_told::tests::a_value_whose_neighbour_names_a_secret_is_not_shown`). Rather one value too many than one too few: `{"label": "Key features", "text": …}` is hidden as well. An unfolded call is read and searched for keys once for its event, its length and the language, not at every repaint (`session::told_calls`, at most 64 are kept, `a_call_is_read_once_until_it_or_its_length_changes`).
 
 ## Design
 

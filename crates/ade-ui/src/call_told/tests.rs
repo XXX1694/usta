@@ -118,3 +118,35 @@ fn a_long_call_is_cut_part_by_part_and_whole_when_asked() {
     let brief = call("docs: read", json!({}), Some("ok"), ToolStatus::Completed);
     assert!(!is_cut(&ServerCall::of(&brief).unwrap()));
 }
+
+#[test]
+fn a_value_whose_neighbour_names_a_secret_is_not_shown() {
+    let calls = [
+        json!({ "name": "DB_PASSWORD", "value": "harbor-7" }),
+        json!({ "element": "Password field", "text": "harbor-7" }),
+        json!({ "fields": [{ "Label": "Код доступа к сайту", "values": ["harbor-7"] }] }),
+        json!({ "target": "e4 userPassword", "Text": "harbor-7\nmore" }),
+        json!({ "type": "password", "value": "harbor-7" }),
+        json!({ "variables": { "one": { "key": "STRIPE_SECRET", "value": { "is": "harbor-7" } } } }),
+    ];
+    for input in calls {
+        let event = call("web: type", input.clone(), None, ToolStatus::Running);
+        let text = told(&event, 200).join("\n");
+        assert!(!text.contains("harbor-7"), "{input}: {text}");
+        let answer = input.to_string();
+        let event = call("web: type", json!({}), Some(&answer), ToolStatus::Completed);
+        let text = told(&event, 200).join("\n");
+        assert!(!text.contains("harbor-7"), "{input}: {text}");
+    }
+}
+
+#[test]
+fn a_value_whose_neighbour_names_something_else_is_shown() {
+    let input = json!({ "element": "Search box", "text": "harbor", "name": "PORT", "value": 7 });
+    let event = call("web: type", input, None, ToolStatus::Running);
+    let text = told(&event, 200).join("\n");
+    assert!(
+        text.contains("text: harbor") && text.contains("value: 7"),
+        "{text}"
+    );
+}

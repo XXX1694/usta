@@ -120,7 +120,9 @@ fn look_through(
     }
     let settings = settings_file(root);
     if is_a_link(&settings) {
-        return Some(Ground::LinkedSettings);
+        let behind = broken_settings(&settings);
+        let is_a_mistake = |ground: &Ground| matches!(ground, Ground::BrokenSettings { .. });
+        return behind.filter(is_a_mistake).or(Some(Ground::LinkedSettings));
     }
     if leads_outside(root, &settings) {
         return Some(Ground::LinkedAway);

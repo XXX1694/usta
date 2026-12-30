@@ -393,6 +393,21 @@ with = ["n: count"]
 en = { one = "In {n} project the line for this file stays in .git/info/exclude.", other = "In {n} projects the line for this file stays in .git/info/exclude." }
 ru = { one = "В {n} проекте строка об этом файле останется в .git/info/exclude.", few = "В {n} проектах строка об этом файле останется в .git/info/exclude.", many = "В {n} проектах строка об этом файле останется в .git/info/exclude." }
 
+[copies_unknown]
+with = ["n: count"]
+en = { one = "The git folder of {n} project lies elsewhere, so Usta does not know its working copies. If there are any, Usta's lines stay in them.", other = "The git folders of {n} projects lie elsewhere, so Usta does not know their working copies. If there are any, Usta's lines stay in them." }
+ru = { one = "Папка git {n} проекта лежит в другом месте, и Usta не знает его рабочих копий. Если они есть, строки Usta в них останутся.", few = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся.", many = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся." }
+
+[points_stay]
+with = ["n: count"]
+en = { one = "In {n} project the earlier states of files stay in .git/usta until you delete them.", other = "In {n} projects the earlier states of files stay in .git/usta until you delete them." }
+ru = { one = "В {n} проекте прежние состояния файлов останутся в .git/usta, пока вы их не удалите.", few = "В {n} проектах прежние состояния файлов останутся в .git/usta, пока вы их не удалите.", many = "В {n} проектах прежние состояния файлов останутся в .git/usta, пока вы их не удалите." }
+
+[sessions_go_on]
+with = ["n: count"]
+en = { one = "{n} session is open: it goes on, and Usta still hears it.", other = "{n} sessions are open: they go on, and Usta still hears them." }
+ru = { one = "{n} сессия открыта: она продолжится, и Usta будет её слышать.", few = "{n} сессии открыты: они продолжатся, и Usta будет их слышать.", many = "{n} сессий открыто: они продолжатся, и Usta будет их слышать." }
+
 [nothing_to_take_out]
 en = "No project has a line of Usta in its settings"
 ru = "Строк Usta нет в настройках ни одного проекта"

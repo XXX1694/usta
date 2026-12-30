@@ -1,7 +1,7 @@
 use ade_core::ServerCall;
-use ade_core::veil::{names_a_secret, without_keys};
+use ade_core::veil::{names_a_secret, speaks_of_a_secret, without_keys};
 use ade_words as say;
-use serde_json::Value;
+use serde_json::{Map, Value};
 
 use crate::detail::{DetailLine, clip, plain, quiet, says_something};
 use crate::theme::layout::DETAIL_LINES;
@@ -9,6 +9,20 @@ use crate::theme::layout::DETAIL_LINES;
 const HIDDEN: &str = "•••";
 const STEP: &str = "  ";
 const DEEPEST: usize = 12;
+const NAME_THE_NEIGHBOUR: [&str; 11] = [
+    "name",
+    "key",
+    "element",
+    "label",
+    "field",
+    "variable",
+    "selector",
+    "target",
+    "placeholder",
+    "id",
+    "type",
+];
+const ARE_NAMED: [&str; 4] = ["value", "values", "text", "default"];
 const LONGEST_LINE: usize = 400;
 const MOST_LETTERS: usize = 256 * 1024;
 
@@ -73,9 +87,7 @@ fn readable(value: &Value) -> String {
     let mut told = Vec::new();
     match value {
         Value::Object(fields) => {
-            for (name, value) in fields {
-                tell(name, value, 0, &mut told);
-            }
+            tell_all(fields, 0, &mut told);
         }
         Value::Array(all) => {
             for (at, value) in all.iter().enumerate() {
@@ -88,6 +100,23 @@ fn readable(value: &Value) -> String {
     told.join("\n")
 }
 
+fn is_one_of(known: &[&str], name: &str) -> bool {
+    known.iter().any(|known| name.eq_ignore_ascii_case(known))
+}
+
+fn tell_all(fields: &Map<String, Value>, deep: usize, told: &mut Vec<String>) {
+    let names_one = |(name, value): (&String, &Value)| {
+        is_one_of(&NAME_THE_NEIGHBOUR, name) && value.as_str().is_some_and(speaks_of_a_secret)
+    };
+    let holds_one = fields.iter().any(names_one);
+    for (name, value) in fields {
+        match holds_one && !value.is_null() && is_one_of(&ARE_NAMED, name) {
+            true => told.push(format!("{}{name}: {HIDDEN}", STEP.repeat(deep))),
+            false => tell(name, value, deep, told),
+        }
+    }
+}
+
 fn tell(name: &str, value: &Value, deep: usize, told: &mut Vec<String>) {
     let room = STEP.repeat(deep);
     if names_a_secret(name) && !matches!(value, Value::Null | Value::Bool(_) | Value::Number(_)) {
@@ -97,9 +126,7 @@ fn tell(name: &str, value: &Value, deep: usize, told: &mut Vec<String>) {
     match value {
         Value::Object(fields) if !fields.is_empty() && deep < DEEPEST => {
             told.push(format!("{room}{name}:"));
-            for (name, value) in fields {
-                tell(name, value, deep + 1, told);
-            }
+            tell_all(fields, deep + 1, told);
         }
         Value::Array(all) if all.iter().any(nested) && deep < DEEPEST => {
             told.push(format!("{room}{name}:"));

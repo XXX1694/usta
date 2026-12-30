@@ -61,10 +61,11 @@ async fn lines_of_an_older_usta_behind_a_link_still_keep_a_task_from_beginning()
     let id = yard.adds(draft).await;
 
     let failed = yard.is_in(id, QueueStep::Failed).await;
-    assert!(
-        matches!(failed.reason, Some(QueueReason::Hooks(_))),
-        "{failed:?}"
-    );
+    let Some(QueueReason::Hooks(why)) = &failed.reason else {
+        panic!("{failed:?}");
+    };
+    assert!(why.contains("lines of an older Usta"), "{why}");
+    assert!(why.contains("put a file in the place of the link"), "{why}");
     assert_eq!(yard.read("started"), "", "no agent began");
     assert_eq!(fs::read_to_string(&kept).unwrap(), OF_AN_OLDER_USTA);
 }

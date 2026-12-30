@@ -113,7 +113,12 @@ impl Cockpit {
 
     pub fn fault_of_project(&self, project: ProjectId) -> Option<Fault> {
         let root = &self.state.project(project)?.root;
-        Some(about_ground(self.ground_of(project)?, project, root))
+        let ground = self.ground_of(project)?;
+        let is_heard = self.hook_health(project) == Some(Health::Installed);
+        if is_heard && *ground == Ground::LinkedSettings {
+            return None;
+        }
+        Some(about_ground(ground, project, root))
     }
 
     pub(super) fn owe_hooks(&mut self, project: ProjectId, health: Health) {
@@ -258,13 +263,14 @@ impl Cockpit {
 
     fn look_again_later(&mut self, cx: &mut Context<Self>) {
         let waits = self.grounds.known.values().any(Ground::keeps_usta_deaf);
-        if !waits {
+        let is_linked = |ground: &Ground| *ground == Ground::LinkedSettings;
+        if !waits && !self.grounds.known.values().any(is_linked) {
             self.grounds.looks = 0;
             return;
         }
         self.grounds.looks += 1;
         let pause = match self.grounds.looks {
-            looks if looks <= OFTEN => LOOKS_EVERY,
+            looks if waits && looks <= OFTEN => LOOKS_EVERY,
             _ => LATER_EVERY,
         };
         self.grounds._next = cx.spawn(async move |this, cx| {
