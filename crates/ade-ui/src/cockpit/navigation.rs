@@ -51,6 +51,31 @@ impl PanelTab {
     pub fn is_of_the_project(self) -> bool {
         matches!(self, PanelTab::Commits | PanelTab::Files)
     }
+
+    pub fn kept(self) -> Option<String> {
+        let name = match self {
+            PanelTab::Changes => "changes",
+            PanelTab::Preview => "preview",
+            PanelTab::Terminal => "terminal",
+            PanelTab::Team => "team",
+            PanelTab::Chat => return None,
+            PanelTab::Commits => "commits",
+            PanelTab::Files => "files",
+        };
+        Some(name.to_owned())
+    }
+
+    pub fn from_kept(name: &str) -> Option<Self> {
+        match name {
+            "changes" => Some(PanelTab::Changes),
+            "preview" => Some(PanelTab::Preview),
+            "terminal" => Some(PanelTab::Terminal),
+            "team" => Some(PanelTab::Team),
+            "commits" => Some(PanelTab::Commits),
+            "files" => Some(PanelTab::Files),
+            _ => None,
+        }
+    }
 }
 
 impl Cockpit {

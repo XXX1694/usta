@@ -70,7 +70,7 @@ impl Cockpit {
         }
     }
 
-    pub(super) fn turn_the_panel_to(&mut self, tab: PanelTab) {
+    pub fn turn_the_panel_to(&mut self, tab: PanelTab) {
         self.frame.chat_is_aside = tab == PanelTab::Chat;
         if tab == PanelTab::Chat {
             return;

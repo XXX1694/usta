@@ -8,6 +8,7 @@ impl Shell {
         let view = self.cockpit.read(cx);
         let wished_panel = view.wished_panel();
         let (panel_hidden, panel_waits) = view.panel_to_keep();
+        let panel_tab = view.panel_tab().kept();
         let pinned = view.pinned().to_vec();
         let left_open = view.open_now();
         let beside = view.pair_to_keep();
@@ -18,6 +19,7 @@ impl Shell {
             kept.panel_width = Some(wished_panel.into());
             kept.panel_hidden = panel_hidden;
             kept.panel_waits = panel_waits;
+            kept.panel_tab = panel_tab;
             kept.pinned = pinned;
             kept.left_open = left_open;
             kept.beside = beside;

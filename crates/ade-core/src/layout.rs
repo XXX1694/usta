@@ -40,6 +40,8 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub panel_waits: bool,
     #[serde(deserialize_with = "readable")]
+    pub panel_tab: Option<String>,
+    #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
     #[serde(deserialize_with = "readable")]
     pub left_at: Option<i64>,

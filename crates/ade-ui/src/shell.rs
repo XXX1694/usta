@@ -122,6 +122,13 @@ impl Shell {
         cockpit.update(cx, |cockpit, cx| {
             cockpit.restore_frame(kept_width, kept.panel_hidden, cx);
             cockpit.let_the_panel_wait_for_work(kept.panel_waits);
+            if let Some(tab) = kept
+                .panel_tab
+                .as_deref()
+                .and_then(crate::cockpit::PanelTab::from_kept)
+            {
+                cockpit.turn_the_panel_to(tab);
+            }
             cockpit.restore_pins(kept.pinned.clone(), cx);
             cockpit.restore_left_open(kept.left_open.clone(), cx);
             cockpit.was_closed_at(kept.left_at);
