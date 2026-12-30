@@ -26,9 +26,9 @@ mod rows;
 mod sections;
 mod shown;
 mod stand;
-mod travel;
 #[cfg(test)]
 mod tests;
+mod travel;
 mod turn;
 mod unsaved;
 mod waiting;
@@ -279,7 +279,9 @@ fn home(
     };
     let empty = HashSet::new();
     let night = flow.rows(night, &night_rooms, &empty, window, cx).whole();
-    let meanwhile = flow.rows(meanwhile, &away_rooms, &empty, window, cx).whole();
+    let meanwhile = flow
+        .rows(meanwhile, &away_rooms, &empty, window, cx)
+        .whole();
     let travelling = flow.travelling(&items, window, cx);
     let laid = flow.rows(items.clone(), &rooms, &travelling, window, cx);
     let travellers = flow.travellers(&items, &travelling, window, cx);

@@ -171,9 +171,9 @@ impl Flow<'_> {
         let now = motion::now(cx);
         let moves = !cx.reduce_motion();
         stood.update(cx, |stood, _| {
-            stood.going.retain(|place, going| {
-                dest.contains_key(place) && moves && !going.is_over(now)
-            });
+            stood
+                .going
+                .retain(|place, going| dest.contains_key(place) && moves && !going.is_over(now));
             for (place, to) in &dest {
                 if let Some(going) = stood.going.get_mut(place) {
                     going.to = *to;
