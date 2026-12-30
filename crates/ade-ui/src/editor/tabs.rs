@@ -8,7 +8,7 @@ use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, Window, div};
+use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::KEY_CONTEXT;
 use super::desk::{How, Name, in_view};
@@ -132,6 +132,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
                             })
                     }))
                     .child(sign)
+                    .test_support()
                     .context_menu(move |menu, _, _| menu.item(past_versions(&asked))),
             )
             .when(is_front, |tab| {

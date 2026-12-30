@@ -146,6 +146,7 @@ fn disconnect_is_not_promised_over_an_open_question(cx: &mut TestAppContext) {
         question: "Which?".to_owned(),
         options: vec!["Tea".to_owned(), "Coffee".to_owned()],
         about: Vec::new(),
+        several: None,
         answer: None,
         settled: None,
     });

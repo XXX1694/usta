@@ -3,7 +3,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use ade_core::Lack;
-use ade_services::Docker;
+use ade_services::{Docker, Lsof};
 use ade_words as say;
 use gpui_kit::{App, Context};
 
@@ -12,6 +12,7 @@ use crate::tokens::services::SHELL_IS_KNOWN_FOR;
 
 pub type FindsDocker = Arc<dyn Fn() -> Option<Docker> + Send + Sync>;
 pub type AsksDocker = Arc<dyn Fn() -> Result<Docker, Lack> + Send + Sync>;
+pub type FindsLsof = Arc<dyn Fn() -> Option<Lsof> + Send + Sync>;
 
 #[derive(Clone)]
 struct Seen {
@@ -23,6 +24,7 @@ struct Seen {
 #[derive(Default)]
 pub(super) struct Asking {
     finds: Option<FindsDocker>,
+    lsof: Option<FindsLsof>,
     is_real: bool,
     seen: Arc<Mutex<Option<Seen>>>,
 }
@@ -45,12 +47,22 @@ impl Cockpit {
         self.connections()
             .clone()
             .update(cx, |connections, _| connections.may_look_around());
+        cx.notify();
     }
 
     pub fn use_docker(&mut self, finds: FindsDocker, cx: &mut Context<Self>) {
         self.services.asking.finds = Some(finds);
         self.services.asking.is_real = false;
         cx.notify();
+    }
+
+    pub fn use_lsof(&mut self, finds: FindsLsof) {
+        self.services.asking.lsof = Some(finds);
+    }
+
+    pub(crate) fn finds_lsof(&self) -> FindsLsof {
+        let finds = self.services.asking.lsof.clone();
+        finds.unwrap_or_else(|| Arc::new(Lsof::locate))
     }
 
     fn where_it_acts(&self, cx: &App) -> Option<(PathBuf, PathBuf)> {

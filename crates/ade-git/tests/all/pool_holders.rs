@@ -129,8 +129,10 @@ fn a_copy_of_somebody_who_only_answered_does_not_fill_the_pool() {
     let both = || Holders::now(vec!["answered".to_owned()]);
 
     assert_eq!(pool.holding_nothing(&both()).unwrap(), 0, "it is at work");
+    assert!(pool.who_hold_nothing(&both()).unwrap().is_empty());
     let resting = both().resting(vec!["answered".to_owned()]);
     assert_eq!(pool.holding_nothing(&resting).unwrap(), 1);
+    assert_eq!(pool.who_hold_nothing(&resting).unwrap(), ["answered"]);
     let wider = Pool::new(&repo.root, &home, 2).unwrap();
     let next = wider.acquire("next", "usta/b", "main", &[]).unwrap();
     assert_eq!(next.index, 2);
@@ -142,4 +144,5 @@ fn a_copy_of_somebody_who_only_answered_does_not_fill_the_pool() {
 
     support::write(&first.path, "src/lib.txt", b"changed\n");
     assert_eq!(pool.holding_nothing(&resting).unwrap(), 0, "it keeps work");
+    assert!(pool.who_hold_nothing(&resting).unwrap().is_empty());
 }

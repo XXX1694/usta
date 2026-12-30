@@ -108,7 +108,7 @@ impl Panel {
             self.review.stands_still();
         }
         if !cockpit.panel_shown() {
-            self.shown = None;
+            self.turned.forgets();
         }
     }
 }

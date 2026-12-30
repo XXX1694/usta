@@ -94,7 +94,7 @@ pub fn git(dir: &Path, args: &[&str]) -> String {
     String::from_utf8_lossy(&output.stdout).trim().to_owned()
 }
 
-pub fn try_git(dir: &Path, args: &[&str]) -> Output {
+pub fn asked(dir: &Path, args: &[&str]) -> Command {
     let mut command = Command::new(GIT);
     command.arg("-C").arg(dir).args(IDENTITY).args(args);
     for name in INHERITED {
@@ -103,9 +103,26 @@ pub fn try_git(dir: &Path, args: &[&str]) -> Output {
     command
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_NOSYSTEM", "1")
-        .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .unwrap()
+        .env("GIT_TERMINAL_PROMPT", "0");
+    command
+}
+
+pub fn try_git(dir: &Path, args: &[&str]) -> Output {
+    asked(dir, args).output().unwrap()
+}
+
+pub fn commit_all_at(root: &Path, message: &str, when: &str) {
+    git(root, &["add", "-A"]);
+    let mut commit = asked(root, &["commit", "--quiet", "-m", message]);
+    let dated = commit
+        .env("GIT_AUTHOR_DATE", when)
+        .env("GIT_COMMITTER_DATE", when);
+    let made = dated.output().unwrap();
+    assert!(
+        made.status.success(),
+        "the commit of {when} failed: {}",
+        String::from_utf8_lossy(&made.stderr)
+    );
 }
 
 pub fn lines(count: usize) -> String {

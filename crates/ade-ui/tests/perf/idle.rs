@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent};
 use ade_ui::Shell;
+use ade_ui::desk::{self, Behind, StandIn};
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use super::{Frames, within_budget};
@@ -77,4 +78,48 @@ fn an_idle_window_with_one_working_agent_draws_only_its_pulse(cx: &mut TestAppCo
     idle("idle_home_one_working_agent", &shell, cx);
     open_session(&shell, cx, busy.id);
     idle("idle_session_one_working_agent", &shell, cx);
+}
+
+#[gpui_kit::test]
+#[ignore = "a measurement: cargo test -p ade-ui --release --test perf -- --ignored --nocapture"]
+fn a_glass_window_asks_for_no_more_frames_than_an_opaque_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let busy = session(&harbor, "Biometric unlock", AgentStatus::Working);
+    let resting = session(&harbor, "Currency picker", AgentStatus::Idle);
+    feed(
+        &shell,
+        cx,
+        vec![
+            BusEvent::Project(Arc::new(harbor)),
+            BusEvent::Session(Arc::new(busy.clone())),
+            BusEvent::Session(Arc::new(resting.clone())),
+        ],
+    );
+    let glass = |cx: &mut VisualTestContext, behind: Behind| {
+        cx.update(|_, cx| desk::change(cx, |desk| desk.behind = behind));
+    };
+    open_session(&shell, cx, resting.id);
+    let opaque_at_rest = idle("glass_off_session_at_rest", &shell, cx);
+    glass(cx, Behind::Shown(StandIn::Picture));
+    let glass_at_rest = idle("glass_on_session_at_rest", &shell, cx);
+    assert_eq!(
+        opaque_at_rest,
+        (0, 0),
+        "nothing moves, so nothing may be drawn"
+    );
+    assert_eq!(
+        glass_at_rest,
+        (0, 0),
+        "glass that stands still is not drawn again"
+    );
+    glass(cx, Behind::Nothing);
+    open_session(&shell, cx, busy.id);
+    let opaque_at_work = idle("glass_off_session_one_working_agent", &shell, cx);
+    glass(cx, Behind::Shown(StandIn::Picture));
+    let glass_at_work = idle("glass_on_session_one_working_agent", &shell, cx);
+    assert_eq!(
+        glass_at_work.1, opaque_at_work.1,
+        "the pulse asks for its frames, glass for none"
+    );
 }

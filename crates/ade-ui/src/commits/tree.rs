@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 
 use super::acts;
-use super::around::{fade_above, fade_below, more_branches, the_end, where_i_am};
+use super::around::{cut_above, cut_below, more_branches, the_end, where_i_am};
 use super::arriving::Arriving;
 use super::chronicle::{Arrived, Chronicle, Page};
 use super::grove::grove;
@@ -305,10 +305,10 @@ impl Tree {
         };
         let mut inside = vec![rolled(ids::COMMITS_SCROLL, &self.scroll, body)];
         if hidden > Pixels::ZERO {
-            inside.push(fade_above(cx));
+            inside.push(cut_above(cx));
         }
         if below > Pixels::ZERO {
-            inside.push(fade_below(cx));
+            inside.push(cut_below(cx));
         }
         v_flex()
             .size_full()

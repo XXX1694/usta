@@ -107,3 +107,24 @@ pub(super) fn shows_below(field: &Entity<EditorState>, place: usize, part: f64, 
         field.set_scroll_y_f64(-middle.max(0.), cx);
     });
 }
+
+pub(super) fn shows_site(
+    field: &Entity<EditorState>,
+    place: usize,
+    rows: usize,
+    part: f64,
+    cx: &mut App,
+) {
+    field.update(cx, |field, cx| {
+        let Some(height) = height_of_a_line(field) else {
+            return;
+        };
+        opens_around(field, place, cx);
+        let seen = f64::from(f32::from(field.input_bounds().size.height));
+        let wanted = (seen - height) * part;
+        let fits = (seen - rows as f64 * height).max(0.);
+        let top = wanted.min(fits);
+        let middle = row_of(field, place) * height - top;
+        field.set_scroll_y_f64(-middle.max(0.), cx);
+    });
+}

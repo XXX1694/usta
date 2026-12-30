@@ -1,20 +1,19 @@
 use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::Entry;
 use super::away::Away;
+use super::capsule::{Head, under};
 use super::entrance::{Pace, Steps};
 use super::held::Held;
 use super::keys::{Keys, Spot};
+use super::lanes::Lane;
 use super::leaf::Columns;
-use super::line::line_frame;
+use super::line::{line_frame, on_a_sheet, with_room};
 use super::queue;
 use super::rows::Rows;
 use super::sections::{Fold, Item, Unfolded};
@@ -23,7 +22,8 @@ use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
 use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
-use crate::tokens::{Type, home, leaf as paper, size, space};
+use crate::surface::Joint;
+use crate::tokens::{Type, home, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -31,7 +31,7 @@ pub(super) struct Flow<'a> {
     pub(super) cockpit: &'a Entity<Cockpit>,
     pub(super) held: &'a Entity<Held>,
     pub(super) keys: &'a Keys,
-    pub(super) columns: Columns,
+    pub(super) band: Columns,
     pub(super) away: &'a Away,
     pub(super) rows: &'a Entity<Rows>,
     pub(super) night_is_told: bool,
@@ -42,59 +42,54 @@ pub(super) fn rooms(id: &'static str, window: &mut Window, cx: &mut App) -> Enti
     window.use_keyed_state(id, cx, |_, _| Rooms::default())
 }
 
-pub(super) fn heading(
-    (name, title): (&'static str, &'static str),
-    height: Pixels,
-    aside: Option<impl IntoElement>,
-    hint: Option<&'static str>,
-    cx: &App,
-) -> AnyElement {
-    v_flex()
-        .id(ids::home_section(name))
-        .role(Role::Heading)
-        .aria_label(title)
-        .when_some(hint, |heading, hint| {
-            heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
-        })
-        .flex_none()
-        .w_full()
-        .h(height)
-        .justify_end()
-        .child(
-            h_flex()
-                .justify_between()
-                .pb(home::UNDER_A_SECTION)
-                .border_b_1()
-                .border_color(cx.theme().border)
-                .type_caption()
-                .line_height(size::META_LINE)
-                .text_color(cx.theme().muted_foreground)
-                .child(title)
-                .children(aside.map(|aside| h_flex().h(size::META_LINE).child(aside))),
-        )
-        .test_support()
-        .into_any_element()
+#[derive(Default)]
+pub(super) struct Laid {
+    pub(super) needs: Vec<AnyElement>,
+    pub(super) working: Vec<AnyElement>,
+    pub(super) ready: Vec<AnyElement>,
+}
+
+impl Laid {
+    fn of(&mut self, lane: Lane) -> &mut Vec<AnyElement> {
+        match lane {
+            Lane::Needs => &mut self.needs,
+            Lane::Working => &mut self.working,
+            Lane::Ready => &mut self.ready,
+        }
+    }
+
+    pub(super) fn whole(self) -> Vec<AnyElement> {
+        let all = [self.needs, self.working, self.ready];
+        all.into_iter().flatten().collect()
+    }
 }
 
 impl Flow<'_> {
     fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
         let (cockpit, keys) = (self.cockpit, self.keys);
-        match item {
+        let above = item.tall() - home::CAPSULE.px();
+        let line = match item {
             Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
-            Item::Row(entry, name, _) => self.row(entry, name, window, cx),
-            Item::Heading(key) => {
+            Item::Row(entry, name) => return self.row(entry, name, window, cx),
+            Item::Heading(key, count) => {
                 let aside = self.away.beside_the_title(cockpit, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away && !self.night_is_told);
                 let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
-                let hint = is_kept.then(say::home::stays_awake);
-                heading((key.name(), key.title()), item.room(), aside, hint, cx)
+                let head = Head {
+                    hint: is_kept.then(say::home::stays_awake),
+                    ..Head::of(*key, *count, cx)
+                };
+                under(above, head.drawn(aside, cx))
             }
-            Item::More(key, rest) => self.more(*key, (*rest, item.room()), window, cx),
-            Item::QueueTop(top) => top.drawn(cockpit, cx),
+            Item::More(key, rest) => self.more(*key, (*rest, item.tall()), window, cx),
+            Item::QueueTop(top) => {
+                let top = top.drawn(cockpit, cx);
+                on_a_sheet(Joint::Alone, top, cx).into_any_element()
+            }
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
             Item::Routines => {
-                let title = (Fold::Routines.name(), say::queue::on_a_schedule());
-                heading(title, item.room(), None::<Div>, None, cx)
+                let head = Head::named(Fold::Routines.name(), say::queue::on_a_schedule());
+                under(above, head.drawn(None::<Div>, cx))
             }
             Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
@@ -102,9 +97,14 @@ impl Flow<'_> {
             Item::Unsaved(unsaved) => unsaved.drawn(cockpit, keys, window, cx),
             Item::Nowhere(line) => line.drawn(cockpit, keys, window, cx),
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
-            Item::NightTop(top) => top.drawn(cockpit, self.away, self.columns, window, cx),
+            Item::NightTop(top) => {
+                let top = top.drawn(cockpit, self.away, self.band, window, cx);
+                let top = div().pl(home::SIGNS).child(top);
+                on_a_sheet(Joint::Alone, top, cx).into_any_element()
+            }
             Item::Rung(rung) => rung.drawn(cockpit, keys, window, cx),
-        }
+        };
+        with_room(item.room(), line).into_any_element()
     }
 
     fn row(&self, entry: &Entry, name: &SharedString, window: &Window, cx: &mut App) -> AnyElement {
@@ -113,7 +113,9 @@ impl Flow<'_> {
             is_here: self.keys.is_here(spot, cx),
             acts: self.keys.acts(spot, window, cx),
         };
-        let shown = Shown::of(entry, name, self.columns, hand, time::now());
+        let place = self.cockpit.read(cx).state().project_of(&entry.session);
+        let place = place.map(|place| place.as_ref());
+        let shown = Shown::of(entry, (name, place), hand, time::now());
         let row = self.rows.update(cx, |rows, cx| {
             rows.drawn(shown, self.cockpit, self.keys, cx)
         });
@@ -146,7 +148,7 @@ impl Flow<'_> {
             .walkable(row, spot, told.clone(), press, cx)
             .cursor_pointer()
             .aria_expanded(rest.is_none())
-            .pl(home::SIGNS)
+            .pl(space::S1)
             .gap(space::S1)
             .type_body()
             .text_color(cx.theme().muted_foreground)
@@ -183,13 +185,34 @@ impl Flow<'_> {
         self.rows.update(cx, |rows, _| rows.leaves_only(&listed));
     }
 
+    fn parted(
+        &self,
+        block: &Block<Item>,
+        pace: &mut Pace,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Vec<(Lane, Vec<(Pixels, AnyElement)>)> {
+        let lines = block.lines.iter().map(|item| item.lane());
+        let lanes: Vec<Lane> = lines.collect();
+        let rooms: Vec<Pixels> = block.lines.iter().map(Item::room).collect();
+        let drawn = self.block(block, pace, window, cx);
+        let mut parts: Vec<(Lane, Vec<(Pixels, AnyElement)>)> = Vec::new();
+        for ((lane, room), line) in lanes.into_iter().zip(rooms).zip(drawn) {
+            match parts.iter_mut().find(|(known, _)| *known == lane) {
+                Some((_, lines)) => lines.push((room, line)),
+                None => parts.push((lane, vec![(room, line)])),
+            }
+        }
+        parts
+    }
+
     pub(super) fn rows(
         &self,
         items: Vec<Item>,
         rooms: &Entity<Rooms<Item>>,
         window: &mut Window,
         cx: &mut App,
-    ) -> Vec<AnyElement> {
+    ) -> Laid {
         let (moves, at) = (!cx.reduce_motion(), now(cx));
         let blocks = rooms.update(cx, |rooms, _| {
             rooms.settle(items, moves, at);
@@ -205,42 +228,75 @@ impl Flow<'_> {
             blocks.collect::<Vec<_>>()
         });
         let mut pace = Pace::new(self.night_is_told);
-        let mut drawn = Vec::new();
+        let mut laid = Laid::default();
         for (block, moved) in blocks {
             let (open, since) = match block.stay {
                 Stay::Stands => {
-                    let lines = self.block(&block, &mut pace, window, cx);
-                    match block.grows {
-                        Some(growth) => drawn.push(growing(&block, growth, lines, window, cx)),
-                        None => drawn.extend(lines),
+                    for (lane, lines) in self.parted(&block, &mut pace, window, cx) {
+                        let natural = whole(&lines);
+                        let lines = lines.into_iter().map(|(_, line)| line);
+                        match block.grows {
+                            Some(growth) => {
+                                let lines = lines.collect();
+                                let grown = growing(natural, growth, lines, window, cx);
+                                laid.of(lane).push(grown);
+                            }
+                            None => laid.of(lane).extend(lines),
+                        }
                     }
                     continue;
                 }
                 Stay::Comes(since) => (true, since),
                 Stay::Leaves(since) | Stay::Moves(since) => (false, since),
             };
-            let heights = block.lines.iter().map(Item::room);
-            let natural = heights.fold(Pixels::ZERO, |total, height| total + height);
-            let reveal = Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx);
-            let body = match moved {
-                true => vec![div().flex_none().h(natural).into_any_element()],
-                false => self.block(&block, &mut pace, window, cx),
+            let reveal = |window: &mut Window, cx: &mut App| {
+                Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx)
             };
-            drawn.push(hanging(|body| reveal.clip(body, natural), body));
+            if moved {
+                for (lane, natural) in left_empty(&block) {
+                    let body = vec![div().flex_none().h(natural).into_any_element()];
+                    let reveal = reveal(window, cx);
+                    let clipped = hanging(|body| reveal.clip(body, natural), body);
+                    laid.of(lane).push(clipped);
+                }
+                continue;
+            }
+            for (lane, lines) in self.parted(&block, &mut pace, window, cx) {
+                let natural = whole(&lines);
+                let body = lines.into_iter().map(|(_, line)| line).collect();
+                let reveal = reveal(window, cx);
+                let clipped = hanging(|body| reveal.clip(body, natural), body);
+                laid.of(lane).push(clipped);
+            }
         }
-        drawn
+        laid
     }
 }
 
+fn left_empty(block: &Block<Item>) -> Vec<(Lane, Pixels)> {
+    let mut rooms: Vec<(Lane, Pixels)> = Vec::new();
+    for item in &block.lines {
+        let (lane, room) = (item.lane(), item.room());
+        match rooms.iter_mut().find(|(known, _)| *known == lane) {
+            Some((_, whole)) => *whole += room,
+            None => rooms.push((lane, room)),
+        }
+    }
+    rooms
+}
+
+fn whole(lines: &[(Pixels, AnyElement)]) -> Pixels {
+    let rooms = lines.iter().map(|(room, _)| *room);
+    rooms.fold(Pixels::ZERO, |total, room| total + room)
+}
+
 fn growing(
-    block: &Block<Item>,
+    natural: Pixels,
     growth: Growth,
     lines: Vec<AnyElement>,
     window: &Window,
     cx: &App,
 ) -> AnyElement {
-    let natural = block.lines.iter().map(Item::room);
-    let natural = natural.fold(Pixels::ZERO, |total, height| total + height);
     let room = growth.room(natural, now(cx));
     if room != natural {
         window.request_animation_frame();
@@ -253,12 +309,10 @@ fn growing(
 }
 
 pub(super) fn hanging(clip: impl FnOnce(Div) -> AnyElement, rows: Vec<AnyElement>) -> AnyElement {
-    let lane = home::SIGNS + space::S2;
-    let body = v_flex().w_full().pl(lane).pr(paper::REACH).children(rows);
+    let body = v_flex().w_full().children(rows);
     div()
         .flex_none()
-        .ml(-lane)
-        .mr(-paper::REACH)
+        .w_full()
         .child(clip(body))
         .into_any_element()
 }

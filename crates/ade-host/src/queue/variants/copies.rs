@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ade_core::variants::LEAST_SPACE;
 use ade_core::{GroupHeld, SessionId, VariantGroupId, time};
 use ade_git::{CommitId, GitError, Holders, Pool, Wanted};
@@ -6,8 +8,8 @@ use tokio::task::spawn_blocking;
 
 use super::News;
 use crate::copies::{Yard, branch_named_by, branch_of_a_session};
-use crate::queue::Word;
 use crate::queue::drive::Drive;
+use crate::queue::{Room, Word};
 
 const ASKS_AGAIN_AFTER: TimeDelta = TimeDelta::seconds(60);
 
@@ -17,6 +19,7 @@ struct Wants {
     task: String,
     sessions: Vec<SessionId>,
     in_use: Holders,
+    room: Room,
 }
 
 fn told(error: GitError) -> GroupHeld {
@@ -35,7 +38,7 @@ impl Wants {
         }
         let weight = pool.weight_of_a_copy().map_err(told)?;
         let needed = LEAST_SPACE.saturating_add(weight.saturating_mul(missing));
-        match ade_core::disk::free_space(pool.home()) {
+        match (self.room)(pool.home()) {
             Some(free) if missing > 0 && free < needed => Err(GroupHeld::NoSpace { needed, free }),
             _ => Ok(()),
         }
@@ -86,6 +89,7 @@ impl Drive {
             task: group.text.clone(),
             sessions: group.variants.iter().map(|it| it.session).collect(),
             in_use: Holders::now(self.in_use()),
+            room: Arc::clone(&self.grounds.room),
         };
         self.variants.taking.insert(id);
         let own = self.own.clone();

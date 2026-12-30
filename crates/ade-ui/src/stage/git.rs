@@ -28,6 +28,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
             branch: session.branch.clone(),
             head: Some(HEAD.to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: None,
             ahead: 0,
             behind: 0,
@@ -162,6 +163,7 @@ fn file(change: &FileChange) -> FileDiff {
         removed: change.removed,
         binary: false,
         too_large: false,
+        not_here: false,
         stamp: None,
         hunks,
     }

@@ -77,6 +77,7 @@ fn question(of: &TaskSession) -> TraceEvent {
         request_id: "question-1".to_owned(),
         question: "Which store should keep the receipts?".to_owned(),
         options: vec!["SQLite".to_owned(), "Files".to_owned()],
+        several: None,
         answer: None,
         about: Vec::new(),
         settled: None,

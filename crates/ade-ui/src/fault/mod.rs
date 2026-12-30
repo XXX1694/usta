@@ -16,7 +16,9 @@ mod worktree;
 pub(crate) use devices::{Around, about_lack};
 pub(crate) use errand::Errand;
 pub(crate) use face::{Notice, sign_in_a_list};
-pub(crate) use git::{Doing, about_an_address, about_git, leads_nowhere, resolve_the_merge};
+pub(crate) use git::{
+    Doing, about_an_address, about_git, leads_nowhere, ran_out_of_time, resolve_the_merge,
+};
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use phrase::{Phrase, Phrased};
 pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
@@ -32,7 +34,7 @@ pub(crate) use storage::{
 pub(crate) use trusting::{Goes, Stranger, ask as ask_to_trust};
 pub(crate) use worktree::{
     FULL, about_a_changed_worktree, about_a_collision, about_conflict, about_neighbour,
-    about_worktree,
+    about_spare_worktrees, about_worktree,
 };
 
 use ade_git::Passing;

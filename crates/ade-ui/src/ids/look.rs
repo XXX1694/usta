@@ -23,6 +23,45 @@ pub const SIDEBAR_FOOT: &str = "sidebar-foot";
 pub const SIDEBAR_PROJECTS: &str = "sidebar-projects";
 pub const HOME_WELCOME: &str = "home-welcome";
 
+pub const WAITING_CARD: &str = "waiting-card";
+pub const SESSION_PILL: &str = "session-pill";
+pub const SESSION_SIGN: &str = "session-sign";
+
+pub fn own_sign(place: &'static str, id: SessionId) -> ElementId {
+    ElementId::from((scoped("own-sign", id.to_string()), place))
+}
+
+pub fn waits_on_home(id: SessionId) -> ElementId {
+    scoped("home-waits", id.to_string())
+}
+
+pub const HOME_OVERVIEW: &str = "home-overview";
+pub const HOME_BRANCHES: &str = "home-branches";
+pub const HOME_CHECKS: &str = "home-checks";
+pub const HOME_SPEND: &str = "home-spend";
+pub const HOME_QUEUED: &str = "home-queued";
+pub const HOME_TOP: &str = "home-top";
+
+pub fn home_lane(name: &'static str) -> ElementId {
+    scoped("home-lane", name.to_owned())
+}
+
+pub fn branch_on_home(id: SessionId) -> ElementId {
+    scoped("home-branch", id.to_string())
+}
+
+pub fn branch_state(id: SessionId) -> ElementId {
+    scoped("home-branch-state", id.to_string())
+}
+
+pub fn state_on_home(id: SessionId) -> ElementId {
+    scoped("home-state", id.to_string())
+}
+
+pub fn lit_on_home(id: SessionId) -> ElementId {
+    scoped("home-lit", id.to_string())
+}
+
 pub fn flag(place: &'static str, id: SessionId) -> ElementId {
     ElementId::from((scoped("flag", id.to_string()), place))
 }
@@ -68,6 +107,13 @@ pub const HOME_OPTIONS: &str = "home-options";
 
 pub fn home_grant(id: SessionId, answer: &str) -> ElementId {
     scoped("home-grant", format!("{id}-{answer}"))
+}
+
+pub const SIGN_COMES: &str = "sign-comes";
+pub const SIGN_SEEN: &str = "sign-seen";
+
+pub fn said_now(place: &'static str, id: SessionId) -> ElementId {
+    scoped("said-now", format!("{place}-{id}"))
 }
 
 pub fn steps_of(place: &'static str, id: SessionId) -> ElementId {

@@ -1,5 +1,5 @@
 use std::io::Write;
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Instant;
 
 use ade_ui::ids;
@@ -7,20 +7,13 @@ use gpui_kit::TestAppContext;
 
 use super::{FRAMES, Frames, memory, wheel, within_budget};
 use crate::support::history::{history, set_commits, show_commits, told};
-use crate::support::repo::Repo;
+use crate::support::repo::{Repo, asked};
 use crate::support::{frame, open, wait_until};
 
 const COMMITS: usize = 50_000;
 const LANES: usize = 6;
 
 fn long_history(repo: &Repo) {
-    let mut child = Command::new("/usr/bin/git")
-        .arg("-C")
-        .arg(&repo.root)
-        .args(["fast-import", "--quiet", "--force"])
-        .stdin(Stdio::piped())
-        .spawn()
-        .unwrap();
     let mut stream = String::new();
     let mut tips = [1usize; LANES];
     for mark in 1..=COMMITS {
@@ -43,6 +36,8 @@ fn long_history(repo: &Repo) {
         tips[lane] = mark;
     }
     stream.push_str(&format!("reset refs/heads/main\nfrom :{}\n\n", tips[0]));
+    let mut fed = asked(&repo.root, &["fast-import", "--quiet", "--force"]);
+    let mut child = fed.stdin(Stdio::piped()).spawn().unwrap();
     let mut pipe = child.stdin.take().unwrap();
     pipe.write_all(stream.as_bytes()).unwrap();
     drop(pipe);

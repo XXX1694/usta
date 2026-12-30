@@ -10,7 +10,7 @@ use gpui_kit::{
 use super::Sidebar;
 use super::keys::Spot;
 use super::lines::Quiet;
-use crate::surface::list_row;
+use crate::surface::chrome_row;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -108,7 +108,7 @@ impl Sidebar {
 
 fn quiet_line(id: ElementId, window: &mut Window, cx: &mut Context<Sidebar>) -> Stateful<Div> {
     let muted = cx.theme().muted_foreground;
-    list_row(id, false, window, cx)
+    chrome_row(id, false, |_, _| (), window, cx)
         .h(size::ROW_SM)
         .pl(space::S3 + size::ICON + space::S2)
         .gap(space::S1)

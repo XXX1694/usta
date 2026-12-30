@@ -1,5 +1,6 @@
 use std::path::{Component, Path, PathBuf};
 
+use encoding_rs::Encoding;
 use gix::bstr::{BStr, ByteSlice};
 
 use crate::error::GitError;
@@ -66,6 +67,26 @@ pub(crate) fn is_unborn(repo: &gix::Repository) -> Result<bool, GitError> {
 
 pub(crate) fn text(bytes: &BStr) -> String {
     bytes.to_str_lossy().into_owned()
+}
+
+pub(crate) fn is_partial(repo: &gix::Repository) -> bool {
+    let config = repo.config_snapshot();
+    let promises = |name: &str| config.boolean(format!("remote.{name}.promisor").as_str());
+    config.string("extensions.partialClone").is_some()
+        || repo
+            .remote_names()
+            .iter()
+            .any(|name| name.to_str().is_ok_and(|name| promises(name) == Some(true)))
+}
+
+pub(crate) fn written_in(bytes: &BStr, encoding: Option<&BStr>) -> String {
+    if let Ok(plain) = std::str::from_utf8(bytes) {
+        return plain.to_owned();
+    }
+    match encoding.and_then(|label| Encoding::for_label_no_replacement(label)) {
+        Some(encoding) => encoding.decode_without_bom_handling(bytes).0.into_owned(),
+        None => text(bytes),
+    }
 }
 
 pub(crate) fn utf8(path: &Path) -> Result<&str, GitError> {

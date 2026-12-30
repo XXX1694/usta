@@ -6,11 +6,13 @@ use ade_core::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, px, size as sized};
 
 use super::{Desk, RESTED, desk, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
+use crate::tokens::{home, island};
 
 struct Slept {
     began: DateTime<Utc>,
@@ -138,8 +140,13 @@ fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
         !desk.sees(ids::home_card(works.id)),
         "who works is told in the ladder"
     );
-    let working = ids::home_section(HomeKey::Working.name());
-    assert!(!desk.sees(working), "and has no section of its own");
+    let lane = ids::home_lane(HomeKey::Working.name());
+    let lane = desk.cx.update(|window, _| window.find(lane).bounds());
+    let alone = home::CAPSULE.px() + island::GAP;
+    assert_eq!(
+        lane.size.height, alone,
+        "and its lane holds its capsule alone"
+    );
     let words = desk.words_of(&night.tasks[3]);
     assert!(words.contains("Waiting since "), "{words}");
 }
@@ -214,9 +221,56 @@ fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
     let from = night.began;
     desk.sleeps_and_returns(from, events);
     let alone = &night.tasks[0];
-    assert!(
-        desk.sees(ids::queue_over_spent(alone.id)),
-        "a row as before"
-    );
+    assert!(desk.sees(ids::queue_over(alone.id)), "a row as before");
+    let words = desk.words_of(alone);
+    assert!(words.split('|').count() >= 3, "and what it took: {words}");
     assert!(desk.sees(ids::home_section(HomeKey::Away.name())));
+}
+
+fn proven_for(session: &TaskSession) -> BusEvent {
+    let mut proof = crate::evidence::tests::proof("src/total.rs", true, false);
+    proof.session_id = session.id;
+    BusEvent::Proof(Arc::new(proof))
+}
+
+#[gpui_kit::test]
+fn a_reverted_edit_updates_the_night_ladder_and_its_summary(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    let first = desk.session("First", AgentStatus::ReadyForReview);
+    let second = desk.session("Second", AgentStatus::ReadyForReview);
+    let mut night = Slept::after(9);
+    let done = (QueueStep::Done, Outcome::Proven);
+    let mut events = vec![told(&first), told(&second), proven_for(&first)];
+    events.push(night.ended(&desk, "First", done, &[(5, 40)]));
+    night.tasks.last_mut().unwrap().session_id = Some(first.id);
+    events.push(night.ended(&desk, "Second", done, &[(45, 90)]));
+    night.tasks.last_mut().unwrap().session_id = Some(second.id);
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let before = desk.words_of(&night.tasks[0]);
+    assert!(before.contains("Finished, the checks passed"), "{before}");
+    let summary = desk.sentence();
+    assert!(summary.contains("all 2 are done and checked"), "{summary}");
+
+    time::hold(time::now() + TimeDelta::seconds(5));
+    let cockpit = desk
+        .shell
+        .read_with(desk.cx, |shell, _| shell.cockpit().clone());
+    cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.a_person_reverted(first.id, cx);
+    });
+    desk.pass(RESTED);
+    let after = desk.words_of(&night.tasks[0]);
+    assert!(after.contains("Not checked"), "{after}");
+    let sibling = desk.words_of(&night.tasks[1]);
+    assert!(sibling.contains("Finished, the checks passed"), "{sibling}");
+    let summary = desk.sentence();
+    assert!(summary.contains("2 of 2 are done, 1 checked"), "{summary}");
+
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    desk.pass(RESTED);
+    let narrow = desk.words_of(&night.tasks[0]);
+    assert!(narrow.contains("Not checked"), "{narrow}");
 }

@@ -191,19 +191,61 @@ fn bent(bends: &[Bend], ink: Hsla, window: &mut Window) {
             .min((bend.lane - bend.dot.x).abs())
             .min((bend.end - bend.dot.y).abs());
         let (x, y) = (centred(bend.lane), centred(bend.dot.y));
-        let corner = point(x, y);
         if bend.drawn < 1.0 {
             in_part(&mut path, bend, (x, y), (round, aside, along));
             continue;
         }
-        path.move_to(point(bend.dot.x, y));
-        path.line_to(point(x - round * aside, y));
-        path.curve_to(point(x, y + round * along), corner);
-        path.line_to(point(x, bend.end));
+        whole(&mut path, bend, (round, aside, along));
     }
     if let Ok(path) = path.build() {
         window.paint_path(path, ink);
     }
+}
+
+fn whole(path: &mut PathBuilder, bend: &Bend, (round, aside, along): (Pixels, f32, f32)) {
+    let (x, y) = (centred(bend.lane), centred(bend.dot.y));
+    path.move_to(point(bend.dot.x, y));
+    path.line_to(point(x - round * aside, y));
+    path.curve_to(point(x, y + round * along), point(x, y));
+    path.line_to(point(x, bend.end));
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(crate) struct Flowing {
+    pub(crate) dot: Point<Pixels>,
+    pub(crate) trunk: Pixels,
+    pub(crate) meets: Pixels,
+    pub(crate) ink: Hsla,
+    pub(crate) is_under_way: bool,
+}
+
+pub(crate) fn flowing(branch: &Flowing, window: &mut Window) {
+    let bend = Bend {
+        dot: branch.dot,
+        lane: branch.trunk,
+        end: branch.meets,
+        drawn: 1.0,
+    };
+    let path = PathBuilder::stroke(token::LINE);
+    let mut path = match branch.is_under_way {
+        true => path.dash_array(&token::DASHES),
+        false => path,
+    };
+    let round = token::BEND
+        .min((bend.lane - bend.dot.x).abs())
+        .min((bend.end - bend.dot.y).abs());
+    whole(&mut path, &bend, (round, -1., 1.));
+    if let Ok(path) = path.build() {
+        window.paint_path(path, branch.ink);
+    }
+    disc(branch.dot, token::DOT, branch.ink, None, window);
+}
+
+pub(crate) fn trunk(top: Point<Pixels>, foot: Pixels, ink: Hsla, window: &mut Window) {
+    let left = centred(top.x) - token::LINE / 2.;
+    let bar = Bounds::new(point(left, top.y), size(token::LINE, foot - top.y));
+    window.paint_quad(fill(bar, ink));
+    disc(point(top.x, foot), token::DOT, ink, None, window);
 }
 
 fn in_part(

@@ -17,7 +17,11 @@ fn line(session: SessionId) -> Incoming {
 
 fn hook(session: SessionId, name: &str) -> Incoming {
     let event = HookEvent::parse(json!({ "hook_event_name": name })).unwrap();
-    Incoming::Event { session, event }
+    Incoming::Event {
+        session,
+        event,
+        passed: None,
+    }
 }
 
 fn is_heard_by(live: &mut Live, message: &Incoming, now: Instant) -> bool {

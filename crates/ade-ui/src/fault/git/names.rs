@@ -74,3 +74,9 @@ pub(super) fn names_nobody(snag: Snag) -> bool {
             | Snag::NoMessage
     )
 }
+
+pub(crate) fn ran_out_of_time(name: &str) -> bool {
+    [Snag::CheckTooLong, Snag::PushTooLong]
+        .into_iter()
+        .any(|snag| name == name_of(snag))
+}

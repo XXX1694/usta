@@ -1,9 +1,8 @@
 use std::time::Duration;
 
-use ade_core::EventBus;
 use tokio::time::Instant;
 
-use super::gates::Checks;
+use super::room::Desk;
 use super::{Live, brief, goal, keeper, transcript};
 use crate::event::HookKind;
 use crate::server::Incoming;
@@ -41,7 +40,8 @@ impl Live {
         }
     }
 
-    pub(super) async fn take(&mut self, message: Incoming, checks: &Checks, bus: &EventBus) {
+    pub(super) async fn take(&mut self, message: Incoming, desk: &Desk) {
+        let (checks, bus) = (&desk.checks, &desk.bus);
         self.stirs(&message, Instant::now());
         let may_be_judged = goal::may_be_judged(&message);
         if let Incoming::Event { event, .. } | Incoming::Ask { event, .. } = &message {
@@ -74,7 +74,7 @@ impl Live {
                     }
                     HookKind::UserPromptSubmit { prompt } => {
                         self.absorb(&event.common);
-                        self.keep_files(&prompt, answer, checks, bus);
+                        self.keep_files(&prompt, answer, &desk.neighbours, checks, bus);
                     }
                     HookKind::SessionStart { source } => {
                         self.absorb(&event.common);
@@ -90,7 +90,7 @@ impl Live {
                     _ => self.ask(visit, event, looked, answer, bus),
                 }
             }
-            Incoming::Event { event, .. } => {
+            Incoming::Event { event, passed, .. } => {
                 if transcript::settles(&event.kind) {
                     self.catch_up(bus).await;
                 }
@@ -100,6 +100,7 @@ impl Live {
                 );
                 self.handle(event, bus);
                 self.follow(fresh);
+                drop(passed);
             }
             Incoming::Abandoned { visit, expired, .. } => {
                 self.abandon(&visit, expired, checks, bus);

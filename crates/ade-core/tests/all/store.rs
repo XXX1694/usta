@@ -2,9 +2,8 @@ use std::sync::{Arc, Barrier};
 use std::thread;
 
 use ade_core::{
-    AgentKind, AgentStatus, BusEvent, DiffStat, GateResult, GateStatus, Guest, HandoffPacket,
-    SessionId, Stage, Store, StoreError, TaskSession, ToolStatus, TraceEvent, TraceKind,
-    TracePayload,
+    AgentKind, AgentStatus, BusEvent, DiffStat, GateStatus, Guest, SessionId, Stage, Store,
+    StoreError, TaskSession, ToolStatus, TraceEvent, TraceKind, TracePayload,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -165,58 +164,20 @@ fn trace_event_upsert_replaces_the_running_row_with_its_result() {
 }
 
 #[test]
-fn latest_handoff_is_selected_per_target_stage() {
-    let store = Store::open_in_memory().unwrap();
-    let session_id = SessionId::new();
-    let mut plan = HandoffPacket::new(session_id, Stage::Planner, Stage::Implementer, "Build it");
-    plan.created_at = at(0);
-    let mut retry = HandoffPacket::new(session_id, Stage::Gate, Stage::Implementer, "Build it")
-        .with_gate_results(vec![
-            GateResult::new("tests", "cargo test", GateStatus::Failed).with_output("boom"),
-        ])
-        .with_attempt(2);
-    retry.created_at = at(100);
-    let mut review = HandoffPacket::new(session_id, Stage::Gate, Stage::Reviewer, "Build it");
-    review.created_at = at(200);
-    for packet in [&plan, &retry, &review] {
-        store.insert_handoff(packet).unwrap();
-    }
-
-    assert_eq!(
-        store.handoffs(session_id).unwrap(),
-        vec![plan, retry.clone(), review.clone()]
-    );
-    assert_eq!(
-        store
-            .latest_handoff(session_id, Stage::Implementer)
-            .unwrap(),
-        Some(retry)
-    );
-    assert_eq!(
-        store.latest_handoff(session_id, Stage::Reviewer).unwrap(),
-        Some(review)
-    );
-    assert_eq!(store.latest_handoff(session_id, Stage::Qa).unwrap(), None);
-}
-
-#[test]
 fn record_persists_a_mixed_batch() {
     let store = Store::open_in_memory().unwrap();
     let session = TaskSession::new("Batch", "prompt", "/tmp/project");
     let trace = event(session.id, "Edit lib.rs", 1);
-    let packet = HandoffPacket::new(session.id, Stage::Planner, Stage::Implementer, "Do it");
 
     store
         .record(&[
             BusEvent::Session(Arc::new(session.clone())),
             BusEvent::Trace(Arc::new(trace.clone())),
-            BusEvent::Handoff(Arc::new(packet.clone())),
         ])
         .unwrap();
 
     assert_eq!(store.session(session.id).unwrap(), Some(session.clone()));
     assert_eq!(store.trace_events(session.id).unwrap(), vec![trace]);
-    assert_eq!(store.handoffs(session.id).unwrap(), vec![packet]);
 }
 
 #[test]

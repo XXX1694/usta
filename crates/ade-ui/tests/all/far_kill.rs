@@ -1,7 +1,6 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::io::{BufRead as _, BufReader, Write as _};
-use std::os::unix::fs::PermissionsExt as _;
 use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
@@ -14,7 +13,10 @@ use ade_host::{Place, Stopped, holder};
 use serde_json::{Value, json};
 use tempfile::TempDir;
 
+use crate::script::script;
+
 const USTA: &str = env!("CARGO_BIN_EXE_ade-ui");
+const RUN_BY_SH: &str = "#!/bin/sh\n";
 const PATIENCE: Duration = Duration::from_secs(90);
 const A_LOOK: Duration = Duration::from_millis(50);
 const SHIPS: usize = 30;
@@ -92,8 +94,7 @@ pub fn until<T>(what: &str, mut looks: impl FnMut() -> Option<T>) -> T {
 }
 
 fn executable(file: &Path, text: &str) {
-    fs::write(file, text).unwrap();
-    fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+    script(file, text.strip_prefix(RUN_BY_SH).unwrap());
 }
 
 impl House {

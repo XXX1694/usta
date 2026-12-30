@@ -6,14 +6,13 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Anchor, AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
     relative,
 };
 
-use super::super::flow::heading;
 use super::super::leaf::Columns;
 use super::phone::Night;
 use crate::cockpit::Cockpit;
@@ -38,7 +37,26 @@ pub(in crate::home) struct Top {
 }
 
 fn heading_height() -> Pixels {
-    home::OVER_A_SECTION + size::META_LINE + home::UNDER_A_SECTION + layout::HAIRLINE
+    space::S1 + home::CAPSULE.px()
+}
+
+fn heading(aside: Option<Div>, cx: &App) -> impl IntoElement {
+    let title = say::queue::title();
+    h_flex()
+        .id(ids::home_section(NAME))
+        .role(Role::Heading)
+        .aria_label(title)
+        .flex_none()
+        .w_full()
+        .h(heading_height())
+        .pt(space::S1)
+        .justify_between()
+        .type_caption()
+        .font_medium()
+        .text_color(cx.theme().muted_foreground)
+        .child(title)
+        .children(aside)
+        .test_support()
 }
 
 impl Top {
@@ -92,7 +110,6 @@ impl Top {
 
     pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
         let aside = self.head.as_ref().map(|_| self.aside(cockpit, cx));
-        let title = (NAME, say::queue::title());
         let stands = self.head.as_ref().map(|head| match self.lines {
             None => stands(head, cockpit, cx).into_any_element(),
             Some(_) => stands_narrow(head, cockpit, cx).into_any_element(),
@@ -101,7 +118,8 @@ impl Top {
             .id(ids::QUEUE_HEAD)
             .w_full()
             .flex_none()
-            .child(heading(title, heading_height(), aside, None, cx))
+            .px(space::S1)
+            .child(heading(aside, cx))
             .children(stands)
             .children(self.phone.as_ref().map(|phone| phone.drawn(cockpit, cx)))
             .into_any_element()

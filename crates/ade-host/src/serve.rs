@@ -7,7 +7,6 @@ use std::time::Duration;
 
 use ade_bridge::Bridge;
 use ade_core::EventBus;
-use ade_forge::Doors;
 use ade_project::Approvals;
 use tokio::io::{AsyncWriteExt as _, BufReader};
 use tokio::net::UnixStream;
@@ -28,9 +27,9 @@ use crate::lock::Lock;
 use crate::outbox::{Next, Outbox};
 use crate::phone::Phone;
 use crate::place::Place;
-use crate::queue::{Grounds, Probe};
+use crate::queue::Grounds;
 use crate::seats::Seats;
-use crate::servers::on_this_mac;
+use crate::servers::Mac;
 use crate::stop::end_all;
 use crate::tools::FarTools;
 use crate::windows::Windows;
@@ -61,8 +60,7 @@ pub async fn run(
     idle: Duration,
     is_ready: impl FnOnce(),
 ) -> io::Result<()> {
-    let feels = Arc::new(ade_bridge::reaches_claude);
-    run_feeling(place, lock, bus, idle, is_ready, feels, on_this_mac()).await
+    run_feeling(place, lock, bus, idle, is_ready, Mac::itself()).await
 }
 
 pub async fn run_feeling(
@@ -71,9 +69,9 @@ pub async fn run_feeling(
     bus: EventBus,
     idle: Duration,
     is_ready: impl FnOnce(),
-    feels: Probe,
-    doors: Arc<dyn Doors>,
+    mac: Mac,
 ) -> io::Result<()> {
+    let Mac { feels, doors, room } = mac;
     knows_the_trusted_folders(&place.data);
     let tools = Arc::<FarTools>::default();
     let bridge = match &place.store {
@@ -94,6 +92,7 @@ pub async fn run_feeling(
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
         halts: bridge.halts(),
+        recalls: bridge.recalls(),
         hooks: bridge.installer(),
         approvals: Approvals::at(&place.data),
         outfit: place.outfit(),
@@ -101,6 +100,7 @@ pub async fn run_feeling(
         stands: awake.stands.clone(),
         need: need.clone(),
         feels,
+        room,
         data: place.data.clone(),
         doors: Arc::clone(&doors),
     });

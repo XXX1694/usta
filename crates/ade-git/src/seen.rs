@@ -37,7 +37,7 @@ pub fn commit_seen(root: &Path, message: &str, seen: Seen<'_>) -> Result<Committ
     commit_seen_within(root, message, seen, &Limit::of(COMMIT_LIMIT))
 }
 
-pub(crate) fn commit_seen_within(
+pub fn commit_seen_within(
     root: &Path,
     message: &str,
     seen: Seen<'_>,

@@ -130,7 +130,9 @@ impl Panel {
             false => Pixels::ZERO,
         };
         let over = self.height_over_the_files();
-        let is_listed = is_at_the_first && over - hidden > size::ROW_SM && over > opening;
+        let index = self.height_of_the_index();
+        let is_listed =
+            is_at_the_first && index > Pixels::ZERO && opening + index - hidden > size::ROW_SM;
         let going = |at: usize, top: Pixels, height: Pixels| {
             let file = view.files.get(at)?;
             Some(Going {
@@ -142,7 +144,7 @@ impl Panel {
             })
         };
         let all = 0..view.files.len();
-        let files: Vec<Going> = match is_listed {
+        let mut files: Vec<Going> = match is_listed {
             true => all
                 .filter_map(|at| {
                     let top = self.place_in_the_index(at)? + opening - hidden;
@@ -158,6 +160,13 @@ impl Panel {
                 })
                 .collect(),
         };
+        if !is_listed {
+            for at in (1..files.len()).rev() {
+                let next_top = files[at].top;
+                let prev = &mut files[at - 1];
+                prev.top = prev.top.min(next_top - prev.height);
+            }
+        }
         let room = page.size.height;
         let is_seen = |file: &Going| file.top < room && file.top + file.height > head;
         Left {

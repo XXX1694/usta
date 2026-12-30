@@ -354,6 +354,14 @@ ru = "Папка .claude ведёт в другое место"
 en = "Usta writes only inside the project. Put a folder there instead of the link."
 ru = "Usta пишет только внутри проекта. Поставьте вместо ссылки обычную папку."
 
+[claude_settings_are_a_link]
+en = "Claude settings here are a link"
+ru = "Настройки Claude здесь лежат по ссылке"
+
+[usta_writes_through_no_link]
+en = "Usta leaves it alone. Its agents are heard, a claude typed in a terminal here is not."
+ru = "Usta его не трогает. Её агентов слышно, а claude, набранный здесь в терминале, нет."
+
 [this_projects_claude_settings]
 en = "This project's Claude settings have a mistake"
 ru = "В настройках Claude этого проекта ошибка"
@@ -809,6 +817,20 @@ ru = "Все рабочие копии проекта заняты"
 [merge_or_end_one]
 en = "Merge or end one of their sessions, or allow more of them in the project."
 ru = "Слейте или завершите одну из сессий либо разрешите в проекте больше копий."
+
+[one_only_answered]
+with = ["title"]
+en = "“{title}” only answered. Free its worktree, the conversation stays."
+ru = "«{title}» только ответила. Освободите её копию, разговор останется."
+
+[some_only_answered]
+with = ["title", "n: count"]
+en = { one = "“{title}” and {n} more only answered. Free them, the conversations stay.", other = "“{title}” and {n} more only answered. Free them, the conversations stay." }
+ru = { one = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся.", few = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся.", many = "«{title}» и ещё {n} только ответили. Освободите их копии, разговоры останутся." }
+
+[free_worktrees]
+en = "Free"
+ru = "Освободить"
 
 [no_worktree_is_free]
 en = "No worktree is free, one holds files of yours"

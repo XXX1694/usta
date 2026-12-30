@@ -33,8 +33,12 @@ pub fn unstage(root: &Path, path: &str) -> Result<(), GitError> {
     Ok(())
 }
 
+pub fn commit_limit() -> Limit {
+    Limit::of(COMMIT_LIMIT)
+}
+
 pub fn commit(root: &Path, message: &str) -> Result<String, GitError> {
-    commit_within(root, message, &Limit::of(COMMIT_LIMIT))
+    commit_within(root, message, &commit_limit())
 }
 
 pub fn commit_within(root: &Path, message: &str, limit: &Limit) -> Result<String, GitError> {

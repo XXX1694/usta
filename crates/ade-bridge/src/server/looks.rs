@@ -19,6 +19,8 @@ pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent)
         private: private_in(event).await,
         is_refused: false,
         may_be_shown: may_be_shown(shared, event).await,
+        calling: None,
+        passed: None,
     }
 }
 

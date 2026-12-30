@@ -21,6 +21,7 @@ mod neighbours;
 mod phone;
 mod post;
 mod questions;
+mod recall;
 mod room;
 mod roster;
 mod running;
@@ -51,12 +52,15 @@ use gates::{GateMemory, GateRun};
 use in_terminal::InTerminal;
 use loops::Loops;
 use messages::Streaming;
+use recall::Recall;
 use roster::Roster;
 use running::Tools;
 use turn::{Compaction, StepOver, Turn};
 
 pub(crate) use gates::{Checks, Step};
-pub(crate) use keeper::Told;
+pub(crate) use keeper::{Told, a_call_begins};
+pub(crate) use neighbours::{Calling, Neighbours};
+pub use recall::Recalls;
 pub(crate) use switchboard::Engine;
 pub use verdict::DENIED;
 
@@ -66,6 +70,7 @@ const HEARD_EVERY_MS: i64 = 30_000;
 pub(crate) struct Live {
     session: TaskSession,
     crew: Crew,
+    recall: Recall,
     roster: Roster,
     turn: Turn,
     compaction: Option<Compaction>,
@@ -110,6 +115,7 @@ impl Live {
         Self {
             session,
             crew: Crew::default(),
+            recall: Recall::default(),
             roster: Roster::default(),
             turn: Turn::default(),
             compaction: None,

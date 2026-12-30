@@ -4,13 +4,13 @@ When an agent waits, a card stands in the chat with the whole request. It is ans
 
 ## Sub-features
 
-- `card-allow`: `Allow` and `Deny`, side by side in the same place.
+- `card-allow`: `Allow` and `Deny`, side by side in the same place. A card that waits is warm (`look-warm`), or has an amber hairline where there is no glass; an answered one is a plain card again. The same holds for the card of a helper in a team.
 - `card-words`: says in words what will happen: a package, a server, two folders deleted. A request to install names what is downloaded and says that it may be refused, only when the whole command is understood: another source or place, a set variable, an unknown flag or another step of the chain leaves the card without that sentence.
 - `card-always`: `Allow always` only when there is something to remember, and says what.
 - `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
 - `card-reply`: `Reply` denies with words for the agent.
 - `card-final`: what cannot be undone is said under the title, and the keyboard stands on `Deny`.
-- `card-question`: a question with options, notes and an answer of one's own.
+- `card-question`: a question with options, notes and an answer of one's own. Where several answers may be given, each option is turned on and off, and `Reply` sends what is chosen together.
 - `card-plan`: a plan is approved or answered step by step.
 - `card-helper`: says which helper asks.
 - `card-meant`: a click that was on its way answers nothing.
@@ -40,4 +40,5 @@ Steps:
 
 - A card that has just come takes no answer for a third of a second. Wait before the first press.
 - No digit ever allows a command.
+- A question that takes several answers is answered in its session only: Home shows its title. A digit, a click, `Enter` or `Space` turns an option, `Reply` is idle until one is chosen. No scene of the demo asks such a question.
 - Allowed for good means until the session ends for edits, and a rule of the project for commands. The button says which.

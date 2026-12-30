@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use crate::support::{Repo, git, write};
-use ade_git::{InTheWay, TakenIn, lags_behind, take_in};
+use ade_git::{InTheWay, TakenIn, join_in, lags_behind, take_in};
 
 fn pushed_there(repo: &Repo, file: &str, text: &str) {
     let other: PathBuf = repo.base.join("the-server-merges");
@@ -112,4 +112,44 @@ fn a_new_file_of_the_person_stays_and_is_named() {
     let stands = InTheWay::OwnEdits(vec!["menu.txt".to_owned()]);
     assert_eq!(taken, TakenIn::Not(stands));
     assert_eq!(menu(&repo).as_deref(), Some("mine"));
+}
+
+#[test]
+fn own_commits_are_joined_with_what_was_merged_only_when_asked() {
+    let repo = Repo::with_origin();
+    merged_there(&repo, "latte 1350");
+    repo.write("own.txt", "one\n");
+    repo.commit_all("own");
+    let own = TakenIn::Not(InTheWay::OwnCommits(1));
+    assert_eq!(take_in(&repo.root, "main").unwrap(), own);
+    assert_eq!(menu(&repo), None, "nothing is joined unasked");
+
+    assert_eq!(join_in(&repo.root, "main").unwrap(), TakenIn::Commits(1));
+    assert_eq!(menu(&repo).as_deref(), Some("latte 1350"));
+    assert_eq!(fs::read_to_string(repo.path("own.txt")).unwrap(), "one\n");
+    assert_eq!(repo.git(&["rev-list", "--count", "HEAD..origin/main"]), "0");
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert_eq!(join_in(&repo.root, "main").unwrap(), TakenIn::Nothing);
+}
+
+#[test]
+fn own_commits_that_change_the_same_place_stay_apart_and_the_file_is_named() {
+    let repo = Repo::with_origin();
+    merged_there(&repo, "latte 1350");
+    repo.write("menu.txt", "latte 1400");
+    repo.commit_all("own price");
+    let before = repo.git(&["rev-parse", "HEAD"]);
+
+    let taken = join_in(&repo.root, "main").unwrap();
+    let both = InTheWay::BothChange(vec!["menu.txt".to_owned()]);
+    assert_eq!(taken, TakenIn::Not(both));
+    assert_eq!(menu(&repo).as_deref(), Some("latte 1400"));
+    assert_eq!(repo.git(&["rev-parse", "HEAD"]), before);
+    assert_eq!(repo.git(&["status", "--porcelain"]), "");
+    assert!(ade_git::under_way(&repo.root).is_none(), "no merge is left");
+
+    repo.write("loose.txt", "one\n");
+    repo.git(&["add", "loose.txt"]);
+    let loose = TakenIn::Not(InTheWay::Loose(1));
+    assert_eq!(join_in(&repo.root, "main").unwrap(), loose);
 }

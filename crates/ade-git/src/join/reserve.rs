@@ -10,13 +10,13 @@ use crate::run::Git;
 
 const NOBODY_WRITES_THERE: u32 = 0o500;
 
-pub(super) struct Reserved {
+pub(crate) struct Reserved {
     names: Vec<PathBuf>,
     folders: Vec<PathBuf>,
 }
 
 impl Reserved {
-    pub(super) fn for_what_comes(root: &Path, comes: &str) -> Result<Self, GitError> {
+    pub(crate) fn for_what_comes(root: &Path, comes: &str) -> Result<Self, GitError> {
         let git = Git::at(root);
         let new = changed(&git, "A", "HEAD", comes)?;
         let outside = outside_of_a_sparse_checkout(&git, &new)?;

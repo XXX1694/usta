@@ -11,15 +11,16 @@ use super::look::Look;
 use super::row::{Told as _, arrows};
 use super::words;
 use crate::focus::Keyboard as _;
+use crate::look::ActiveLook as _;
+use crate::theme::layout;
 use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
-const DOWN: f32 = 180.;
 const UP: f32 = 0.;
 
 fn quiet_row(id: &'static str, cx: &App) -> Stateful<Div> {
-    let hover = fill::hover(cx);
+    let hover = cx.look().glass.plate;
     h_flex()
         .id(id)
         .flex_none()
@@ -124,21 +125,34 @@ pub(super) fn the_end(said: &'static str, edge: Pixels, cx: &App) -> Div {
         .child(said)
 }
 
-fn fade(angle: f32, ground: Hsla) -> Div {
+fn fade(ground: Hsla) -> Div {
     div()
         .absolute()
         .left_0()
         .right_0()
         .h(token::FADE)
         .bg(linear_gradient(
-            angle,
+            UP,
             linear_color_stop(ground, 0.),
             linear_color_stop(ground.opacity(0.), 1.),
         ))
 }
 
-pub(crate) fn fade_above(cx: &App) -> Div {
-    fade(DOWN, cx.theme().background).top_0()
+fn cut(cx: &App) -> Div {
+    div()
+        .absolute()
+        .left_0()
+        .right_0()
+        .h(layout::HAIRLINE)
+        .bg(cx.look().glass.hair)
+}
+
+pub(crate) fn cut_above(cx: &App) -> Div {
+    cut(cx).top_0()
+}
+
+pub(crate) fn cut_below(cx: &App) -> Div {
+    cut(cx).bottom_0()
 }
 
 pub(crate) fn fade_below(cx: &App) -> Div {
@@ -146,5 +160,5 @@ pub(crate) fn fade_below(cx: &App) -> Div {
 }
 
 pub(crate) fn fade_into(ground: Hsla) -> Div {
-    fade(UP, ground).bottom_0()
+    fade(ground).bottom_0()
 }

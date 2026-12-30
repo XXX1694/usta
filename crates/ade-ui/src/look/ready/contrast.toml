@@ -75,6 +75,15 @@ series = ["#1bac9b", "#8890f0", "#d86ba8", "#46a0e2", "#a8a8a8"]
 [agents]
 signs = ["#7eb2ff", "#c0a0ff", "#fd8bd0", "#a6ba54"]
 
+[sessions]
+inks = ["#3ad6c4", "#74b3ff", "#f590cd", "#c6dc52", "#b9a8fa", "#e3a0f7"]
+
+[pills]
+share = 0.06
+waits = "#ffc64d"
+failed = "#ffb3ae"
+passed = "#8cf0a6"
+
 [team]
 works_share = 0.35
 held = "#474747"

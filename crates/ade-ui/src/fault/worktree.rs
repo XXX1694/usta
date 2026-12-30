@@ -138,6 +138,23 @@ pub(crate) fn about_a_changed_worktree() -> Fault {
     .quiet()
 }
 
+pub(crate) fn about_spare_worktrees(root: PathBuf, first: &str, held: Vec<SessionId>) -> Fault {
+    let first = cut(first, TITLED);
+    let others = held.len().saturating_sub(1);
+    let advice = move || match others {
+        0 => say::fault::one_only_answered(&first),
+        others => say::fault::some_only_answered(&first, others),
+    };
+    Fault::new(
+        FULL,
+        IconName::Layers,
+        say::fault::every_worktree_of_this,
+        advice,
+    )
+    .mended_by(Mend::FreeWorktrees(held))
+    .or_by(Mend::OpenProjectAt(root))
+}
+
 pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
     match error {
         GitError::PoolFull => Fault::new(
@@ -205,6 +222,7 @@ pub(crate) fn about_worktree(error: &GitError, doing: &Doing) -> Fault {
 #[cfg(test)]
 mod tests {
     use ade_git::Halfway;
+    use ade_words::{Tongue, said_in};
 
     use super::super::rules;
     use super::*;
@@ -228,6 +246,33 @@ mod tests {
             panic!("the agent is asked");
         };
         assert!(words.contains("src/cart.ts, src/api.ts"), "{words}");
+    }
+
+    #[test]
+    fn who_only_answered_is_named_in_plain_words_of_one_measure() {
+        let long = "Raise the price of the tea to 750 and tell the kitchen";
+        let held = |count: usize| (0..count).map(|_| SessionId::new()).collect();
+        let named = "“Raise the price of …”";
+        let one = "only answered. Free its worktree, the conversation stays.";
+        let more = "more only answered. Free them, the conversations stay.";
+        let said = [
+            (1, format!("{named} {one}")),
+            (2, format!("{named} and 1 {more}")),
+            (12, format!("{named} and 11 {more}")),
+        ];
+        for (count, advice) in said {
+            let fault = about_spare_worktrees(doing().root, long, held(count));
+            let told = said_in(Tongue::English, || fault.advice());
+            assert_eq!(told, advice, "{count}");
+            assert_eq!(fault.answer(), Some(say::fault::free_worktrees()));
+            assert!(matches!(fault.also, Some(Mend::OpenProjectAt(_))));
+            rules::hold_for(&[fault]);
+        }
+        let russian = about_spare_worktrees(doing().root, "Чай", held(3));
+        assert_eq!(
+            said_in(Tongue::Russian, || russian.advice()),
+            "«Чай» и ещё 2 только ответили. Освободите их копии, разговоры останутся."
+        );
     }
 
     #[test]

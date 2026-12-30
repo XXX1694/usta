@@ -31,3 +31,5 @@ Steps:
 ## Gotchas
 
 - In a narrow window a commit takes the middle and hides the chat until it is closed.
+- In a partial clone a file whose content was never downloaded says `Its content in git is not downloaded to this Mac`; the other files of the commit are shown.
+- A commit written in another encoding (`encoding windows-1251`) is read by its header.

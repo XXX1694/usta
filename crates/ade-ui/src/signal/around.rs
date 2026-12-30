@@ -20,6 +20,7 @@ pub struct Around {
     pub(crate) is_proven_anew: bool,
     pub is_clean: bool,
     pub holds_its_work: bool,
+    pub left_nothing: bool,
     pub is_unsent: bool,
     pub awaits_its_proof: bool,
     pub approved: Vec<String>,
@@ -36,14 +37,16 @@ impl Around {
             .and_then(Timeline::awaiting_user)
             .is_some_and(waits_in_the_terminal);
         let has_rested = !is_asked && !session.main_agent_works();
-        let turn = timeline.filter(|_| has_rested);
-        let turn = turn.map(|timeline| cockpit.turns().of(session.id, timeline));
+        let turn = has_rested.then(|| cockpit.turns().of(session.id, timeline));
+        let turn = turn.flatten();
         let is_clean = session.diff.files == 0
             && cockpit.git_of(session).is_some()
             && !cockpit.has_new_commits(session);
         let holds_its_own = cockpit.has_loose_work(session);
         let holds_its_own = holds_its_own.or_else(|| cockpit.has_edited(session));
         let turn = turn.unwrap_or_default();
+        let took_back = is_clean && cockpit.took_its_edits_back(session);
+        let left_nothing = turn.files == Files::Edited && took_back;
         let has_done = turn.files == Files::Edited || turn.has_run_something;
         let has_worked = turn.asked_at.is_some() && has_done;
         let may_be_done = has_worked && !session.was_interrupted();
@@ -64,6 +67,7 @@ impl Around {
             pass_is_over: !cockpit.pass_holds(session),
             is_clean,
             holds_its_work: holds_its_own == Some(true) && session.diff.files > 0,
+            left_nothing,
             is_unsent: cockpit
                 .git_of(session)
                 .is_some_and(|git| git.waits_to_be_sent()),

@@ -252,6 +252,8 @@ pub struct TaskSession {
     pub guest: Option<Guest>,
     #[serde(default)]
     pub archived: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sign: Option<crate::worn::Worn>,
     #[serde(default, skip_serializing_if = "OnThePhone::is_nothing")]
     pub phone: OnThePhone,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -314,6 +316,7 @@ impl TaskSession {
             strangers: None,
             guest: None,
             archived: false,
+            sign: None,
             phone: OnThePhone::default(),
             goal_end: None,
             created_at,
@@ -381,10 +384,11 @@ impl TaskSession {
         }
         self.archived = known.archived && !self.is_active();
         self.seen_at = self.seen_at.max(known.seen_at);
+        self.sign = known.sign.or(self.sign);
     }
 
     pub fn has_marks(&self) -> bool {
-        self.given_title.is_some() || self.archived || self.seen_at.is_some()
+        self.given_title.is_some() || self.archived || self.seen_at.is_some() || self.sign.is_some()
     }
 
     pub fn touch(&mut self) {

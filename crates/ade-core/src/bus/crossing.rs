@@ -18,7 +18,7 @@ impl Way {
         self == Way::ToAWindow
             && match event {
                 BusEvent::Trace(row) => !row.is_a_card(),
-                BusEvent::Session(_) | BusEvent::Handoff(_) | BusEvent::Activity(_) => true,
+                BusEvent::Session(_) | BusEvent::Activity(_) => true,
                 _ => false,
             }
     }

@@ -7,6 +7,7 @@ use crate::motion::now;
 impl Cockpit {
     pub fn receive(&mut self, mut batch: Vec<BusRecv>, cx: &mut Context<Self>) {
         self.signs_own_words(&mut batch, cx);
+        let signed = self.hands_out_signs(&mut batch);
         let mut changes = Vec::new();
         let busy = self.terminals.read(cx).busy_sessions(cx);
         self.state.protect(
@@ -40,8 +41,12 @@ impl Cockpit {
             if let Change::TimelineTrimmed(id) = *change {
                 self.begins_anew(id);
             }
+            if let Change::Session(id) = *change {
+                self.wears(id, cx);
+            }
             cx.emit(*change);
         }
+        self.keeps_the_signs(signed, cx);
         self.follow_devices(&batch, cx);
         self.hear_the_points(&batch, cx);
         self.follow_edits(&batch, now(cx));
@@ -69,7 +74,12 @@ impl Cockpit {
         self.follow_small_jobs(&changes, cx);
         if lagged {
             self.worklines.is_read_anew();
+            self.reads_the_last_turns_anew();
             self.resync(cx);
+        }
+        match lagged {
+            true => self.reads_the_last_turns(cx),
+            false => self.follows_the_last_turns(&changes, cx),
         }
         if !batch.is_empty() {
             self.follow_earlier(cx);

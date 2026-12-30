@@ -48,7 +48,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 
 | Crate | Responsibility |
 | - | - |
-| `ade-core` | Domain models, `TraceEvent`, `TaskSession`, `HandoffPacket`, SQLite persistence (rusqlite), typed tokio broadcast `EventBus` |
+| `ade-core` | Domain models, `TraceEvent`, `TaskSession`, SQLite persistence (rusqlite), typed tokio broadcast `EventBus` |
 | `ade-ui` | GPUI Kit desktop app, Mission Control layout, views only |
 | `ade-terminal` | Embedded PTY, terminal grid model, agent dock sessions |
 | `ade-bridge` | Claude Code bridge: local hook endpoint, hook installer, status line forwarder, transcript tailing, activity mapping |
@@ -71,7 +71,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 ## Non-negotiables
 
-- The UI must stay light, calm and minimal as described in `docs/VISION.md` → Visual design. Look at `.ade/design-refs/` before UI work. One outline icon set, one accent color, hairline borders, no clutter; when in doubt, remove.
+- The UI must stay calm and minimal as described in `docs/VISION.md` → Visual design: flat islands of glass, depth by transparency alone, no shadow, edge or glow on an island. Look at `.ade/design-refs/` before UI work. One outline icon set, one accent color, hairline borders, no clutter; when in doubt, remove.
 - Never write comments in code: no `//`, no `///`, no `//!`, no block comments. Code explains itself through names, types and small functions.
 - A word that a person reads is a key in `crates/ade-words/words/*.toml`, in English and in Russian, and is called as `say::area::key()`. No text in a view. The journal, errors under Details and what goes to an agent stay English in the code.
 - Never add AI attribution to commits or PRs: no `Co-Authored-By`, no "Generated with".

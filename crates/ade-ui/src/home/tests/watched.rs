@@ -10,7 +10,7 @@ use ade_core::{
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
-use gpui_kit::{Modifiers, TestAppContext, WeakEntity, px, size as sized};
+use gpui_kit::{Modifiers, TestAppContext, WeakEntity};
 
 use super::{Desk, LONGEST_WALK, RESTED, TICK, desk, edited, told};
 use crate::home::PLACE;
@@ -181,11 +181,6 @@ impl Watched<'_> {
 
     pub(super) fn chooses(&mut self, change: impl FnOnce(&mut ade_core::Prefs)) {
         self.desk.cx.update(|_, cx| prefs::change(cx, change));
-        self.settles();
-    }
-
-    pub(super) fn is_made(&mut self, width: f32, height: f32) {
-        self.desk.cx.simulate_resize(sized(px(width), px(height)));
         self.settles();
     }
 

@@ -308,6 +308,7 @@ impl Teller {
             request_id: format!("question:{question}"),
             question: question.to_owned(),
             options: all(options),
+            several: None,
             answer,
             about: all(about),
             settled: None,

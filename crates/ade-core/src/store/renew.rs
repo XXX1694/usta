@@ -104,6 +104,7 @@ impl Store {
         file: &Path,
         change: impl FnOnce() -> io::Result<T>,
     ) -> Result<T, StoreError> {
+        self.reads_no_more()?;
         *connection = Connection::open_in_memory()?;
         self.is_not_open(file)?;
         Ok(change()?)
@@ -116,6 +117,7 @@ impl Store {
     }
 
     fn closes(self) -> Result<(), StoreError> {
+        drop(self.reader.into_inner().map_err(|_| StoreError::Poisoned)?);
         let connection = self
             .connection
             .into_inner()

@@ -70,7 +70,8 @@ impl Index {
 
     fn place(&self, session: SessionId, files: usize, at: usize) -> Option<usize> {
         match self.listing(session, files) {
-            Listing::Nothing | Listing::All => Some(at),
+            Listing::Nothing => None,
+            Listing::All => Some(at),
             Listing::First => (at < FIRST).then_some(at),
             Listing::Folded => None,
             Listing::Unfolded => Some(at + 1),
@@ -220,6 +221,8 @@ mod tests {
         for (files, rows) in [(0, 0), (1, 0), (3, 0), (4, 4), (12, 12), (13, 1), (90, 1)] {
             assert_eq!(index.rows(session, files), rows, "{files} files");
         }
+        assert_eq!(index.place(session, 3, 0), None);
+        assert_eq!(index.place(session, 4, 0), Some(0));
         index.turned.insert(session, true);
         assert_eq!(index.rows(session, 13), 14);
         index.forget(session);

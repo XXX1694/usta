@@ -20,10 +20,10 @@ mod sight;
 mod tells;
 mod variants;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::{Halts, Installer, OwnChecks};
+use ade_bridge::{Halts, Installer, OwnChecks, Recalls};
 use ade_core::{
     Cause, DraftRefused, EventBus, QueueAsk, QueueNews, QueueReason, QueueTaskId, SendWhy,
     SessionId, Store, StoreError, TerminalId,
@@ -46,12 +46,14 @@ use said::Carried;
 pub(crate) use said::picks_up_the_messages;
 
 pub type Probe = Arc<dyn Fn() -> bool + Send + Sync>;
+pub type Room = Arc<dyn Fn(&Path) -> Option<u64> + Send + Sync>;
 
 #[derive(Clone)]
 pub(crate) struct Grounds {
     pub(crate) seats: Arc<Seats>,
     pub(crate) checks: OwnChecks,
     pub(crate) halts: Halts,
+    pub(crate) recalls: Recalls,
     pub(crate) hooks: Installer,
     pub(crate) approvals: Approvals,
     pub(crate) outfit: PathBuf,
@@ -59,6 +61,7 @@ pub(crate) struct Grounds {
     pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
     pub(crate) feels: Probe,
+    pub(crate) room: Room,
     pub(crate) data: PathBuf,
     pub(crate) doors: Arc<dyn Doors>,
 }

@@ -1,3 +1,4 @@
+use crate::support::island;
 use crate::support::pointer::bounds;
 use crate::support::{self, cockpit, feed, frame, open, open_session, world};
 use ade_ui::{Shell, ids, shortcuts};
@@ -73,21 +74,27 @@ fn columns(wide: f32, high: f32, cx: &mut VisualTestContext) -> (Pixels, Pixels)
 fn the_panel_gives_way_before_the_chat_gets_too_narrow(cx: &mut TestAppContext) {
     let (shell, cx) = session(cx);
     let (_, wide) = columns(1440., 900., cx);
-    assert_eq!(wide, px(480.));
+    assert_eq!(wide, px(480. - island::at_the_side(1440.)));
     let (chat, panel) = columns(880., 640., cx);
-    assert!(chat >= px(439.), "{chat:?}");
+    let least = px(440. - island::at_the_side(880.));
+    assert_eq!(
+        least,
+        px(430.),
+        "a column of 440 gives 8 to the edge and 2 to the gap"
+    );
+    assert!(chat >= least, "{chat:?}");
     assert!(panel >= px(430.), "{panel:?}");
     let (_, again) = columns(1440., 900., cx);
     assert_eq!(again, wide, "the width the person knows comes back");
     let kept = cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.fit_widths().panel);
-    assert_eq!(kept, wide);
+    assert_eq!(kept, px(480.), "the column keeps what the person chose");
 }
 
 #[gpui_kit::test]
 fn a_panel_first_opened_in_a_small_window_grows_with_it(cx: &mut TestAppContext) {
     let (_, cx) = session(cx);
     let (chat, _) = columns(880., 640., cx);
-    assert!(chat >= px(439.), "{chat:?}");
+    assert!(chat >= px(440. - island::at_the_side(880.)), "{chat:?}");
     let (_, panel) = columns(1440., 900., cx);
-    assert_eq!(panel, px(480.));
+    assert_eq!(panel, px(480. - island::at_the_side(1440.)));
 }

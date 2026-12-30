@@ -11,7 +11,7 @@ use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use super::mac::{Mac, SIGNED_IN};
-use super::{agent_screen, frame, later, open_on, wait_until};
+use super::{agent_screen, frame, later, open_on, wait_and_tell, wait_until};
 use crate::script::known_to_macos;
 
 pub const CONVERSATION: &str = "5f0c2d0e-8a57-4f0e-9a43-6d1b2f1f7c11";
@@ -145,9 +145,11 @@ impl Desk {
     }
 
     pub fn is_ready(&self, id: SessionId, cx: &mut VisualTestContext) {
-        wait_until(cx, "claude to be heard", |cx| {
-            agent_screen(&self.shell, id, cx).contains("ready")
-                && self.session(id, cx).heard_at.is_some()
+        wait_and_tell(cx, "claude to be heard", |cx| {
+            let screen = agent_screen(&self.shell, id, cx);
+            let heard = self.session(id, cx).heard_at;
+            let is_ready = screen.contains("ready") && heard.is_some();
+            (!is_ready).then(|| format!("heard at {heard:?}, on the screen {screen:?}"))
         });
     }
 

@@ -24,7 +24,7 @@ pub(crate) use known::Lines;
 pub use line::{Line, Sign, line};
 pub use told::{Told, changed};
 pub use turn::{Files, Turn};
-pub(crate) use turn::{Turns, has_passed_since};
+pub(crate) use turn::{Turns, asked_at_the_end, has_passed_since};
 
 use closing::Flag;
 
@@ -33,6 +33,7 @@ use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
 use crate::marks::SHELL_ICON;
+use crate::session_sign::sign_of;
 use crate::tokens::size;
 use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
@@ -119,6 +120,17 @@ pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
+pub fn own(session: SessionId, place: &'static str) -> AnyElement {
+    h_flex()
+        .id(ids::own_sign(place, session))
+        .flex_none()
+        .size(size::ICON)
+        .justify_center()
+        .child(sign_of(session, None))
+        .test_support()
+        .into_any_element()
+}
+
 pub fn mark(session: &TaskSession, drawn: Sign, lit: bool, place: &'static str) -> AnyElement {
     flag((session.id, session.agent), drawn, lit, place)
 }
@@ -132,7 +144,7 @@ pub fn flag(
     h_flex()
         .id(ids::flag(place, session))
         .flex_none()
-        .size(size::ICON)
+        .when(drawn != Sign::Ended, |flag| flag.size(size::ICON))
         .justify_center()
         .child(Flag {
             session,

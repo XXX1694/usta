@@ -13,7 +13,7 @@ use crate::support::pointer::bounds;
 use crate::support::repo::lines;
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::{click, typed};
-use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, pass};
+use crate::support::wakeups::{UNTIL_IT_STANDS, let_the_toolkit_rest, live_for, live_until, pass};
 use crate::support::{frame, open, wait_until};
 
 const ANSWERED: Duration = Duration::from_millis(520);
@@ -30,6 +30,17 @@ fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
 
 fn is_drawn(cx: &mut VisualTestContext, words: &str) -> bool {
     cx.update(|window, _| texts(window).iter().any(|text| text.text() == words))
+}
+
+fn comes_to_be_drawn(cx: &mut VisualTestContext, words: &str) {
+    live_until(cx, words, |cx| {
+        let drawn = cx.update(|window, _| {
+            let drawn = texts(window).into_iter();
+            drawn.map(|text| text.text().to_owned()).collect::<Vec<_>>()
+        });
+        let is_there = drawn.iter().any(|text| text == words);
+        (!is_there).then(|| format!("drawn is {drawn:?}"))
+    });
 }
 
 fn commits(desk: &Desk, cx: &mut VisualTestContext) {
@@ -192,13 +203,50 @@ fn a_commit_of_another_session_is_not_called_ones_own(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);
     commits(&desk, cx);
-    live_for(ANSWERED + GONE, cx);
-    assert!(is_drawn(cx, "Committed"));
+    comes_to_be_drawn(cx, "Committed");
     let other = desk.start_another(cx);
     desk.open(other, cx);
     live_for(ANSWERED + GONE, cx);
     assert!(!is_drawn(cx, "Committed"), "it has done nothing yet");
     desk.open(desk.session, cx);
-    live_for(ANSWERED + GONE, cx);
-    assert!(is_drawn(cx, "Committed"));
+    comes_to_be_drawn(cx, "Committed");
+}
+
+#[gpui_kit::test]
+fn three_leaving_files_stay_at_their_own_headers_without_overlapping(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let paths = ["src/a.txt", "src/b.txt", "src/c.txt"];
+    for path in paths {
+        desk.repo.write(path, &lines(4));
+    }
+    desk.wait_for(cx, "three files", |view| view.files.len() == 3);
+    live_for(GONE, cx);
+    let before: Vec<_> = paths
+        .iter()
+        .map(|path| bounds(cx, ids::changed_file_name(path)).unwrap())
+        .collect();
+    typed(ids::CHANGES_MESSAGE, "Three files", cx);
+    click(ids::CHANGES_COMMIT, cx);
+    desk.wait_for_git(cx);
+    desk.wait_for(cx, "the commit", |view| view.files.is_empty());
+    frame(cx);
+    live_for(ANSWERED, cx);
+    frame(cx);
+    let leaving: Vec<_> = paths
+        .iter()
+        .map(|path| bounds(cx, ids::leaving_file(path)).unwrap())
+        .collect();
+    for at in 0..leaving.len() {
+        assert!(
+            (leaving[at].top() - before[at].top()).abs() <= px(2.),
+            "{}: {:?} vs {:?}",
+            paths[at],
+            leaving[at],
+            before[at]
+        );
+    }
+    for pair in leaving.windows(2) {
+        assert!(pair[0].bottom() <= pair[1].top(), "{pair:?}");
+    }
 }

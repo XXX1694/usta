@@ -21,13 +21,18 @@ fn desk(bus: &EventBus) -> Arc<Desk> {
         ),
         news: News::default(),
         neighbours: Neighbours::default(),
+        recalls: Recalls::default(),
     })
 }
 
 fn hook(session: SessionId, name: &str, mut body: serde_json::Value) -> Errand {
     body["hook_event_name"] = name.into();
     let event = HookEvent::parse(body).unwrap();
-    Errand::Hook(Box::new(Incoming::Event { session, event }))
+    Errand::Hook(Box::new(Incoming::Event {
+        session,
+        event,
+        passed: None,
+    }))
 }
 
 fn says(session: SessionId, number: usize) -> Errand {

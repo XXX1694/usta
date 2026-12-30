@@ -28,7 +28,6 @@ pub(super) fn weight(event: &BusEvent) -> usize {
     match event {
         BusEvent::Trace(event) => written(&**event),
         BusEvent::Session(session) => written(&**session),
-        BusEvent::Handoff(packet) => written(&**packet),
         BusEvent::Project(project) => written(&**project),
         BusEvent::Activity(item) => written(&**item),
         _ => 0,

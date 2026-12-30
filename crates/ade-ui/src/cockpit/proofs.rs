@@ -5,7 +5,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, Evidence, Proof, SessionId, TaskSession, Tone, time,
+    AgentStatus, BusEvent, BusRecv, Evidence, Proof, QueuedTask, SessionId, TaskSession, Tone, time,
 };
 use ade_words::{Tongue, tongue};
 use chrono::{DateTime, Utc};
@@ -111,6 +111,36 @@ impl Cockpit {
             }
         }
         cx.notify();
+    }
+
+    pub(crate) fn a_person_reverted(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if self.state.session(session).is_none() {
+            return;
+        }
+        self.proofs.saved.insert(session, time::now());
+        if let Some(known) = self.proofs.known.remove(&session) {
+            self.proofs.takes(known.proof);
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn changed_since_night(&self, task: &QueuedTask) -> bool {
+        let Some(session) = task.session_id.and_then(|id| self.state.session(id)) else {
+            return false;
+        };
+        let morning = self.state.queue().morning(task.id);
+        let proof = self.proof_of(session);
+        let proof_changed = proof.is_some_and(|proof| proof.changed_at > Some(proof.ended_at));
+        let saved_after = self
+            .proofs
+            .saved
+            .get(&session.id)
+            .copied()
+            .is_some_and(|at| {
+                morning.is_some_and(|morning| at > morning.made_at)
+                    || proof.is_some_and(|proof| at > proof.ended_at)
+            });
+        proof_changed || saved_after
     }
 
     pub fn evidence_of(&self, session: &TaskSession) -> Option<Evidence> {

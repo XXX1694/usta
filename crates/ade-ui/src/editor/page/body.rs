@@ -4,8 +4,8 @@ use gpui_kit::component::input::{
 };
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, MouseDownEvent, Pixels, ScrollEvent, SharedString, div,
-    relative,
+    AnyElement, App, Context, DispatchPhase, Entity, HitboxBehavior, MouseDownEvent, Pixels,
+    ScrollEvent, SharedString, canvas, div, relative,
 };
 
 use super::CodePage;
@@ -19,6 +19,24 @@ use crate::fill;
 use crate::tokens::{Type, size, space};
 
 const FOUR_DIGITS: usize = 1_000;
+
+fn hears_the_wheel(page: Entity<CodePage>, over: Entity<Document>) -> impl IntoElement {
+    canvas(
+        |bounds, window, _| window.insert_hitbox(bounds, HitboxBehavior::Normal),
+        move |_, under_the_pointer, window, _| {
+            window.on_mouse_event(move |wheel: &ScrollEvent, phase, window, cx| {
+                let is_over_the_page = under_the_pointer.is_hovered_at(wheel.position, window);
+                if phase == DispatchPhase::Capture && is_over_the_page {
+                    page.update(cx, |page, cx| page.is_touched(&over, cx));
+                }
+            });
+        },
+    )
+    .absolute()
+    .top_0()
+    .left_0()
+    .size_full()
+}
 
 impl CodePage {
     pub(super) fn who_changed(&self, document: &Entity<Document>, cx: &App) -> Option<String> {
@@ -131,12 +149,10 @@ impl CodePage {
             .children(offers)
             .children(mending)
             .children(naming)
+            .child(hears_the_wheel(cx.entity(), scrolled))
             .capture_any_mouse_down(cx.listener(move |page, _: &MouseDownEvent, _, cx| {
                 page.is_touched(&pressed, cx);
                 page.is_pressed_by_the_mouse();
-            }))
-            .on_scroll(cx.listener(move |page, _: &ScrollEvent, _, cx| {
-                page.is_touched(&scrolled, cx);
             }))
             .capture_action(cx.listener(|page, enter: &Enter, window, cx| {
                 if !enter.secondary && page.takes_the_offer(window, cx) {

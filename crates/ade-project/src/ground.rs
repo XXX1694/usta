@@ -24,6 +24,7 @@ pub enum Ground {
     ReadOnly,
     ReadOnlyDisk,
     LinkedAway,
+    LinkedSettings,
     BrokenSettings { line: usize, said: String },
     InTheCloud,
 }
@@ -41,7 +42,7 @@ impl Ground {
     }
 
     pub fn keeps_usta_deaf(&self) -> bool {
-        *self != Ground::InTheCloud
+        !matches!(self, Ground::InTheCloud | Ground::LinkedSettings)
     }
 }
 
@@ -49,6 +50,21 @@ pub fn look(root: &Path) -> Option<Ground> {
     look_through(root, Path::new(DISKS), |folder| {
         fs::read_dir(folder).map(|_| ())
     })
+}
+
+pub fn is_gone(root: &Path) -> Option<bool> {
+    gone_beside(root, Path::new(DISKS))
+}
+
+fn gone_beside(root: &Path, disks: &Path) -> Option<bool> {
+    if missing_disk(root, disks).is_some() {
+        return None;
+    }
+    match fs::symlink_metadata(root) {
+        Ok(_) => Some(false),
+        Err(error) if error.kind() == ErrorKind::NotFound => Some(true),
+        Err(_) => None,
+    }
 }
 
 pub fn settings_file(root: &Path) -> PathBuf {
@@ -103,6 +119,9 @@ fn look_through(
         return Some(refused(&error));
     }
     let settings = settings_file(root);
+    if is_a_link(&settings) {
+        return Some(Ground::LinkedSettings);
+    }
     if leads_outside(root, &settings) {
         return Some(Ground::LinkedAway);
     }
@@ -120,6 +139,10 @@ fn look_through(
         });
     }
     waits_in_the_cloud(root).then_some(Ground::InTheCloud)
+}
+
+fn is_a_link(file: &Path) -> bool {
+    fs::symlink_metadata(file).is_ok_and(|found| found.file_type().is_symlink())
 }
 
 fn missing_disk(root: &Path, disks: &Path) -> Option<String> {
@@ -234,6 +257,21 @@ fn is_a_stand_in(name: &str) -> bool {
 #[cfg(all(test, target_os = "macos"))]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_on_a_disk_that_is_away_is_not_called_gone() {
+        let disks = tempfile::tempdir().unwrap();
+        let plugged = disks.path().join("Plugged");
+        fs::create_dir_all(plugged.join("shop")).unwrap();
+
+        assert_eq!(
+            gone_beside(&plugged.join("shop"), disks.path()),
+            Some(false)
+        );
+        assert_eq!(gone_beside(&plugged.join("sold"), disks.path()), Some(true));
+        let on_the_other = disks.path().join("Away/shop");
+        assert_eq!(gone_beside(&on_the_other, disks.path()), None);
+    }
 
     fn anywhere(root: &Path, answer: fn() -> io::Result<()>) -> Option<Ground> {
         look_through(root, Path::new("/no/disks"), |_| answer())

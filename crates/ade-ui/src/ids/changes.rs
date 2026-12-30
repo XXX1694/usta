@@ -15,11 +15,15 @@ pub const CHANGES_NOTE_TEXT: &str = "changes-note-text";
 pub const CHANGES_SET_UP_GIT: &str = "changes-set-up-git";
 pub const CHANGES_UNDO: &str = "changes-undo";
 pub const CHANGES_NOTE_CLOSE: &str = "changes-note-close";
+pub const CHANGES_NOT_FOLLOWED: &str = "changes-not-followed";
+pub const CHANGES_READ_ANEW: &str = "changes-read-anew";
 pub const CHANGES_MESSAGE: &str = "changes-message";
 pub const CHANGES_UNSAVED: &str = "changes-unsaved";
 pub const CHANGES_SAVE: &str = "changes-save";
 pub const CHANGES_TAKING: &str = "changes-taking";
 pub const CHANGES_TAKE: &str = "changes-take";
+pub const CHANGES_STOPPING: &str = "changes-stopping";
+pub const CHANGES_STOP: &str = "changes-stop";
 pub const CHANGES_ADD_THE_REQUEST: &str = "changes-add-the-request";
 
 pub fn changed_rest(path: &str) -> ElementId {

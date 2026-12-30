@@ -8,7 +8,7 @@ use crate::ids::SessionId;
 use crate::reply::UserReply;
 use crate::session::{AgentStatus, PermissionMode};
 use crate::time;
-use crate::trace::{PermissionDecision, QuestionAnswer, TracePayload};
+use crate::trace::{PermissionDecision, TracePayload};
 
 const BACK_TO_WORK: &str = "Carrying on with the answer";
 const READING: &str = "Reading the message";
@@ -202,13 +202,7 @@ fn answer(payload: &mut TracePayload, reply: &UserReply) -> bool {
             *decision = Some(*chosen);
             *chosen == PermissionDecision::Deny
         }
-        (
-            TracePayload::Question { answer, .. },
-            UserReply::Question {
-                answer: chosen @ (QuestionAnswer::Chosen { .. } | QuestionAnswer::Skipped),
-                ..
-            },
-        ) => {
+        (TracePayload::Question { answer, .. }, UserReply::Question { answer: chosen, .. }) => {
             *answer = Some(*chosen);
             false
         }

@@ -56,9 +56,9 @@ impl Cockpit {
         let now = time::now();
         let asks = |session: &&Arc<TaskSession>| {
             let is_at_rest = matches!(HomeKey::of(session), HomeKey::Review | HomeKey::Idle);
-            let timeline = self.state.timeline(session.id).filter(|_| is_at_rest);
-            let turn = timeline.map(|timeline| self.turns.of(session.id, timeline));
-            turn.is_some_and(|turn| turn.ends_with_a_question)
+            let timeline = self.state.timeline(session.id);
+            let turn = is_at_rest.then(|| self.turns.of(session.id, timeline));
+            turn.flatten().is_some_and(|turn| turn.ends_with_a_question)
                 && self.pr_told(session.id).is_none()
                 && signal::known(session, self, now).sign == Sign::NeedsYou
         };

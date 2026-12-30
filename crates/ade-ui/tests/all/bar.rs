@@ -4,7 +4,10 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, PlanUsage, TaskSession, time};
+use ade_core::{
+    AgentStatus, BusEvent, DiffStat, Ended, GateStatus, PlanUsage, Proof, ProvenChange,
+    ProvenCheck, TaskSession, ToolStatus, TraceKind, TracePayload, time,
+};
 use ade_git::{ChangeKind, FileDiff, Snapshot};
 use ade_ui::bar::cell::What;
 use ade_ui::cockpit::{CenterView, Cockpit, GitView, PanelTab};
@@ -19,7 +22,7 @@ use crate::own_process::ran_in_its_own_process;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::settings::click;
 use crate::support::wakeups::{TICK, let_cards_rest, pass};
-use crate::support::{command, feed, frame, open, open_session, project, session};
+use crate::support::{command, feed, frame, open, open_session, project, session, trace};
 
 const BRANCH: &str = "feature/uneven-splits";
 
@@ -52,6 +55,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
         removed: 9,
         binary: false,
         too_large: false,
+        not_here: false,
         stamp: None,
         hunks: Vec::new(),
     };
@@ -61,6 +65,7 @@ fn git(root: &Path, added: u32, ahead: u32) -> GitView {
             branch: Some(BRANCH.to_owned()),
             head: Some("3f9c2ab".to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: Some("origin/feature".to_owned()),
             ahead,
             behind: 0,
@@ -349,4 +354,69 @@ fn every_cell_stays_inside_the_window(cx: &mut TestAppContext) {
         }
         assert!(before <= px(width - 12.), "{before} at {width}");
     }
+}
+
+#[gpui_kit::test]
+fn a_simple_question_does_not_repeat_the_last_pass_in_the_bar(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let at = time::now();
+    let mut proof = Proof::begins(desk.chat.id, "Uneven splits", at);
+    proof.changes.push(ProvenChange {
+        path: "src/bill.rs".to_owned(),
+        added: 4,
+        removed: 1,
+    });
+    proof.checks.push(ProvenCheck {
+        name: "tests".to_owned(),
+        command: "flutter test".to_owned(),
+        passed: true,
+        ended: Some(Ended::Passed),
+        at,
+        started_at: at,
+        is_outdated: false,
+        is_from_earlier: false,
+        suites: Vec::new(),
+        is_part: false,
+    });
+    desk.turns(|chat| {
+        chat.agent_status = AgentStatus::ReadyForReview;
+        chat.gate_status = GateStatus::Passed;
+        chat.diff = DiffStat {
+            added: 61,
+            removed: 9,
+            files: 1,
+        };
+    });
+    feed(&desk.shell, desk.cx, vec![BusEvent::Proof(Arc::new(proof))]);
+    desk.rests();
+    assert_eq!(desk.says(ids::BAR_CHECKS), "Tests passed");
+
+    let root = desk.chat.project_root.clone();
+    let mut clean = git(&root, 0, 1);
+    clean.files.clear();
+    desk.cockpit.update(desk.cx, |cockpit, cx| {
+        cockpit.show_git(root.clone(), clean, cx);
+    });
+    time::hold(at + TimeDelta::seconds(2));
+    desk.turns(|chat| {
+        chat.diff = DiffStat::default();
+    });
+    let question = trace(&desk.chat, TraceKind::Prompt, "What does this file do?");
+    let mut read = trace(&desk.chat, TraceKind::ToolCall, "");
+    read.payload = TracePayload::Tool {
+        tool: "Read".to_owned(),
+        input: serde_json::json!({ "file_path": "src/bill.rs" }),
+        output: Some(String::new()),
+        status: ToolStatus::Completed,
+    };
+    feed(
+        &desk.shell,
+        desk.cx,
+        vec![
+            BusEvent::Trace(Arc::new(question)),
+            BusEvent::Trace(Arc::new(read)),
+        ],
+    );
+    desk.rests();
+    assert!(!desk.shows(ids::BAR_CHECKS));
 }

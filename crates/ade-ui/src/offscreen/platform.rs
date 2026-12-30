@@ -160,13 +160,17 @@ impl Platform for Unseen {
 
     fn prompt_for_paths(
         &self,
-        _: PathPromptOptions,
+        options: PathPromptOptions,
     ) -> oneshot::Receiver<Result<Option<Vec<PathBuf>>>> {
         let Some(folder) = std::env::var_os(FOLDER) else {
             return nobody_answers();
         };
+        let path = PathBuf::from(folder);
+        if !options.directories && !path.is_file() {
+            return nobody_answers();
+        }
         let (answer, answered) = oneshot::channel();
-        let _ = answer.send(Ok(Some(vec![PathBuf::from(folder)])));
+        let _ = answer.send(Ok(Some(vec![path])));
         answered
     }
 

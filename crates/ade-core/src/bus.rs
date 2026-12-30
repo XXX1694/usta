@@ -14,7 +14,6 @@ use crate::change::SessionChange;
 use crate::checkpoint::{CheckpointNews, GoBack};
 use crate::forge::{Followed, MendAsk, Mending};
 use crate::guest::{GuestAsk, GuestWish};
-use crate::handoff::HandoffPacket;
 use crate::ids::{ProjectId, QueueTaskId, RoutineId, SessionId, VariantGroupId};
 use crate::project::Project;
 use crate::proof::Proof;
@@ -35,7 +34,6 @@ pub use crossing::{Arrives, Crossing, Way};
 pub enum BusEvent {
     Trace(Arc<TraceEvent>),
     Session(Arc<TaskSession>),
-    Handoff(Arc<HandoffPacket>),
     Project(Arc<Project>),
     ProjectRemoved(ProjectId),
     SessionDeleted(SessionId),
@@ -66,7 +64,6 @@ impl BusEvent {
         match self {
             BusEvent::Trace(_)
             | BusEvent::Session(_)
-            | BusEvent::Handoff(_)
             | BusEvent::Project(_)
             | BusEvent::ProjectRemoved(_)
             | BusEvent::SessionDeleted(_)

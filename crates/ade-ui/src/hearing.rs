@@ -109,6 +109,7 @@ pub fn settle(
             let (installer, server) = (bridge.installer(), ear.server());
             let (falls, address) = (bridge.falls(), bridge.address());
             let (runtime, ending) = (ear.runtime.clone(), bridge.ending());
+            let recalls = bridge.recalls();
             let toolbox = ear.toolbox;
             heard.replace((Some(*bridge), Some(toolbox.clone())));
             let playing = toolbox.clone();
@@ -122,6 +123,7 @@ pub fn settle(
             quit::hear_out_first(hears_out, cx);
             cockpit.update(cx, |cockpit, cx| {
                 cockpit.hears(falls, cx);
+                cockpit.agents_recall(recalls);
                 cockpit.lets_agents_in(address, cx);
                 cockpit.use_hooks(installer, cx);
                 cockpit.use_tools(toolbox, server, cx);

@@ -96,6 +96,7 @@ pub(super) fn told_in_the_demo(commit: &Commit) -> CommitDetail {
             removed: 1,
             binary: false,
             too_large: false,
+            not_here: false,
             stamp: None,
             hunks: vec![hunk],
         }],

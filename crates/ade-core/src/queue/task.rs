@@ -168,6 +168,15 @@ impl QueuedTask {
         !self.step.is_over() || self.seen_at.is_none()
     }
 
+    pub fn got_a_copy(&self) -> bool {
+        let came_that_far = match (self.step, &self.reason) {
+            (QueueStep::Waiting | QueueStep::Preparing | QueueStep::Skipped, _) => false,
+            (QueueStep::Failed, Some(why)) => !why.came_before_the_copy(),
+            _ => true,
+        };
+        self.place == TaskPlace::NewCopy && self.session_id.is_some() && came_that_far
+    }
+
     pub fn waits_for(&self) -> Option<QueueTaskId> {
         match (self.after, self.place) {
             (TaskAfter::Task(id, _), _) | (_, TaskPlace::SameCopy(id)) => Some(id),

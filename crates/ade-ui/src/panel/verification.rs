@@ -14,6 +14,7 @@ use gpui_kit::{
 use super::Panel;
 use crate::emblem::{device_icon, emblem};
 use crate::ids;
+use crate::surface::Foot as _;
 use crate::theme::layout;
 use crate::tokens::{Type, answer, phone, radius, size, space};
 use crate::words::Words as _;
@@ -164,6 +165,7 @@ pub(super) fn verification(
         .id(ids::QA_CARD)
         .flex_none()
         .bg(theme.background)
+        .at_the_foot()
         .px(space::S5)
         .pt(space::S3)
         .pb(space::S4)

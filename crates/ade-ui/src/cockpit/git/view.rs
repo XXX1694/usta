@@ -76,8 +76,7 @@ fn made(root: &Path, snapshot: &Snapshot, base: Option<&str>) -> (Vec<Made>, Vec
 
 impl GitView {
     pub(crate) fn read(root: &Path) -> Result<Self, GitError> {
-        let snapshot = ade_git::snapshot(root)?;
-        let files = ade_git::changes(root)?;
+        let (snapshot, files) = ade_git::look(root, ade_git::changes)?;
         let base = ade_git::default_branch(root)?;
         let unmerged = match &base {
             Some(base) if snapshot.head.is_some() && snapshot.branch.as_ref() != Some(base) => {
@@ -182,5 +181,46 @@ impl GitView {
         } else {
             Review::Clean
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use super::*;
+
+    const MENU: &str = "menu.js";
+
+    fn repository() -> tempfile::TempDir {
+        ade_git::isolate();
+        let folder = tempfile::tempdir().unwrap();
+        let root = folder.path();
+        fs::write(root.join(MENU), "tea: 700\n").unwrap();
+        ade_git::begin(root).unwrap();
+        ade_git::stage(root, MENU).unwrap();
+        ade_git::commit(root, "menu").unwrap();
+        folder
+    }
+
+    #[test]
+    fn a_look_while_git_writes_the_files_does_not_know_where_an_edit_went() {
+        let folder = repository();
+        fs::write(folder.path().join(MENU), "tea: 750\n").unwrap();
+        let seen = GitView::read(folder.path()).unwrap();
+        assert_eq!(seen.files.len(), 1, "the edit is in sight");
+        assert!(seen.snapshot.elsewhere.head_went.is_some());
+
+        let lock = folder.path().join(".git/index.lock");
+        fs::write(&lock, "").unwrap();
+        fs::write(folder.path().join(MENU), "tea: 700\n").unwrap();
+        let unsteady = GitView::read(folder.path()).unwrap();
+        assert!(unsteady.files.is_empty(), "the edit left the sight");
+        let (now, before) = (&unsteady.snapshot.elsewhere, &seen.snapshot.elsewhere);
+        assert!(!now.took_nothing_since(before), "git was not done yet");
+
+        fs::remove_file(&lock).unwrap();
+        let steady = GitView::read(folder.path()).unwrap();
+        assert!(steady.snapshot.elsewhere.took_nothing_since(before));
     }
 }

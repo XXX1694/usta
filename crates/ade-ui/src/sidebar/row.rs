@@ -18,11 +18,12 @@ use super::moves::Plated;
 use crate::figures::figures;
 use crate::format::age;
 use crate::lazy::lazy;
+use crate::motion::{child, part_of, said_anew};
 use crate::names::Script;
-use crate::signal::{Sign, Told, mark, spoken};
-use crate::surface::pointed_row;
+use crate::signal::{Sign, Told, mark, own, spoken};
+use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
-use crate::tokens::{Type, face, mix, size, space, toc};
+use crate::tokens::{Type, face, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::{fill, ids, session_menu};
 
@@ -32,10 +33,15 @@ pub(crate) fn name_script() -> Script {
     Script::name(face::META.px())
 }
 
-pub(crate) fn room_for_a_name(sidebar: Pixels) -> Pixels {
+fn room_for_a_line(sidebar: Pixels) -> Pixels {
     let edges = space::S2 * 2. + space::S3 + space::S2;
     let sign = size::ICON + space::S2;
     (sidebar - edges - sign).max(Pixels::ZERO)
+}
+
+pub(crate) fn room_for_a_name(sidebar: Pixels) -> Pixels {
+    let state = size::ICON + space::S2;
+    (room_for_a_line(sidebar) - state).max(Pixels::ZERO)
 }
 
 fn line_id(row: &Row) -> Option<ElementId> {
@@ -67,7 +73,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
     let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
-    let room = room_for_a_name(look.sidebar) - taken.unwrap_or_default();
+    let room = room_for_a_line(look.sidebar) - taken.unwrap_or_default();
     let said = row.line.fitted(|said| width(said) <= room);
     let steps = steps.map(|steps| {
         div()
@@ -87,11 +93,16 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
             false => quiet,
         })
         .child(
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .children(said.map(SharedString::from)),
+            said_anew(
+                ids::said_now(PLACE, row.session.id),
+                said.map(SharedString::from).unwrap_or_default(),
+                |said, shown, _| {
+                    let said = part_of(said, &shown);
+                    div().truncate().child(said).into_any_element()
+                },
+            )
+            .flex_1()
+            .min_w_0(),
         )
         .children(steps);
     match line_id(row) {
@@ -122,7 +133,7 @@ pub(crate) fn words(
             _ => fill::control(cx),
         })
         .when(is_bright, |title| title.font_medium())
-        .child(mark(session, line.sign, look.selected, PLACE))
+        .child(own(session.id, PLACE))
         .child(
             div()
                 .flex_1()
@@ -131,6 +142,7 @@ pub(crate) fn words(
                 .child(row.name.clone())
                 .test_text(row.name.clone()),
         )
+        .child(mark(session, line.sign, look.selected, PLACE))
         .children(
             look.in_a_pair
                 .then(|| inline_icon(IconName::Columns2).text_color(theme.muted_foreground)),
@@ -199,15 +211,17 @@ impl Sidebar {
         let pointed = move |on: bool, cx: &mut App| {
             sidebar.update(cx, |view, cx| view.point_at(id, on, cx));
         };
-        let row = pointed_row(ids::sidebar_session(id), selected, pointed, window, cx);
+        let row = chrome_row(ids::sidebar_session(id), selected, pointed, window, cx);
         if near {
             self.pointed = Some(id);
         }
+        let plates = Plates::of_chrome(cx).beneath(cx);
         let under = match selected {
-            true => fill::hover(cx),
-            false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
+            true => plates.chosen,
+            false => plates.hover,
         };
-        let more = (self.pointed == Some(id)).then(|| self.more(id, near, under));
+        let grounds = (under, plates.pressed);
+        let more = (self.pointed == Some(id)).then(|| self.more(id, near, grounds));
         let told = Told::when_asked(id, shown.name.clone(), &self.cockpit);
         let cockpit = self.cockpit.read(cx);
         let look = Look {
@@ -244,8 +258,9 @@ impl Sidebar {
             .into_any_element()
     }
 
-    fn more(&self, id: SessionId, near: bool, under: Hsla) -> Div {
+    fn more(&self, id: SessionId, near: bool, (under, pressed): (Hsla, Hsla)) -> Stateful<Div> {
         session_menu::more(&self.cockpit, id, PLACE)
+            .id(child(&ids::session_more(PLACE, id), "plate"))
             .absolute()
             .top_0()
             .right_0()
@@ -253,6 +268,7 @@ impl Sidebar {
             .items_center()
             .pl(space::S1)
             .bg(under)
+            .group_active(ROW_GROUP, move |more| more.bg(pressed))
             .when(!near, |more| {
                 more.invisible()
                     .group_hover(ROW_GROUP, |more| more.visible())

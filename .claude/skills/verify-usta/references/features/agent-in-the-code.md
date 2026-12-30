@@ -27,5 +27,5 @@ Steps:
 
 ## Gotchas
 
-- Follow lets go at the first key or click, that is meant.
+- Follow lets go at the first key, click or turn of the wheel over the text, that is meant. A wheel in a list that lies over the text, as in the palette, is not for the text and lets nothing go.
 - Of a private file only the path is given to the message.

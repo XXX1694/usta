@@ -6,6 +6,7 @@ use crate::cockpit::{Cockpit, GitView, RunState};
 use crate::evidence::{Checked, parted};
 use crate::forge::{PrLine, PrMood, name_of};
 use crate::format;
+use crate::signal::{self, Around};
 use ade_core::time;
 use gpui_kit::App;
 
@@ -97,10 +98,9 @@ impl Branch {
 
 impl Checks {
     fn of(session: &TaskSession, cockpit: &Cockpit) -> Option<Self> {
-        let judged = cockpit.judged(session);
-        let pass_is_over = !cockpit.pass_holds(session);
-        let stand = Checked::of(session, judged.as_deref(), pass_is_over)?;
-        let judged = judged.filter(|judged| judged.decides(session.gate_status));
+        let around = Around::of(session, cockpit);
+        let stand = signal::came_of_the_turn(session, &around)?;
+        let judged = signal::judged(&around).filter(|judged| judged.decides(session.gate_status));
         let line = judged.map(|judged| judged.evidence.line.clone());
         Some(Self {
             stand,

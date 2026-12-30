@@ -88,6 +88,10 @@ impl Rig {
         self.bridge.speaker(self.id())
     }
 
+    pub fn is_stopped_because(&self, reason: &str) {
+        self.bridge.halts().stops(self.id(), reason);
+    }
+
     pub fn talks(&self, manner: &str) -> Talk {
         self.goes_on(manner, None)
     }

@@ -155,6 +155,7 @@ fn the_field_says_why_it_waits_while_a_card_is_open(cx: &mut TestAppContext) {
         request_id: "q1".to_owned(),
         question: "Which store?".to_owned(),
         options: vec!["Keychain".to_owned()],
+        several: None,
         answer,
         about: Vec::new(),
         settled: None,

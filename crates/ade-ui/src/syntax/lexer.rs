@@ -20,7 +20,7 @@ pub enum Token {
     Removed,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 pub enum Open {
     #[default]
     Nothing,

@@ -36,8 +36,17 @@ ru = { one = "В папке проекта не закоммичен {n} фай�
 
 [own_commits]
 with = ["n: count"]
-en = { one = "{n} commit in the project folder is not on the server yet", other = "{n} commits in the project folder are not on the server yet" }
-ru = { one = "В папке проекта {n} коммит ещё не на сервере", few = "В папке проекта {n} коммита ещё не на сервере", many = "В папке проекта {n} коммитов ещё не на сервере" }
+en = { one = "Not brought in: the project folder has {n} commit of yours", other = "Not brought in: the project folder has {n} commits of yours" }
+ru = { one = "Не забрано: в папке проекта ваш {n} коммит", few = "Не забрано: в папке проекта ваши {n} коммита", many = "Не забрано: в папке проекта ваши {n} коммитов" }
+
+[join]
+en = "Merge"
+ru = "Объединить"
+
+[both_change]
+with = ["file"]
+en = "Not merged: your commits and the new ones change the same place in {file}. The folder is as it was"
+ru = "Не объединено: ваши коммиты и новые меняют одно место в {file}. Папка осталась как была"
 
 [own_file]
 with = ["file"]

@@ -12,6 +12,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Global, Role, TestSupportExt, Window, deferred, div};
 
 use crate::ids;
+use crate::look::ActiveLook as _;
 use crate::motion::entering_in;
 use crate::toasts::{self, Toast};
 use crate::tokens::{Type, motion, press, size, space};
@@ -225,8 +226,8 @@ pub(crate) fn strip(cx: &App) -> Option<AnyElement> {
             .gap(space::S4)
             .px(press::PAD)
             .border_t_1()
-            .border_color(cx.theme().border)
-            .bg(cx.theme().background)
+            .border_color(cx.look().glass.hair)
+            .bg(cx.look().glass.chrome)
             .child(entering_in(
                 motion::WORDS_COME,
                 div().min_w_0().child(line),

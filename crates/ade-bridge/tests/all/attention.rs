@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use crate::support::{self, Rig, rig};
 
-const WAITING: &str = "Waiting in the terminal";
+pub(crate) const WAITING: &str = "Waiting in the terminal";
 
 fn payload(event: &str, extra: Value) -> String {
     let mut body = json!({
@@ -24,7 +24,7 @@ fn payload(event: &str, extra: Value) -> String {
     body.to_string()
 }
 
-fn question(many: bool) -> Value {
+pub(crate) fn question(many: bool) -> Value {
     json!({
         "tool_name": "AskUserQuestion",
         "tool_use_id": "toolu_question",
@@ -40,7 +40,14 @@ fn question(many: bool) -> Value {
     })
 }
 
-fn open_question(event: &BusEvent) -> Option<TraceEvent> {
+fn asked_twice() -> Value {
+    let mut twice = question(false);
+    let asked = twice["tool_input"]["questions"][0].clone();
+    twice["tool_input"]["questions"] = json!([asked.clone(), asked]);
+    twice
+}
+
+pub(crate) fn open_question(event: &BusEvent) -> Option<TraceEvent> {
     match event {
         BusEvent::Trace(trace)
             if matches!(trace.payload, TracePayload::Question { answer: None, .. }) =>
@@ -51,7 +58,7 @@ fn open_question(event: &BusEvent) -> Option<TraceEvent> {
     }
 }
 
-fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
+pub(crate) fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
     match &row.payload {
         TracePayload::Question {
             request_id,
@@ -63,7 +70,7 @@ fn asked(row: &TraceEvent) -> (String, Vec<String>, Option<QuestionAnswer>) {
     }
 }
 
-async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
+pub(crate) async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
     let (status, _) = rig
         .send(&format!("/notify/{event}"), &payload(event, extra))
         .await;
@@ -72,7 +79,7 @@ async fn told(rig: &mut Rig, event: &str, extra: Value) -> TaskSession {
     rig.latest_session()
 }
 
-fn held(rig: &Rig, event: &str, extra: Value) -> tokio::task::JoinHandle<(u16, String)> {
+pub(crate) fn held(rig: &Rig, event: &str, extra: Value) -> tokio::task::JoinHandle<(u16, String)> {
     let (port, token, session) = (
         rig.bridge.port().unwrap(),
         rig.bridge.token(),
@@ -127,7 +134,7 @@ async fn a_question_usta_cannot_answer_is_handed_to_the_terminal() {
     let mut rig = rig().await;
     told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
 
-    let answered = held(&rig, "PermissionRequest", question(true)).await;
+    let answered = held(&rig, "PermissionRequest", asked_twice()).await;
     assert_eq!(answered.unwrap(), (204, String::new()));
     rig.quiet().await;
     let card = rig
@@ -145,7 +152,7 @@ async fn a_question_usta_cannot_answer_is_handed_to_the_terminal() {
         request_id,
         answer: QuestionAnswer::Chosen { index: 0 },
     });
-    let still = told(&mut rig, "PreToolUse", question(true)).await;
+    let still = told(&mut rig, "PreToolUse", asked_twice()).await;
     assert_eq!(still.agent_status, AgentStatus::NeedsYou);
     let unanswered = rig
         .rows()
@@ -153,7 +160,7 @@ async fn a_question_usta_cannot_answer_is_handed_to_the_terminal() {
         .any(|row| matches!(row.payload, TracePayload::Question { answer: None, .. }));
     assert!(unanswered);
 
-    let mut done = question(true);
+    let mut done = asked_twice();
     done["tool_response"] = json!({ "answers": { "Which store?": "File" } });
     let after = told(&mut rig, "PostToolUse", done).await;
     assert_eq!(after.agent_status, AgentStatus::Working);

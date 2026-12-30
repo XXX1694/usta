@@ -1,5 +1,5 @@
-use ade_core::SessionId;
 use ade_core::wish::Consequence;
+use ade_core::{SessionId, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -14,6 +14,7 @@ use super::answering::Asker;
 use super::cut::{Cut, cut};
 use super::held::{Folding, Held, Turn};
 use super::keys::{Keys, Spot};
+use super::line::waits_for;
 use super::sections::Item;
 use super::turn::{coming, words};
 use super::wants::Wants;
@@ -22,8 +23,9 @@ use crate::cockpit::{Change, Cockpit};
 use crate::fill;
 use crate::motion::{Edge, now};
 use crate::sidebar::Rooms;
-use crate::signal::{Told, mark, spoken};
-use crate::tokens::{Type, home, leaf, press, radius, size, space};
+use crate::signal::{Told, own, spoken};
+use crate::surface::{beneath_what_waits, insets_of_what_waits};
+use crate::tokens::{Type, home, island, leaf, press, radius, size, space};
 use crate::widgets::{inline_icon, mono, plain};
 use crate::words::Words as _;
 use crate::{ids, session_menu};
@@ -149,8 +151,9 @@ impl Ask {
         };
         let opened = Opened { head, words, width };
         let whole = self.whole(cockpit, asked, keys, opened, window, cx);
+        let card = on_a_card(asked.0.session.id, whole, cx);
         framed(room.filter(|_| moves))
-            .child(inside().child(self.measured()).child(whole))
+            .child(inside().child(self.measured()).child(card))
             .into_any_element()
     }
 
@@ -209,25 +212,22 @@ impl Ask {
                 .label(say::home::open_the_chat())
                 .word(cx.theme().muted_foreground, cx)
                 .child(inline_icon(IconName::ChevronRight).text_color(fill::idle(cx)))
-                .mr(-press::PAD);
-            div().flex_none().opacity(opened.words).child(way)
+                .ml(-press::PAD);
+            h_flex().pt(space::S2).child(way)
         });
         let words = coming(opened.words)
             .child(question(wants))
             .children(wants.follows.iter().map(|what| consequence(*what, cx)))
             .children(command)
             .children(options)
+            .children(chat)
             .children(grant)
             .children(answer);
         v_flex()
             .relative()
             .w_full()
             .child(asker.sight(cx))
-            .child(
-                head(cockpit, &self.held, entry, keys, cx)
-                    .opacity(opened.head)
-                    .children(chat),
-            )
+            .child(head(cockpit, &self.held, entry, keys, cx).opacity(opened.head))
             .child(words)
     }
 }
@@ -235,8 +235,18 @@ impl Ask {
 pub(super) fn framed(room: Option<Pixels>) -> Div {
     div()
         .flex_none()
-        .mx(-(home::SIGNS + space::S2))
+        .w_full()
         .when_some(room, |frame, room| frame.h(room).overflow_hidden())
+}
+
+fn on_a_card(session: SessionId, whole: Div, cx: &App) -> Div {
+    let beneath = beneath_what_waits(ids::lit_on_home(session), radius::XL, true, cx)
+        .left(-island::PAD)
+        .right(-island::PAD)
+        .top(-island::PAD)
+        .bottom(-island::PAD)
+        .test_support();
+    div().relative().w_full().child(beneath).child(whole)
 }
 
 pub(super) fn inside() -> Div {
@@ -244,15 +254,20 @@ pub(super) fn inside() -> Div {
         .relative()
         .flex_none()
         .w_full()
-        .px(home::SIGNS + space::S2)
-        .pt(home::OVER_THE_QUESTION)
+        .px(island::PAD)
+        .pt(island::PAD)
+        .pb(island::PAD + island::GAP)
+}
+
+pub(super) fn head_high() -> Pixels {
+    size::KEY.px() + home::ISLAND_GAP + size::TITLE_LINE.px()
 }
 
 pub(super) fn question(wants: &Wants) -> Div {
     div()
         .w_full()
         .pt(space::S1)
-        .type_opening()
+        .type_title()
         .child(plain(wants.title.clone().into()))
 }
 
@@ -281,37 +296,41 @@ fn head(
         entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
     };
     let quiet = cx.theme().muted_foreground;
-    let place = told
-        .place
-        .map(|place| div().flex_none().text_color(quiet).child(place));
+    let place = told.place.map(|place| {
+        div()
+            .flex_1()
+            .min_w_0()
+            .truncate()
+            .type_meta()
+            .text_color(quiet)
+            .child(place)
+    });
     let who = h_flex().id(ids::session_menu(PLACE, id));
     let who = keys
         .walkable(who, spot, spoken(session, &entry.line), press, cx)
         .cursor_pointer()
         .min_w_0()
         .max_w_full()
-        .gap(space::S3)
+        .h(size::TITLE_LINE)
         .type_body()
         .child(div().min_w_0().truncate().font_medium().child(told.title))
-        .children(place)
         .test_support()
         .map(|who| keys.stop(spot, who, cx))
         .context_menu(session_menu::menu(cockpit, id))
         .occlude(true);
-    let sign = h_flex().absolute().left(-home::SIGNS).h_full().child(mark(
-        session,
-        entry.line.sign,
-        false,
-        PLACE,
-    ));
-    h_flex()
-        .relative()
+    let over = h_flex()
         .w_full()
-        .justify_between()
-        .gap(space::S3)
-        .h(size::HEADLINE)
-        .child(sign)
-        .child(who)
+        .h(size::KEY)
+        .gap(space::S2)
+        .child(own(id, PLACE))
+        .child(place.unwrap_or_else(|| div().flex_1()))
+        .child(waits_for(session, time::now(), cx));
+    v_flex()
+        .w_full()
+        .h(head_high())
+        .gap(home::ISLAND_GAP)
+        .child(over)
+        .child(h_flex().w_full().child(who))
 }
 
 pub(super) fn consequence(what: Consequence, cx: &App) -> Div {
@@ -341,7 +360,7 @@ pub(super) fn command(cut: &Cut, cx: &App) -> Div {
         .py(space::S3)
         .gap(space::S1)
         .rounded(radius::LG)
-        .bg(fill::inset(cx))
+        .bg(insets_of_what_waits(cx).rest)
         .child(mono(cut.shown.clone(), cx).w_full())
         .children(more)
 }

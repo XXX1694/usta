@@ -76,6 +76,15 @@ series = ["#01826b", "#5059d6", "#b53a82", "#1f74b8", "#8a8a8a"]
 [agents]
 signs = ["#4078ca", "#8b62cd", "#bd5196", "#6e800a"]
 
+[sessions]
+inks = ["#055d54", "#144c9c", "#9a226d", "#435906", "#5136c0", "#7a2591"]
+
+[pills]
+share = 0.13
+waits = "#894d00"
+failed = "#b30000"
+passed = "#006a29"
+
 [team]
 works_share = 0.22
 held = "#cfcfcf"
@@ -114,3 +123,18 @@ back = 0.26
 [field]
 strength = 0.3
 glow = 0.5
+
+[glass]
+window = "#e8e8ed8c"
+clear = "#e8e8ed6b"
+field = "#ececef"
+chrome = "#ffffffd1"
+card = "#ffffffdb"
+card_lit = "#fff5e4db"
+pane = "#fcfcfcf7"
+overlay = "#ffffff"
+hair = "#00000030"
+shadow = "#00000029"
+plate = "#00000012"
+plate_lit = "#00000021"
+plate_down = "#00000028"

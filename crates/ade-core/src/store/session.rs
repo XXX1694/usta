@@ -8,7 +8,7 @@ use super::codec::{
     count, decode_fact, decode_tag, encode_fact, encode_tag, millis, optional_id, parse_id,
     timestamp, uncount,
 };
-use super::spending;
+use super::{spending, worn};
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
 use crate::model::Effort;
@@ -298,7 +298,9 @@ impl Store {
                 SessionRow::read,
             )
             .optional()?;
-        row.map(SessionRow::decode).transpose()
+        let mut found = row.map(SessionRow::decode).transpose()?;
+        worn::wear(&connection, found.as_mut_slice())?;
+        Ok(found)
     }
 
     pub fn sessions(&self) -> Result<Vec<TaskSession>, StoreError> {
@@ -333,5 +335,8 @@ fn read_sessions(
     let rows = statement
         .query_map(arguments, SessionRow::read)?
         .collect::<rusqlite::Result<Vec<_>>>()?;
-    rows.into_iter().map(SessionRow::decode).collect()
+    let read = rows.into_iter().map(SessionRow::decode);
+    let mut read = read.collect::<Result<Vec<_>, StoreError>>()?;
+    worn::wear(connection, &mut read)?;
+    Ok(read)
 }
