@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::{Health, Installer};
+use ade_bridge::{BridgeError, Health, Installer};
 use ade_core::{
     BusEvent, MOST_COPIES, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
     RunWhy, SendWhy, SessionId, Store, TaskIssue, TaskPlace, TaskSession, began_its_copy,
@@ -56,6 +56,23 @@ struct Ground {
 fn brings_them_along(hooks: &Installer, root: &Path) -> bool {
     let is_linked = ade_project::look(root) == Some(ade_project::Ground::LinkedSettings);
     is_linked && hooks.health(root) != Health::Outdated
+}
+
+fn why_not(hooks: &Installer, root: &Path, error: &BridgeError) -> String {
+    let file = Installer::settings_path(root);
+    match ade_project::look(root) {
+        Some(ade_project::Ground::BrokenSettings { line, said }) => {
+            format!("{}, line {line}: {said}", file.display())
+        }
+        Some(ade_project::Ground::LinkedSettings) if hooks.health(root) == Health::Outdated => {
+            format!(
+                "{error}. The file behind it holds lines of an older Usta. Take every hook that \
+                 names usta-hook out of it, or put a file in the place of the link, then \
+                 start the task again."
+            )
+        }
+        _ => error.to_string(),
+    }
 }
 
 fn not_ready(error: &GitError) -> QueueReason {
@@ -132,7 +149,7 @@ impl Ground {
                 true => Ok(()),
                 false => Err(error),
             });
-            installed.map_err(|error| QueueReason::Hooks(error.to_string()))?;
+            installed.map_err(|error| QueueReason::Hooks(why_not(hooks, &root, &error)))?;
         }
         Ok(Ready {
             root,

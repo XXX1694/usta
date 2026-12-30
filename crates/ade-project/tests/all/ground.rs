@@ -143,6 +143,13 @@ fn a_settings_file_that_is_a_link_is_named_wherever_it_leads() {
         assert!(found.is_some_and(|ground| !ground.keeps_usta_deaf()));
         fs::remove_file(&file).unwrap();
     }
+    std::os::unix::fs::symlink(&outside, &file).unwrap();
+    fs::write(&outside, "{\n \"hooks\": 1 }").unwrap();
+    assert!(
+        matches!(look(root), Some(Ground::BrokenSettings { line: 2, .. })),
+        "a mistake behind the link is told, not the link"
+    );
+    fs::remove_file(&file).unwrap();
     fs::write(&file, "{}").unwrap();
     assert_eq!(look(root), None);
 }
