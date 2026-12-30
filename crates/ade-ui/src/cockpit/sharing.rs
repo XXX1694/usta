@@ -207,7 +207,10 @@ impl Cockpit {
         let known = self.state.session(id)?;
         let view = self.git_of(known)?;
         let shown = Shown::by(view);
-        shown.looked(&known.project_root, view, &[]).sees(path)
+        let gone = HashSet::new();
+        shown
+            .looked(&known.project_root, view, &[], &gone, false)
+            .sees(path)
     }
 
     fn name_of(&self, touch: &Touch) -> Option<String> {
@@ -283,15 +286,34 @@ impl Cockpit {
         is_there && !self.left_its_worktree(session)
     }
 
-    pub(super) fn lands_the_edits(&mut self, root: &Path, view: &GitView) {
+    pub(super) fn lands_the_edits(
+        &mut self,
+        root: &Path,
+        view: &GitView,
+        gone_from_disk: &HashSet<String>,
+    ) {
+        let previous_new: HashSet<String> = {
+            let previous = self.gits.roots.get(root).and_then(|tracked| tracked.view.as_ref());
+            previous
+                .map(|view| Shown::by(view.as_ref()))
+                .map(|shown| shown.new.into_iter().map(str::to_owned).collect())
+                .unwrap_or_default()
+        };
+        let shown = Shown::by(view);
+        let a_new_file_appeared = shown
+            .new
+            .iter()
+            .any(|path| !previous_new.contains(*path));
         let here = self.state.sessions().iter();
         let here = here.filter(|session| session.project_root == root);
         let here: Vec<&Arc<TaskSession>> = here.collect();
         let at_work = here.iter().filter(|session| is_at_it(session));
         let at_work: Vec<SessionId> = at_work.map(|session| session.id).collect();
         let here: Vec<SessionId> = here.iter().map(|session| session.id).collect();
-        let shown = Shown::by(view);
-        self.sharing.land(&here, shown.looked(root, view, &at_work));
+        self.sharing.land(
+            &here,
+            shown.looked(root, view, &at_work, gone_from_disk, a_new_file_appeared),
+        );
     }
 
     pub fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {

@@ -10,6 +10,7 @@ mod diff;
 mod discard;
 mod edits;
 mod error;
+mod elsewhere;
 mod foresight;
 mod halfway;
 mod hidden;
@@ -116,9 +117,10 @@ pub use since::{
     Landed, commits_since, is_in_the_history, newer_there, paths_since, stands_at, subjects_since,
 };
 pub use snag::{Snag, snag, untrusted_folder};
+pub use elsewhere::Elsewhere;
 pub use snapshot::{
-    ChangeKind, Elsewhere, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch,
-    has_commits, is_repository, look, snapshot, tip,
+    ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,
+    is_repository, look, snapshot, tip,
 };
 pub use staged::{ToCommit, to_commit};
 pub use take_in::{InTheWay, TakenIn, join_in, lags_behind, take_in};

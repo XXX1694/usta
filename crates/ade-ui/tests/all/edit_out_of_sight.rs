@@ -147,6 +147,45 @@ fn a_new_file_hidden_from_git_is_not_taken_for_undone(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_new_file_deleted_by_hand_holds_no_change(cx: &mut TestAppContext) {
+    let mut seen = edited(NOTES, cx);
+
+    std::fs::remove_file(seen.root.join(NOTES)).unwrap();
+    seen.is_out_of_sight();
+
+    seen.waits_for_the_row(NOTHING_LEFT);
+    let told = seen.row();
+    assert!(!told.contains("not checked"), "{told}");
+    assert!(!seen.root.join(NOTES).exists());
+}
+
+#[gpui_kit::test]
+fn a_new_file_renamed_by_hand_is_not_taken_for_undone(cx: &mut TestAppContext) {
+    let mut seen = edited(NOTES, cx);
+
+    let moved = seen.root.join("notes/latte.md");
+    std::fs::rename(seen.root.join(NOTES), &moved).unwrap();
+    assert_eq!(seen.holds_loose_work(), Some(true), "git still shows the edit");
+    seen.of.diff = DiffStat::default();
+    seen.of.touch();
+    let told = BusEvent::Session(Arc::new(seen.of.clone()));
+    seen.desk.hears(vec![told]);
+    let (cockpit, known) = (seen.desk.cockpit.clone(), seen.of.clone());
+    wait_until(seen.desk.cx, "git to look after the rename", |cx| {
+        cockpit.read_with(cx, |cockpit, _| {
+            cockpit.has_loose_work(&known) == Some(false)
+                && cockpit
+                    .git_of(&known)
+                    .is_some_and(|git| git.files.iter().any(|file| file.path.ends_with("latte.md")))
+        })
+    });
+
+    seen.says_that_the_work_lives_on();
+    assert!(moved.exists(), "the work lies under another name");
+    assert!(!seen.root.join(NOTES).exists());
+}
+
+#[gpui_kit::test]
 fn everything_thrown_away_by_the_person_holds_no_change(cx: &mut TestAppContext) {
     let mut seen = edited(MENU, cx);
 

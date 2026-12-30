@@ -1,4 +1,5 @@
 use std::collections::HashSet;
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use ade_core::SessionId;
@@ -36,17 +37,34 @@ impl Cockpit {
         (!self.gits.along.contains(root)).then(|| OwnConfigs::at(&home))
     }
 
+    fn previous_new_files(&self, root: &Path) -> Vec<String> {
+        let tracked = self.gits.roots.get(root);
+        let view = tracked.and_then(|tracked| tracked.view.as_ref());
+        let new = view.into_iter().flat_map(|view| &view.files);
+        new.filter(|file| file.kind == ChangeKind::Untracked)
+            .map(|file| file.path.clone())
+            .collect()
+    }
+
     pub(super) fn reading_of(
         &self,
         root: &Path,
-    ) -> impl FnOnce() -> Result<GitView, GitError> + Send + use<> {
+    ) -> impl FnOnce() -> Result<(GitView, HashSet<String>), GitError> + Send + use<> {
+        let previous_new = self.previous_new_files(root);
         let (folder, own) = (root.to_owned(), self.configs_to_set_aside(root));
         move || {
             let view = GitView::read(&folder)?;
-            Ok(match own {
+            let view = match own {
                 Some(own) => view.without_the_configs_of(&own),
                 None => view,
-            })
+            };
+            let still = |path: &String| view.files.iter().any(|file| file.path == *path);
+            let gone = previous_new
+                .into_iter()
+                .filter(|path| !still(path))
+                .filter(|path| fs::symlink_metadata(folder.join(path)).is_err())
+                .collect();
+            Ok((view, gone))
         }
     }
 

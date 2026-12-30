@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::path::Path;
 
 use ade_core::SessionId;
@@ -13,18 +14,21 @@ pub(in crate::cockpit) struct Looked<'a> {
     pub(in crate::cockpit) elsewhere: &'a Elsewhere,
     pub(in crate::cockpit) committed: Option<i64>,
     pub(in crate::cockpit) at_work: &'a [SessionId],
+    pub(in crate::cockpit) gone_from_disk: &'a HashSet<String>,
+    pub(in crate::cockpit) a_new_file_appeared: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(in crate::cockpit) struct Seen {
+    path: String,
     is_new: bool,
     beside: Elsewhere,
 }
 
 #[derive(Default)]
 pub(in crate::cockpit) struct Shown<'a> {
-    dirty: Vec<&'a str>,
-    new: Vec<&'a str>,
+    pub(in crate::cockpit) dirty: Vec<&'a str>,
+    pub(in crate::cockpit) new: Vec<&'a str>,
 }
 
 impl<'a> Shown<'a> {
@@ -44,6 +48,8 @@ impl<'a> Shown<'a> {
         root: &'a Path,
         view: &'a GitView,
         at_work: &'a [SessionId],
+        gone_from_disk: &'a HashSet<String>,
+        a_new_file_appeared: bool,
     ) -> Looked<'a> {
         Looked {
             roots: [root, &view.snapshot.root],
@@ -52,6 +58,8 @@ impl<'a> Shown<'a> {
             elsewhere: &view.snapshot.elsewhere,
             committed: view.snapshot.committed_at,
             at_work,
+            gone_from_disk,
+            a_new_file_appeared,
         }
     }
 }
@@ -63,6 +71,7 @@ impl Looked<'_> {
         let inside = self.roots.iter().find_map(inside).unwrap_or(edited);
         let is_among = |files: &[&str]| files.iter().any(|file| inside == Path::new(file));
         is_among(self.dirty).then(|| Seen {
+            path: inside.to_string_lossy().into_owned(),
             is_new: is_among(self.new),
             beside: self.elsewhere.clone(),
         })
@@ -70,8 +79,14 @@ impl Looked<'_> {
 }
 
 impl Seen {
-    pub(super) fn went_nowhere(&self, now: &Elsewhere) -> bool {
-        !self.is_new && now.took_nothing_since(&self.beside)
+    pub(super) fn went_nowhere(&self, looked: &Looked<'_>) -> bool {
+        if !looked.elsewhere.took_nothing_since(&self.beside) {
+            return false;
+        }
+        if !self.is_new {
+            return true;
+        }
+        looked.gone_from_disk.contains(&self.path) && !looked.a_new_file_appeared
     }
 }
 
@@ -88,37 +103,76 @@ mod tests {
         }
     }
 
-    fn seen(new: &[&str], elsewhere: &Elsewhere) -> Option<Seen> {
-        let looked = Looked {
+    fn looked<'a>(
+        dirty: &'a [&'a str],
+        new: &'a [&'a str],
+        elsewhere: &'a Elsewhere,
+        gone: &'a HashSet<String>,
+        a_new_file_appeared: bool,
+    ) -> Looked<'a> {
+        Looked {
             roots: [Path::new(ROOT); 2],
-            dirty: &["src/menu.js"],
+            dirty,
             new,
             elsewhere,
             committed: None,
             at_work: &[],
-        };
-        looked.sees("/work/harbor/src/menu.js")
+            gone_from_disk: gone,
+            a_new_file_appeared,
+        }
+    }
+
+    fn seen(
+        dirty: &[&str],
+        new: &[&str],
+        elsewhere: &Elsewhere,
+        gone: &HashSet<String>,
+        a_new_file_appeared: bool,
+    ) -> Option<Seen> {
+        looked(dirty, new, elsewhere, gone, a_new_file_appeared).sees("/work/harbor/src/menu.js")
     }
 
     #[test]
     fn an_edit_went_nowhere_only_when_nothing_could_have_taken_it() {
         let quiet = beside(None, Some("a b 10"));
-        let edit = seen(&[], &quiet).unwrap();
-        assert!(edit.went_nowhere(&quiet), "it was thrown away");
+        let none = HashSet::new();
+        let edit = seen(&["src/menu.js"], &[], &quiet, &none, false).unwrap();
+        let at_rest = looked(&[], &[], &quiet, &none, false);
+        assert!(edit.went_nowhere(&at_rest), "it was thrown away");
         let stashed = beside(Some("c"), Some("a b 10"));
-        assert!(!edit.went_nowhere(&stashed), "a stash was made meanwhile");
+        let with_stash = looked(&[], &[], &stashed, &none, false);
+        assert!(!edit.went_nowhere(&with_stash), "a stash was made meanwhile");
         let travelled = beside(None, Some("d a 20"));
-        assert!(!edit.went_nowhere(&travelled), "HEAD was somewhere else");
+        let after_travel = looked(&[], &[], &travelled, &none, false);
+        assert!(!edit.went_nowhere(&after_travel), "HEAD was somewhere else");
 
         let unwritten = beside(None, None);
-        let blind = seen(&[], &unwritten).unwrap();
+        let blind = seen(&["src/menu.js"], &[], &unwritten, &none, false).unwrap();
+        let still_blind = looked(&[], &[], &unwritten, &none, false);
         assert!(
-            !blind.went_nowhere(&unwritten),
+            !blind.went_nowhere(&still_blind),
             "where HEAD went is unknown"
         );
 
-        let new = seen(&["src/menu.js"], &quiet).unwrap();
-        assert!(!new.went_nowhere(&quiet), "a new file may only be hidden");
-        assert_eq!(seen(&["src/other.js"], &quiet), Some(edit));
+        let new = seen(&["src/menu.js"], &["src/menu.js"], &quiet, &none, false).unwrap();
+        assert!(
+            !new.went_nowhere(&at_rest),
+            "a new file may only be hidden while it still lies there"
+        );
+        let gone = HashSet::from(["src/menu.js".to_owned()]);
+        let deleted = looked(&[], &[], &quiet, &gone, false);
+        assert!(
+            new.went_nowhere(&deleted),
+            "a new file that left the disk was thrown away"
+        );
+        let renamed = looked(&[], &[], &quiet, &gone, true);
+        assert!(
+            !new.went_nowhere(&renamed),
+            "a new file that appeared may hold the work under another name"
+        );
+        assert_eq!(
+            seen(&["src/menu.js"], &["src/other.js"], &quiet, &none, false),
+            Some(edit)
+        );
     }
 }

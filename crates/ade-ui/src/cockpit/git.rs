@@ -244,7 +244,7 @@ impl Cockpit {
     pub fn git_read(
         &mut self,
         root: &Path,
-        read: Result<GitView, GitError>,
+        read: Result<(GitView, HashSet<String>), GitError>,
         cx: &mut Context<Self>,
     ) {
         let Some(tracked) = self.gits.roots.get_mut(root) else {
@@ -252,17 +252,17 @@ impl Cockpit {
         };
         tracked.loading = false;
         let again = std::mem::take(&mut tracked.stale);
-        if let Ok(view) = &read
+        if let Ok((view, gone)) = &read
             && !again
         {
             self.weigh_the_note(root, view);
-            self.lands_the_edits(root, view);
+            self.lands_the_edits(root, view, gone);
         }
         let Some(tracked) = self.gits.roots.get_mut(root) else {
             return;
         };
         match read {
-            Ok(view) => {
+            Ok((view, _)) => {
                 tracked.fault = None;
                 let files = view.files.len();
                 let grew = tracked
