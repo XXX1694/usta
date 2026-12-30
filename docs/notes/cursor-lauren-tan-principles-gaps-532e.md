@@ -13,8 +13,9 @@
 - Pointed critical-machine proof at the existing exhaustive gatekeeper tests in `ade-mcp`; no TLA+ or Lean model added (large refactor for little gain on this pass).
 - Did not edit the backlog or product crates beyond scripts and agent docs.
 - Merged fresh `origin/beta` (0.12.0 and later) into this branch with no conflicts; `no-comments` and `crate-arrows` still pass on the merged tree.
-- After merging beta, `clippy -D warnings` failed on Linux for `ade-core` `free_space` (`u64::from` of an already-`u64` `f_bavail`); widened through `u128` so macOS and Linux both compile without silencing the lint.
+- An early beta refresh needed a `free_space` clippy fix on Linux; later `beta` landed the same fix via `space(impl Into<u64>, …)`. A second merge kept beta’s helper and dropped the temporary `u128` form from this branch.
 - Release-yard tests that copy the real `check.sh` now install stand-ins for `no-comments` / `crate-arrows` and `only-on-the-mac.txt`, so the yard matches the new lint steps without weakening the real scripts.
+- GitHub `check.yml` on temporary `super/ci-lauren-principles` (same tip as this PR plus a paths-ignore trigger) finished green; that temporary branch was deleted after the run.
 
 ## Design
 

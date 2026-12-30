@@ -1,4 +1,5 @@
 use std::cell::RefCell;
+use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -108,7 +109,7 @@ fn an_edit_that_is_heard_is_somebodys_until_git_has_looked_after_it(cx: &mut Tes
     );
 
     cockpit.update(cx, |cockpit, _| {
-        cockpit.lands_the_edits(Path::new(FOLDER), &with_nothing_changed());
+        cockpit.lands_the_edits(Path::new(FOLDER), &with_nothing_changed(), &HashSet::new());
     });
     assert_eq!(
         holds_loose_work(&cockpit, &session, cx),
