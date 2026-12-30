@@ -86,6 +86,7 @@ pub mod quit;
 mod readiness;
 pub mod release;
 mod role;
+pub mod saved;
 mod segmented;
 mod session;
 pub mod session_menu;

@@ -283,7 +283,7 @@ impl NewTaskForm {
 impl Render for NewTaskForm {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let what = say::new_session::what_should_claude_do();
-        let text = lines(ids::NEW_TASK_TEXT, &self.text, what);
+        let text = self.with_the_saved(lines(ids::NEW_TASK_TEXT, &self.text, what), cx);
         let project = h_flex().w_full().child(self.project_field(cx));
         v_flex()
             .id(ids::NEW_TASK_FORM)

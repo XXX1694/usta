@@ -1,9 +1,10 @@
 use std::rc::Rc;
 
+use ade_core::SavedPrompt;
 use ade_services::Server;
 use ade_words::{self as say, Tongue};
-use gpui_kit::SharedString;
 use gpui_kit::assets::IconName;
+use gpui_kit::{App, SharedString};
 
 use super::face::Face;
 use super::rows::{AtRest, Kind, Row, Section, Target, found_row, project_of};
@@ -12,6 +13,7 @@ use crate::cockpit::{Cockpit, hour};
 use crate::decisions;
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
+use crate::saved;
 
 const SSH: &str = "ssh";
 const MOST_DECISIONS: usize = 5;
@@ -45,7 +47,30 @@ fn page_row(name: Said, icon: IconName, also: &[&'static str], target: Target) -
     }
 }
 
-pub(super) fn page_rows(cockpit: &Cockpit) -> Vec<Row> {
+fn saved_row(cockpit: &Cockpit, prompt: SavedPrompt) -> Row {
+    let place = project_of(cockpit, prompt.project);
+    let also = say::saved::also().split(' ');
+    Row {
+        label: prompt.title().to_owned().into(),
+        keywords: also.map(SharedString::from).collect(),
+        face: Face::Here {
+            icon: IconName::Bookmark,
+            place: Some(place.unwrap_or_else(|| say::saved::saved_requests().into())),
+        },
+        target: Target::Saved(Rc::new(prompt)),
+        other_names: Vec::new(),
+        at_rest: AtRest::Never,
+    }
+}
+
+pub(super) fn rows_of_here(cockpit: &Cockpit, cx: &App) -> Vec<Row> {
+    let saved = saved::for_a(saved::project_of(cockpit), cx).into_iter();
+    let saved = saved.map(|prompt| saved_row(cockpit, prompt));
+    let pages = page_rows(cockpit).into_iter();
+    pages.chain(back_rows(cockpit)).chain(saved).collect()
+}
+
+fn page_rows(cockpit: &Cockpit) -> Vec<Row> {
     if !Part::Links.is_open() {
         return Vec::new();
     }
@@ -98,7 +123,7 @@ pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
     })
 }
 
-pub(super) fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
     let Some(session) = cockpit.shown_session() else {
         return Vec::new();
     };

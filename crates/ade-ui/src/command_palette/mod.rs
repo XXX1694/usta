@@ -37,7 +37,7 @@ use crate::session::back;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::radius;
-use crate::{files, shortcuts};
+use crate::{files, saved, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
@@ -272,6 +272,12 @@ impl Palette {
                 let (project, file) = (*project, file.clone());
                 self.cockpit
                     .update(cx, |cockpit, cx| cockpit.show_decision(project, file, cx));
+            }
+            Target::Saved(prompt) => {
+                let (cockpit, prompt) = (self.cockpit.clone(), Rc::clone(prompt));
+                window.defer(cx, move |window, cx| {
+                    saved::puts_in(&cockpit, &prompt, window, cx);
+                });
             }
             Target::Session(id) => {
                 let id = *id;

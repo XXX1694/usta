@@ -160,6 +160,11 @@ impl Launch {
             .map(|file| file.with_file_name(ade_core::LAYOUT_FILE))
     }
 
+    pub fn saved_prompts_file(&self) -> Option<PathBuf> {
+        self.prefs_file()
+            .map(|file| file.with_file_name(ade_core::SAVED_PROMPTS_FILE))
+    }
+
     pub fn update_room(&self) -> Option<PathBuf> {
         if self.demo {
             return None;

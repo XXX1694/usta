@@ -1,0 +1,49 @@
+[saved_requests]
+en = "Saved requests"
+ru = "Сохранённые запросы"
+
+[save_it]
+en = "Save as a request"
+ru = "Сохранить как запрос"
+
+[for_every_project]
+en = "For every project"
+ru = "Для всех проектов"
+
+[only_for]
+with = ["project"]
+en = "Only for {project}"
+ru = "Только для {project}"
+
+[is_saved]
+en = "Saved. It waits in an empty chat and in ⌘K"
+ru = "Сохранено. Ждёт в пустом чате и в ⌘K"
+
+[is_removed]
+en = "Request removed. Click to bring it back"
+ru = "Запрос удалён. Нажмите, чтобы вернуть"
+
+[holds_a_key]
+en = "Not saved: the text looks like it holds a key"
+ru = "Не сохранено: в тексте похоже есть ключ"
+
+[nothing_to_save]
+en = "There is nothing to save"
+ru = "Сохранять нечего"
+
+[too_long]
+en = "Not saved: the text is too long"
+ru = "Не сохранено: текст слишком длинный"
+
+[too_many]
+en = "Not saved: there are too many. Remove one first"
+ru = "Не сохранено: запросов слишком много. Удалите лишний"
+
+[more_in_the_search]
+with = ["n"]
+en = "{n} more in ⌘K"
+ru = "Ещё {n} в ⌘K"
+
+[also]
+en = "saved request prompt template frequent"
+ru = "сохранённый запрос шаблон частый заготовка"
