@@ -3,6 +3,7 @@ mod asked;
 mod begin;
 mod deliver;
 mod drive;
+mod issue;
 mod learn;
 mod let_go;
 mod lid;

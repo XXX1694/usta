@@ -5,7 +5,8 @@ use std::sync::Arc;
 use ade_bridge::{Health, Installer};
 use ade_core::{
     BusEvent, MOST_COPIES, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
-    RunWhy, SendWhy, SessionId, Store, TaskPlace, TaskSession, began_its_copy, keep_their_copies,
+    RunWhy, SendWhy, SessionId, Store, TaskIssue, TaskPlace, TaskSession, began_its_copy,
+    keep_their_copies,
 };
 use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
@@ -48,6 +49,8 @@ struct Ground {
     before: Option<TaskSession>,
     earlier: Vec<String>,
     in_use: Vec<String>,
+    issue: Option<Box<TaskIssue>>,
+    data: PathBuf,
 }
 
 fn brings_them_along(hooks: &Installer, root: &Path) -> bool {
@@ -64,12 +67,21 @@ fn not_ready(error: &GitError) -> QueueReason {
 
 impl Ground {
     fn is_prepared(&self) -> Result<Ready, QueueReason> {
+        let ready = self.has_its_folder()?;
+        if let Some(issue) = &self.issue {
+            super::issue::is_given(issue, (&self.data, &self.yard.root), self.session)?;
+        }
+        Ok(ready)
+    }
+
+    fn has_its_folder(&self) -> Result<Ready, QueueReason> {
         let in_use = Holders::now(self.in_use.clone());
         let equipped = match (self.place, &self.before) {
             (TaskPlace::Main, _) => return self.is_the_main_folder(),
             (TaskPlace::NewCopy, _) => {
                 let named = Named {
                     task: &self.task,
+                    offered: self.issue.as_ref().map(|issue| issue.branch.as_str()),
                     ..Named::default()
                 };
                 self.yard
@@ -255,6 +267,8 @@ impl Drive {
             before: owner.and_then(|id| self.sessions.get(&id).map(|it| TaskSession::clone(it))),
             earlier: earlier.iter().map(|(_, it)| it.to_string()).collect(),
             in_use: self.in_use(),
+            issue: task.issue.clone(),
+            data: self.grounds.data.clone(),
         };
         for (task, session) in earlier {
             self.ends_every_agent_of(task, session);
@@ -278,6 +292,7 @@ impl Drive {
             .with_effort(task.effort)
             .wanting_the_phone(on_the_phone);
         session.waits_with(&task.text);
+        session.strangers = task.issue.as_ref().and_then(|issue| issue.others());
         session.slot = ready.slot;
         session.branch.clone_from(&ready.branch);
         session.does(Told::RunningInTheTerminal);
@@ -313,6 +328,7 @@ impl Drive {
             .bus
             .publish(BusEvent::Session(Arc::clone(&session)));
         self.sessions.insert(session.id, Arc::clone(&session));
+        self.links_the_issue(&task, session.id).await;
         match &ready.setup {
             _ if was_begun => self.starts(id, &session, None, Some(SendWhy::Task)),
             Some(line) => self.sets_up(id, &session, line),

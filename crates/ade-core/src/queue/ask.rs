@@ -25,6 +25,7 @@ impl QueueAsk {
 #[serde(rename_all = "snake_case")]
 pub enum QueueDo {
     Add(QueueDraft),
+    Several(Vec<QueueDraft>),
     Edit(QueueTaskId, QueueDraft),
     Move {
         task: QueueTaskId,

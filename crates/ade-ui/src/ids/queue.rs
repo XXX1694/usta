@@ -5,6 +5,7 @@ use gpui_kit::ElementId;
 
 pub const QUEUE_HEAD: &str = "queue-head";
 pub const QUEUE_STANDS: &str = "queue-stands";
+pub const QUEUE_FORECAST: &str = "queue-forecast";
 pub const QUEUE_ACT: &str = "queue-act";
 pub const QUEUE_TASK_TOLD: &str = "queue-task-told";
 pub const QUEUE_OPENS_CLAUDE: &str = "queue-opens-claude";
@@ -15,6 +16,8 @@ pub const QUEUE_ADD: &str = "queue-add";
 pub const QUEUE_ADD_LINE: &str = "queue-add-line";
 pub const NEW_TASK_FORM: &str = "new-task-form";
 pub const NEW_TASK_TEXT: &str = "new-task-text";
+pub const NEW_TASK_LIST: &str = "new-task-list";
+pub const NEW_TASK_AS_ONE: &str = "new-task-as-one";
 pub const NEW_TASK_PROJECT: &str = "new-task-project";
 pub const NEW_TASK_CHOICES: &str = "new-task-choices";
 pub const NEW_TASK_START: &str = "new-task-start";
@@ -66,6 +69,18 @@ pub fn queue_menu(id: QueueTaskId) -> ElementId {
 
 pub fn queue_over(id: QueueTaskId) -> ElementId {
     of("queue-over", id)
+}
+
+pub fn new_task_row(at: usize) -> ElementId {
+    of("new-task-row", at)
+}
+
+pub fn new_task_row_words(at: usize) -> ElementId {
+    of("new-task-row-words", at)
+}
+
+pub fn new_task_row_told(at: usize) -> ElementId {
+    of("new-task-row-told", at)
 }
 
 pub fn queue_over_line(id: QueueTaskId) -> ElementId {

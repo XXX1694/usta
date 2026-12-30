@@ -1,30 +1,20 @@
 use std::time::Duration;
 
 use ade_core::enclosed::enclose;
-use ade_core::forge::{IssueId, Repo};
+use ade_core::forge::IssueId;
 use ade_core::{Lack, ProjectId, SessionId};
-use ade_project::slug;
 use gpui_kit::component::input::Position;
 use gpui_kit::{App, Context, Task, Window};
 
+use super::found::{Found, branch_for};
 use super::{NewSessionForm, Written};
 use crate::cockpit::TakenIssue;
 use crate::forge::work_on;
 use crate::tokens::waits;
 
-const WORDS_OF_A_BRANCH: usize = 3;
-
-pub(super) enum Found {
-    Awaited,
-    Reading,
-    Elsewhere(Repo),
-    Missing(Lack),
-    Here(Box<TakenIssue>),
-}
-
 pub(super) struct Sighted {
     pub(super) id: IssueId,
-    pub(super) found: Found,
+    pub(super) found: Found<TakenIssue>,
     pub(super) shows_whole: bool,
     written: String,
     branch: Option<String>,
@@ -32,7 +22,7 @@ pub(super) struct Sighted {
 }
 
 impl Sighted {
-    fn at(id: IssueId, written: String, found: Found) -> Self {
+    fn at(id: IssueId, written: String, found: Found<TakenIssue>) -> Self {
         Self {
             id,
             found,
@@ -54,12 +44,6 @@ impl Sighted {
             _ => None,
         }
     }
-}
-
-fn branch_for(number: u64, title: &str) -> String {
-    let name = slug(title);
-    let words: Vec<&str> = name.split('-').take(WORDS_OF_A_BRANCH).collect();
-    format!("issue-{number}-{}", words.join("-"))
 }
 
 impl NewSessionForm {
@@ -212,17 +196,5 @@ impl NewSessionForm {
             let cockpit = self.cockpit.clone();
             cockpit.update(cx, |cockpit, cx| cockpit.links_an_issue(session, link, cx));
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_branch_is_named_after_the_number_and_the_first_words() {
-        let title = "Percent field accepts 120";
-        assert_eq!(branch_for(12, title), "issue-12-percent-field-accepts");
-        assert_eq!(branch_for(3, "Поле"), "issue-3-pole");
     }
 }

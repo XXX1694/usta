@@ -1,5 +1,5 @@
 use std::collections::{HashMap, HashSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::forge::{Issue, IssueId, IssueLink, PrState, Repo, Standing};
@@ -7,7 +7,7 @@ use ade_core::given::{self, Given};
 use ade_core::strangers::Strangers;
 use ade_core::{Lack, ProjectId, SessionId, Store, StoreAsk, time};
 use ade_forge::{Body, Door, Sought};
-use gpui_kit::{AppContext as _, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task};
 
 use crate::cockpit::Cockpit;
 use crate::forge::{name_of_the_file, text_of_an_issue};
@@ -19,6 +19,13 @@ pub struct TakenIssue {
     pub issue: Issue,
     pub body: Body,
     pub file: PathBuf,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeenIssue {
+    pub link: IssueLink,
+    pub issue: Issue,
+    pub body: Body,
 }
 
 #[derive(Default)]
@@ -67,6 +74,25 @@ fn taken(
     })
 }
 
+fn seen(door: &dyn Door, id: IssueId, root: &Path) -> Result<SeenIssue, Lack> {
+    let (issue, body) = door.issue(&id.repo, id.number)?;
+    let secrets = ade_git::secrets_of(root);
+    let text = given::letter(&body.text, &secrets);
+    let title = issue.title.clone();
+    let link = IssueLink {
+        id,
+        title: secrets.veiled(&title).unwrap_or(title),
+        closed_at: None,
+    };
+    let hid_something = body.hid_something || text.had_hidden_text;
+    let body = Body {
+        text: text.text,
+        hid_something,
+        ..body
+    };
+    Ok(SeenIssue { link, issue, body })
+}
+
 impl Cockpit {
     pub fn server_of(&self, project: ProjectId) -> Option<&Repo> {
         self.forge.issues.servers.get(&project)?.as_ref()
@@ -107,6 +133,31 @@ impl Cockpit {
             let door = doors.door(id.repo.kind)?;
             taken(&*door, id, (home, root, session))
         })
+    }
+
+    pub fn sees_an_issue(
+        &self,
+        project: ProjectId,
+        id: IssueId,
+        cx: &App,
+    ) -> Task<Result<SeenIssue, Lack>> {
+        let root = self.state().project(project).map(|it| it.root.clone());
+        let (Some(doors), Some(root)) = (self.doors(), root) else {
+            return Task::ready(Err(Lack::NoProgram));
+        };
+        cx.background_spawn(async move {
+            let door = doors.door(id.repo.kind)?;
+            seen(&*door, id, &root)
+        })
+    }
+
+    pub(in crate::cockpit) fn knows_the_issues_of_the_queue(&mut self) {
+        for task in self.state.queue().tasks() {
+            if let Some((session, issue)) = task.session_id.zip(task.issue.as_ref()) {
+                let linked = self.forge.issues.linked.entry(session);
+                linked.or_insert_with(|| issue.link.clone());
+            }
+        }
     }
 
     pub fn reads_issues(
@@ -174,7 +225,11 @@ impl Cockpit {
             Ok(linked) => {
                 this.update(cx, |this, cx| {
                     for (session, link) in linked {
-                        this.forge.issues.linked.entry(session).or_insert(link);
+                        let linked = &mut this.forge.issues.linked;
+                        match link.closed_at {
+                            Some(_) => drop(linked.insert(session, link)),
+                            None => drop(linked.entry(session).or_insert(link)),
+                        }
                     }
                     cx.notify();
                 })

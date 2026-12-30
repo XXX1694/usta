@@ -69,6 +69,7 @@ ade-core/src/deeds/names.rs
 ade-core/src/deeds/table.rs
 ade-core/src/demo
 ade-core/src/disk.rs
+ade-core/src/forge/issue.rs
 ade-core/src/given.rs
 ade-core/src/guard/downloaded.rs
 ade-core/src/guard/foreign.rs

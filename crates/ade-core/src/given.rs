@@ -121,6 +121,20 @@ pub fn write(home: &Path, session: SessionId, given: Given<'_>) -> io::Result<Pa
     Ok(path)
 }
 
+pub fn place_of(home: &Path, session: SessionId, name: &str) -> PathBuf {
+    let folder = home.join(FOLDER).join(session.to_string());
+    folder.join(format!("{}.txt", named(name)))
+}
+
+pub fn write_once(home: &Path, session: SessionId, given: Given<'_>) -> io::Result<PathBuf> {
+    let place = place_of(home, session, given.name);
+    match fs::remove_file(&place) {
+        Err(error) if error.kind() != ErrorKind::NotFound => return Err(error),
+        _ => {}
+    }
+    write(home, session, given)
+}
+
 pub fn beside(words: &Path, kind: &str, bytes: &[u8]) -> io::Result<PathBuf> {
     let path = words.with_extension(kind);
     let opened = OpenOptions::new()

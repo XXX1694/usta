@@ -1,3 +1,4 @@
+mod issues;
 mod routines;
 mod runs;
 mod task;
@@ -22,7 +23,7 @@ pub(super) fn forget_session(connection: &Connection, session: &str) -> Result<(
         &format!("DELETE FROM queue_tasks WHERE session_id = ?1 AND {OVER}"),
         params![session],
     )?;
-    Ok(())
+    issues::forget_those_of_nobody(connection)
 }
 
 pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(), StoreError> {
@@ -32,7 +33,7 @@ pub(super) fn forget_project(connection: &Connection, project: &str) -> Result<(
             params![project],
         )?;
     }
-    Ok(())
+    issues::forget_those_of_nobody(connection)
 }
 
 pub(super) fn keep_tasks(connection: &Connection, tasks: &[QueuedTask]) -> Result<(), StoreError> {
@@ -68,6 +69,30 @@ impl Store {
         )?;
         transaction.commit()?;
         Ok(task.clone())
+    }
+
+    pub fn put_together_in_the_queue(
+        &self,
+        tasks: &[QueuedTask],
+        request: Uuid,
+    ) -> Result<bool, StoreError> {
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        let request = request.to_string();
+        if task::one(&transaction, "request", &request)?.is_some() {
+            return Ok(false);
+        }
+        for task in tasks {
+            task::upsert(&transaction, task)?;
+        }
+        if let Some(first) = tasks.first() {
+            transaction.execute(
+                "UPDATE queue_tasks SET request = ?2 WHERE id = ?1",
+                params![first.id.to_string(), request],
+            )?;
+        }
+        transaction.commit()?;
+        Ok(true)
     }
 
     pub fn keep_queued(
@@ -125,10 +150,12 @@ impl Store {
     }
 
     pub fn take_out_of_the_queue(&self, id: QueueTaskId) -> Result<bool, StoreError> {
-        let gone = self.lock()?.execute(
+        let connection = self.lock()?;
+        let gone = connection.execute(
             "DELETE FROM queue_tasks WHERE id = ?1",
             params![id.to_string()],
         )?;
+        issues::forget_those_of_nobody(&connection)?;
         Ok(gone > 0)
     }
 

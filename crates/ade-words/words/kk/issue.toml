@@ -6,6 +6,7 @@ no_connection = "Байланыс жоқ, issue сілтеме болып қал
 not_there = "Мұнда issue {number} жоқ"
 no_answer = "{server} жауап бермеді, issue сілтеме болып қалады"
 closed_already = "Issue {number} жабылып қойған"
+on_the_branch = "Тармақ {branch}"
 show_whole = "Толық көрсету"
 show_less = "Жинау"
 take_away = "Мәтінді алып тастау"

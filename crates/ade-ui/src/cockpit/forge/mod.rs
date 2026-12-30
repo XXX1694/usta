@@ -18,7 +18,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 pub use self::deeds::{PrDeed, Refusal};
 pub use self::drafts::{Drafted, Drafting};
 pub(crate) use self::drafts::{holds_a_key, issue_closed_by};
-pub use self::issues::TakenIssue;
+pub use self::issues::{SeenIssue, TakenIssue};
 pub(crate) use self::talk::order_of;
 pub use self::talk::{CheckLog, Heard};
 use self::told::Told;

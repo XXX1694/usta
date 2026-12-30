@@ -12,6 +12,7 @@ use gpui_kit::{AppContext as _, Context, Subscription, Task};
 
 use super::Cockpit;
 use super::queue_acts::Leaving;
+use super::queue_forecast::Foreseen;
 use crate::prefs::AppPrefs;
 
 #[derive(Debug, Default)]
@@ -157,6 +158,7 @@ pub(super) struct AtTheHost {
     pub(super) off_the_schedule: HashMap<RoutineId, Leaving>,
     pub(super) unfolds: bool,
     pub(super) lid: LidHold,
+    pub(super) foreseen: Foreseen,
     _prefs: Option<Subscription>,
 }
 
@@ -169,6 +171,7 @@ impl Cockpit {
             off_the_schedule: HashMap::new(),
             unfolds: false,
             lid: self.at_the_host.lid,
+            foreseen: Foreseen::default(),
             _prefs: Some(cx.observe_global::<AppPrefs>(Self::gives_the_outfit)),
         };
         self.offer_the_phone();

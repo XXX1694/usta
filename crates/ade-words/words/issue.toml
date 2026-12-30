@@ -37,6 +37,11 @@ with = ["number"]
 en = "Issue {number} is already closed"
 ru = "Issue {number} уже закрыт"
 
+[on_the_branch]
+with = ["branch"]
+en = "Branch {branch}"
+ru = "Ветка {branch}"
+
 [show_whole]
 en = "Show it whole"
 ru = "Показать целиком"

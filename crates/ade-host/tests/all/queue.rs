@@ -1,10 +1,11 @@
 use std::fs;
 use std::time::{Duration, Instant};
 
+use ade_core::forge::{Author, IssueId, IssueLink, Repo, Standing};
 use ade_core::{
     BusEvent, Cause, Notice, Outcome, PermissionDecision, QueueDo, QueueDraft, QueueReason,
-    QueueStep, QueuedTask, SessionId, Store, TaskCheck, TaskPlace, TracePayload, UserReply,
-    WindowId,
+    QueueStep, QueuedTask, SessionId, Store, TaskCheck, TaskIssue, TaskPlace, TracePayload,
+    UserReply, WindowId,
 };
 use ade_host::wire::ToHost;
 use ade_project::{Approvals, Run};
@@ -54,6 +55,66 @@ async fn a_task_goes_to_its_own_copy_and_is_done_without_a_hand() {
     let runs = store.runs_of(id).unwrap();
     assert_eq!((runs.len(), runs[0].session_id), (1, session));
     assert!(runs[0].ended_at.is_some(), "its time is known");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_of_an_issue_brings_its_text_its_branch_and_its_link() {
+    let mut yard = Yard::opens().await;
+    let repo = Repo::at("https://github.com/harbor/app").unwrap();
+    let link = IssueLink {
+        id: IssueId { repo, number: 12 },
+        title: "Percent field accepts 120".to_owned(),
+        closed_at: None,
+    };
+    let issue = TaskIssue {
+        link: link.clone(),
+        author: Author {
+            login: "devon".to_owned(),
+            standing: Standing::Outsider,
+        },
+        text: "The split goes over the sum.".to_owned(),
+        branch: "issue-12-percent-field-accepts".to_owned(),
+    };
+    let draft = QueueDraft {
+        issue: Some(Box::new(issue)),
+        ..yard.draft("Work on issue 12")
+    };
+    let id = yard.adds(draft).await;
+    let done = yard.is_in(id, QueueStep::Done).await;
+    let heard = yard.read("heard").replace('\t', "\n");
+    assert!(heard.starts_with("Work on issue 12"), "{heard}");
+    let opened = ade_core::enclosed::opened(heard.trim_end());
+    let given = fs::read_to_string(opened.files[0]).unwrap();
+    assert!(given.starts_with("From GitHub, issue 12 by @devon, outside."));
+    assert!(given.contains("Title: Percent field accepts 120"));
+    assert!(given.contains("goes over the sum"));
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let session = done.session_id.unwrap();
+    assert_eq!(store.issues().unwrap().get(&session), Some(&link));
+    let known = store.session(session).unwrap().unwrap();
+    assert_eq!(known.title, "Work on issue 12");
+    assert_eq!(
+        known.branch.as_deref(),
+        Some("issue-12-percent-field-accepts")
+    );
+    assert!(known.strangers.unwrap().are_watched(), "it asks first");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_list_comes_in_whole_and_in_order_or_not_at_all() {
+    let mut yard = Yard::opens().await;
+    yard.asks(QueueDo::Pause).await;
+    let empty = vec![yard.draft("one"), yard.draft("  "), yard.draft("three")];
+    yard.asks(QueueDo::Several(empty)).await;
+    let texts = ["first", "second", "third"];
+    let drafts = texts.map(|text| yard.draft(text)).into();
+    yard.asks(QueueDo::Several(drafts)).await;
+    yard.until("the last of the list", |task| task.text == "third")
+        .await;
+    let store = Store::open(&yard.at("usta.db")).unwrap();
+    let queue = store.queue().unwrap().into_iter();
+    let kept: Vec<String> = queue.map(|task| task.text).collect();
+    assert_eq!(kept, texts, "nothing of the list with a hole in it");
 }
 
 #[tokio::test(flavor = "multi_thread")]
