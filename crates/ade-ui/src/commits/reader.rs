@@ -24,7 +24,7 @@ use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
 use crate::syntax::Lang;
 use crate::text_size;
 use crate::theme::layout;
-use crate::tokens::{Type, commits as token, size, space};
+use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::{diff_stat, empty_state};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -353,6 +353,7 @@ impl Render for Reader {
                         .flex_1()
                         .min_h_0()
                         .overflow_hidden()
+                        .rounded_b(radius::PANE)
                         .child(
                             list(
                                 rows.clone(),
@@ -371,10 +372,12 @@ impl Render for Reader {
         v_flex()
             .id(ids::COMMIT_PAGE)
             .size_full()
+            .overflow_hidden()
+            .rounded(radius::PANE)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
             .child(self.head(id, cx))
-            .child(div().flex_1().min_h_0().child(body))
+            .child(div().flex_1().min_h_0().overflow_hidden().child(body))
             .test_support()
             .into_any_element()
     }
