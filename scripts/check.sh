@@ -63,7 +63,7 @@ smoke() {
 tests_ran() { awk '/^test result:/ {ran += $4 + $6} END {print ran + 0; exit !ran}' "$log"; }
 
 run_tests() {
-  if [ -n "${USTA_TEST_JOBS:-}" ] && [ "$USTA_TEST_JOBS" -gt 1 ] 2>/dev/null; then
+  if [ -n "${USTA_TEST_JOBS:-}" ] && [ "$USTA_TEST_JOBS" -gt 1 ] 2>/dev/null && [ -x ./scripts/run-tests.sh ]; then
     ./scripts/run-tests.sh "$@"
   else
     cargo test "$@"
