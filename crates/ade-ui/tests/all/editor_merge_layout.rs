@@ -295,7 +295,7 @@ fn comes_in_sight(bench: &mut Bench<'_>, file: &Path, expects_three: bool, what:
 fn a_narrow_window_without_panel_opens_the_first_conflict_in_three_ways_too(
     cx: &mut TestAppContext,
 ) {
-    check_first_conflict_in_sight(cx, 880., 684., false, true);
+    check_first_conflict_in_sight(cx, 880., 678., false, true);
 }
 
 #[gpui_kit::test]

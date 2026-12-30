@@ -100,7 +100,7 @@ fn the_menu_of_the_rest_lists_them_all_with_their_signs_and_says_who_waits(
     cx: &mut TestAppContext,
 ) {
     let mut desk = desk(40, cx);
-    desk.wide(880., 684.);
+    desk.wide(880., 678.);
     assert!(desk.sees(ids::STRIP_MORE) && !desk.sees(ids::STRIP_MORE_WAITS));
     let asking = desk.sessions.iter().map(|session| {
         let mut asks = session.clone();
@@ -155,7 +155,7 @@ fn the_menu_of_the_rest_lists_them_all_with_their_signs_and_says_who_waits(
 #[gpui_kit::test]
 fn the_menu_of_the_rest_shows_a_cross_when_checks_fell_as_the_pill_does(cx: &mut TestAppContext) {
     let mut desk = desk(40, cx);
-    desk.wide(880., 684.);
+    desk.wide(880., 678.);
     let open = desk.sessions[0].id;
     open_session(&desk.shell, desk.cx, open);
     let failed: Vec<BusEvent> = desk

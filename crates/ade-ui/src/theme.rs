@@ -33,7 +33,7 @@ pub mod layout {
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
-    pub const WINDOW_MIN_HEIGHT: Pixels = px(684.);
+    pub const WINDOW_MIN_HEIGHT: Pixels = px(678.);
     pub const PANEL_WINDOW_WIDTH: Pixels = px(720.);
     pub const PANEL_WINDOW_HEIGHT: Pixels = px(800.);
     pub const PANEL_WINDOW_LEAST: Pixels = px(480.);
@@ -86,5 +86,34 @@ pub mod layout {
 
     pub fn panel_range() -> Range<Pixels> {
         PANEL_RANGE.start.max(PANEL_WORDS.px())..PANEL_RANGE.end
+    }
+}
+
+#[cfg(test)]
+mod least_window {
+    use gpui_kit::px;
+
+    use super::layout;
+    use crate::tokens::size;
+
+    #[test]
+    fn the_least_window_is_shorter_than_the_strip_alone_forced() {
+        assert_eq!(layout::WINDOW_MIN_WIDTH, px(880.));
+        assert_eq!(layout::WINDOW_MIN_HEIGHT, px(678.));
+        assert_eq!(size::HEAD, px(52.));
+        assert_eq!(size::ISLAND_HEAD, px(46.));
+        assert!(
+            size::ISLAND_HEAD < size::HEAD,
+            "island heads sit under the strip and are shorter"
+        );
+        assert!(
+            layout::WINDOW_MIN_HEIGHT < px(684.),
+            "the six the island heads gave back left the least window"
+        );
+        assert_eq!(
+            layout::WINDOW_MIN_HEIGHT,
+            px(640.) + (size::HEAD - px(8.)) - (size::HEAD - size::ISLAND_HEAD),
+            "strip costs forty-four over the old edge of eight; shorter heads return six"
+        );
     }
 }

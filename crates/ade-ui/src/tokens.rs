@@ -80,6 +80,7 @@ pub mod size {
     pub const ROW_XL: Size = at(40.);
     pub const SUBBAR: Size = at(44.);
     pub const HEAD: Pixels = px(52.);
+    pub const ISLAND_HEAD: Pixels = px(46.);
     pub const ROW_TWO: Size = at(48.).breathes(44., 54.);
     pub const KEY: Size = at(20.);
     pub const FIELD_INSET: Pixels = px(10.);

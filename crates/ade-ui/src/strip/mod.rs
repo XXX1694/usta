@@ -119,6 +119,6 @@ impl Render for Strip {
                     .child(self.tools(window, cx))
             }
         };
-        column_head::column_head(ids::WINDOW_STRIP, Rule::Open, row, cx)
+        column_head::strip_head(ids::WINDOW_STRIP, Rule::Open, row, cx)
     }
 }

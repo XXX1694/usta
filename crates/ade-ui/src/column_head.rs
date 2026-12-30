@@ -29,6 +29,20 @@ fn with_the_lights_at(inset: Pixels) -> WindowOptions {
 }
 
 pub fn column_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {
+    headed(id, rule, row, size::ISLAND_HEAD, cx)
+}
+
+pub fn strip_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {
+    headed(id, rule, row, size::HEAD, cx)
+}
+
+fn headed(
+    id: &'static str,
+    rule: Rule,
+    row: Div,
+    height: Pixels,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let line = match rule {
         Rule::Ruled => cx.theme().border,
         Rule::Open => transparent_black(),
@@ -38,11 +52,11 @@ pub fn column_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl Int
         .relative()
         .flex_none()
         .w_full()
-        .h(size::HEAD)
+        .h(height)
         .child(
             TitleBar::new()
                 .window_controls(false)
-                .h(size::HEAD)
+                .h(height)
                 .p_0()
                 .bg(transparent_black())
                 .border_color(line),
