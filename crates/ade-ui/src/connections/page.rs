@@ -34,7 +34,7 @@ fn project_now(cockpit: &Cockpit, connections: &Connections) -> Option<ProjectId
     chosen.or_else(opened).or_else(first)
 }
 
-fn around(cockpit: &Cockpit, root: PathBuf, cx: &App) -> Around {
+pub(super) fn around(cockpit: &Cockpit, root: PathBuf, cx: &App) -> Around {
     let terminals = cockpit.terminals().read(cx);
     Around {
         claude: terminals.claude_program().to_owned(),

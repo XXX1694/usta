@@ -56,6 +56,25 @@ pub fn servers(
     found
 }
 
+pub fn shared_by_the_project(
+    places: &Places,
+    settings: &Settings,
+    state: &State,
+) -> Option<Vec<Source>> {
+    let mut found = Vec::new();
+    for folder in places.folder.ancestors() {
+        let file = folder.join(SERVERS);
+        if object_in(&file).is_err() {
+            return None;
+        }
+        add_file(&file, &Owner::Project, &mut found);
+    }
+    for source in &mut found {
+        source.loads = shared_server(&source.name, settings, state);
+    }
+    Some(found)
+}
+
 fn shared_server(name: &str, settings: &Settings, state: &State) -> Loads {
     let is_in = |key: &str| settings.words(key).contains(&name) || state.names(key).contains(&name);
     let is_all = settings.last("enableAllProjectMcpServers") == Some(&Value::Bool(true));

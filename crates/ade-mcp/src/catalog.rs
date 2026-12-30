@@ -61,6 +61,18 @@ fn entry(name: &'static str, about: &'static str, properties: Value, required: &
     }
 }
 
+pub fn as_sent() -> Vec<String> {
+    let entries = entries().into_iter();
+    let sent = entries.map(|entry| {
+        json!({
+            "name": format!("mcp__{SERVER}__{}", entry.name),
+            "description": entry.about,
+            "input_schema": entry.input,
+        })
+    });
+    sent.map(|tool| tool.to_string()).collect()
+}
+
 const ON_DEVICE: [&str; 11] = [
     DEVICE_STEPS,
     DEVICE_STOP,

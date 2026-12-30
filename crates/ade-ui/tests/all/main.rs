@@ -280,6 +280,7 @@ mod schedule;
 mod second_chances;
 mod server_calls;
 mod server_logs;
+mod server_prices;
 mod servers;
 mod services;
 mod services_acts;

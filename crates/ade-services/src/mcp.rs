@@ -1,5 +1,6 @@
 mod known;
 mod line;
+mod weights;
 
 use std::fs;
 use std::path::Path;
@@ -10,6 +11,7 @@ use ade_core::{Lack, Program, plain};
 use serde_json::Value;
 
 pub use known::{Known, SentryPlace, TaskLink, signs_in};
+pub use weights::ToolWeights;
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const LISTS: [&str; 2] = ["mcp", "list"];

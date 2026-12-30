@@ -726,6 +726,7 @@ Code: `ade-ui/src/project/knowledge`, `ade-project/src/knowledge`, `ade-ui/src/d
 | `know-write` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost` |
 | `know-memory` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::a_note_goes_to_the_trash_only_after_a_yes` |
 | `know-note-line` | 0.9.0 | `ade-ui/tests/all/knowledge.rs::a_note_claude_would_not_find_offers_its_line` |
+| `know-prices` | 0.13.0 | `ade-ui/tests/all/server_prices.rs::the_page_counts_the_tools_of_servers_only_when_asked` |
 | `know-draft` | 0.7.0 | `ade-ui/tests/all/knowledge_drafts.rs::words_not_saved_come_back_and_never_go_over_a_change_from_outside` |
 | `know-decide` | 0.7.0 | `ade-ui/tests/all/decided.rs::an_answer_is_kept_as_a_decision_and_its_mark_stays` |
 
