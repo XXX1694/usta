@@ -518,3 +518,41 @@ fn words_for_others_keep_everything_but_keys_and_homes() {
         for_others("It says sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345 in\n/Users/anna/x");
     assert_eq!(told, "It says ••• in\n~/x");
 }
+
+#[test]
+fn the_own_home_is_taken_out_wherever_it_stands() {
+    let own = Some("/Users/anna");
+    for (text, told) in [
+        ("cc -I/Users/anna/inc", "cc -I~/inc"),
+        (r"said \n/Users/anna/a", r"said \n~/a"),
+        ("vscode://file/Users/anna/a.rs:3", "vscode://file~/a.rs:3"),
+        (
+            "/System/Volumes/Data/Users/anna/x",
+            "/System/Volumes/Data~/x",
+        ),
+        (
+            "~/.claude/projects/-Users-anna-work/a.jsonl",
+            "~/.claude/projects/~-work/a.jsonl",
+        ),
+        ("It is in /Users/anna.", "It is in ~."),
+        ("PATH=/bin:/Users/anna/bin", "PATH=/bin:~/bin"),
+        ("x/Users/annabel/a", "x/Users/annabel/a"),
+        ("x/Users/anna-b/a", "x/Users/anna-b/a"),
+        ("-Users-annabel-work", "-Users-annabel-work"),
+        ("https://harbor.app/home/new", "https://harbor.app/home/new"),
+        (
+            "GET /api/v1/users and /api/v1/users/7",
+            "GET /api/v1/users and /api/v1/users/7",
+        ),
+        ("a - b -- c", "a - b -- c"),
+    ] {
+        assert_eq!(handed::without_homes(text, own), told);
+    }
+    let own = Some("/root");
+    for text in ["src/root/mod.rs", "run it as non-root"] {
+        assert_eq!(handed::without_homes(text, own), text);
+    }
+    assert_eq!(handed::without_homes("cd /root/app", own), "cd ~/app");
+    let plain = "GET /api/v1/users answers 200";
+    assert_eq!(for_others(plain), plain);
+}
