@@ -41,6 +41,100 @@ fn a_second_project_with_the_same_folder_is_refused_with_its_owner() {
 }
 
 #[test]
+fn one_folder_written_in_several_ways_is_one_project() {
+    let store = Store::open_in_memory().unwrap();
+    let first = project("app", "/work/app", 0);
+    store.upsert_project(&first).unwrap();
+
+    for (at, written) in ["/work/app/", "/work//app", "/work/./app/."]
+        .into_iter()
+        .enumerate()
+    {
+        let mut again = project("app again", "/elsewhere", 5 + at as i64);
+        again.root = written.into();
+        match store.upsert_project(&again).unwrap_err() {
+            StoreError::RootTaken { root, owner } => {
+                assert_eq!((root.as_str(), owner), ("/work/app", first.id.to_string()));
+            }
+            other => panic!("{written}: expected RootTaken, got {other:?}"),
+        }
+    }
+    store
+        .upsert_project(&project("app two", "/work/app two/", 9))
+        .unwrap();
+
+    assert_eq!(names(&store), ["app", "app two"]);
+    let kept = store.projects().unwrap();
+    let roots: Vec<_> = kept.iter().map(|it| it.root.to_str().unwrap()).collect();
+    assert_eq!(roots, ["/work/app", "/work/app two"]);
+}
+
+#[test]
+fn a_folder_kept_with_a_slash_at_its_end_is_known_without_it() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("usta.db");
+    let first = project("app", "/work/app", 0);
+    let session = TaskSession::new("Fix rounding", "prompt", "/work/app/").with_project(first.id);
+    let store = Store::open(&path).unwrap();
+    store.upsert_project(&first).unwrap();
+    store.upsert_session(&session).unwrap();
+    Connection::open(&path)
+        .unwrap()
+        .execute("UPDATE projects SET root = '/work/app/'", [])
+        .unwrap();
+
+    let again = store.upsert_project(&project("app again", "/work/app", 5));
+
+    assert!(matches!(again, Err(StoreError::RootTaken { .. })));
+    let old = store.projects().unwrap()[0].root.clone();
+    assert_eq!(old.to_str(), Some("/work/app"));
+    let moved = store
+        .rehouse_sessions(first.id, &old, "/work/new".as_ref(), &[])
+        .unwrap();
+    assert_eq!(moved, 1);
+}
+
+#[test]
+fn an_old_store_with_both_spellings_of_a_folder_still_saves_both() {
+    let directory = tempfile::tempdir().unwrap();
+    let path = directory.path().join("usta.db");
+    let (first, second) = (
+        project("app", "/work/app", 0),
+        project("app again", "/work/other", 5),
+    );
+    let store = Store::open(&path).unwrap();
+    store.upsert_project(&first).unwrap();
+    store.upsert_project(&second).unwrap();
+    let raw = Connection::open(&path).unwrap();
+    raw.execute(
+        "UPDATE projects SET root = '/work/app/' WHERE id = ?1",
+        params![second.id.to_string()],
+    )
+    .unwrap();
+
+    for (at, known) in store.projects().unwrap().into_iter().enumerate() {
+        assert_eq!(known.root.to_str(), Some("/work/app"));
+        let position = 7 + u32::try_from(at).unwrap();
+        store
+            .upsert_project(&known.with_position(position))
+            .unwrap();
+    }
+
+    let positions: Vec<u32> = store
+        .projects()
+        .unwrap()
+        .iter()
+        .map(|it| it.position)
+        .collect();
+    assert_eq!(positions, [7, 8]);
+    let mut other = project("other", "/work/third", 9);
+    store.upsert_project(&other).unwrap();
+    other.root = "/work/app".into();
+    let moved = store.upsert_project(&other);
+    assert!(matches!(moved, Err(StoreError::RootTaken { .. })));
+}
+
+#[test]
 fn a_project_updated_in_place_keeps_its_own_folder() {
     let store = Store::open_in_memory().unwrap();
     let ledger = project("ledger", "/work/ledger", 0);

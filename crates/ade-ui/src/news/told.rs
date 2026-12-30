@@ -160,7 +160,7 @@ pub(super) fn between(seen: &Release, here: &Release) -> Vec<&'static Piece> {
         let since = Release::tagged(piece.since);
         since.is_some_and(|since| since.is_after(seen) && !since.is_after(here))
     };
-    NEWEST_FIRST.iter().filter(is_new).take(MOST).collect()
+    NEWEST_FIRST.iter().filter(is_new).collect()
 }
 
 pub(super) fn titles_of(here: &Release) -> Vec<&'static str> {
@@ -198,6 +198,22 @@ mod tests {
         assert_eq!(count("v0.8.0-beta.35", "v0.9.0-beta.36"), 3);
         assert_eq!(count("v0.9.0-beta.36", "v0.10.0-beta.37"), 3);
         assert_eq!(count("v0.10.0-beta.37", "v0.11.0-beta.38"), 1);
+    }
+
+    #[test]
+    fn one_version_fits_into_the_window_and_many_leave_nothing_out() {
+        let of = |piece: &Piece| Release::tagged(piece.since).unwrap();
+        for piece in NEWEST_FIRST.iter() {
+            let own = NEWEST_FIRST.iter().filter(|it| it.since == piece.since);
+            assert!(own.count() <= MOST, "{}", piece.since);
+        }
+        let versions: Vec<Release> = NEWEST_FIRST.iter().map(of).collect();
+        let newest_first = versions.windows(2).all(|two| !two[1].is_after(&two[0]));
+        assert!(newest_first, "the first three are the newest");
+        assert_eq!(
+            count("v0.5.2-beta.29", "v0.11.0-beta.38"),
+            NEWEST_FIRST.len()
+        );
     }
 
     #[test]

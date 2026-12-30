@@ -84,13 +84,14 @@ impl Lender {
 
 fn started_unless(
     machine: Arc<dyn Machine>,
+    whose: Option<SessionId>,
     id: &str,
     is_stopped: &dyn Fn() -> bool,
 ) -> Result<Box<dyn Device>, String> {
     let (tell, told) = sync_channel(0);
     let id = id.to_owned();
     thread::spawn(move || {
-        if let Err(SendError(Ok(mut late))) = tell.send(machine.start(&id))
+        if let Err(SendError(Ok(mut late))) = tell.send(machine.start_for(whose, &id))
             && let Err(error) = late.stop()
         {
             tracing::warn!(%error, "a device of a stopped run was not given back");
@@ -127,7 +128,7 @@ pub(super) fn known_by(id: &str, listed: &[Listed]) -> Result<Listed, String> {
 }
 
 impl Seats for Lender {
-    fn place(&self, _: &str, device: &str) -> Result<Place, String> {
+    fn place(&self, owner: &str, device: &str) -> Result<Place, String> {
         if device == WEB {
             return Ok(Place {
                 device: WEB.to_owned(),
@@ -136,7 +137,8 @@ impl Seats for Lender {
             });
         }
         platform_of(device)?;
-        let known = known_by(device, &self.shared()?.machine.list())?;
+        let listed = self.shared()?.machine.list_for(owner.parse().ok());
+        let known = known_by(device, &listed)?;
         if !known.ready {
             return Err(format!("{device} is not available: {}", known.about));
         }
@@ -163,7 +165,7 @@ impl Seats for Lender {
             }
         }
         let machine = Arc::clone(&self.shared()?.machine);
-        let device = started_unless(machine, id, is_stopped)?;
+        let device = started_unless(machine, owner.parse().ok(), id, is_stopped)?;
         if !is_page {
             let same = |bench: &Arc<Bench>| {
                 bench

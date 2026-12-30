@@ -12,6 +12,7 @@ use super::pointing::listened_to;
 use super::preview::{Stage, in_the_middle, offer_to_run};
 use super::run_control::RunControl;
 use super::verification::has_little_height;
+use super::wired::with_phones;
 use crate::cockpit::{PanelTab, surface_of};
 use crate::fill;
 use crate::glass::{Glass, Screen};
@@ -269,6 +270,57 @@ pub(super) fn waiting(
     cx: &Context<Panel>,
     panel: &Panel,
 ) -> Stage {
+    let stage = without_a_screen((session, surface), run, cx, panel);
+    Stage {
+        body: with_phones(stage.body, panel, session, surface, cx),
+        ..stage
+    }
+}
+
+fn on_a_phone(
+    (session, surface): (SessionId, Surface),
+    run: &RunControl,
+    cx: &Context<Panel>,
+    panel: &Panel,
+) -> Option<Stage> {
+    let cockpit = panel.cockpit.read(cx);
+    let on = cockpit.chosen_device(session, cx)?;
+    let is_here = surface_of(on.device.split(':').next()?) == Some(surface);
+    if !is_here || !on.is_a_phone {
+        return None;
+    }
+    if let Some(fault) = cockpit.fault_of_the_run_on_a_device(session, cx) {
+        return Some(Stage {
+            body: in_the_middle(ids::SERVER, fault, panel),
+            runs_here: true,
+        });
+    }
+    if let Some(offer) = offer_to_run(run, panel, session, cx) {
+        return Some(offer);
+    }
+    let title = match surface {
+        Surface::IosSim => say::wired::no_iphone_screen(&on.name),
+        _ => say::wired::nothing_on_screen().to_owned(),
+    };
+    let help = div()
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(say::wired::iphone_runs_it());
+    let help = (surface == Surface::IosSim).then(|| help.into_any_element());
+    Some(Stage::filled(
+        empty_state(title, help, cx).into_any_element(),
+    ))
+}
+
+fn without_a_screen(
+    (session, surface): (SessionId, Surface),
+    run: &RunControl,
+    cx: &Context<Panel>,
+    panel: &Panel,
+) -> Stage {
+    if let Some(stage) = on_a_phone((session, surface), run, cx, panel) {
+        return stage;
+    }
     if let Some(fault) = panel.cockpit.read(cx).fault_of_device(surface) {
         return Stage::filled(in_the_middle(ids::DEVICE, fault, panel));
     }

@@ -35,6 +35,12 @@ pub struct IssueLink {
     pub closed_at: Option<DateTime<Utc>>,
 }
 
+impl IssueLink {
+    pub fn asks_for_work(&self) -> String {
+        format!("Work on issue {}", self.id.number)
+    }
+}
+
 fn number(digits: &str) -> Option<u64> {
     let is_short = !digits.is_empty() && digits.len() <= MOST_DIGITS;
     let is_plain = digits.bytes().all(|digit| digit.is_ascii_digit());

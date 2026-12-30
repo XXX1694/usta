@@ -34,7 +34,7 @@ use crate::theme::layout;
 use crate::tongue;
 use crate::{
     assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
-    shortcuts, smoke, storage, terminal, theme, tips, tools,
+    saved, shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -144,6 +144,7 @@ pub fn run(launch: Launch) -> Result<()> {
         .with_assets(crate::assets::FineIcons)
         .run(move |cx| {
             layout_memory::install(layout_file, kept, cx);
+            saved::install(launch.saved_prompts_file(), cx);
             start(launch, feeds, chosen, cx);
             if let Some(script) = script {
                 script.play(cx);

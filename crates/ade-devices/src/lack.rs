@@ -5,6 +5,7 @@ use ade_core::{Program, ProgramError, find_program};
 use serde_json::Value;
 
 use crate::android::Sdk;
+use crate::phones::Phone;
 use crate::web;
 
 const XCODE: &str = "/Applications/Xcode.app";
@@ -44,8 +45,13 @@ pub fn lacks_for_android() -> Option<Lack> {
         return Some(Lack::AndroidTools);
     };
     let runs = sdk.running().is_ok_and(|running| !running.is_empty());
-    let has_one = runs || sdk.avds().is_ok_and(|devices| !devices.is_empty());
+    let has_one = runs || has_a_phone(&sdk) || sdk.avds().is_ok_and(|devices| !devices.is_empty());
     (!has_one).then_some(Lack::AndroidDevice)
+}
+
+fn has_a_phone(sdk: &Sdk) -> bool {
+    let phones = sdk.phones();
+    phones.is_ok_and(|phones| phones.iter().any(Phone::is_usable))
 }
 
 pub fn lacks_for_web() -> Option<Lack> {

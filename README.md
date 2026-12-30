@@ -79,7 +79,7 @@ Usta has no server and no account. It counts one thing, how many people use it, 
 - On a day you use it, Usta downloads [a tiny file](https://github.com/XXX1694/usta/releases/tag/usage) from GitHub: `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. GitHub counts the downloads, and [the numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. Usta says so before it counts you for the first time, and a build of your own is never counted. Settings → Usta → Count me in the open counter switches it off, and then not one request is made.
 - About the pull requests of your sessions it asks GitHub or GitLab through your own `gh` or `glab`, and writes there only when you press a button.
 - Claude Code talks to Anthropic as it always does, and shows a session on your phone the same way if you sent it there. Another agent talks to its own company.
-- A report about a problem is a text you see, copy and post yourself.
+- A report about a problem is a text you see and post yourself. Usta only fills in the form on GitHub.
 
 Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta writes the lines again whenever Claude Code is started there. With *Work with the lid closed* switched on, Usta changes one thing in macOS while an agent works: a closed lid no longer brings sleep. That needs no password and installs nothing, and a restart of the Mac undoes it.
 

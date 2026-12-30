@@ -16,6 +16,82 @@ ru = { one = "{^n} в очереди.", few = "{^n} в очереди.", many = 
 en = "Add a task"
 ru = "Добавить задачу"
 
+[so_many_tasks]
+with = ["n: count"]
+en = { one = "{n} task", other = "{n} tasks" }
+ru = { one = "{n} задача", few = "{n} задачи", many = "{n} задач" }
+
+[add_so_many]
+with = ["n: count"]
+en = { one = "Add {n} task", other = "Add {n} tasks" }
+ru = { one = "Добавить {n} задачу", few = "Добавить {n} задачи", many = "Добавить {n} задач" }
+
+[tasks_of_the_list]
+en = "Tasks of the list"
+ru = "Задачи списка"
+
+[keep_as_one]
+en = "Keep as one task"
+ru = "Оставить одной задачей"
+
+[takes_of_five_hours]
+with = ["low", "high"]
+en = "The queue takes about {low}–{high}% of the 5-hour limit."
+ru = "Очередь займёт примерно {low}–{high}\u00A0% пятичасового лимита."
+
+[takes_of_the_week]
+with = ["low", "high"]
+en = "The queue takes about {low}–{high}% of the weekly limit."
+ru = "Очередь займёт примерно {low}–{high}\u00A0% недельного лимита."
+
+[takes_dollars]
+with = ["low", "high"]
+en = "The queue costs about ${low}–{high}."
+ru = "Очередь обойдётся примерно в {low}–{high}\u00A0$."
+
+[may_reach_the_reserve]
+with = ["kept"]
+en = "It may reach your {kept}%."
+ru = "Может дойти до ваших {kept}\u00A0%."
+
+[may_use_the_plan_up]
+en = "It may use the plan up."
+ru = "Лимит может кончиться."
+
+[will_not_come_before_the_reserve]
+with = ["kept", "names"]
+en = "Probably not before your {kept}%: {names}."
+ru = "До ваших {kept}\u00A0% скорее не дойдут: {names}."
+
+[will_not_fit_the_plan]
+with = ["names"]
+en = "Probably not before the limit: {names}."
+ru = "До лимита скорее не дойдут: {names}."
+
+[in_quotes]
+with = ["name"]
+en = "“{name}”"
+ru = "«{name}»"
+
+[names_and_more]
+with = ["n: count", "names"]
+en = { one = "{names} and {n} more", other = "{names} and {n} more" }
+ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{names} и ещё {n}" }
+
+[few_finished]
+with = ["n: count", "model", "needed"]
+en = { one = "Too little data for a forecast: {n} finished task on {model}, {needed} are needed.", other = "Too little data for a forecast: {n} finished tasks on {model}, {needed} are needed." }
+ru = { one = "Мало данных для прогноза: на {model} закончена {n} задача, нужно {needed}.", few = "Мало данных для прогноза: на {model} закончено {n} задачи, нужно {needed}.", many = "Мало данных для прогноза: на {model} закончено {n} задач, нужно {needed}." }
+
+[few_seen_of_the_plan]
+en = "Too little data for a forecast: Usta has seen too little of how the plan is used."
+ru = "Мало данных для прогноза: Usta ещё мало видела, как расходуется план."
+
+[not_counted]
+with = ["n: count", "model"]
+en = { one = "{n} task is not counted, too little data on {model}.", other = "{n} tasks are not counted, too little data on {model}." }
+ru = { one = "Не посчитана {n} задача: мало данных про {model}.", few = "Не посчитаны {n} задачи: мало данных про {model}.", many = "Не посчитано {n} задач: мало данных про {model}." }
+
 [pause]
 en = "Pause"
 ru = "Пауза"

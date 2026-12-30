@@ -1,3 +1,4 @@
+mod force;
 mod given;
 mod rows;
 mod when;
@@ -75,6 +76,9 @@ impl SessionView {
         };
         let waits = self.cockpit.read(cx).waits_for(session, cx);
         let cannot_go = waits.is_some_and(Wait::is_firm);
+        if now && self.forces(session, text, cx) {
+            return true;
+        }
         let goes_later = self.goes_later(session, cx).is_some();
         if text.trim().is_empty() || !(cannot_go || goes_later && !now) {
             let sent = self.submit(text, cx);
@@ -258,7 +262,8 @@ impl SessionView {
         if shown.main_agent_works() {
             self.queue.awaiting.remove(&session);
         }
-        if !takes_messages(shown) || self.queue.held.contains(&session) {
+        let is_busy = !takes_messages(shown) || cockpit.is_being_typed_to(session);
+        if is_busy || self.queue.held.contains(&session) {
             return false;
         }
         let now = motion::now(cx);

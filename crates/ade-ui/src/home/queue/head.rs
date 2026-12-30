@@ -18,7 +18,7 @@ use super::phone::Night;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::names::Script;
-use crate::queue::{Act, Bar, Head};
+use crate::queue::{Act, Bar, Head, forecast};
 use crate::theme::layout;
 use crate::tokens::{Type, face, home, size, space};
 use crate::words::Words as _;
@@ -34,6 +34,7 @@ pub(in crate::home) struct Top {
     reserve: u8,
     phone: Option<Night>,
     lines: Option<usize>,
+    forecast: Option<(SharedString, usize)>,
 }
 
 fn heading_height() -> Pixels {
@@ -81,8 +82,19 @@ impl Top {
                 false => home::HEAD_LINES,
             }
         });
+        let words = Script::words(face::BODY.px());
+        let forecast = head
+            .as_ref()
+            .filter(|head| head.leaves_room_for_a_forecast());
+        let forecast = forecast.and_then(|_| {
+            let foreseen = cockpit.read(cx).forecast_of_the_queue()?;
+            let told = SharedString::from(forecast::told(foreseen, state.queue()));
+            let fits = words.reaches(&told, window, cx) <= columns.text;
+            Some((told, if fits { 1 } else { home::HEAD_LINES }))
+        });
         Self {
             lines,
+            forecast,
             head: head.map(Rc::new),
             is_paused: rules.paused,
             at_once: rules.at_once,
@@ -105,7 +117,9 @@ impl Top {
             }
         };
         let phone = self.phone.as_ref().map(|_| Night::height());
-        heading_height() + line + phone.unwrap_or_default()
+        let forecast = self.forecast.as_ref();
+        let forecast = forecast.map(|(_, lines)| size::BODY_LINE * *lines as f32 + space::S2);
+        heading_height() + line + forecast.unwrap_or_default() + phone.unwrap_or_default()
     }
 
     pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
@@ -121,6 +135,7 @@ impl Top {
             .px(space::S1)
             .child(heading(aside, cx))
             .children(stands)
+            .children(self.forecast.clone().map(|told| foreseen(told, cx)))
             .children(self.phone.as_ref().map(|phone| phone.drawn(cockpit, cx)))
             .into_any_element()
     }
@@ -199,6 +214,22 @@ fn said(head: &Head, cx: &App) -> (SharedString, Div) {
     };
     let line = div().min_w_0().type_body().tabular().text_color(ink);
     (told, line)
+}
+
+fn foreseen((told, lines): (SharedString, usize), cx: &App) -> impl IntoElement {
+    div()
+        .id(ids::QUEUE_FORECAST)
+        .role(Role::Status)
+        .aria_label(told.clone())
+        .w_full()
+        .pb(space::S2)
+        .type_body()
+        .tabular()
+        .text_color(cx.theme().muted_foreground)
+        .line_clamp(lines)
+        .child(told.clone())
+        .test_text(told)
+        .test_support()
 }
 
 fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement {

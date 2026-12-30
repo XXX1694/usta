@@ -29,6 +29,8 @@ pub fn report_drop(name: &str) -> ElementId {
 
 pub const ABOUT_DONE: &str = "about-done";
 pub const NEWS: &str = "news";
+pub const NEWS_MORE: &str = "news-more";
+pub const NEWS_REST: &str = "news-rest";
 pub const NEWS_DONE: &str = "news-done";
 pub const RELEASE_FRAME: &str = "release-frame";
 pub const RELEASE_NEWS: &str = "release-news";

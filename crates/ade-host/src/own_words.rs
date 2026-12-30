@@ -1,4 +1,7 @@
-use ade_core::{GO_ON, Going, QueuedTask, enclosed};
+use std::path::Path;
+
+use ade_core::{GO_ON, Going, QueuedTask, enclosed, given};
+use ade_forge::asks::name_of_the_file;
 use ade_terminal::Why;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -14,9 +17,14 @@ pub(crate) struct OwnWords {
 }
 
 impl OwnWords {
-    pub(crate) fn of_a_task(task: &QueuedTask) -> Self {
+    pub(crate) fn of_a_task(task: &QueuedTask, data: &Path) -> Self {
+        let file = task.issue.as_ref().zip(task.session_id).map(|(issue, id)| {
+            let (name, _) = name_of_the_file(&issue.link.id, &issue.author);
+            given::place_of(data, id, &name)
+        });
+        let file = file.as_ref().map(|file| file.to_string_lossy());
         Self {
-            text: task.text.clone(),
+            text: enclosed::enclose(&task.text, file),
             why: Why::Task,
         }
     }

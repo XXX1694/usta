@@ -257,6 +257,7 @@ impl Cockpit {
             let named = Named {
                 branch: &branch,
                 task: &task,
+                offered: None,
             };
             let prepared = yard.prepares(session, (named, from), &in_use);
             prepared.map_err(|error| {

@@ -28,6 +28,7 @@ mod rows;
 mod sections;
 mod shown;
 mod stand;
+pub(crate) mod summary;
 #[cfg(test)]
 mod tests;
 mod travel;

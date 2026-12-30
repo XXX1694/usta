@@ -1,4 +1,5 @@
 mod address;
+mod handed;
 mod noted;
 mod over;
 mod printed;
@@ -8,6 +9,7 @@ mod values;
 mod written;
 
 pub use address::without_credentials;
+pub use handed::for_others;
 pub use noted::{noted, panicked};
 pub use over::HIDDEN;
 pub use printed::without_named;

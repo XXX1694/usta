@@ -65,7 +65,7 @@ impl Rig {
             session,
             terminal,
             send,
-            words: OwnWords::of_a_task(&task),
+            words: OwnWords::of_a_task(&task, Path::new("")),
         }
     }
 
@@ -145,7 +145,7 @@ async fn a_text_with_a_key_is_heard_although_the_key_is_hidden() {
     let mut rig = Rig::with("ready", SOON).await;
     let words = format!("sign in with ghp_{}", "a1B2".repeat(9));
     let draft = QueueDraft::new(ProjectId::new(), words.as_str());
-    rig.words = OwnWords::of_a_task(&QueuedTask::new(draft, 1, time::now()));
+    rig.words = OwnWords::of_a_task(&QueuedTask::new(draft, 1, time::now()), Path::new(""));
     let answers = async {
         let heard = rig.heard();
         until("the whole text", || written(&heard).ends_with('\r')).await;

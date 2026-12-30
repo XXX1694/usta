@@ -25,6 +25,7 @@ impl QueueAsk {
 #[serde(rename_all = "snake_case")]
 pub enum QueueDo {
     Add(QueueDraft),
+    Several(Vec<QueueDraft>),
     Edit(QueueTaskId, QueueDraft),
     Move {
         task: QueueTaskId,
@@ -49,6 +50,20 @@ pub enum QueueDo {
     Seen(Vec<QueueTaskId>),
     Variants(VariantsDo),
     Routine(RoutineDo),
+}
+
+impl QueueDo {
+    pub fn is_lost_on_an_earlier_host(&self) -> bool {
+        let has_an_issue = |draft: &QueueDraft| draft.issue.is_some();
+        match self {
+            Self::Several(_) => true,
+            Self::Add(draft) | Self::Edit(_, draft) => has_an_issue(draft),
+            Self::Routine(RoutineDo::Add(routine) | RoutineDo::Edit(_, routine)) => {
+                has_an_issue(&routine.task)
+            }
+            _ => false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]

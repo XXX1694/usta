@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 use serde::{Deserialize, Serialize};
 
-use super::{QueuedTask, TaskAfter, TaskCheck, TaskPlace};
+use super::{QueuedTask, TaskAfter, TaskCheck, TaskIssue, TaskPlace};
 use crate::ids::{ProjectId, QueueTaskId};
 use crate::model::{Effort, ModelChoice};
 use crate::session::PermissionMode;
@@ -25,6 +25,8 @@ pub struct QueueDraft {
     pub mode: PermissionMode,
     #[serde(default)]
     pub phone: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub issue: Option<Box<TaskIssue>>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, thiserror::Error)]
@@ -62,6 +64,8 @@ pub enum DraftRefused {
     StillGoes,
     #[error("it was not written down")]
     NotKept,
+    #[error("the host is of an earlier version and does not understand it")]
+    HostIsEarlier,
 }
 
 impl QueueDraft {
@@ -76,6 +80,7 @@ impl QueueDraft {
             effort: Effort::default(),
             mode: PermissionMode::default(),
             phone: None,
+            issue: None,
         }
     }
 

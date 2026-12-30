@@ -54,24 +54,73 @@ fn copied(cx: &mut VisualTestContext) -> String {
     text.unwrap_or_default()
 }
 
+fn opened_form(cx: &mut VisualTestContext) -> (String, String) {
+    let address = cx.opened_url().expect("a page was opened");
+    let asked = address.strip_prefix(ISSUES).expect("it is the form");
+    let asked = asked.strip_prefix('?').expect("it is filled in");
+    let of = |name: &str| {
+        let part = asked.split('&').find_map(|part| part.strip_prefix(name));
+        spelled_out(part.unwrap_or_default())
+    };
+    (of("title="), of("body="))
+}
+
+fn spelled_out(part: &str) -> String {
+    let mut bytes = Vec::new();
+    let mut rest = part.bytes();
+    while let Some(byte) = rest.next() {
+        bytes.push(match byte {
+            b'%' => {
+                let code: Vec<u8> = rest.by_ref().take(2).collect();
+                u8::from_str_radix(std::str::from_utf8(&code).unwrap(), 16).unwrap()
+            }
+            plain => plain,
+        });
+    }
+    String::from_utf8(bytes).unwrap()
+}
+
 #[gpui_kit::test]
-fn nothing_leaves_before_the_button_and_the_page_gets_no_text(cx: &mut TestAppContext) {
+fn nothing_leaves_before_the_button_and_the_form_gets_what_was_seen(cx: &mut TestAppContext) {
     let cx = report(ROOMS[0], cx);
     writes("The diff does not scroll.", cx);
     click(ids::report_drop("account"), cx);
     assert_eq!(cx.opened_url(), None);
-    assert_eq!(copied(cx), "", "not even the clipboard is touched");
 
     let seen = told(cx);
     click(ids::REPORT_OPEN, cx);
-    assert_eq!(
-        cx.opened_url(),
-        Some(ISSUES.to_owned()),
-        "no word in the address"
-    );
-    assert_eq!(copied(cx), seen);
+    let (title, body) = opened_form(cx);
+    assert_eq!(title, "The diff does not scroll.");
+    assert_eq!(body, seen);
     assert!(seen.starts_with("The diff does not scroll.\n"));
+    assert!(!seen.contains("Account:"));
+    assert_eq!(copied(cx), "", "the clipboard stays the person's");
     assert!(shows(cx, ids::REPORT_COPIED), "and the way on is told");
+}
+
+#[gpui_kit::test]
+fn the_form_holds_no_key_and_no_home(cx: &mut TestAppContext) {
+    let cx = report(ROOMS[0], cx);
+    let words =
+        "It fell in /Users/anna/work/app with sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345";
+    writes(words, cx);
+    click(ids::REPORT_OPEN, cx);
+    let address = cx.opened_url().unwrap();
+    assert!(!address.contains("anna") && !address.contains("sk-ant"));
+    let (title, body) = opened_form(cx);
+    assert_eq!(title, "It fell in ~/work/app with •••");
+    assert!(body.starts_with(&title), "{body}");
+}
+
+#[gpui_kit::test]
+fn a_text_too_long_for_the_form_is_copied(cx: &mut TestAppContext) {
+    let cx = report(ROOMS[0], cx);
+    writes(&"It does not scroll. ".repeat(500), cx);
+    let seen = told(cx);
+    click(ids::REPORT_OPEN, cx);
+    assert_eq!(cx.opened_url().as_deref(), Some(ISSUES));
+    assert_eq!(copied(cx), seen);
+    assert!(shows(cx, ids::REPORT_COPIED));
 }
 
 #[gpui_kit::test]
@@ -117,7 +166,7 @@ fn what_was_written_outlives_the_window_and_a_key_is_noticed(cx: &mut TestAppCon
     click(ids::REPORT_CANCEL, cx);
     assert!(cx.update(|window, cx| !window.has_active_dialog(cx)));
     asks(cx);
-    assert!(told(cx).starts_with("It says sk-ant-"));
+    assert!(told(cx).starts_with("It says •••\n"), "it goes hidden");
 }
 
 #[gpui_kit::test]

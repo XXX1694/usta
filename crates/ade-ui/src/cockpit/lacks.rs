@@ -35,6 +35,12 @@ fn look_for(surface: Surface) -> (Option<Lack>, Around) {
     (lack, around)
 }
 
+impl Lacks {
+    pub(super) fn may_look(&self) -> bool {
+        self.probes
+    }
+}
+
 impl Cockpit {
     pub fn may_look_for_devices(&mut self) {
         self.lacks.probes = true;

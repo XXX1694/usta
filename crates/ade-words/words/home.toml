@@ -263,6 +263,18 @@ ru = { one = "{n} не вышла", few = "{n} не вышли", many = "{n} н�
 en = "Mark all as seen"
 ru = "Отметить просмотренными"
 
+[copy_summary]
+en = "Copy summary"
+ru = "Скопировать итог"
+
+[summary_copied]
+en = "Summary copied"
+ru = "Итог скопирован"
+
+[no_summary]
+en = "Nothing to copy: nothing ended lately"
+ru = "Копировать нечего: за последнее время ничего не закончилось"
+
 [section_actions]
 en = "Section actions"
 ru = "Действия с разделом"

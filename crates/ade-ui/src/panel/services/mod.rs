@@ -38,6 +38,8 @@ use acts::{Doing, Trouble};
 use allow::Asks;
 use log::OpenLog;
 
+pub(in crate::panel) use give::name_of;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) struct Key(u64);
 

@@ -165,6 +165,13 @@ impl Head {
         !self.has_a_line_over() && (self.act().is_some() || self.opens().is_some())
     }
 
+    pub fn leaves_room_for_a_forecast(&self) -> bool {
+        !matches!(
+            self.stands,
+            Stands::HostWasDown | Stands::Limit(_) | Stands::Reserve(_)
+        )
+    }
+
     pub fn is_bright(&self) -> bool {
         matches!(
             self.stands,

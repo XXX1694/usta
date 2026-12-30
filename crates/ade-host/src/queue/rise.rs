@@ -151,7 +151,7 @@ impl Drive {
         let words = match why {
             SendWhy::Mend => OwnWords::that_it_goes_on(After::AFall),
             SendWhy::Reset => OwnWords::that_it_goes_on(After::APause),
-            _ => OwnWords::of_a_task(task),
+            _ => OwnWords::of_a_task(task, &self.grounds.data),
         };
         let key = task.send_key(why).unwrap_or_default();
         let known = self.desk.asks(move |store| store.send(&key)).await;

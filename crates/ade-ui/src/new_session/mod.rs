@@ -1,4 +1,5 @@
 mod fields;
+mod found;
 mod guests;
 mod issue;
 mod issue_view;
@@ -13,6 +14,7 @@ mod view;
 mod written;
 
 pub(crate) use fields::Listed;
+pub(crate) use found::{Found, Shown, branch_for};
 pub(crate) use view::in_one_word;
 pub use written::{open_adding, open_with};
 
@@ -91,7 +93,7 @@ pub fn open(
 
 pub fn open_with_a_task(
     cockpit: &Entity<Cockpit>,
-    project: ProjectId,
+    project: impl Into<Option<ProjectId>>,
     words: &str,
     window: &mut Window,
     cx: &mut App,
@@ -99,7 +101,7 @@ pub fn open_with_a_task(
     if demo::refuses(window, cx) {
         return;
     }
-    let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), Some(project), window, cx));
+    let form = cx.new(|cx| NewSessionForm::new(cockpit.clone(), project.into(), window, cx));
     let task = form.read(cx).task.clone();
     task.update(cx, |task, cx| task.set_value(words.to_owned(), window, cx));
     show(form, window, cx);

@@ -11,7 +11,8 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 - `up-back`: goes back to the old version when the new one does not start. A new one that started stays also when the folder of the update is full, and nothing goes in place that could not be marked as new.
 - `up-checks`: after the download the bar names each step: checking the file, opening the image, copying as `.Usta.app.update`, trying the new copy. A quiet failure at a quit is shown as a failure with its own words, not only written in the log.
 - `up-signed`: takes only what Usta has signed.
-- `up-news`: shows once what is new.
+- `up-news`: shows once what is new, the three newest things with a film.
+- `up-news-rest`: after an update over several versions `14 more changes` unfolds the others, each with its line and its version.
 - `up-feathers`: a feather for every version.
 
 ## How to get to it (user POV)

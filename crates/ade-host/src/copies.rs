@@ -84,6 +84,7 @@ pub fn branch_of_a_task(task: &str, session: SessionId) -> String {
 pub struct Named<'a> {
     pub branch: &'a str,
     pub task: &'a str,
+    pub offered: Option<&'a str>,
 }
 
 impl Yard {
@@ -179,7 +180,8 @@ impl Yard {
         let holder = session.to_string();
         let taken = match named.branch.is_empty() {
             true => {
-                let wanted = branch_of_a_task(named.task, session);
+                let offered = named.offered.map(str::to_owned);
+                let wanted = offered.unwrap_or_else(|| branch_of_a_task(named.task, session));
                 pool.acquire_new(&holder, &wanted, (&base, from), &seed)
             }
             false => pool.acquire_from(&holder, named.branch, (&base, from), &seed),

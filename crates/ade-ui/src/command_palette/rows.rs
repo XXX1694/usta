@@ -4,13 +4,13 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    Checkpoint, EarlierTitle, Project, ProjectId, SessionId, Spoken, TaskSession, time,
+    Checkpoint, EarlierTitle, Project, ProjectId, SavedPrompt, SessionId, Spoken, TaskSession, time,
 };
 use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
-use super::here::{back_rows, page_rows, server_rows};
+use super::here::{rows_of_here, server_rows};
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{CenterView, Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::editor::spot::Spot;
@@ -32,6 +32,7 @@ pub enum Target {
     Services,
     Connections,
     Decision(ProjectId, PathBuf),
+    Saved(Rc<SavedPrompt>),
     More,
     Back(SessionId, Rc<Checkpoint>),
     File { path: PathBuf, spot: Option<Spot> },
@@ -233,8 +234,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let commands = shortcuts::commands_for(session.map(|it| &**it)).into_iter();
     let commands = commands.filter(|command| has_a_file || !command.needs_a_file());
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
-    let commands = commands.chain(page_rows(cockpit));
-    let commands = commands.chain(back_rows(cockpit));
+    let commands = commands.chain(rows_of_here(cockpit, cx));
     [
         (
             Kind::Sessions,

@@ -13,6 +13,7 @@ mod listed;
 mod looking;
 mod machine;
 mod naming;
+mod phones;
 mod picture;
 mod pointing;
 mod registry;
@@ -50,6 +51,7 @@ use naming::Names;
 use registry::Registry;
 
 const CAPTURES: &str = "captures";
+const CRASHES: &str = "crashes";
 const STOPPED: &str = "The tool stopped before it could answer.";
 
 struct Shared {
@@ -196,6 +198,27 @@ impl Toolbox {
             bench.send_away(&started);
         }
         Ok(())
+    }
+
+    pub fn folder_of_crashes(&self, session: SessionId) -> PathBuf {
+        self.shared.captures.join(session.to_string()).join(CRASHES)
+    }
+
+    pub fn lend_a_phone(&self, session: SessionId, phone: &str) -> Result<(), String> {
+        let machine = &self.shared.machine;
+        machine.lets_in(session, phone);
+        self.hand_over(session, phone)
+            .inspect_err(|_| machine.shuts_out(session, phone))
+    }
+
+    pub fn take_the_phone_back(&self, sessions: &[SessionId], phone: &str) {
+        for session in sessions {
+            self.shared.machine.shuts_out(*session, phone);
+            let bench = self.shared.benches().get(session).cloned();
+            if let Some(Err(error)) = bench.map(|bench| bench.let_go(phone)) {
+                tracing::warn!(%error, "a phone was not let go");
+            }
+        }
     }
 
     pub fn close(&self, session: SessionId) {

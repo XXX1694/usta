@@ -143,6 +143,9 @@ pub(super) fn composer(
             .when_some(when, |send, when: SharedString| send.tooltip(when))
             .on_click(cx.listener(|view, _, window, cx| view.send(false, window, cx)))
     };
+    let at_once = (!goal_mode && !stops_first && !is_waiting)
+        .then(|| view.message_at_once(session.id, cx))
+        .flatten();
     let stops = can_stop && empty && !goal_mode;
     let send = if stops {
         stop_button(cx).on_click(cx.listener(|view, _, _, cx| {
@@ -214,6 +217,7 @@ pub(super) fn composer(
                             ))),
                     )
                 })
+                .children(at_once)
                 .child(div().flex_none().pl(space::S1).child(send))
         }))
         .test_support();

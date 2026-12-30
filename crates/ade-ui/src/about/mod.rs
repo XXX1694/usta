@@ -1,4 +1,6 @@
 mod details;
+mod draft;
+mod form;
 mod page;
 mod report;
 mod versions;

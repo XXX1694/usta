@@ -91,6 +91,7 @@ The cleaned recording is `crates/ade-bridge/tests/fixtures/background_subagent.j
 - After a permission was denied inside the subagent, neither `PostToolUse` nor `PostToolUseFailure` arrived for that `tool_use_id`. Documented: a denial and a cancelled tool fire neither; `Esc` on a background subagent's prompt denies that one call and the subagent goes on.
 - The subagent of the recording had neither `TodoWrite` nor `TaskCreate`; the documentation lists `TodoWrite` among the tools background subagents keep.
 - Claude Code runs helpers of its own that fire `SubagentStop` with an empty `agent_type` and no `SubagentStart` (seen in `edits.jsonl`).
+- **A message into the running turn** (documented 2026-12, `interactive-mode` → "When Claude Code sends what you queued", `keybindings` → `chat:sendNow`): Enter during a turn only queues; Claude Code passes the message on after the running tool calls or at the end of the turn. `Ctrl+Enter` or `Ctrl+X Ctrl+S` sends the queued messages and the draft right away, since 2.1.275. `Ctrl+Enter` arrives as a plain Enter without extended keys, `Ctrl+X Ctrl+S` (bytes `18 13`) works in any terminal, so Usta types that one. Running commands and subagents move to the background and Claude reads the message in the same turn; while it only writes, the turn is interrupted and the message goes next (before 2.1.281 in both cases). With nothing running the key submits the draft. Commands wait for the end of the turn. A person can take the chord away in `~/.claude/keybindings.json`.
 - `Interrupt` runs only when the main agent's turn is interrupted, with `source` and `reason`; it does not run for a queued message sent with `Ctrl+Enter` (documented).
 - `PreCompact` and `PostCompact` carry `trigger`: `manual` for `/compact`, `auto` for a full context and for idle compaction (documented). Not known: whether a `Stop` follows a manual `/compact`, and what fires when a compaction fails.
 - Events of the main agent carry `model` (the id) and `effort.level`.
@@ -162,3 +163,16 @@ What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Bes
 - **Sending a finished subagent back to its work** with `SendMessage` needs its transcript. With `--no-session-persistence` it failed for two of two that were waited for (`run_in_background: false`) and for one of three that ran in the background: "No transcript found for agent ID". In an ordinary session transcripts are kept.
 - **A command in the background** (`run_in_background` of Bash) finishes its tool call at once; `tool_response.backgroundTaskId` tells it from one that has really ended.
 - **A worktree inside a trusted repository** is trusted: a session started in one asked nothing.
+
+## Mentions of a file in a message (2026-12-30, 2.1.358, `claude -p` against a local stand-in for the API)
+
+What the CLI put into the first request beside the words. "Read" means that a call of the Read tool and its result were already in it.
+
+| Written | In the request |
+| - | - |
+| `@src/lib.rs#L12 …` | read, `offset` 12, `limit` 1 |
+| `@"my docs/release notes.md#L12" …` | read, `offset` 12, `limit` 1: the lines stand inside the quotes |
+| `@"my docs/release notes.md":12 …` | read whole, the line is lost |
+| `@"my docs/release notes.md:12" …` | nothing |
+| `@src/lib.rs:12 …` | nothing, the agent sees the words only |
+| `"my docs/release notes.md":12 …` | nothing |

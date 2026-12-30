@@ -142,8 +142,11 @@ Code: `ade-ui/src/home/queue`, `ade-ui/src/new_task`, `ade-ui/src/queue`, `ade-h
 | Sub-feature | Since | Test |
 | - | - | - |
 | `queue-add` | 0.7.0 | `ade-ui/tests/all/queue_form.rs::five_tasks_go_into_the_queue_with_the_keyboard_alone` |
+| `queue-issue` | 0.13.0 | `ade-ui/tests/all/queue_issue.rs::a_link_and_a_number_show_the_title_and_the_branch` |
+| `queue-list` | 0.13.0 | `ade-ui/tests/all/queue_list.rs::five_pasted_lines_are_five_tasks_in_their_order` |
 | `queue-start` | 0.7.0 | `ade-ui/tests/all/queue_form.rs::the_hour_of_a_task_is_a_value_and_not_a_hint` |
 | `queue-two` | 0.7.0 | `ade-host/tests/all/queue.rs::two_work_at_once_and_the_third_comes_when_one_is_done` |
+| `queue-forecast` | 0.13.0 | `ade-ui/tests/all/queue_forecast.rs::the_head_of_the_queue_tells_the_forecast_of_the_history` |
 | `queue-reserve` | 0.7.0 | `ade-host/src/queue/places/tests.rs::the_reserve_is_kept_until_the_person_spends_it` |
 | `queue-same-copy` | 0.7.0 | `ade-host/tests/all/same_copy.rs::the_next_task_goes_on_in_the_copy_with_what_was_done_there` |
 | `queue-check` | 0.7.0 | `ade-host/tests/all/queue.rs::a_task_goes_to_its_own_copy_and_is_done_without_a_hand` |
@@ -165,6 +168,7 @@ Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-host/src/queu
 | `morning-found` | 0.7.0 | `ade-ui/tests/all/schedule.rs::a_finding_is_read_in_the_morning` |
 | `morning-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |
 | `morning-again` | 0.7.0 | `ade-host/tests/all/same_copy.rs::a_task_done_once_more_finds_its_copy_again` |
+| `morning-summary` | 0.13.0 | `ade-ui/src/home/tests/summary.rs::the_summary_says_by_project_what_the_ladder_shows_and_no_secret` |
 | `morning-window-killed` | 0.7.0 | `ade-ui/tests/all/far_queue.rs::sharp_a_task_put_ahead_outlives_a_killed_window_and_waits_in_the_morning` |
 
 ## schedules
@@ -279,6 +283,8 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/
 | `box-island` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::the_composer_is_an_island_of_its_own_as_wide_as_the_chat` |
 | `box-send` | 0.1.0 | `ade-ui/tests/all/shelf.rs::a_message_goes_with_its_files_and_the_shelf_is_empty_again` |
 | `box-queue` | 0.2.0 | `ade-ui/tests/all/composer_keys.rs::a_message_written_while_the_agent_works_waits_in_the_queue` |
+| `box-saved` | 0.13.0 | `ade-ui/tests/all/saved_prompts.rs::a_saved_request_is_put_in_beside_the_draft_and_nothing_is_sent` |
+| `box-force` | 0.13.0 | `ade-ui/tests/all/composer_force.rs::a_forced_message_enters_the_turn_and_the_queue_stays` |
 | `box-draft` | 0.2.0 | `ade-ui/tests/all/unsent.rs::a_draft_and_the_queue_come_back_with_their_session` |
 | `box-recall` | 0.2.0 | `ade-ui/tests/all/composer_recall.rs::arrows_walk_the_earlier_prompts_and_come_back_to_empty` |
 | `box-change` | 0.6.2 | `ade-ui/tests/all/message_change.rs::the_agent_is_stopped_first_and_the_message_goes_once` |
@@ -302,6 +308,8 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
+| `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
+| `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
 | `chat-pictures` | 0.5.0 | `ade-ui/tests/all/shelf.rs::a_picture_opens_large_and_the_arrows_go_through_them` |
 | `chat-paths` | 0.8.0 | `ade-ui/tests/all/output_paths.rs::a_file_in_the_output_of_a_command_opens_with_a_press` |
@@ -680,7 +688,7 @@ Code: `ade-ui/src/cockpit/ground.rs`, `ade-ui/src/cockpit/rehouse.rs`, `ade-proj
 
 ## run-the-app
 
-Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/src/cockpit/ports.rs`, `ade-project/src/served.rs`, `ade-git/src/ports.rs`
+Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/src/cockpit/flutter.rs`, `ade-project/src/on_device`, `ade-project/src/signing.rs`, `ade-ui/src/cockpit/ports.rs`, `ade-project/src/served.rs`, `ade-git/src/ports.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -689,6 +697,9 @@ Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/sr
 | `run-approve` | 0.1.0 | `ade-ui/tests/all/run.rs::commands_that_came_with_the_project_wait_for_approval` |
 | `run-ports` | 0.6.2 | `ade-ui/tests/all/ports.rs::two_worktrees_of_one_site_show_two_pages` |
 | `run-why-ended` | 0.2.0 | `ade-ui/tests/all/app_run.rs::an_app_that_ended_says_why_in_preview` |
+| `run-on-a-device` | 0.13.0 | `ade-project/tests/all/on_device.rs::android_without_flutter_is_installed_and_opened` |
+| `run-reload` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::run_goes_to_the_chosen_phone_and_the_keys_of_flutter_work` |
+| `run-signing` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_build_without_a_team_says_what_to_do_in_xcode` |
 | `run-setup` | 0.1.0 | `ade-ui/tests/all/run.rs::the_setup_command_runs_from_the_preview_row` |
 
 ## checks
@@ -757,12 +768,15 @@ Code: `ade-services/src/base`, `ade-ui/src/project/bases.rs`, `ade-ui/src/cockpi
 
 ## preview
 
-Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
+Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/wired.rs`, `ade-ui/src/panel/phone_log`, `ade-ui/src/cockpit/wired.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `live-ios` | 0.2.0 | `ade-ui/tests/all/devices.rs::the_preview_shows_the_screen_of_the_device_the_agent_started` |
 | `live-android` | 0.2.0 | `ade-ui/tests/all/preview_touch.rs::each_phone_shows_on_its_own_tab_and_a_click_reaches_it` |
+| `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
+| `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
+| `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |
@@ -926,6 +940,7 @@ Code: `ade-release`, `ade-ui/src/release`, `ade-ui/src/feather`, `ade-ui/src/new
 | `up-back` | 0.6.1 | `ade-release/tests/all/finish.rs::a_new_usta_that_does_not_start_gives_the_place_back` |
 | `up-signed` | 0.6.1 | `ade-release/tests/all/refused.rs::what_nobody_of_usta_has_signed_is_refused` |
 | `up-news` | 0.6.1 | `ade-ui/tests/all/news.rs::what_is_new_is_shown_once_after_an_update` |
+| `up-news-rest` | 0.13.0 | `ade-ui/tests/all/news.rs::an_update_over_many_versions_tells_three_and_opens_the_rest` |
 | `up-feathers` | 0.6.1 | `ade-ui/tests/all/news.rs::about_shows_the_wing_and_the_keys_walk_along_it` |
 
 ## open-counter
@@ -947,7 +962,8 @@ Code: `ade-ui/src/about`, `ade-ui/src/settings/usta.rs`
 | Sub-feature | Since | Test |
 | - | - | - |
 | `about-versions` | 0.3.0 | `ade-ui/tests/all/about.rs::the_details_name_versions_and_states_and_nothing_of_the_person` |
-| `report-write` | 0.7.0 | `ade-ui/tests/all/report.rs::nothing_leaves_before_the_button_and_the_page_gets_no_text` |
+| `report-write` | 0.7.0 | `ade-ui/tests/all/report.rs::nothing_leaves_before_the_button_and_the_form_gets_what_was_seen` |
+| `report-too-long` | 0.13.0 | `ade-ui/tests/all/report.rs::a_text_too_long_for_the_form_is_copied` |
 | `report-leave-out` | 0.7.0 | `ade-ui/tests/all/report.rs::a_line_that_was_taken_out_does_not_go` |
 
 ## history-and-log

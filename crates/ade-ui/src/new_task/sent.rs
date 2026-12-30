@@ -1,4 +1,4 @@
-use ade_core::{DraftRefused, title_of};
+use ade_core::{DraftRefused, QueuedTask, time};
 use ade_words as say;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{App, Context, Window};
@@ -10,6 +10,9 @@ use crate::toasts::{self, Toast};
 impl NewTaskForm {
     pub(super) fn send(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.is_sending || self.written(cx).is_empty() || self.has_a_wrong_hour(cx) {
+            return;
+        }
+        if self.waits_for_an_issue() {
             return;
         }
         let wants = match self.wants(cx) {
@@ -53,6 +56,14 @@ impl NewTaskForm {
         cx.notify();
     }
 
+    fn name_of_what_was_added(&self, cx: &App) -> Option<String> {
+        if let Some(list) = &self.list {
+            return Some(say::queue::so_many_tasks(list.wanted().count()));
+        }
+        let draft = self.draft(cx).ok()?;
+        Some(QueuedTask::new(draft, 0, time::now()).name())
+    }
+
     fn shows_what_was_added(&self, window: &mut Window, cx: &mut Context<Self>) {
         let cockpit = self.cockpit.clone();
         cockpit.update(cx, |cockpit, cx| cockpit.shows_the_whole_queue(cx));
@@ -63,8 +74,9 @@ impl NewTaskForm {
             true => say::queue::on_a_schedule(),
             false => say::queue::in_the_queue_now(),
         };
-        let written = self.written(cx);
-        let name = title_of(&written).unwrap_or(written);
+        let Some(name) = self.name_of_what_was_added(cx) else {
+            return;
+        };
         let opens = move |_: &mut Window, cx: &mut App| {
             cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
         };

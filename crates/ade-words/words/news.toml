@@ -2,6 +2,11 @@
 en = "What is new"
 ru = "Что нового"
 
+[more]
+with = ["n: count"]
+en = { one = "{n} more change", other = "{n} more changes" }
+ru = { one = "Ещё {n} изменение", few = "Ещё {n} изменения", many = "Ещё {n} изменений" }
+
 [done]
 en = "Done"
 ru = "Понятно"

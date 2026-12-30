@@ -1,4 +1,6 @@
-use ade_core::{QueueDo, QueueTaskId, SessionId};
+use std::sync::Arc;
+
+use ade_core::{QueueDo, QueueTaskId, SessionId, TaskSession};
 use ade_words::{self as say, figures};
 use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
@@ -8,7 +10,7 @@ use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Entity, Window};
 
-use super::Entry;
+use super::{Entry, summary};
 use crate::cockpit::{Absence, Cockpit, HomeKey};
 use crate::ids;
 use crate::queue::morning::{self, When};
@@ -73,6 +75,19 @@ impl Away {
         }
     }
 
+    pub(super) fn told_whole(cockpit: &Cockpit) -> Self {
+        let absence = cockpit.absence();
+        let ended_meanwhile = |session: &&Arc<TaskSession>| {
+            let at = session.rested_at.zip(absence);
+            at.is_some_and(|(at, absence)| absence.covers(at))
+        };
+        let shown = cockpit.state().on_home().into_iter();
+        Self {
+            absence,
+            sessions: shown.filter(ended_meanwhile).map(|it| it.id).collect(),
+        }
+    }
+
     pub(super) fn places(&self, mut entry: Entry) -> Entry {
         let has_ended = matches!(entry.line.sign, Sign::Ready | Sign::Failed);
         if has_ended && self.sessions.contains(&entry.session.id) {
@@ -99,7 +114,8 @@ impl Away {
         let tasks = state.queue().unseen();
         let tasks: Vec<QueueTaskId> = tasks.map(|task| task.id).collect();
         let has_news = !unseen.is_empty() || !tasks.is_empty();
-        has_news.then(|| marks_all(cockpit.clone(), unseen, tasks))
+        let has_a_summary = has_news || summary::is_in_the_queue(cockpit.read(cx));
+        has_a_summary.then(|| section_acts(cockpit.clone(), unseen, tasks))
     }
 
     pub(super) fn beside_the_title(
@@ -113,26 +129,33 @@ impl Away {
     }
 }
 
-fn marks_all(
+fn section_acts(
     cockpit: Entity<Cockpit>,
     unseen: Vec<SessionId>,
     tasks: Vec<QueueTaskId>,
 ) -> impl IntoElement {
+    let has_news = !unseen.is_empty() || !tasks.is_empty();
     Button::new(ids::HOME_AWAY_MORE)
         .ghost()
         .xsmall()
         .icon(IconName::Ellipsis)
         .tooltip(say::home::section_actions())
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (cockpit, unseen, tasks) = (cockpit.clone(), unseen.clone(), tasks.clone());
-            let item = PopupMenuItem::new(say::home::mark_all_seen());
-            menu.item(item.on_click(move |_, _, cx| {
+            let (copied, cockpit) = (cockpit.clone(), cockpit.clone());
+            let (unseen, tasks) = (unseen.clone(), tasks.clone());
+            let marks = PopupMenuItem::new(say::home::mark_all_seen());
+            let marks = marks.on_click(move |_, _, cx| {
                 cockpit.update(cx, |cockpit, cx| {
                     cockpit.sees(&unseen, cx);
                     if !tasks.is_empty() {
                         cockpit.tells_the_queue(QueueDo::Seen(tasks.clone()), cx);
                     }
                 });
-            }))
+            });
+            let copies = PopupMenuItem::new(say::home::copy_summary());
+            let copies = copies.on_click(move |_, window, cx| {
+                summary::copy(&copied, window, cx);
+            });
+            menu.when(has_news, |menu| menu.item(marks)).item(copies)
         })
 }

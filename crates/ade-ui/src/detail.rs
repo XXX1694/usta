@@ -1,3 +1,5 @@
+use std::ops::Range;
+
 use ade_core::timeline::target_of;
 use ade_core::{Delivery, ToolStatus, TraceEvent, TracePayload, deeds};
 use ade_words as say;
@@ -18,6 +20,7 @@ pub struct DetailLine {
     pub tone: LineTone,
     pub old: Option<u32>,
     pub new: Option<u32>,
+    pub found: Vec<(Range<usize>, bool)>,
 }
 
 impl DetailLine {
@@ -27,6 +30,7 @@ impl DetailLine {
             tone,
             old: None,
             new: None,
+            found: Vec::new(),
         }
     }
 

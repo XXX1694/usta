@@ -16,6 +16,7 @@ use crate::cockpit::{Cockpit, nothing_was_said};
 use crate::first_tasks::{self, Look};
 use crate::hints::Stirred;
 use crate::ids;
+use crate::saved;
 use crate::status::name_of;
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, space, welcome, width};
@@ -72,6 +73,19 @@ fn place_of_the_question(window: Pixels) -> Pixels {
     let usual = size::QUESTION_LINE + space::S5 + example * EXAMPLES;
     let free = window - size::HEAD - size::ISLAND_HEAD - welcome::FOOT_WITH_A_NOTICE - usual;
     (free / 2.).max(space::S6)
+}
+
+impl SessionView {
+    fn saved_or_examples(&self, session: &TaskSession, look: Look, cx: &App) -> Option<AnyElement> {
+        let (cockpit, id) = (self.cockpit.clone(), session.id);
+        let picks = move |text: &str, _: &mut Window, cx: &mut App| {
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.offer_draft(id, text.to_owned(), cx)
+            });
+        };
+        saved::offered(session.project_id, picks, cx)
+            .or_else(|| first_tasks::examples(&self.cockpit, session, look, cx))
+    }
 }
 
 fn may_run_unasked(cx: &App) -> AnyElement {
@@ -133,7 +147,7 @@ fn first_question(
                     )
                     .children(wants_a_word(session).then(|| may_run_unasked(cx))),
             )
-            .children(first_tasks::examples(&view.cockpit, session, look, cx))
+            .children(view.saved_or_examples(session, look, cx))
     });
     div()
         .id(ids::SESSION_BLANK)

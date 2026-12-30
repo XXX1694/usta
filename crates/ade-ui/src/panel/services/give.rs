@@ -15,7 +15,7 @@ use crate::ids;
 use crate::tokens::{Type, services, space};
 use crate::words::Words as _;
 
-fn name_of(agent: AgentKind) -> Option<&'static str> {
+pub(in crate::panel) fn name_of(agent: AgentKind) -> Option<&'static str> {
     match agent {
         AgentKind::Claude => Some("Claude"),
         AgentKind::Codex => Some("Codex"),

@@ -34,7 +34,7 @@ pub fn was_sent_to_mend(text: &str) -> Option<&str> {
 }
 
 pub fn work_on(issue: &IssueLink) -> String {
-    format!("Work on issue {}", issue.id.number)
+    issue.asks_for_work()
 }
 
 pub fn closes(issue: &IssueLink) -> String {

@@ -26,6 +26,7 @@ mod exits;
 mod farewell;
 mod files;
 mod first_tasks;
+mod flutter;
 mod forge;
 mod frame;
 mod gateways;
@@ -53,11 +54,13 @@ mod own_words;
 mod pages;
 mod pair;
 mod phone;
+mod phone_log;
 mod pointed;
 mod ports;
 mod proofs;
 mod questions;
 mod queue_acts;
+mod queue_forecast;
 mod queued;
 mod readiness;
 mod receive;
@@ -66,6 +69,7 @@ mod repair;
 mod review;
 mod rules;
 mod run;
+mod sending;
 mod server;
 mod services;
 mod settling;
@@ -93,8 +97,10 @@ mod variants;
 mod waits;
 mod ways;
 mod whereabouts;
+mod whole;
 mod why;
 mod wiped;
+mod wired;
 mod worklines;
 mod worn;
 
@@ -125,7 +131,8 @@ pub use docker::{AsksDocker, FindsDocker, FindsLsof};
 pub use farewell::Farewell;
 pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
-pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, TakenIssue};
+pub use flutter::Reload;
+pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, SeenIssue, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{CommitWords, GitView, Review, SentNowhere};
@@ -140,6 +147,7 @@ pub use navigation::{Chapter, PanelTab};
 pub use of_request::{OfRequest, Read};
 pub use pages::Back;
 pub use pair::Half;
+pub use phone_log::LogSource;
 pub(crate) use queue_acts::why_refused;
 pub use queued::Queued;
 pub use readiness::Watching;
@@ -148,6 +156,7 @@ pub(crate) use review::{FETCH_LINE, PUSH_LINE};
 pub use review::{GitAction, GitNote, RunsLong};
 pub use rules::{RuleCard, RuleFile, RuleStands, own_words};
 pub use run::RunState;
+pub use sending::AtOnce;
 pub(crate) use server::TAKES_LONG;
 pub use setup::{ProjectSetup, Saved};
 pub use sharing::{Does, Edited, Hand, Where};
@@ -162,6 +171,7 @@ pub use state::{Change, CockpitState, rests};
 pub use taking::{Offer, Taking};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
+pub(crate) use unopened::PutBy;
 pub(crate) use unsaved::{ToSave, unsaved_told};
 pub use variants::{Before, Lacks};
 pub(crate) use waits::{PanelStood, Place};
@@ -253,6 +263,8 @@ pub struct Cockpit {
     reasons_need_no_git: bool,
     services: services::Services,
     lacks: lacks::Lacks,
+    wired: wired::Wired,
+    reloads: flutter::Reloads,
     devices: devices::Devices,
     desk: Entity<Desk>,
     person: Option<Person>,
@@ -355,6 +367,8 @@ impl Cockpit {
             reasons_need_no_git: false,
             services,
             lacks: lacks::Lacks::default(),
+            wired: wired::Wired::default(),
+            reloads: flutter::Reloads::default(),
             devices: devices::Devices::default(),
             desk,
             person: None,
@@ -383,14 +397,5 @@ impl Cockpit {
                 setups,
             ],
         }
-    }
-
-    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
-        self.demo_ground = ground;
-    }
-
-    pub fn use_person(&mut self, person: Option<Person>) {
-        self.person = person;
-        self.lends_the_rulebook();
     }
 }

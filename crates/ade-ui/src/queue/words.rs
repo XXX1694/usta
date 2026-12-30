@@ -1,6 +1,5 @@
 use ade_core::{
-    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, Trouble,
-    time, title_of,
+    AfterRule, QueueReason, QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, Trouble, time,
 };
 use ade_words::{self as say, Told};
 use chrono::{DateTime, Utc};
@@ -13,10 +12,10 @@ const LONGEST_NAME: usize = 40;
 const TESTS: &str = "tests";
 
 pub fn name(task: &QueuedTask) -> String {
-    title_of(&task.text).unwrap_or_else(|| task.text.trim().to_owned())
+    task.name()
 }
 
-fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
+pub(super) fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
     let whole = name(queued.task(id)?);
     let short: String = whole.chars().take(LONGEST_NAME).collect();
     Some(match short.len() < whole.len() {

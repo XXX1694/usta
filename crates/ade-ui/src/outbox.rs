@@ -1,13 +1,19 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use ade_core::{Layout, Prefs, PrefsError};
+use ade_core::{Layout, Prefs, PrefsError, SavedPrompts};
 
 pub trait Kept: Send + 'static {
     fn keep(&self, file: &Path) -> Result<(), PrefsError>;
 }
 
 impl Kept for Prefs {
+    fn keep(&self, file: &Path) -> Result<(), PrefsError> {
+        self.save(file)
+    }
+}
+
+impl Kept for SavedPrompts {
     fn keep(&self, file: &Path) -> Result<(), PrefsError> {
         self.save(file)
     }

@@ -118,6 +118,11 @@ impl Asked {
 }
 
 impl Cockpit {
+    pub fn use_person(&mut self, person: Option<Person>) {
+        self.person = person;
+        self.lends_the_rulebook();
+    }
+
     pub fn data_home(&self) -> Option<PathBuf> {
         self.home()
     }

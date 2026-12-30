@@ -13,9 +13,10 @@ use crate::tree::{Bounds, Node};
 
 use super::browser::{PageWatch, wake};
 use super::dump::{hierarchy_in, laid_in, parse_dump};
+use super::fence::Fence;
 use super::link::Link;
 use super::reader::Reader;
-use super::{QUICK, SLOW, input, live, settings};
+use super::{QUICK, SLOW, input, live, phone, settings};
 
 const PRESSED: Duration = Duration::from_millis(12);
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
@@ -33,6 +34,7 @@ pub struct AndroidDevice {
     pages: PageWatch,
     steady: Steady,
     reader: Reader,
+    fence: Option<Fence>,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -49,6 +51,7 @@ impl AndroidDevice {
         Self {
             reader: Reader::wanted(link.reads_fast),
             pages: PageWatch::beside(link.reads_fast),
+            fence: link.is_a_phone().then(Fence::default),
             link,
             snapshot: None,
             laid: Turn::Upright,
@@ -56,6 +59,28 @@ impl AndroidDevice {
             live: OnceLock::new(),
             avd: OnceLock::new(),
             steady: Steady::default(),
+        }
+    }
+
+    #[must_use]
+    pub(super) fn in_a_hand(self) -> Self {
+        Self {
+            fence: None,
+            ..self
+        }
+    }
+
+    fn stays_in_the_app(&self) -> Result<(), DeviceError> {
+        match &self.fence {
+            Some(fence) => fence.has_the_app_in_front(&self.link),
+            None => Ok(()),
+        }
+    }
+
+    fn keeps_its_settings(&self) -> Result<(), DeviceError> {
+        match self.link.is_a_phone() {
+            true => Err(DeviceError::Refused(phone::NO_SETTINGS.to_owned())),
+            false => Ok(()),
         }
     }
 
@@ -92,8 +117,12 @@ impl AndroidDevice {
         if installed {
             return Ok(());
         }
+        let here = match self.link.is_a_phone() {
+            true => "phone",
+            false => "emulator",
+        };
         Err(DeviceError::Refused(format!(
-            "no app with the package {package} is installed on this emulator"
+            "no app with the package {package} is installed on this {here}"
         )))
     }
 
@@ -144,6 +173,10 @@ impl Device for AndroidDevice {
         if let Some(package) = input::package_in(target) {
             self.needs_installed(package)?;
         }
+        if let Some(fence) = &mut self.fence {
+            let package = fence.may_open(&self.link, target)?;
+            fence.is_around(package);
+        }
         let words: Vec<&str> = words.iter().map(String::as_str).collect();
         let said = self.link.shell(&words, SLOW)?;
         match input::complaint(&said) {
@@ -156,6 +189,7 @@ impl Device for AndroidDevice {
     }
 
     fn tree(&mut self) -> Result<Node, DeviceError> {
+        self.stays_in_the_app()?;
         let mut hierarchy = self.dumped()?;
         if !self.is_in_a_hand()
             && let Some(browser) = self.pages.lost_in(&hierarchy)
@@ -174,11 +208,13 @@ impl Device for AndroidDevice {
     }
 
     fn tap(&mut self, target: &Target) -> Result<(), DeviceError> {
+        self.stays_in_the_app()?;
         let point = self.point_of(target)?;
         self.taps_with_a_finger(point)
     }
 
     fn type_text(&mut self, text: &str, into: Option<&str>) -> Result<(), DeviceError> {
+        self.stays_in_the_app()?;
         if let Some(reference) = into {
             let field = Target::Element(reference.to_owned());
             let point = self.point_of(&field)?;
@@ -198,10 +234,14 @@ impl Device for AndroidDevice {
     }
 
     fn key(&mut self, key: Key) -> Result<(), DeviceError> {
+        if key != Key::Home {
+            self.stays_in_the_app()?;
+        }
         self.link.input(&["keyevent", input::keycode(key)])
     }
 
     fn swipe(&mut self, from: (i32, i32), to: (i32, i32)) -> Result<(), DeviceError> {
+        self.stays_in_the_app()?;
         let ends = [from.0, from.1, to.0, to.1];
         if self.reader.swipes(&self.link, ends, SWIPE_MILLISECONDS)? {
             return Ok(());
@@ -220,6 +260,7 @@ impl Device for AndroidDevice {
     }
 
     fn screenshot(&mut self) -> Result<Frame, DeviceError> {
+        self.stays_in_the_app()?;
         let bytes = self.link.bytes(&["exec-out", "screencap", "-p"], SLOW)?;
         if !bytes.starts_with(&PNG_SIGNATURE) {
             return Err(DeviceError::Parse(
@@ -244,6 +285,7 @@ impl Device for AndroidDevice {
     }
 
     fn set(&mut self, setting: &Setting, app: &str) -> Result<Before, DeviceError> {
+        self.keeps_its_settings()?;
         match setting {
             Setting::Orientation(wanted) => match self.live() {
                 Some(live) => turn_to(&live, *wanted),
@@ -254,6 +296,7 @@ impl Device for AndroidDevice {
     }
 
     fn put_back(&mut self, before: &Before) -> Result<(), DeviceError> {
+        self.keeps_its_settings()?;
         if before.setting != "orientation" {
             return settings::put_back(&self.link, before);
         }
@@ -264,12 +307,21 @@ impl Device for AndroidDevice {
     }
 
     fn quit_app(&mut self, app: &str) -> Result<(), DeviceError> {
-        match input::package_of(app) {
+        let is_ours = |package: &&str| self.fence.as_ref().is_none_or(|fence| fence.holds(package));
+        match input::package_of(app).filter(is_ours) {
             Some(package) => {
                 let words = ["am", "force-stop", package];
                 self.link.shell(&words, QUICK).map(drop)
             }
             None => Ok(()),
+        }
+    }
+
+    fn why_lost(&self, error: &DeviceError) -> &'static str {
+        match (self.link.is_a_phone(), error) {
+            (true, DeviceError::Failed { detail, .. }) => phone::why_lost(detail),
+            (true, DeviceError::TimedOut(_)) => phone::OFFLINE,
+            _ => error.plainly(),
         }
     }
 

@@ -6,7 +6,9 @@ use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Role, SharedString, TestSupportExt, Window, div};
 
+use super::list::List;
 use super::{Check, NewTaskForm, Purpose};
+use crate::cockpit::PutBy;
 use crate::folio::labelled;
 use crate::ids;
 use crate::page::hint;
@@ -88,8 +90,13 @@ impl NewTaskForm {
             .unwrap_or_else(|_| QueueDraft::new(project, written));
         window.close_dialog(cx);
         if !draft.text.is_empty() {
+            let put_by = PutBy {
+                draft,
+                ticks: self.list.as_ref().map(List::ticks),
+                stays_one: self.stays_one,
+            };
             self.cockpit
-                .update(cx, |cockpit, _| cockpit.puts_the_draft_by(draft));
+                .update(cx, |cockpit, _| cockpit.puts_the_draft_by(put_by));
         }
     }
 

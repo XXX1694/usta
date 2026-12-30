@@ -34,3 +34,12 @@ ru = "Копировать выделенное"
 [up_brings_it_back]
 en = "↑ brings back what you sent"
 ru = "↑ вернёт отправленное"
+
+[reads_it_now]
+en = "Claude reads it now. A running command goes on in the background, an unfinished answer is cut off"
+ru = "Claude прочитает сразу. Команда продолжится в фоне, недописанный ответ оборвётся"
+
+[with_its_key]
+with = ["what"]
+en = "{what} · ⌘Enter"
+ru = "{what} · ⌘Enter"

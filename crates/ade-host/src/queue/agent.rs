@@ -205,7 +205,7 @@ impl Drive {
         let words = match (live.knows_the_task, why) {
             (true, SendWhy::Mend) => OwnWords::that_it_goes_on(After::AFall),
             (true, SendWhy::Reset) => OwnWords::that_it_goes_on(After::APause),
-            _ => OwnWords::of_a_task(&task),
+            _ => OwnWords::of_a_task(&task, &self.grounds.data),
         };
         let Some(send) = task.send(why, u32::from(live.tries) + 1, time::now()) else {
             return;

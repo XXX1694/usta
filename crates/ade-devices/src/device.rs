@@ -134,5 +134,9 @@ pub trait Device: Send {
         false
     }
 
+    fn why_lost(&self, error: &DeviceError) -> &'static str {
+        error.plainly()
+    }
+
     fn stop(&mut self) -> Result<(), DeviceError>;
 }

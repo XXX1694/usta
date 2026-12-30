@@ -1,6 +1,7 @@
 use ade_core::{
-    BusEvent, DraftRefused, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueStep,
-    QueueTaskId, QueuedTask, TaskAfter, TaskPlace, may_be_removed, time,
+    BusEvent, DraftRefused, MOST_LISTED, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason,
+    QueueStep, QueueTaskId, QueuedTask, TaskAfter, TaskPlace, may_be_removed,
+    queue::one_below_another, time,
 };
 use tokio::task::spawn_blocking;
 use uuid::Uuid;
@@ -40,6 +41,30 @@ impl Drive {
             .asks(move |store| store.put_in_the_queue(&task, request));
         let task = kept.await.map_err(not_kept)?;
         self.is_now(task);
+        Ok(())
+    }
+
+    async fn puts_in_together(
+        &mut self,
+        drafts: Vec<QueueDraft>,
+        request: Uuid,
+    ) -> Result<(), DraftRefused> {
+        if drafts.is_empty() || drafts.len() > MOST_LISTED {
+            return Err(DraftRefused::Empty);
+        }
+        let mut placed = Vec::with_capacity(drafts.len());
+        for draft in drafts {
+            draft.fits(None, &self.tasks)?;
+            placed.push(self.placed(draft).await);
+        }
+        let added = one_below_another(placed, self.next_position(), time::now());
+        let kept = added.clone();
+        let written = self
+            .desk
+            .asks(move |store| store.put_together_in_the_queue(&kept, request));
+        if written.await.map_err(not_kept)? {
+            added.into_iter().for_each(|task| self.is_now(task));
+        }
         Ok(())
     }
 
@@ -157,6 +182,7 @@ impl Drive {
                 let task = QueuedTask::new(draft, self.next_position(), time::now());
                 self.puts_in(task, ask.request).await?;
             }
+            QueueDo::Several(drafts) => self.puts_in_together(drafts, ask.request).await?,
             QueueDo::Edit(id, draft) => {
                 let draft = self.placed(draft).await;
                 self.edits(id, draft).await?;

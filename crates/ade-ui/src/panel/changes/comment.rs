@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::{SessionId, enclosed};
 use ade_git::{DiffLine, FileDiff};
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -20,10 +20,9 @@ use crate::widgets::mono;
 use crate::words::Words as _;
 
 pub fn pointed(path: &str, line: u32, comment: &str) -> String {
-    let place = if path.contains(char::is_whitespace) {
-        format!("\"{path}\":{line}")
-    } else {
-        format!("@{path}:{line}")
+    let place = match path.contains(char::is_whitespace) {
+        true => enclosed::mention(&enclosed::with_lines(path, line as usize, line as usize)),
+        false => format!("@{path}:{line}"),
     };
     format!("{place} {}", comment.trim())
 }
@@ -196,7 +195,7 @@ mod tests {
         );
         assert_eq!(
             pointed("docs/release notes.md", 3, "typo"),
-            "\"docs/release notes.md\":3 typo"
+            "@\"docs/release notes.md#L3\" typo"
         );
     }
 }

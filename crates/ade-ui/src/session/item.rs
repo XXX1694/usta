@@ -81,6 +81,7 @@ impl SessionView {
             return self.held(ix, &item, nothing, cx).into_any_element();
         }
         self.keep_text(&item, cx);
+        self.lights_the_found(key, cx);
         if self.is_still_read(key, cx) {
             self.steady.waits_for(ix);
         }

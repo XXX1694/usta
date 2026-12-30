@@ -160,7 +160,7 @@ impl Holder {
         for terminal in self.still_there(&welcome) {
             says(&mut to, &ToHost::Attach(terminal)).await?;
         }
-        for said in self.queue.again() {
+        for said in self.queue.again(&welcome.build) {
             says(&mut to, &said).await?;
         }
         for order in self.unsaid.again(&welcome) {
@@ -200,7 +200,9 @@ impl Holder {
                         says(&mut to, &self.queue.wears(outfit)).await?;
                     }
                     Some(Order::Queue(ask, tell)) => {
-                        says(&mut to, &self.queue.asks(ask, tell)).await?;
+                        if let Some(ask) = self.queue.asks(ask, tell, &welcome.build) {
+                            says(&mut to, &ask).await?;
+                        }
                     }
                     Some(Order::Lend(tools)) => {
                         says(&mut to, &self.lent.are(tools)).await?;

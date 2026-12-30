@@ -8,11 +8,17 @@ use gpui_kit::{AppContext as _, Context, Task, Window};
 use super::state::Change;
 use super::{Choices, Cockpit};
 
+pub(crate) struct PutBy {
+    pub(crate) draft: QueueDraft,
+    pub(crate) ticks: Option<Vec<bool>>,
+    pub(crate) stays_one: bool,
+}
+
 #[derive(Default)]
 pub(super) struct Unopened {
     known: HashMap<ProjectId, bool>,
     looks: Option<Task<()>>,
-    draft: Option<QueueDraft>,
+    put_by: Option<PutBy>,
 }
 
 impl Cockpit {
@@ -85,6 +91,9 @@ impl Cockpit {
     }
 
     pub(super) fn follow_the_queue(&mut self, changes: &[Change], cx: &mut Context<Self>) {
+        if changes.contains(&Change::Queue) {
+            self.knows_the_issues_of_the_queue();
+        }
         let is_new = |project: &ProjectId| !self.unopened.known.contains_key(project);
         let has_a_new_one = self.projects_of_the_queue().iter().any(is_new);
         if changes.contains(&Change::Queue) && has_a_new_one {
@@ -104,11 +113,11 @@ impl Cockpit {
         }
     }
 
-    pub(crate) fn puts_the_draft_by(&mut self, draft: QueueDraft) {
-        self.unopened.draft = Some(draft);
+    pub(crate) fn puts_the_draft_by(&mut self, put_by: PutBy) {
+        self.unopened.put_by = Some(put_by);
     }
 
-    pub(crate) fn takes_the_draft_put_by(&mut self) -> Option<QueueDraft> {
-        self.unopened.draft.take()
+    pub(crate) fn takes_the_draft_put_by(&mut self) -> Option<PutBy> {
+        self.unopened.put_by.take()
     }
 }

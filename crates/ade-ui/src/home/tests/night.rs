@@ -14,24 +14,24 @@ use crate::cockpit::HomeKey;
 use crate::ids;
 use crate::tokens::{home, island};
 
-struct Slept {
-    began: DateTime<Utc>,
-    tasks: Vec<QueuedTask>,
+pub(super) struct Slept {
+    pub(super) began: DateTime<Utc>,
+    pub(super) tasks: Vec<QueuedTask>,
 }
 
 impl Slept {
-    fn after(hours: i64) -> Self {
+    pub(super) fn after(hours: i64) -> Self {
         Self {
             began: time::now() - TimeDelta::hours(hours),
             tasks: Vec::new(),
         }
     }
 
-    fn at(&self, minutes: i64) -> DateTime<Utc> {
+    pub(super) fn at(&self, minutes: i64) -> DateTime<Utc> {
         self.began + TimeDelta::minutes(minutes)
     }
 
-    fn task(&mut self, desk: &Desk<'_>, text: &str, step: QueueStep) -> &mut QueuedTask {
+    pub(super) fn task(&mut self, desk: &Desk<'_>, text: &str, step: QueueStep) -> &mut QueuedTask {
         let position = u32::try_from(self.tasks.len()).unwrap();
         let draft = QueueDraft::new(desk.project.id, text);
         let mut task = QueuedTask::new(draft, position, self.began);
@@ -40,7 +40,7 @@ impl Slept {
         self.tasks.last_mut().unwrap()
     }
 
-    fn ended(
+    pub(super) fn ended(
         &mut self,
         desk: &Desk<'_>,
         text: &str,
@@ -73,14 +73,14 @@ impl Slept {
         }))
     }
 
-    fn tasks(&self) -> Vec<BusEvent> {
+    pub(super) fn tasks(&self) -> Vec<BusEvent> {
         let tasks = self.tasks.iter().cloned();
         tasks.map(|it| BusEvent::QueueTask(Arc::new(it))).collect()
     }
 }
 
 impl Desk<'_> {
-    fn sleeps_and_returns(&mut self, from: DateTime<Utc>, events: Vec<BusEvent>) {
+    pub(super) fn sleeps_and_returns(&mut self, from: DateTime<Utc>, events: Vec<BusEvent>) {
         let now = time::now();
         let shell = &self.shell;
         let cockpit = shell.read_with(self.cx, |shell, _| shell.cockpit().clone());
@@ -94,7 +94,7 @@ impl Desk<'_> {
         self.pass(RESTED);
     }
 
-    fn words_of(&mut self, task: &QueuedTask) -> String {
+    pub(super) fn words_of(&mut self, task: &QueuedTask) -> String {
         let row = ids::queue_over(task.id);
         self.cx.update(|window, _| {
             let drawn = texts(window);

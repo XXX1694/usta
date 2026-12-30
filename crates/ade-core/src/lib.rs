@@ -17,6 +17,7 @@ pub mod error;
 pub mod fact;
 pub mod forecast;
 pub mod forge;
+mod frequent;
 pub mod gist;
 pub mod given;
 pub mod goal;
@@ -90,16 +91,17 @@ pub use demo::{
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use forecast::{Expected, Forecast, PlanStep};
+pub use frequent::{MOST_SAVED_PROMPTS, NotSaved, SAVED_PROMPTS_FILE, SavedPrompt, SavedPrompts};
 pub use guest::{
     Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
     SettingChoice, SettingKind,
 };
 pub use ids::{
-    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
-    VariantGroupId, WindowId,
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SavedPromptId, SessionId,
+    TerminalId, VariantGroupId, WindowId,
 };
 pub use lack::{Lack, Remedy};
-pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
+pub use layout::{Beside, LAYOUT_FILE, Layout, RunsOn, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use line_of_work::{GO_ON, LineOfWork, MOST_REQUESTS, Request};
 pub use listens::Listens;
@@ -124,11 +126,12 @@ pub use proof::{
 };
 pub use queue::{
     AfterRule, Cost, DraftRefused, Due, Facts, LID_GUARDS, LidGuard, LidHold, MOST_AT_ONCE,
-    MOST_COPIES, MOST_RESETS, MacNow, Morning, Move, NotNow, Notice, OnSchedule, Outcome, PlanSeen,
-    PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews, QueueReason, QueueRules,
-    QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES, Routine, RoutineDays, RoutineDo,
-    RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter, TaskCheck, TaskPlace,
-    began_its_copy, copies_held, keep_their_copies, may_be_removed,
+    MOST_COPIES, MOST_LISTED, MOST_RESETS, MacNow, Morning, Move, NotNow, Notice, OnSchedule,
+    Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft, QueueNews,
+    QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES, Routine,
+    RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter,
+    TaskCheck, TaskIssue, TaskPlace, began_its_copy, copies_held, keep_their_copies,
+    may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;

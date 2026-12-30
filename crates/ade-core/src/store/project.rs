@@ -7,7 +7,7 @@ use super::codec::{millis, parse_id, timestamp};
 use super::manage::HISTORY;
 use crate::error::StoreError;
 use crate::ids::{ProjectId, SessionId};
-use crate::project::{Project, Surface};
+use crate::project::{Project, Surface, written_one_way};
 
 const COLUMNS: &str =
     "id, name, root, stack, surfaces, max_slots, created_at, updated_at, position";
@@ -57,21 +57,39 @@ impl ProjectRow {
 }
 
 fn owner_of_root(connection: &Connection, project: &Project) -> Result<Option<String>, StoreError> {
-    Ok(connection
-        .query_row(
-            "SELECT id FROM projects WHERE root = ?1 AND id != ?2",
-            params![project.root.to_string_lossy(), project.id.to_string()],
-            |row| row.get(0),
-        )
-        .optional()?)
+    let mut others = connection.prepare("SELECT id, root FROM projects WHERE id != ?1")?;
+    let rows = others.query_map(params![project.id.to_string()], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    })?;
+    for row in rows {
+        let (owner, root) = row?;
+        if Path::new(&root) == project.root {
+            return Ok(Some(owner));
+        }
+    }
+    Ok(None)
+}
+
+fn own_root(connection: &Connection, project: &Project) -> Result<Option<String>, StoreError> {
+    let mut own = connection.prepare("SELECT root FROM projects WHERE id = ?1")?;
+    let root = own.query_row(params![project.id.to_string()], |row| {
+        row.get::<_, String>(0)
+    });
+    let kept = root.optional()?;
+    Ok(kept.filter(|root| Path::new(root) == project.root))
 }
 
 pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), StoreError> {
+    let folder = written_one_way(&project.root);
+    let mut root = folder.to_string_lossy();
     if let Some(owner) = owner_of_root(connection, project)? {
-        return Err(StoreError::RootTaken {
-            root: project.root.to_string_lossy().into_owned(),
-            owner,
-        });
+        let Some(own) = own_root(connection, project)? else {
+            return Err(StoreError::RootTaken {
+                root: root.into_owned(),
+                owner,
+            });
+        };
+        root = own.into();
     }
     connection.execute(
         "INSERT INTO projects \
@@ -83,7 +101,7 @@ pub(super) fn upsert(connection: &Connection, project: &Project) -> Result<(), S
         params![
             project.id.to_string(),
             project.name,
-            project.root.to_string_lossy(),
+            root,
             project.stack,
             serde_json::to_string(&project.surfaces)?,
             project.max_slots,
@@ -147,7 +165,8 @@ impl Store {
         stay: &[SessionId],
     ) -> Result<usize, StoreError> {
         Ok(self.lock()?.execute(
-            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 AND project_root = ?2 \
+            "UPDATE sessions SET project_root = ?3 WHERE project_id = ?1 \
+             AND rtrim(project_root, '/') = rtrim(?2, '/') \
              AND id NOT IN (SELECT value FROM json_each(?4))",
             params![
                 id.to_string(),

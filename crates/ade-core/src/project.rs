@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use ade_words as say;
 use chrono::{DateTime, Utc};
@@ -58,7 +58,7 @@ impl Project {
         Self {
             id: ProjectId::new(),
             name: name.into(),
-            root: root.into(),
+            root: written_one_way(&root.into()),
             stack: None,
             surfaces: Vec::new(),
             max_slots: Self::DEFAULT_SLOTS,
@@ -111,6 +111,10 @@ impl Project {
     pub fn touch(&mut self) {
         self.updated_at = time::now();
     }
+}
+
+pub(crate) fn written_one_way(folder: &Path) -> PathBuf {
+    folder.components().collect()
 }
 
 pub fn reordered(projects: &[Project], moved: ProjectId, to: usize) -> Vec<Project> {

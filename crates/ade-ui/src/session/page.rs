@@ -5,7 +5,7 @@ use gpui_kit::{Context, Window, div};
 
 use super::composer::{self, Stands};
 use super::island::Lies;
-use super::{SessionView, blank, goal_card, queue, sheet, tasks};
+use super::{SessionView, blank, find, goal_card, queue, sheet, tasks};
 use crate::cockpit::SendBlock;
 use crate::motion::Edge;
 use crate::status::name_of;
@@ -86,6 +86,7 @@ impl Render for SessionView {
             .relative()
             .children(field.flatten())
             .children(head.map(IntoElement::into_any_element))
+            .children(self.find_bar(cx))
             .children(has_words.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
             .children(self.keys_of_the_line(cx))
@@ -98,6 +99,7 @@ impl Render for SessionView {
             })
             .child(foot);
         v_flex()
+            .key_context(find::context(self.is_finding()))
             .relative()
             .size_full()
             .child(sheet::measured(

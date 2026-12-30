@@ -1,4 +1,5 @@
 mod copies;
+pub mod forecast;
 mod head;
 pub mod morning;
 pub mod routine;

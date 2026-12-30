@@ -4,7 +4,7 @@ use std::os::unix::net;
 use std::sync::Mutex;
 
 use ade_core::strangers::Strangers;
-use ade_core::{BusEvent, EventBus, SessionId, UserReply};
+use ade_core::{BusEvent, EventBus, ProjectId, QueueDo, QueueDraft, SessionId, UserReply};
 use ade_terminal::{Command, Rgb, SpawnOptions, Terminal, TerminalEvent};
 use serde_json::Value;
 
@@ -137,6 +137,38 @@ async fn a_tab_does_not_wait_for_a_host_that_speaks_otherwise() {
     let earlier = welcome(broken.terminal, None);
     let said = broken.holder.speaks_otherwise(&earlier);
     assert_eq!(begun.await.unwrap(), Err(said));
+}
+
+#[tokio::test]
+async fn a_list_is_refused_at_once_while_an_earlier_host_is_there() {
+    let mut broken = broken();
+    let (orders, given) = mpsc::unbounded_channel();
+    broken.holder.given = given;
+    let list = vec![QueueDraft::new(ProjectId::new(), "Round the total")];
+    let several = QueueAsk::new(QueueDo::Several(list));
+    let (before, mut told_before) = oneshot::channel();
+    broken.holder.puts_by(Order::Queue(several, before));
+    let list = vec![QueueDraft::new(ProjectId::new(), "Name the port")];
+    let several = QueueAsk::new(QueueDo::Several(list));
+    let (now, mut told_now) = oneshot::channel();
+    orders.send(Order::Queue(several, now)).ok().unwrap();
+    orders.send(Order::LetGo).ok().unwrap();
+
+    let (ours, theirs) = UnixStream::pair().unwrap();
+    let mut earlier = welcome(broken.terminal, None);
+    earlier.build = "0.0.1".to_owned();
+    broken.holder.talks(ours, earlier).await.unwrap();
+
+    let refused = Ok(Err(DraftRefused::HostIsEarlier));
+    assert_eq!(told_before.try_recv(), refused);
+    assert_eq!(told_now.try_recv(), refused);
+    let (mut from, _to) = theirs.into_split();
+    let mut kinds = Vec::new();
+    while let Ok(Some(frame)) = Frame::read(&mut from).await {
+        kinds.push(ToHost::read(&frame).unwrap());
+    }
+    let is_an_ask = |said: &Option<ToHost>| matches!(said, Some(ToHost::Queue(_)));
+    assert!(!kinds.iter().any(is_an_ask), "{kinds:?}");
 }
 
 #[tokio::test]

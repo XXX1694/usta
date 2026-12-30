@@ -14,13 +14,13 @@ ru = "Что случилось? Чего вы ждали?"
 en = "What should Usta do?"
 ru = "Что Usta должна уметь?"
 
-[own_words_go_as_they_are]
-en = "Your own words go as written."
-ru = "Ваши слова уйдут как есть."
+[own_words_go_without_keys]
+en = "Your own words go too, without keys and home folders."
+ru = "Ваши слова уйдут тоже, без ключей и домашних папок."
 
 [looks_like_a_key]
-en = "This looks like a key. Take it out before you post."
-ru = "Похоже на ключ. Уберите его, прежде чем публиковать."
+en = "This looks like a key. It goes as •••."
+ru = "Похоже на ключ. Вместо него уйдёт •••."
 
 [goes_with_it]
 en = "Sent along"
@@ -47,13 +47,25 @@ ru = "Никогда: пути, имена, код, ключи, вывод те�
 en = "Copy and open GitHub"
 ru = "Скопировать и открыть GitHub"
 
+[open_github]
+en = "Open GitHub"
+ru = "Открыть GitHub"
+
 [copy]
 en = "Copy"
 ru = "Скопировать"
 
 [sends_nothing]
-en = "Usta sends nothing by itself. You paste and post."
-ru = "Сама Usta ничего не отправляет. Вставляете и публикуете вы."
+en = "Usta posts nothing by itself. GitHub opens with this text, you post it."
+ru = "Сама Usta ничего не публикует. GitHub откроется с этим текстом, публикуете вы."
+
+[too_long_to_fill_in]
+en = "Too long for the form. It will be copied: you paste and post."
+ru = "Для формы текст слишком длинный. Он скопируется: вставляете и публикуете вы."
+
+[filled_in]
+en = "The form on GitHub is filled in. Read it and post."
+ru = "Форма на GitHub заполнена. Прочитайте и опубликуйте."
 
 [copied_paste_it]
 en = "Copied. Paste it into the new issue."

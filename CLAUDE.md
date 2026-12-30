@@ -62,6 +62,9 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-words` | Every word a person reads, in all languages side by side (`words/*.toml`), and numbers, dates and sizes in words |
 | `ade-draw` | Diagrams and charts of the chat, from text to a picture, without GPUI |
 | `ade-forge` | Pull requests, checks and issues of GitHub and GitLab, read and written through the person's own `gh` and `glab`; no tokens, no window |
+| `ade-acp` | Other agents over the Agent Client Protocol: their start, their talk, their questions and what they did. No window |
+| `ade-lsp` | Language servers of the code editor: the recipes, the processes, the questions and the answers. No window |
+| `ade-services` | Services and databases of a project: containers, ports, logs, compose files, and what is dangerous to do. No window |
 | `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
 | `ade-vim` | Vim as a machine of keys: takes a key and a text, answers with an edit, a cursor and a wish. No window, no files |
 | `ade-voice` | Hold-to-talk recording and on-device recognition (TinyASR); language packs downloaded on demand into the data folder |
@@ -114,6 +117,7 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | - | - |
 | No comments in Rust | `scripts/no-comments.sh` via `scripts/check.sh` lint |
 | Crate arrows toward `ade-core`; only `ade-ui` uses `gpui-kit` | `scripts/crate-arrows.sh` via `scripts/check.sh` lint |
+| `docs/CRATES.md` and the table above name every member of the workspace once | `ade-core` `crate_lists` tests |
 | User-visible words only through `ade-words` | Tests and review; no raw strings in views |
 | Nothing blocking on the GPUI main thread | Review + UI tests; no file/network/git/SQLite on that thread |
 | `ElementId` from domain ids | Review and UI tests |

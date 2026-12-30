@@ -5,6 +5,7 @@ use ade_core::Program;
 
 use crate::error::DeviceError;
 use crate::kept::Kept;
+use crate::phones::is_a_serial;
 
 use super::{QUICK, is_emulator};
 
@@ -13,6 +14,7 @@ pub(super) struct Link {
     adb: Program,
     serial: String,
     pub(super) reads_fast: bool,
+    is_a_phone: bool,
 }
 
 impl Link {
@@ -26,7 +28,24 @@ impl Link {
             adb: adb.clone(),
             serial: serial.to_owned(),
             reads_fast: false,
+            is_a_phone: false,
         })
+    }
+
+    pub(super) fn to_a_phone(adb: &Program, serial: &str) -> Result<Link, DeviceError> {
+        if is_emulator(serial) || !is_a_serial(serial) {
+            return Err(DeviceError::Refused(format!("{serial} is not a phone")));
+        }
+        Ok(Link {
+            adb: adb.clone(),
+            serial: serial.to_owned(),
+            reads_fast: false,
+            is_a_phone: true,
+        })
+    }
+
+    pub(super) fn is_a_phone(&self) -> bool {
+        self.is_a_phone
     }
 
     pub(super) fn reading_slowly(self) -> Self {
@@ -54,6 +73,9 @@ impl Link {
     }
 
     pub(super) fn avd_name(&self) -> Option<String> {
+        if self.is_a_phone {
+            return Some(self.serial.clone());
+        }
         let said = self.text(&["emu", "avd", "name"], QUICK).ok()?;
         let name = said.lines().next().map(str::trim)?;
         (!name.is_empty()).then(|| name.to_owned())

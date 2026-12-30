@@ -7,6 +7,7 @@ use ade_ui::{ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
+use crate::support::agent::{SENDS_NOW, speaks};
 use crate::support::{
     agent_says, agent_screen, cockpit, feed, frame, later, open, use_fake_agent, wait_until,
 };
@@ -95,6 +96,7 @@ fn a_message_written_while_the_agent_works_waits_in_the_queue(cx: &mut TestAppCo
         agent_screen(&shell, id, cx).contains("ready")
     });
     agent_says(&shell, cx, id, PermissionMode::Default);
+    speaks(&cockpit, SENDS_NOW, cx);
     status(&shell, &cockpit, id, AgentStatus::Working, cx);
 
     cx.update(|window, cx| {

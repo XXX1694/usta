@@ -19,6 +19,7 @@ mod child_output;
 mod choices;
 mod cockpit_models;
 mod common;
+mod crate_lists;
 mod crossing;
 mod deeds;
 mod demo;

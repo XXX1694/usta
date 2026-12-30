@@ -1,0 +1,197 @@
+use std::collections::{BTreeSet, HashMap};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use ade_core::SessionId;
+use ade_devices::android::{Sdk, is_emulator};
+use ade_devices::phones::{Lookout, Make, Phone, Way};
+use ade_devices::{Device, DeviceError};
+
+use super::listed::Listed;
+
+const FRESH_FOR: Duration = Duration::from_secs(5);
+const NOT_CHOSEN: &str = "The person has to choose it in Preview first.";
+const CHOSEN: &str = "The person chose it. Start it with device_start and open the app of this \
+                      project; installs, settings and other apps stay with the person.";
+const NO_SCREEN_YET: &str =
+    "The person runs the project on it with Run. Usta does not show its screen yet.";
+
+type Seen = HashMap<Make, (Instant, Vec<Phone>)>;
+
+#[derive(Clone, Debug, Default)]
+pub(super) struct Phones {
+    lookout: Option<Lookout>,
+    seen: Arc<Mutex<Seen>>,
+    chosen: Arc<Mutex<BTreeSet<(String, SessionId)>>>,
+}
+
+fn over(phone: &Phone) -> String {
+    let name = match phone.system.is_empty() {
+        true => phone.name.clone(),
+        false => format!("{} ({})", phone.name, phone.system),
+    };
+    match phone.way {
+        Way::Cable => format!("{name}, a phone over the cable."),
+        Way::Wifi => format!("{name}, a phone over Wi-Fi."),
+        Way::Away => format!("{name}, a phone that was here before."),
+    }
+}
+
+fn told(phone: &Phone) -> &'static str {
+    match (phone.stopped_by(), phone.make) {
+        (Some(snag), _) => snag.told(),
+        (None, Make::Android) => NOT_CHOSEN,
+        (None, Make::Iphone) => NO_SCREEN_YET,
+    }
+}
+
+fn listed(phone: &Phone, is_chosen: bool) -> Listed {
+    let listed = match is_chosen && phone.make == Make::Android && phone.is_usable() {
+        true => Listed::ready(phone.id(), format!("{} {CHOSEN}", over(phone))),
+        false => Listed::missing(phone.id(), format!("{} {}", over(phone), told(phone))),
+    };
+    listed.named(phone.name.clone())
+}
+
+impl Phones {
+    pub(super) fn seen_by(lookout: Lookout) -> Self {
+        Self {
+            lookout: Some(lookout),
+            ..Self::default()
+        }
+    }
+
+    fn lookout(&self) -> Lookout {
+        self.lookout.clone().unwrap_or_else(Lookout::locate)
+    }
+
+    fn seen(&self) -> MutexGuard<'_, Seen> {
+        self.seen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn of(&self, make: Make) -> Vec<Phone> {
+        let known = self.seen().get(&make).cloned();
+        if let Some((_, phones)) = known.filter(|(at, _)| at.elapsed() < FRESH_FOR) {
+            return phones;
+        }
+        let phones = self.lookout().look(&[make]).phones;
+        self.seen().insert(make, (Instant::now(), phones.clone()));
+        phones
+    }
+
+    pub(super) fn list(&self, whose: Option<SessionId>) -> Vec<Listed> {
+        let (androids, iphones) = thread::scope(|scope| {
+            let iphones = scope.spawn(|| self.of(Make::Iphone));
+            (self.of(Make::Android), iphones.join().unwrap_or_default())
+        });
+        androids
+            .iter()
+            .chain(&iphones)
+            .map(|phone| listed(phone, self.is_chosen(whose, &phone.id())))
+            .collect()
+    }
+
+    fn chosen(&self) -> MutexGuard<'_, BTreeSet<(String, SessionId)>> {
+        self.chosen.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn is_chosen(&self, whose: Option<SessionId>, id: &str) -> bool {
+        let is_whose = |session| whose.is_none_or(|whose| whose == session);
+        let chosen = self.chosen();
+        chosen
+            .iter()
+            .any(|(phone, session)| phone == id && is_whose(*session))
+    }
+
+    pub(super) fn lets_in(&self, session: SessionId, id: &str) {
+        self.chosen().insert((id.to_owned(), session));
+    }
+
+    pub(super) fn shuts_out(&self, session: SessionId, id: &str) {
+        self.chosen().remove(&(id.to_owned(), session));
+    }
+
+    fn sdk(&self) -> Result<Sdk, DeviceError> {
+        match self.lookout.as_ref().and_then(Lookout::sdk) {
+            Some(sdk) => Ok(sdk.clone()),
+            None => Sdk::locate(),
+        }
+    }
+
+    fn is_known(&self, make: Make, id: &str) -> bool {
+        self.of(make).iter().any(|phone| phone.id() == id)
+    }
+
+    pub(super) fn android(
+        &self,
+        whose: Option<SessionId>,
+        id: &str,
+        serial: &str,
+    ) -> Option<Result<Box<dyn Device>, DeviceError>> {
+        if self.is_chosen(whose, id) {
+            let device = self.sdk().and_then(|sdk| sdk.attach_a_phone(serial));
+            return Some(device.map(|device| Box::new(device) as Box<dyn Device>));
+        }
+        let is_a_phone = !is_emulator(serial) && self.is_known(Make::Android, id);
+        is_a_phone.then(|| Err(DeviceError::Refused(NOT_CHOSEN.to_owned())))
+    }
+
+    pub(super) fn iphone(&self, id: &str) -> Option<DeviceError> {
+        self.is_known(Make::Iphone, id)
+            .then(|| DeviceError::Refused(NO_SCREEN_YET.to_owned()))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::os::unix::fs::PermissionsExt;
+    use std::path::Path;
+
+    use ade_devices::Program;
+
+    use super::*;
+
+    const WAITS_FOR_THE_OTHER: &str = r#"#!/bin/sh
+here="$(dirname "$0")"
+touch "$here/$(basename "$0").came"
+left=100
+while [ ! -f "$here/OTHER.came" ] && [ "$left" -gt 0 ]; do sleep 0.05; left=$((left - 1)); done
+[ -f "$here/OTHER.came" ] || touch "$here/alone"
+"#;
+
+    fn program(folder: &Path, name: &str, waits_for: &str) -> Program {
+        let path = folder.join(name);
+        std::fs::write(&path, WAITS_FOR_THE_OTHER.replace("OTHER", waits_for)).unwrap();
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        Program::at(path)
+    }
+
+    fn phones(folder: &Path) -> Phones {
+        let sdk = Sdk::with(program(folder, "adb", "xcrun"), None);
+        Phones::seen_by(Lookout::with(
+            Some(sdk),
+            Some(program(folder, "xcrun", "adb")),
+        ))
+    }
+
+    #[test]
+    fn both_kinds_are_looked_for_at_the_same_time() {
+        let folder = tempfile::tempdir().unwrap();
+        assert!(phones(folder.path()).list(None).is_empty());
+        for came in ["adb.came", "xcrun.came"] {
+            assert!(folder.path().join(came).exists(), "{came}");
+        }
+        assert!(!folder.path().join("alone").exists());
+    }
+
+    #[test]
+    fn an_emulator_never_waits_for_the_iphones() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("xcrun.came"), "").unwrap();
+        let phones = phones(folder.path());
+        assert!(phones.android(None, "android:Pixel_9", "Pixel_9").is_none());
+        assert!(phones.seen().contains_key(&Make::Android));
+        assert!(!phones.seen().contains_key(&Make::Iphone));
+    }
+}
