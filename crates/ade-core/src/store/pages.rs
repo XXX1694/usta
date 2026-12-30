@@ -54,7 +54,7 @@ impl PageMark {
 
 const IN_ORDER: &str = "ORDER BY started_at, id";
 const NEWEST_FIRST: &str = "ORDER BY started_at DESC, id DESC";
-const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
+pub(super) const LANDMARK: &str = "kind IN ('prompt', 'subagent', 'letter', 'device_action')";
 const OUTPUT: &str = "kind IN ('file_edit', 'gate_check')";
 const BEFORE: &str = "session_id = ?1 AND (started_at, id) < (?2, ?3)";
 
@@ -65,10 +65,11 @@ struct Reader<'a> {
 
 impl Store {
     pub fn last_page(&self, session: SessionId, most: usize) -> Result<LastPage, StoreError> {
-        let connection = self.lock()?;
-        let reader = Reader::of(&connection, session);
-        let page = reader.page(None, most)?;
-        reader.with_what_came_before(page)
+        self.reads(|connection| {
+            let reader = Reader::of(connection, session);
+            let page = reader.page(None, most)?;
+            reader.with_what_came_before(page)
+        })
     }
 
     pub fn last_page_from(
@@ -76,10 +77,11 @@ impl Store {
         session: SessionId,
         from: PageMark,
     ) -> Result<LastPage, StoreError> {
-        let connection = self.lock()?;
-        let reader = Reader::of(&connection, session);
-        let page = reader.page_from(from, None)?;
-        reader.with_what_came_before(page)
+        self.reads(|connection| {
+            let reader = Reader::of(connection, session);
+            let page = reader.page_from(from, None)?;
+            reader.with_what_came_before(page)
+        })
     }
 
     pub fn what_came_before(
@@ -87,12 +89,31 @@ impl Store {
         session: SessionId,
         mark: PageMark,
     ) -> Result<LastPage, StoreError> {
-        let connection = self.lock()?;
         let page = Page {
             events: Vec::new(),
             begins_at: Some(mark),
         };
-        Reader::of(&connection, session).outputs_before(page, mark)
+        self.reads(|connection| Reader::of(connection, session).outputs_before(page, mark))
+    }
+
+    pub fn last_turn(
+        &self,
+        session: SessionId,
+        most: usize,
+    ) -> Result<Vec<TraceEvent>, StoreError> {
+        self.reads(|connection| {
+            let reader = Reader::of(connection, session);
+            let rest = format!(
+                "id IN (SELECT id FROM (SELECT id, kind, parent_id FROM trace_events \
+                 WHERE session_id = ?1 {NEWEST_FIRST} LIMIT ?2) \
+                 WHERE kind = 'prompt' AND parent_id IS NULL) {NEWEST_FIRST} LIMIT 1"
+            );
+            let asked = reader.place(&rest, params![reader.session, bounded(most)])?;
+            match asked {
+                Some(asked) => Ok(reader.between(Some(asked), None)?.events),
+                None => Ok(Vec::new()),
+            }
+        })
     }
 
     pub fn page_before(
@@ -101,8 +122,7 @@ impl Store {
         mark: PageMark,
         most: usize,
     ) -> Result<Page, StoreError> {
-        let connection = self.lock()?;
-        Reader::of(&connection, session).page(Some(mark), most)
+        self.reads(|connection| Reader::of(connection, session).page(Some(mark), most))
     }
 
     pub fn page_back_to(
@@ -112,13 +132,14 @@ impl Store {
         before: PageMark,
         most: usize,
     ) -> Result<Option<Page>, StoreError> {
-        let connection = self.lock()?;
-        let reader = Reader::of(&connection, session);
-        let Some(place) = reader.place_of(event)?.filter(|place| *place < before) else {
-            return Ok(None);
-        };
-        let from = reader.start_at_or_before(place, most)?;
-        reader.page_from(from, Some(before)).map(Some)
+        self.reads(|connection| {
+            let reader = Reader::of(connection, session);
+            let Some(place) = reader.place_of(event)?.filter(|place| *place < before) else {
+                return Ok(None);
+            };
+            let from = reader.start_at_or_before(place, most)?;
+            reader.page_from(from, Some(before)).map(Some)
+        })
     }
 }
 

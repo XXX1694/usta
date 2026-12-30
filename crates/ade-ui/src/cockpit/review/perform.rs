@@ -3,6 +3,7 @@ use std::path::Path;
 use ade_git::{Begun, Brought, Committed, GitError, Reverted};
 use ade_words as say;
 
+use super::stopping::Limits;
 use super::{Done, GitAction};
 use crate::cockpit::GitView;
 use crate::fault::{
@@ -16,6 +17,7 @@ pub(super) fn perform(
     doing: &Doing,
     action: GitAction,
     seen: &GitView,
+    limits: &Limits,
 ) -> Result<Done, Box<Fault>> {
     let doing = &Doing {
         action: Some(action.clone()),
@@ -51,21 +53,23 @@ pub(super) fn perform(
         GitAction::BeginBranch(name) => ade_git::begin_branch(root, &name)
             .map(|()| Done::told(say::git::branch_begun()))
             .map_err(|error| Box::new(about_worktree(&error, doing))),
-        GitAction::Commit(message) => ade_git::commit_seen(root, &message, seen.as_listed())
-            .map(|done| without_what_was_set_aside(done, seen))
-            .map(|done| Done {
-                note: Some(told_of(&done)),
-                committed: true,
-                is_whole: done.left_out.is_empty(),
-                made: ade_git::find_commit(root, HEAD).ok(),
-                ..Done::default()
-            })
-            .map_err(stopped),
-        GitAction::Push => ade_git::push(root)
+        GitAction::Commit(message) => {
+            ade_git::commit_seen_within(root, &message, seen.as_listed(), &limits.commit)
+                .map(|done| without_what_was_set_aside(done, seen))
+                .map(|done| Done {
+                    note: Some(told_of(&done)),
+                    committed: true,
+                    is_whole: done.left_out.is_empty(),
+                    made: ade_git::find_commit(root, HEAD).ok(),
+                    ..Done::default()
+                })
+                .map_err(stopped)
+        }
+        GitAction::Push => ade_git::push_within(root, &limits.push)
             .map(|()| Done::told(say::cockpit::pushed()))
             .map_err(stopped),
         GitAction::OpenPr => {
-            ade_git::push(root).map_err(stopped)?;
+            ade_git::push_within(root, &limits.push).map_err(stopped)?;
             let url = ade_git::compare_url(root, seen.base.as_deref().unwrap_or(FALLBACK_BASE))
                 .map_err(stopped)?;
             Ok(Done {
@@ -119,16 +123,16 @@ pub(super) fn perform(
             ade_git::bring_in(root).map_err(stopped)?,
             "",
             *then,
-            doing,
-            seen,
+            (doing, seen),
+            limits,
         ),
         GitAction::JoinIn(then) => {
             let brought = ade_git::bring_in_a_stranger(root).map_err(stopped)?;
-            go_on(brought, OF_ITS_OWN, *then, doing, seen)
+            go_on(brought, OF_ITS_OWN, *then, (doing, seen), limits)
         }
         GitAction::SetServer(address) => {
             let before = ade_git::set_origin(root, &address).map_err(stopped)?;
-            perform(doing, GitAction::Push, seen).map_err(|fault| match doing.session {
+            perform(doing, GitAction::Push, seen, limits).map_err(|fault| match doing.session {
                 Some(session) if leads_nowhere(&fault) => {
                     if let Err(error) = ade_git::restore_origin(root, before.as_deref()) {
                         tracing::warn!(kind = %error.in_short(), "a wrong address of the server stays");
@@ -141,7 +145,7 @@ pub(super) fn perform(
         GitAction::Introduce { name, email, then } => {
             ade_git::introduce(root, &name, &email).map_err(stopped)?;
             match then {
-                Some(then) => perform(doing, *then, seen),
+                Some(then) => perform(doing, *then, seen, limits),
                 None => Ok(Done::default()),
             }
         }
@@ -180,11 +184,11 @@ fn go_on(
     brought: Brought,
     remark: &str,
     then: GitAction,
-    doing: &Doing,
-    seen: &GitView,
+    (doing, seen): (&Doing, &GitView),
+    limits: &Limits,
 ) -> Result<Done, Box<Fault>> {
     let Brought::Conflicts(files) = brought else {
-        return perform(doing, then, seen);
+        return perform(doing, then, seen, limits);
     };
     Err(Box::new(stands_in_the_way((&files, remark), doing)))
 }

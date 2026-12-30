@@ -56,12 +56,15 @@ impl Look {
             self.code.write(),
             self.drawn.write(),
             self.agents.write(),
+            self.sessions.write(),
+            self.pills.write(),
             self.team.write(),
             self.terminal.write(),
             self.scroll.write(),
             self.device.write(),
             self.shares.write(),
             self.field.write(),
+            self.glass.write(),
         ];
         let pace = format!("[pace]\ndensity = \"{}\"", name_of(density));
         let all = [head]

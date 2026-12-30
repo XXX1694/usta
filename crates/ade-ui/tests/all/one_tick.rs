@@ -100,7 +100,7 @@ fn ten_working_agents_draw_no_more_frames_than_one(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_background_goes_on_when_the_marks_are_left_behind(cx: &mut TestAppContext) {
+fn home_has_no_background_to_wake_when_the_marks_are_left_behind(cx: &mut TestAppContext) {
     let mut desk = desk(AgentStatus::Working, 1, cx);
     desk.go(Place::Session, false);
     live_for(Duration::from_millis(30), desk.cx);
@@ -110,7 +110,11 @@ fn the_background_goes_on_when_the_marks_are_left_behind(cx: &mut TestAppContext
     live_for(Duration::from_millis(500), desk.cx);
     let woke = watch(&desk.shell, desk.cx);
     live_for(WATCHED, desk.cx);
-    assert!(woke.count() > STEPS / 2, "{} wakeups", woke.count());
+    assert_eq!(
+        woke.count(),
+        0,
+        "islands on the glass of the window stand still"
+    );
 }
 
 #[gpui_kit::test]

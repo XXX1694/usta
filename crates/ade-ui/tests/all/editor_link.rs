@@ -3,10 +3,14 @@ use std::os::unix::fs::symlink;
 
 use ade_ui::cockpit::FileMoved;
 use ade_ui::editor::desk::How;
+use ade_ui::ids;
+use ade_words::{Tongue, here};
 use gpui_kit::TestAppContext;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt as _;
 
 use crate::files_tree::{Yard, yard};
+use crate::support::kept::MENU;
 use crate::support::{frame, wait_until};
 
 impl Yard<'_> {
@@ -118,4 +122,37 @@ fn a_renamed_file_is_known_by_its_new_name(cx: &mut TestAppContext) {
         .page
         .read_with(yard.cx, |page, _| page.desk().tabs().len());
     assert_eq!(tabs, 1, "one file has one tab and one text");
+}
+
+#[gpui_kit::test]
+fn past_versions_is_in_the_tab_and_file_menus(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &["AGENTS.md"]);
+    yard.looks_at("AGENTS.md");
+    yard.cx.simulate_input("mine ");
+    yard.presses("cmd-s");
+    let file = yard.path("AGENTS.md");
+    wait_until(yard.cx, "the file", |_| {
+        fs::read_to_string(&file).unwrap() == "mine text\n"
+    });
+    for (tongue, wanted) in [
+        (Tongue::English, "Past versions of the file"),
+        (Tongue::Russian, "Прошлые версии файла"),
+    ] {
+        let _here = here(tongue);
+        for (target, item) in [(ids::code_tab_menu(&file), 0), (ids::file_row(&file), 2)] {
+            yard.cx.update(|window, cx| window.right_click(target, cx));
+            frame(yard.cx);
+            let label = yard
+                .cx
+                .update(|window, _| window.within(MENU).find(item).label().map(str::to_owned));
+            assert_eq!(label.as_deref(), Some(wanted), "{tongue:?}");
+            yard.cx
+                .update(|window, cx| window.within(MENU).click(item, cx));
+            wait_until(yard.cx, "the versions dialog", |cx| {
+                cx.update(|window, cx| window.has_active_dialog(cx))
+            });
+            yard.presses("escape");
+            frame(yard.cx);
+        }
+    }
 }

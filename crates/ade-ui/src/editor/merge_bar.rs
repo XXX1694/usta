@@ -1,6 +1,7 @@
 use ade_core::SessionId;
 use ade_git::Merging;
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
@@ -60,39 +61,51 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
     let finish = Button::new(ids::MERGE_FINISH)
         .label(word_of_the_end(has_an_agent_at_work, has_unsaved))
         .commit(!is_whole || rests, cx)
-        .ml_auto()
         .on_click(
             cx.listener(move |page, _, window, cx| page.finishes_the_merge(session, window, cx)),
         );
-    h_flex()
-        .id(ids::MERGE_BAR)
+    let leading = h_flex()
         .flex_none()
-        .w_full()
-        .min_h(size::ROW)
-        .px(space::S4)
-        .flex_wrap()
-        .gap_x(space::S1)
+        .max_w_full()
+        .gap_x(space::S2)
         .child(
             div()
-                .flex_none()
+                .min_w_0()
+                .truncate()
                 .type_meta()
                 .text_color(cx.theme().foreground)
                 .child(say::code::merging_with(&merging.other)),
         )
         .child(
             div()
-                .flex_1()
-                .min_w_0()
-                .pl(space::S1)
-                .truncate()
+                .id(ids::MERGE_SETTLED)
+                .flex_none()
                 .type_note()
                 .tabular()
                 .text_color(fill::idle(cx))
-                .child(count),
-        )
+                .test_text(count.clone())
+                .child(count)
+                .test_support(),
+        );
+    let actions = h_flex()
+        .ml_auto()
+        .flex_wrap()
+        .gap_x(space::S1)
         .when(!is_whole && !is_at_an_open_file, |row| row.child(next))
         .when(!is_whole, |row| row.child(asks))
         .child(gives_up)
-        .child(finish)
+        .child(finish);
+    h_flex()
+        .id(ids::MERGE_BAR)
+        .flex_none()
+        .w_full()
+        .min_h(size::ROW)
+        .px(space::S4)
+        .py(space::S0_5)
+        .flex_wrap()
+        .gap_x(space::S2)
+        .gap_y(space::S1)
+        .child(leading)
+        .child(actions)
         .test_support()
 }

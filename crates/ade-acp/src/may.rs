@@ -66,19 +66,46 @@ pub(crate) async fn picks(
     offers.iter().position(|offer| offer == label)
 }
 
+struct Judged {
+    verdict: Option<String>,
+    reason: Option<String>,
+}
+
+impl Judged {
+    fn refusal(&self) -> Option<Decision> {
+        let is_refused = self.verdict.as_deref() == Some("deny");
+        is_refused.then(|| Decision::Refused(self.reason.clone().unwrap_or_default()))
+    }
+}
+
 impl Question {
-    pub(crate) async fn decides(self) -> Decision {
+    async fn is_judged(&self) -> Judged {
         let asked = HookKind::PreToolUse(self.call.clone());
         let judged = self.speaker.asks(self.common.clone(), asked).await;
         let judged = judged
             .as_ref()
             .and_then(|told| told.get("hookSpecificOutput"));
-        let verdict = judged.and_then(|told| word(told, "permissionDecision"));
-        let reason = judged.and_then(|told| word(told, "permissionDecisionReason"));
-        if verdict == Some("deny") {
-            return Decision::Refused(reason.unwrap_or_default().to_owned());
+        let said = |key: &str| judged.and_then(|told| word(told, key).map(str::to_owned));
+        Judged {
+            verdict: said("permissionDecision"),
+            reason: said("permissionDecisionReason"),
         }
-        let is_guarded = verdict == Some("ask");
+    }
+
+    pub(crate) async fn after_a_yes(self) -> Decision {
+        let judged = self.is_judged().await;
+        judged
+            .refusal()
+            .unwrap_or(Decision::Yes { for_good: false })
+    }
+
+    pub(crate) async fn decides(self) -> Decision {
+        let judged = self.is_judged().await;
+        if let Some(refused) = judged.refusal() {
+            return refused;
+        }
+        let is_guarded = judged.verdict.as_deref() == Some("ask");
+        let reason = judged.reason.as_deref();
         if self.is_known && !is_guarded {
             return Decision::Yes { for_good: false };
         }

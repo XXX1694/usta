@@ -87,13 +87,52 @@ pub fn fetched(command: &str) -> Option<Fetched> {
     all
 }
 
+fn is_plain_value(word: &str) -> bool {
+    !word.is_empty() && !word.contains(['{', '}', '*', '?', '[', ']', '$', '`', '\\'])
+}
+
 fn is_inside(place: &str) -> bool {
-    let leads_out = place.starts_with(['/', '~', '-']) || place.contains([':', '$', '`', '\\']);
-    !place.is_empty() && !leads_out && place.split('/').all(|part| part != "..")
+    let leads_out = place.starts_with(['/', '~', '-']) || place.contains(':');
+    is_plain_value(place) && !leads_out && place.split('/').all(|part| part != "..")
+}
+
+fn runs_pip_module(call: Call<'_>) -> bool {
+    let Some(at) = call.all.iter().position(|word| word == "-m") else {
+        return false;
+    };
+    if call.all.get(at + 1).map(String::as_str) != Some("pip") {
+        return false;
+    }
+    let before = &call.all[..at];
+    let after = &call.all[at + 2..];
+    let Some(install) = after.iter().position(|word| word == "install") else {
+        return false;
+    };
+    before.iter().all(|word| word.starts_with('-'))
+        && after[..install].iter().all(|word| word.starts_with('-'))
+        && !after.iter().any(|word| word == "-m")
+}
+
+fn has_brace(words: &[String]) -> bool {
+    words.iter().any(|word| word.contains(['{', '}']))
+}
+
+fn has_plain_values_before_verb(call: Call<'_>) -> bool {
+    let mut words = call.all.iter().map(String::as_str);
+    while let Some(word) = words.next() {
+        if let Some((flag, value)) = word.split_once('=') {
+            if BEFORE_THE_VERB.contains(&flag) && !is_plain_value(value) {
+                return false;
+            }
+        } else if BEFORE_THE_VERB.contains(&word) && !words.next().is_some_and(is_plain_value) {
+            return false;
+        }
+    }
+    true
 }
 
 fn only_shows(step: &shell::Step) -> bool {
-    let is_said = |word: &String| !word.contains(['$', '`']);
+    let is_said = |word: &String| !word.contains(['$', '`', '{', '}']);
     let is_plain = !step.writes && !step.is_open && step.words.iter().all(is_said);
     let is_quiet = match step.words.split_first() {
         Some((program, rest)) if program == "cd" => {
@@ -110,6 +149,9 @@ fn read(step: &shell::Step) -> Step {
         return Step::Looks;
     }
     let words = &step.words;
+    if has_brace(words) {
+        return Step::Unreadable;
+    }
     let begun = begins(words, &mut Reading::default());
     let is_steered = words[..begun].iter().any(|word| is_a_setting(word));
     let Some(program) = words.get(begun) else {
@@ -119,6 +161,9 @@ fn read(step: &shell::Step) -> Step {
         program: known_place(program),
         all: &words[begun + 1..],
     };
+    if !has_plain_values_before_verb(call) {
+        return Step::Unreadable;
+    }
     let rest = call.without_values_of(&BEFORE_THE_VERB);
     let first = rest.first().copied().unwrap_or_default();
     let second = rest.get(1).copied().unwrap_or_default();
@@ -126,7 +171,7 @@ fn read(step: &shell::Step) -> Step {
         ("npm" | "pnpm" | "yarn" | "bun", ..) => node(call, first, second),
         ("npx" | "bunx" | "uvx", ..) => once(call, 0),
         ("pip" | "pip3", "install", _) => python(call),
-        ("python" | "python3", "pip", "install") if call.has(&["-m"]) => python(call),
+        ("python" | "python3", "pip", "install") if runs_pip_module(call) => python(call),
         ("uv", "pip", "install") => python(call),
         ("uv", "add", _) => into_project(call, "add", Spelled::Python),
         ("uv", "tool", "install") => onto_mac(call, "install", Spelled::Python),
@@ -165,6 +210,9 @@ fn understands(program: &str, flag: &str) -> bool {
         "pip" | "pip3" | "python" | "python3" | "uv" | "pipx"
     );
     if let Some((name, value)) = flag.split_once('=') {
+        if !is_plain_value(value) {
+            return false;
+        }
         let is_of_npm = program == "npm" && matches!(name, "--omit" | "--include" | "--loglevel");
         let is_global = program == "npm" && name == "--location" && value == "global";
         return is_of_npm || is_global || takes_a_value(program, name);
@@ -262,7 +310,7 @@ fn named(call: Call<'_>, verb: &str, spelled: Spelled) -> Option<Vec<String>> {
         } else if LISTING.contains(&word) {
             words.next().filter(|place| is_inside(place))?;
         } else if takes_a_value(call.program, word) {
-            words.next();
+            words.next().filter(|value| is_plain_value(value))?;
         }
     }
     Some(names)

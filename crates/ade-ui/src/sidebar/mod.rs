@@ -29,7 +29,7 @@ use gpui_kit::{
 
 use crate::cockpit::{CenterView, Cockpit, GroupKey};
 use crate::column_head::{self, Rule};
-use crate::commits::{Chronicle, fade_below};
+use crate::commits::{Chronicle, cut_below};
 use crate::focus::Walk;
 use crate::names::Names;
 use crate::page::scrolled;
@@ -265,7 +265,7 @@ impl Render for Sidebar {
             .when(self.overflows.get(), |list| {
                 let below = self.scroll.max_offset().y + self.scroll.offset().y;
                 list.when(below > Pixels::ZERO, |list| {
-                    list.child(fade_below(cx).id(ids::SIDEBAR_EDGE).test_support())
+                    list.child(cut_below(cx).id(ids::SIDEBAR_EDGE).test_support())
                 })
             })
             .into_any_element();

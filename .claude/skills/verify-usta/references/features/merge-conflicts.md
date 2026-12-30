@@ -36,3 +36,4 @@ Steps:
 
 - It is neither finished nor given up while an agent works in the folder.
 - A file that still holds conflict marks is never told as settled.
+- The first place is shown again when the room of the text changes its height (the bar of the merge or a reason is drawn after it, the window grows or shrinks), as long as nobody scrolled, moved the cursor or changed the text: its buttons stay in sight also in a file that was open when the merge began.

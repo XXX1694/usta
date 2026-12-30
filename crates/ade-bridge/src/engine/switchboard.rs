@@ -12,6 +12,7 @@ use super::gates::Checks;
 use super::hushed;
 use super::keeper;
 use super::neighbours::Neighbours;
+use super::recall::Recalls;
 use super::room::{Desk, Errand, Room};
 use crate::server::Incoming;
 use crate::supervisor::News;
@@ -42,6 +43,8 @@ impl Engine {
         bus: EventBus,
         checks: Checks,
         news: News,
+        recalls: Recalls,
+        neighbours: Neighbours,
         incoming: UnboundedReceiver<Incoming>,
     ) -> Self {
         Self {
@@ -50,7 +53,8 @@ impl Engine {
                 bus,
                 checks,
                 news,
-                neighbours: Neighbours::default(),
+                neighbours,
+                recalls,
             }),
             rooms: HashMap::new(),
             swept: HashSet::new(),

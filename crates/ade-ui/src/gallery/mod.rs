@@ -11,6 +11,7 @@ mod feathers;
 mod films;
 mod first_run;
 mod foundations;
+mod islands;
 mod look;
 mod pages;
 mod phone;
@@ -31,17 +32,20 @@ use gpui_kit::{
 };
 
 use crate::closed;
+use crate::desk;
 use crate::ids;
+use crate::look::Material;
 use crate::offscreen;
 use crate::smoke;
+use crate::surface;
 use crate::theme::layout;
-use crate::tokens::{Type, space};
+use crate::tokens::{Type, island, space};
 
 type Sample = fn(&App) -> AnyElement;
 
 pub(crate) const PHONE: &str = "Phone";
 
-const SECTIONS: [(&str, Sample); 45] = [
+const SECTIONS: [(&str, Sample); 46] = [
     ("Controls", controls::controls),
     ("Colour", foundations::colors),
     ("Type", foundations::typography),
@@ -49,6 +53,7 @@ const SECTIONS: [(&str, Sample); 45] = [
     ("Heights", look::heights),
     ("Radius", foundations::radii),
     ("Elevation", foundations::elevation),
+    ("Islands", islands::islands),
     ("Buttons", components::buttons),
     ("Buttons that answer", look::answering),
     ("Segmented", look::segments),
@@ -102,6 +107,7 @@ pub fn titles() -> Vec<&'static str> {
 
 pub struct Gallery {
     scroll: ScrollHandle,
+    _desk: desk::Kept,
 }
 
 fn column() -> Div {
@@ -143,16 +149,27 @@ fn section(title: &'static str, sample: AnyElement, cx: &App) -> Stateful<Div> {
 }
 
 impl Render for Gallery {
-    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let index = contents(cx);
-        let theme = cx.theme();
         let sections: Vec<Stateful<Div>> = sections()
             .map(|(title, sample)| section(title, sample(cx), cx))
             .collect();
-        v_flex()
+        let page = v_flex()
+            .id(ids::GALLERY_SCROLL)
             .size_full()
-            .bg(theme.background)
-            .text_color(theme.foreground)
+            .items_center()
+            .py(space::S10)
+            .gap(space::S10)
+            .overflow_y_scroll()
+            .track_scroll(&self.scroll)
+            .child(index)
+            .children(sections)
+            .vertical_scrollbar(&self.scroll);
+        v_flex()
+            .relative()
+            .size_full()
+            .text_color(cx.theme().foreground)
+            .child(desk::ground(window, cx))
             .child(
                 TitleBar::new().child(
                     h_flex()
@@ -163,18 +180,12 @@ impl Render for Gallery {
                 ),
             )
             .child(
-                v_flex()
-                    .id(ids::GALLERY_SCROLL)
+                div()
                     .flex_1()
                     .min_h_0()
-                    .items_center()
-                    .py(space::S10)
-                    .gap(space::S10)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .child(index)
-                    .children(sections)
-                    .vertical_scrollbar(&self.scroll),
+                    .px(island::EDGE)
+                    .pb(island::EDGE)
+                    .child(surface::rimmed(Material::Pane, page, cx)),
             )
     }
 }
@@ -196,8 +207,9 @@ pub fn open(smoking: bool, cx: &mut App) {
         devices::set_up(window, cx);
         board::set_up(window, cx);
         drawings::set_up(cx);
-        cx.new(|_| Gallery {
+        cx.new(|cx| Gallery {
             scroll: ScrollHandle::new(),
+            _desk: desk::keep(window, cx),
         })
     });
     cx.spawn(async move |_| opened.await.map(|_| ()))

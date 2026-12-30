@@ -249,17 +249,22 @@ fn asked(wish: Urgent) -> Urgent {
     }
 }
 
+pub(super) fn is_led(member: &Member, picture: &Picture) -> bool {
+    let leader = picture.who(member.launched_by());
+    leader.is_some_and(Member::is_open)
+}
+
 fn failure(member: &Member, picture: &Picture) -> Urgent {
     let said = member.fault().map(first_words);
     let cause = said.as_deref().and_then(Cause::told_by);
     let words = cause.map(|cause| told_as(&Trouble::new(cause), picture.at));
     let outer = member.launched_by();
-    let is_led = picture.who(outer).is_some_and(Member::is_open);
-    let next = match (&words, is_led) {
+    let next = match (&words, is_led(member, picture)) {
         (_, true) if outer.is_some() => Some(say::team::outer_decides().to_owned()),
         (_, true) => Some(say::team::main_decides().to_owned()),
         (Some(words), false) => Some(words.advice.clone()),
-        (None, false) => None,
+        (None, false) if member.is_main() => None,
+        (None, false) => Some(say::team::nobody_starts_again().to_owned()),
     };
     let why = words.map(|words| words.headline).or(said);
     Urgent {

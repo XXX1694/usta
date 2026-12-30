@@ -59,10 +59,8 @@ impl Over {
         let session = task.session_id.and_then(|id| state.session(id));
         let diff = session.and_then(|session| changed(session.diff));
         let (lasted, price) = known.map(|it| morning::spent(&it.cost)).unwrap_or_default();
-        let morning::Ended { result, more } = morning::ended(task, state.queue());
-        let is_changed_since = session
-            .and_then(|session| cockpit.proof_of(session))
-            .is_some_and(|proof| proof.changed_at > Some(proof.ended_at));
+        let morning::Ended { result, more } = morning::ended(task, state);
+        let is_changed_since = cockpit.changed_since_night(task);
         let (result, more) = match is_changed_since && task.step == QueueStep::Done {
             true => (say::home::not_checked().to_owned(), None),
             false => (result, more),

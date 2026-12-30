@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::Stands;
+use super::blind::not_followed;
 use super::comment::without_its_file;
 use super::drafting::form;
 use super::footer::footer;
@@ -127,17 +128,23 @@ pub(super) fn noted(
     cx: &Context<Panel>,
 ) -> Option<AnyElement> {
     let cockpit = panel.cockpit.read(cx);
+    let blind = || {
+        let is_blind = cockpit.does_not_follow_git(session);
+        is_blind.then(|| not_followed(session, cx).into_any_element())
+    };
     let Some(mut note) = cockpit.git_note(session).cloned() else {
         if let Some(unread) = cockpit.fault_of_reading(session) {
             let notice = Notice::new(ids::GIT, unread, &panel.cockpit);
             return Some(framed(notice.yields_when(yields), cx));
         }
-        let shared = cockpit.fault_of_sharing(session)?;
+        let Some(shared) = cockpit.fault_of_sharing(session) else {
+            return blind();
+        };
         return Some(fault_block(session, shared, true, panel, cx));
     };
     Some(match note.fault.take() {
         Some(fault) => fault_block(session, fault, yields, panel, cx),
-        None if panel.review.answers.has_said(session, &note.text) => return None,
+        None if panel.review.answers.has_said(session, &note.text) => return blind(),
         None => note_line(session, note, cx).into_any_element(),
     })
 }

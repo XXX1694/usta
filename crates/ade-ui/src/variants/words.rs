@@ -150,8 +150,7 @@ pub fn state(variant: &Variant, cockpit: &Cockpit, now: DateTime<Utc>) -> String
         QueueStep::Done => say::variants::finished().to_owned(),
         QueueStep::Failed | QueueStep::Stopped | QueueStep::Skipped => {
             let task = cockpit.state().ways().task(variant.task);
-            let queued = cockpit.state().queue();
-            task.map(|task| crate::queue::reason(task, queued))
+            task.map(|task| crate::queue::reason(task, cockpit.state()))
                 .unwrap_or_default()
         }
         _ => session.and_then(|session| own(session)).unwrap_or_default(),

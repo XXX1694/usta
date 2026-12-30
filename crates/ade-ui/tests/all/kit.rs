@@ -4,11 +4,13 @@ use ade_ui::project::ProjectTab;
 use ade_ui::project::knowledge::Fold;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext, point, px};
 use tempfile::TempDir;
 
 use crate::support::settings::{Desk, click, desk, typed};
 use crate::support::{frame, open};
+
+const PAGE: f32 = 4000.;
 
 fn unfold(desk: &Desk, cx: &mut VisualTestContext) {
     desk.view.update(cx, |view, cx| {
@@ -16,6 +18,15 @@ fn unfold(desk: &Desk, cx: &mut VisualTestContext) {
         view.unfold_knowledge(Fold::Skills, cx);
     });
     frame(cx);
+}
+
+fn save(cx: &mut VisualTestContext) {
+    cx.update(|window, cx| {
+        let to_the_end = ScrollDelta::Pixels(point(px(0.), px(-PAGE)));
+        window.scroll(ids::PROJECT_SCROLL, to_the_end, cx);
+    });
+    frame(cx);
+    click(ids::KIT_SAVE, cx);
 }
 
 #[gpui_kit::test]
@@ -40,7 +51,7 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
 
     click(ids::kit_edit("agent", "planner"), cx);
     typed(ids::KIT_DESCRIPTION, " Asks before large changes.", cx);
-    click(ids::KIT_SAVE, cx);
+    save(cx);
     let planner = kit.read(KitKind::Agent, "planner").unwrap();
     assert!(
         planner.description.contains("Asks before large changes."),
@@ -60,7 +71,7 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
         cx,
     );
     typed(ids::KIT_BODY, "List what changed for users.", cx);
-    click(ids::KIT_SAVE, cx);
+    save(cx);
     cx.update(|window, _| assert!(window.try_find(ids::KIT_NOTE).is_some()));
     assert!(
         kit.list()
@@ -81,7 +92,7 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
     );
     typed(ids::KIT_BODY, "List what changed for users.", cx);
     click(ids::KIT_KEEP, cx);
-    click(ids::KIT_SAVE, cx);
+    save(cx);
     let skill = desk.file(".claude/skills/release-notes/SKILL.md");
     assert!(skill.contains("name: release-notes"), "{skill}");
     assert!(skill.contains("List what changed for users."), "{skill}");
@@ -206,13 +217,13 @@ fn the_model_of_an_agent_is_seen_in_its_row_and_changed_in_its_editor(cx: &mut T
     cx.update(|window, _| assert!(window.try_find(ids::KIT_MODEL).is_some()));
     desk.view
         .update(cx, |view, cx| view.choose_kit_model(Some("sonnet"), cx));
-    click(ids::KIT_SAVE, cx);
+    save(cx);
     assert_eq!(model().as_deref(), Some("sonnet"));
 
     click(ids::kit_edit("agent", "qa"), cx);
     desk.view
         .update(cx, |view, cx| view.choose_kit_model(None, cx));
-    click(ids::KIT_SAVE, cx);
+    save(cx);
     assert_eq!(model(), None);
 }
 

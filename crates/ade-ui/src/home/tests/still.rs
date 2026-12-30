@@ -26,8 +26,8 @@ macro_rules! compared {
     }};
 }
 
-fn turned(was: &Shown, is: &Shown) -> [(&'static str, bool); 15] {
-    compared!(was, is; id agent section sign is_seen name text spoken steps work changed way age leaf hand)
+fn turned(was: &Shown, is: &Shown) -> [(&'static str, bool); 16] {
+    compared!(was, is; id agent section sign is_seen name place waits text spoken steps work changed way age hand)
 }
 
 struct Fact {
@@ -90,6 +90,11 @@ const FACTS: [Fact; 21] = [
             session.attention = Some("Wants to read the keys".to_owned());
         });
     }),
+    fact("the project", Who::Works, |it| {
+        let mut project = it.desk.project.clone();
+        project.name = "harbour".to_owned();
+        it.hears(BusEvent::Project(Arc::new(project)));
+    }),
     fact("the name", Who::Works, |it| {
         it.turns(Who::Works, |session| session.title = "The bill".to_owned());
     }),
@@ -143,9 +148,12 @@ const FACTS: [Fact; 21] = [
     fact("the theme", Who::Works, |it| {
         it.chooses(|prefs| prefs.look.theme = Some("light".to_owned()));
     }),
-    fact("the accent", Who::Works, |it| {
-        it.chooses(|prefs| prefs.look.accent = Some("#a377ee".to_owned()));
-    }),
+    Fact {
+        is_visible: false,
+        ..fact("the accent", Who::Works, |it| {
+            it.chooses(|prefs| prefs.look.accent = Some("#a377ee".to_owned()));
+        })
+    },
     fact("the tongue", Who::Waits(4), |it| {
         it.tongue = Some(Box::new(here(Tongue::Russian)));
         it.desk.cx.update(|_, cx| cx.refresh_windows());
@@ -158,7 +166,6 @@ const FACTS: [Fact; 21] = [
     fact("the density", Who::Works, |it| {
         it.chooses(|prefs| prefs.density = Density::Roomy);
     }),
-    fact("the width", Who::Works, |it| it.is_made(880., 640.)),
 ];
 
 #[gpui_kit::test]

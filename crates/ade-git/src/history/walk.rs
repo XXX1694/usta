@@ -91,21 +91,26 @@ impl<'a> Walk<'a> {
             read.parents().map(CommitId).collect()
         };
         let name = read.author().map(|author| author.name).unwrap_or_default();
-        let author = match self.authors.get(name as &[u8]) {
-            Some(known) => Arc::clone(known),
-            None => {
-                let kept: Arc<str> = repo::text(name).into();
-                let key: &[u8] = name;
-                self.authors.insert(key.into(), Arc::clone(&kept));
-                kept
-            }
+        let author = match read.encoding {
+            Some(_) => repo::written_in(name, read.encoding).into(),
+            None => self.author(name),
         };
         Ok(Some(Arc::new(Commit {
             id,
             parents,
-            subject: repo::text(read.message().summary().as_ref()).into(),
+            subject: repo::written_in(read.message().summary().as_ref(), read.encoding).into(),
             author,
             seconds: read.committer().map_or(0, |committer| committer.seconds()),
         })))
+    }
+
+    fn author(&mut self, name: &gix::bstr::BStr) -> Arc<str> {
+        if let Some(known) = self.authors.get(name as &[u8]) {
+            return Arc::clone(known);
+        }
+        let kept: Arc<str> = repo::text(name).into();
+        let key: &[u8] = name;
+        self.authors.insert(key.into(), Arc::clone(&kept));
+        kept
     }
 }

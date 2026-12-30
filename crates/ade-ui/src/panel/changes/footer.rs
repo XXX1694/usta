@@ -17,6 +17,7 @@ use super::next::Foot;
 use super::road::Road;
 use super::sheet::tells_it_all;
 use super::steps::Steps;
+use super::stopping::may_be_stopped;
 use super::taking::brings_it_in;
 use super::unsaved::before_it_goes;
 use crate::closed::Part;
@@ -24,6 +25,7 @@ use crate::cockpit::GitView;
 use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
+use crate::surface::Foot as _;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, plain};
 use crate::words::Words as _;
@@ -34,6 +36,7 @@ fn frame(cx: &App) -> Div {
         .flex_none()
         .px(space::S5)
         .bg(cx.theme().background)
+        .at_the_foot()
         .border_t_1()
         .border_color(cx.theme().border)
 }
@@ -357,8 +360,9 @@ pub(super) fn footer(
     let request = offers_the_request(panel, session.id, steps.view, cx);
     let buttons = buttons(steps, foot, cx);
     let taking = brings_it_in(panel, session.id, cx);
+    let stopping = may_be_stopped(panel, session.id, cx);
     let has_words = over.is_some() || under.is_some() || row.is_some() || needs.is_some();
-    let is_there = has_words || buttons.is_some() || taking.is_some();
+    let is_there = has_words || buttons.is_some() || taking.is_some() || stopping.is_some();
     is_there.then(|| {
         frame(cx)
             .children(over)
@@ -369,6 +373,7 @@ pub(super) fn footer(
             .children(set_aside(session.id, steps.view, cx))
             .children(before_it_goes(panel, session.id, foot, cx))
             .children(taking)
+            .children(stopping)
             .children(buttons)
     })
 }

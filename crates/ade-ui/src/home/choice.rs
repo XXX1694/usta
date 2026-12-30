@@ -17,6 +17,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{Edge, now};
 use crate::session::cards::{aimed, not_yet, watched};
+use crate::surface::insets_of_what_waits;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::row_icon;
 
@@ -40,7 +41,7 @@ impl Asker<'_> {
         let left = sent.map(|sent| Edge::shown(false, Some(sent.at), window, cx).words);
         let rows = options.iter().zip(answering.focuses()).enumerate();
         let rows = rows.map(|(index, (label, focus))| {
-            let hover = fill::hover(cx);
+            let hover = insets_of_what_waits(cx).hover;
             let reply = chosen(self.session, choice, index);
             let answers = Rc::clone(&answering);
             option(label, index, sent.map(|sent| sent.index == index), cx)
@@ -74,8 +75,7 @@ impl Asker<'_> {
             .role(Role::Group)
             .aria_label(SharedString::from(question.to_owned()))
             .relative()
-            .mx(-space::S3)
-            .pt(space::S4)
+            .pt(space::S3)
             .gap(space::S0_5)
             .opacity(not_yet(ready))
             .child(watched(rest))
@@ -138,17 +138,17 @@ pub(super) fn option(label: &str, index: usize, chosen: Option<bool>, cx: &App) 
         .gap(space::S3)
         .rounded(radius::LG)
         .bg(match is_chosen {
-            true => fill::hover(cx),
-            false => fill::inset(cx),
+            true => insets_of_what_waits(cx).hover,
+            false => insets_of_what_waits(cx).rest,
         })
-        .type_prose()
+        .type_body()
         .child(
             div()
                 .flex_1()
                 .min_w_0()
                 .child(SharedString::from(label.to_owned())),
         )
-        .child(h_flex().flex_none().h(size::PROSE_LINE).map(|end| {
+        .child(h_flex().flex_none().h(size::BODY_LINE).map(|end| {
             match is_chosen {
                 true => end.child(row_icon(IconName::Check).text_color(theme.foreground)),
                 false => end

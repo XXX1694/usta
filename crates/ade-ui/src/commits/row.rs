@@ -12,7 +12,8 @@ use gpui_kit::{
 use super::look::{Look, middle};
 use super::words;
 use crate::motion::hover_fill;
-use crate::tokens::{Type, commits as token, inner_ring, mix, radius, size, space, toc};
+use crate::surface::Plates;
+use crate::tokens::{Type, commits as token, inner_ring, radius, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
 
@@ -42,8 +43,9 @@ impl Told for Stateful<Div> {
 
 pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App) -> Stateful<Div> {
     let id = ids::commit(told.commit.id);
-    let hover = fill::hover(cx).opacity(toc::HOVERED);
-    let (shown, track) = hover_fill(&id, hover, window, cx);
+    let plates = Plates::of_chrome(cx);
+    let (shown, track) = hover_fill(&id, plates.hover, window, cx);
+    let pressed = plates.pressed;
     let said = words::told(look, told.at, told.commit);
     let sign = words::sign(look, told.at);
     let spoken = [Some(said.clone()), sign.clone()];
@@ -71,7 +73,8 @@ pub(super) fn row(look: &Look, told: &Row<'_>, window: &mut Window, cx: &mut App
         .size_full()
         .rounded(radius::MD)
         .cursor_pointer()
-        .bg(if told.chosen { fill::hover(cx) } else { shown })
+        .bg(if told.chosen { plates.chosen } else { shown })
+        .active(move |row| row.bg(pressed))
         .when(told.lit, |row| row.shadow(ring))
         .on_hover(track)
         .role(Role::ListItem)
@@ -141,9 +144,10 @@ fn beside(look: &Look, told: &Row<'_>, cx: &App) -> Option<AnyElement> {
 }
 
 fn under_the_pointer(words: impl IntoElement, fades: Pixels, told: &Row<'_>, cx: &App) -> Div {
+    let plates = Plates::of_chrome(cx).beneath(cx);
     let ground = match told.chosen {
-        true => fill::hover(cx),
-        false => mix(cx.theme().background, fill::hover(cx), toc::HOVERED),
+        true => plates.chosen,
+        false => plates.hover,
     };
     h_flex()
         .absolute()

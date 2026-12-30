@@ -8,6 +8,7 @@ pub mod fields;
 pub mod forge;
 pub mod heard;
 pub mod history;
+pub mod island;
 pub mod kept;
 pub mod keys;
 pub mod mac;
@@ -232,6 +233,25 @@ pub fn wait_until(
         assert!(
             std::time::Instant::now() < deadline,
             "timed out waiting for {what}"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    }
+}
+
+pub fn wait_and_tell(
+    cx: &mut VisualTestContext,
+    what: &str,
+    mut missing: impl FnMut(&mut VisualTestContext) -> Option<String>,
+) {
+    let deadline = std::time::Instant::now() + ONLY_A_HANG_TAKES;
+    loop {
+        frame(cx);
+        let Some(missing) = missing(cx) else {
+            return;
+        };
+        assert!(
+            std::time::Instant::now() < deadline,
+            "timed out waiting for {what}: {missing}"
         );
         std::thread::sleep(std::time::Duration::from_millis(20));
     }

@@ -9,6 +9,7 @@ use crate::error::GitError;
 use crate::foresight::names_in;
 use crate::halfway::{Halfway, halfway};
 use crate::join::LIMIT;
+use crate::join::reserve::Reserved;
 use crate::limit::Limit;
 use crate::run::{Git, failure};
 use crate::snapshot::FileStatus;
@@ -156,11 +157,13 @@ pub fn merge_here(root: &Path, other: &str) -> Result<Begun, GitError> {
     if git.succeeds(&["merge-base", "--is-ancestor", other, "HEAD"])? {
         return Ok(Begun::Nothing);
     }
+    let reserved = Reserved::for_what_comes(&root, other)?;
     hidden::refuse_early(&root, other, false)?;
     let (setting, style) = WITH_THE_BASE;
     let merge = [&BEGIN[..], &[other]].concat();
     let begins = Git::at(&root).set(setting, style);
     let output = begins.output_within(&merge, &Limit::of(LIMIT));
+    drop(reserved);
     let is_begun = under_way(&root)?;
     match output {
         Ok(output) if output.status.success() && is_begun => {

@@ -24,6 +24,11 @@ pub const STILL_LAST: Duration = Duration::from_millis(400);
 pub const COUNTED_AT_ONCE: Duration = Duration::from_millis(50);
 pub const SERVER_AGAIN: Duration = Duration::from_secs(30);
 pub const HISTORY_AGAIN: Duration = Duration::from_secs(5);
+pub const LINE_READS_AGAIN: [Duration; 3] = [
+    HISTORY_AGAIN,
+    Duration::from_secs(15),
+    Duration::from_secs(60),
+];
 pub const WHOLE_TYPING: Duration = Duration::from_millis(420);
 pub const NO_BUFFER: Duration = Duration::from_millis(4);
 pub const NOT_ASKED_FOR: Duration = Duration::from_secs(24 * 60 * 60);
@@ -43,3 +48,4 @@ pub const TOAST_PASSES: Duration = Duration::from_secs(6);
 pub const TO_THINK_BETTER: Duration = Duration::from_secs(8);
 pub const SESSION_NOTE: Duration = Duration::from_secs(10);
 pub const TASK_MAY_COME_BACK: Duration = Duration::from_secs(10);
+pub const GIT_RUNS_LONG: Duration = Duration::from_secs(3);

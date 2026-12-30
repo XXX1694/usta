@@ -31,6 +31,19 @@ ru = "Что дальше, решает главный агент."
 en = "The agent above it decides what to do next."
 ru = "Что дальше, решает агент над ним."
 
+[nobody_starts_again]
+en = "Nobody will start it again by itself. You can ask the main agent to."
+ru = "Сам его никто не перезапустит. Об этом можно попросить главного агента."
+
+[ask_again]
+en = "Ask to start again"
+ru = "Попросить запустить снова"
+
+[again_draft]
+with = ["name", "why"]
+en = "The agent {name} failed: {why}. Start it again with the same task."
+ru = "Агент «{name}» не справился: {why}. Запусти его снова с той же задачей."
+
 [found]
 en = "What the check found"
 ru = "Что нашла проверка"

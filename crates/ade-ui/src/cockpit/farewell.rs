@@ -1,11 +1,141 @@
+use std::iter::Sum;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::Health;
+use ade_bridge::{BridgeError, Does, Health, Installer, Steps};
 use ade_core::{Project, ProjectId};
 use ade_words as say;
-use gpui_kit::{AppContext as _, Context};
+use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::{Cockpit, Trouble};
+use crate::format::home_path;
+
+const EXCLUDE: &str = ".git/info/exclude";
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Farewell {
+    pub back: usize,
+    pub gone: usize,
+    pub anew: usize,
+    pub in_copies: usize,
+    pub folders: usize,
+    pub unread: usize,
+    pub line: usize,
+    pub line_goes: usize,
+    pub projects: usize,
+    pub not_copies: Vec<PathBuf>,
+}
+
+impl Farewell {
+    fn of(steps: Result<Steps, BridgeError>, projects: &[PathBuf]) -> Self {
+        let Ok(steps) = steps else {
+            return Self {
+                unread: 1,
+                projects: 1,
+                ..Self::default()
+            };
+        };
+        let (own, told) = (Installer::settings_path(steps.root()), steps.told());
+        let is_of_a_copy = |path: &Path| path != own && path.file_name() == own.file_name();
+        let in_copies = told.iter().filter(|step| is_of_a_copy(&step.path));
+        let line_goes = told.iter().any(|step| step.path.ends_with(EXCLUDE));
+        let (back, gone, anew) = match steps.does_to(&own) {
+            Some(Does::GivesBack) => (1, 0, 0),
+            Some(Does::Removes) => (0, 1, 0),
+            Some(Does::Changes | Does::Makes) => (0, 0, 1),
+            None => (0, 0, 0),
+        };
+        let said_with_the_file = back + gone + anew > 0 && steps.keeps_the_line_in_git();
+        let in_copies = in_copies.count();
+        let only_a_folder = gone == 0
+            && own
+                .parent()
+                .is_some_and(|folder| steps.does_to(folder) == Some(Does::Removes));
+        Self {
+            back,
+            gone,
+            anew,
+            in_copies,
+            folders: usize::from(only_a_folder),
+            unread: 0,
+            line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
+            line_goes: usize::from(line_goes),
+            projects: steps.stands_for(projects),
+            not_copies: steps.not_its_copies().to_vec(),
+        }
+    }
+
+    pub fn files(&self) -> usize {
+        self.back + self.gone + self.anew + self.in_copies
+    }
+
+    pub fn projects(&self) -> usize {
+        self.projects
+    }
+
+    pub fn told(&self) -> String {
+        let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
+        let whole = [say::settings::leaves(), say::settings::lines_come_again()];
+        let apart = [
+            said(self.gone, say::settings::go),
+            said(self.anew, say::settings::written_anew),
+            said(self.in_copies, say::settings::in_copies),
+            said(self.folders, say::settings::folder_goes),
+            said(self.unread, say::settings::stay_as_they_are),
+            said(self.line_goes, say::settings::line_goes),
+            said(self.line, say::settings::line_stays),
+            self.told_of_the_strangers(),
+        ];
+        let apart: Vec<String> = apart.into_iter().flatten().collect();
+        match (self.files(), apart.is_empty()) {
+            (0, _) => apart.join("\n"),
+            (_, true) => whole.join(" "),
+            (_, false) => format!("{}\n\n{}", whole.join(" "), apart.join("\n")),
+        }
+    }
+
+    fn told_of_the_strangers(&self) -> Option<String> {
+        self.not_copies.first()?;
+        let named: Vec<String> = self.not_copies.iter().map(|it| home_path(it)).collect();
+        let said = say::settings::not_its_copies(self.not_copies.len());
+        Some(format!("{said}\n{}", named.join("\n")))
+    }
+
+    pub fn told_of_one(&self) -> String {
+        let settings = match self {
+            Self { back: 1, .. } => say::projects::settings_come_back(),
+            Self { gone: 1, .. } => say::projects::settings_go(),
+            Self { anew: 1, .. } => say::projects::settings_written_anew(),
+            Self { unread: 1, .. } => say::projects::settings_stay_as_they_are(),
+            _ => say::projects::files_stay(),
+        };
+        let of_the_copies = (self.in_copies > 0).then(say::projects::copies_too);
+        let of_the_line = (self.line > 0).then(say::projects::line_stays);
+        let more = of_the_copies.into_iter().chain(of_the_line);
+        let more = more.map(str::to_owned).chain(self.told_of_the_strangers());
+        std::iter::once(settings.to_owned())
+            .chain(more)
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+}
+
+impl Sum for Farewell {
+    fn sum<I: Iterator<Item = Self>>(all: I) -> Self {
+        all.fold(Self::default(), |sum, one| Self {
+            back: sum.back + one.back,
+            gone: sum.gone + one.gone,
+            anew: sum.anew + one.anew,
+            in_copies: sum.in_copies + one.in_copies,
+            folders: sum.folders + one.folders,
+            unread: sum.unread + one.unread,
+            line: sum.line + one.line,
+            line_goes: sum.line_goes + one.line_goes,
+            projects: sum.projects + one.projects,
+            not_copies: [sum.not_copies, one.not_copies].concat(),
+        })
+    }
+}
 
 impl Cockpit {
     pub fn projects_with_hooks(&self) -> usize {
@@ -15,9 +145,80 @@ impl Cockpit {
             .count()
     }
 
+    pub fn projects_to_leave(&self) -> usize {
+        let has_lines = |health| matches!(health, Health::Installed | Health::Outdated);
+        let all = self.state.projects().iter().map(|project| project.id);
+        all.filter(|id| {
+            self.hook_health(*id).is_some_and(has_lines) || self.grounds.has_a_trace(*id)
+        })
+        .count()
+    }
+
     pub fn keeps_its_own_status_line(&self, project: ProjectId) -> bool {
         self.grounds.has_its_own_line(project)
             && self.hook_health(project) == Some(Health::Installed)
+    }
+
+    pub fn what_leaving_does(&self, cx: &App) -> Task<Farewell> {
+        let Some(installer) = self.hooks.clone() else {
+            return Task::ready(Farewell::default());
+        };
+        let roots = self.roots_but(None);
+        cx.background_spawn(async move {
+            let plans = installer.would_remove_all(&roots);
+            let told = plans.into_iter().map(|plan| Farewell::of(plan, &roots));
+            told.sum()
+        })
+    }
+
+    pub fn what_removing_does(&self, project: ProjectId, cx: &App) -> Task<Farewell> {
+        let root = self.state.project(project).map(|known| known.root.clone());
+        let (Some(installer), Some(root)) = (self.hooks.clone(), root) else {
+            return Task::ready(Farewell::default());
+        };
+        let others = self.roots_but(Some(&root));
+        cx.background_spawn(
+            async move { Farewell::of(installer.would_remove_but(&root, &others), &[]) },
+        )
+    }
+
+    fn roots_but(&self, left: Option<&Path>) -> Vec<PathBuf> {
+        let roots = self.state.projects().iter().map(|known| &known.root);
+        let others = roots.filter(|root| left != Some(root.as_path()));
+        others.cloned().collect()
+    }
+
+    pub fn look_at_the_traces(&mut self, cx: &mut Context<Self>) {
+        let Some(installer) = self.hooks.clone() else {
+            return;
+        };
+        let projects = self.state.projects().iter();
+        let in_reach = projects.filter(|project| !self.is_out_of_reach(project.id));
+        let asked: Vec<(ProjectId, PathBuf)> = in_reach
+            .map(|project| (project.id, project.root.clone()))
+            .collect();
+        let looked = cx.background_spawn(async move {
+            let seen = |(id, root): (ProjectId, PathBuf)| {
+                (
+                    id,
+                    installer.health(&root),
+                    installer.would_take_something(&root),
+                )
+            };
+            asked.into_iter().map(seen).collect::<Vec<_>>()
+        });
+        cx.spawn(async move |this, cx| {
+            let seen = looked.await;
+            this.update(cx, |this, cx| {
+                for (id, health, trace) in seen {
+                    this.health.insert(id, health);
+                    this.grounds.note_the_trace(id, trace);
+                }
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
     }
 
     pub fn leave_the_projects(&mut self, cx: &mut Context<Self>) {
@@ -25,6 +226,25 @@ impl Cockpit {
         for project in projects {
             self.leave(&project, cx);
         }
+    }
+
+    pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
+        let Some(installer) = self.hooks.clone() else {
+            return;
+        };
+        let others = self.roots_but(Some(&root));
+        let job = cx.background_spawn(async move {
+            installer.remove_but(&root, &others).err().map(|error| {
+                tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
+                Trouble::new(format!("hooks-{}", root.display()), say::cockpit::ustas_lines_stay_in(), say::cockpit::they_do_nothing_without())
+            })
+        });
+        cx.spawn(async move |this, cx| {
+            if let Some(failed) = job.await {
+                this.update(cx, |this, cx| this.report(failed, cx)).ok();
+            }
+        })
+        .detach();
     }
 
     fn leave(&mut self, project: &Project, cx: &mut Context<Self>) {
@@ -39,11 +259,13 @@ impl Cockpit {
             if ground.is_some_and(|ground| ground.is_out_of_reach()) {
                 return Left::NotThere;
             }
-            match installer.remove(&root) {
-                Ok(()) => Left::Whole(installer.health(&root)),
+            let left = installer.remove(&root);
+            let (health, trace) = (installer.health(&root), installer.would_take_something(&root));
+            match left {
+                Ok(()) => Left::Whole(health, trace),
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                    Left::Lines(installer.health(&root))
+                    Left::Lines(health, trace, Stays::after(&error))
                 }
             }
         });
@@ -66,12 +288,14 @@ impl Cockpit {
                             cx,
                         );
                     }
-                    Left::Whole(health) => {
+                    Left::Whole(health, trace) => {
                         this.health.insert(id, health);
+                        this.grounds.note_the_trace(id, trace);
                     }
-                    Left::Lines(health) => {
+                    Left::Lines(health, trace, stays) => {
                         this.health.insert(id, health);
-                        this.report(super::agent::lines_stay(id), cx);
+                        this.grounds.note_the_trace(id, trace);
+                        this.report(lines_stay(id, stays), cx);
                     }
                 }
                 cx.notify();
@@ -83,7 +307,36 @@ impl Cockpit {
 }
 
 enum Left {
-    Whole(Health),
-    Lines(Health),
+    Whole(Health, bool),
+    Lines(Health, bool, Stays),
     NotThere,
+}
+
+enum Stays {
+    At(PathBuf),
+    BehindAnotherUsta,
+    Somewhere,
+}
+
+impl Stays {
+    fn after(error: &BridgeError) -> Self {
+        match (error, error.place()) {
+            (BridgeError::Held { .. }, _) => Self::BehindAnotherUsta,
+            (_, Some(place)) => Self::At(place.to_path_buf()),
+            (_, None) => Self::Somewhere,
+        }
+    }
+}
+
+fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
+    let why = match stays {
+        Stays::At(place) => say::cockpit::could_not_change(home_path(&place)),
+        Stays::BehindAnotherUsta => say::cockpit::changes_it_elsewhere().to_owned(),
+        Stays::Somewhere => return super::agent::lines_stay(project),
+    };
+    Trouble::new(
+        format!("hooks-{project}"),
+        say::cockpit::ustas_lines_stay_in(),
+        why,
+    )
 }

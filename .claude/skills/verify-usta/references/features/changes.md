@@ -40,3 +40,5 @@ Steps:
 - Nothing of the demo lies on the disk of the person: a discard there proves only the window.
 - Beside a pinned panel a comment goes to the session of the panel, not to the open chat.
 - Without a branch the button makes one first.
+- A folder the Mac cannot watch says `Changes are not followed live here` under the files; `Refresh` (`id:changes-read-anew`) reads it anew. No scene shows it: a test sets it.
+- A comment of many lines keeps its colour on every line of a hunk. A hunk that begins inside one starts as code. A text of many lines is followed only from the first line of its file.

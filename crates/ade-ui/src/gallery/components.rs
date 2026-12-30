@@ -10,7 +10,7 @@ use crate::code::code_block;
 use crate::detail::{DetailLine, diff_lines};
 use crate::fill;
 use crate::marks::tool_icon;
-use crate::session::cards::{slip, waits};
+use crate::session::cards::slip;
 use crate::signal::{self, Sign};
 use crate::surface::row_frame;
 use crate::syntax::Lang;
@@ -338,9 +338,8 @@ pub fn rows(cx: &App) -> AnyElement {
 
 pub fn cards(cx: &App) -> AnyElement {
     let theme = cx.theme();
-    slip(cx)
+    slip(true, cx)
         .w(width::SAMPLE)
-        .child(waits(true, cx))
         .child(
             div()
                 .type_title()

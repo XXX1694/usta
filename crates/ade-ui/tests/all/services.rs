@@ -7,6 +7,7 @@ use ade_core::{AgentStatus, BusEvent, Lack, Program, Project, Surface, TraceKind
 use ade_services::{Condition, Docker, News, Other, Seen, Service};
 use ade_ui::closed::as_in_a_release;
 use ade_ui::cockpit::PanelTab;
+use ade_ui::command_palette::{Earlier, Sought, found, sections};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -247,4 +248,43 @@ fn docker_is_asked_only_while_the_services_are_in_view(cx: &mut TestAppContext) 
     std::thread::sleep(Duration::from_millis(700));
     frame(cx);
     assert_eq!(pretend.calls().len(), asked);
+}
+
+#[gpui_kit::test]
+fn the_services_are_in_the_palette_before_the_preview_was_ever_open(cx: &mut TestAppContext) {
+    let room = TempDir::new().unwrap();
+    let root = room.path().join("harbor");
+    fs::create_dir_all(&root).unwrap();
+    fs::write(root.join("compose.yaml"), "services: {}\n").unwrap();
+    let root = root.canonicalize().unwrap();
+
+    let (shell, cx) = open(cx, None);
+    cx.executor().allow_parking();
+    let project = Project::new("harbor", &root).with_surfaces([Surface::IosSim]);
+    let running = session(&project, "Uneven splits", AgentStatus::Working);
+    let events = vec![
+        BusEvent::Project(Arc::new(project.clone())),
+        BusEvent::Session(Arc::new(running.clone())),
+    ];
+    feed(&shell, cx, events);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.use_docker(Arc::new(|| None), cx);
+        cockpit.show_panel(PanelTab::Changes, cx);
+    });
+    open_session(&shell, cx, running.id);
+    let typed = |cx: &mut VisualTestContext| {
+        cockpit.read_with(cx, |cockpit, cx| {
+            let all = sections(cockpit, cx);
+            let found = found(&all, (&[], Earlier::Last), &Sought::new("docker"));
+            let rows = found.into_iter().flat_map(|section| section.rows);
+            rows.map(|row| row.label.to_string()).collect::<Vec<_>>()
+        })
+    };
+    wait_until(cx, "the services to be in the palette", |cx| {
+        frame(cx);
+        typed(cx) == ["Services"]
+    });
+    let tab = cockpit.read_with(cx, |cockpit, _| cockpit.panel_tab());
+    assert_eq!(tab, PanelTab::Changes, "the preview was never open");
 }

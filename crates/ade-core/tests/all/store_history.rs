@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    ActivityItem, AgentStatus, BusEvent, HandoffPacket, Project, ProjectId, SessionId, Stage,
-    Store, TaskSession, TraceEvent, TraceKind,
+    ActivityItem, AgentStatus, BusEvent, Project, ProjectId, SessionId, Stage, Store, TaskSession,
+    TraceEvent, TraceKind,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -33,20 +33,13 @@ fn told(id: SessionId) -> Vec<BusEvent> {
     vec![
         BusEvent::Trace(Arc::new(said(id))),
         BusEvent::Activity(Arc::new(ActivityItem::new(id, "agent", "Reading"))),
-        BusEvent::Handoff(Arc::new(HandoffPacket::new(
-            id,
-            Stage::Planner,
-            Stage::Implementer,
-            "task",
-        ))),
     ]
 }
 
-fn counted(store: &Store, id: SessionId) -> (usize, usize, usize) {
+fn counted(store: &Store, id: SessionId) -> (usize, usize) {
     (
         store.trace_events(id).unwrap().len(),
         store.activities(id).unwrap().len(),
-        store.handoffs(id).unwrap().len(),
     )
 }
 
@@ -69,9 +62,9 @@ fn deleting_a_session_takes_its_history_and_nothing_else() {
     store.delete_session(gone.id).unwrap();
 
     assert_eq!(store.session(gone.id).unwrap(), None);
-    assert_eq!(counted(&store, gone.id), (0, 0, 0));
+    assert_eq!(counted(&store, gone.id), (0, 0));
     assert!(store.session(stays.id).unwrap().is_some());
-    assert_eq!(counted(&store, stays.id), (1, 1, 1));
+    assert_eq!(counted(&store, stays.id), (1, 1));
 }
 
 #[test]
@@ -87,7 +80,7 @@ fn what_arrives_late_for_a_deleted_session_is_not_kept() {
     store.upsert_session(&gone).unwrap();
 
     assert_eq!(store.session(gone.id).unwrap(), None);
-    assert_eq!(counted(&store, gone.id), (0, 0, 0));
+    assert_eq!(counted(&store, gone.id), (0, 0));
 }
 
 #[test]

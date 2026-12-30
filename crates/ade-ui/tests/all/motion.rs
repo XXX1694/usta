@@ -39,20 +39,23 @@ fn reduce_motion(on: bool, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn a_working_agent_breathes_until_motion_is_reduced(cx: &mut TestAppContext) {
+fn a_working_agent_breathes_in_its_session_until_motion_is_reduced(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, busy, events) = harbor_with(AgentStatus::Working);
     feed(&shell, cx, events);
-    assert!(
-        wakeups_over(WATCHED, &shell, cx) > 0,
-        "the working agent's mark breathes on Home"
+    assert_eq!(
+        wakeups_over(WATCHED, &shell, cx),
+        0,
+        "its island on Home stands still"
     );
 
+    open_session(&shell, cx, busy.id);
+    assert!(
+        wakeups_over(WATCHED, &shell, cx) > 0,
+        "the working agent breathes in its session"
+    );
     reduce_motion(true, cx);
     assert!(cx.update(|_, cx| cx.reduce_motion()));
-    assert_eq!(wakeups_over(WATCHED, &shell, cx), 0, "Home stands still");
-
-    open_session(&shell, cx, busy.id);
     cx.update(|window, _| assert!(shows(window, ids::SESSION_THINKING)));
     assert_eq!(
         wakeups_over(WATCHED * 3, &shell, cx),

@@ -10,6 +10,9 @@ use crate::support::slow_disk::SlowDisk;
 use crate::support::{PATIENCE, Rig, rig};
 
 const WORDS: usize = 600;
+const LOCK_OF_THE_POINTS: &str = ".git/usta/checkpoints.lock";
+const A_TASK_ENDED: &str = "<task-notification>\n<task-id>b1</task-id>\n\
+    <status>completed</status>\n<summary>The build ended</summary>\n</task-notification>";
 
 async fn says(line: &Line, number: usize) {
     let words = json!({
@@ -99,6 +102,7 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     std::fs::write(&file, "mine\n").unwrap();
     begins(&line, &disk).await;
     line.tell("Stop", stop()).await;
+    assert!(neighbour.is_alive().await, "the stop is handed out by now");
 
     rig.bus.go_back(GoBack {
         session_id: rig.session.id,
@@ -126,4 +130,60 @@ async fn a_neighbour_that_began_while_going_back_waited_keeps_its_work() {
     assert!(refused.contains("Another session"), "{refused}");
     let left = std::fs::read_to_string(&file).unwrap();
     assert_eq!(left, "the neighbour was here\n");
+}
+
+async fn is_told_so_or_nothing_goes_back(wakes_the_neighbour: &str) {
+    let repo = repository();
+    let mut rig = rig().await;
+    let mut mine = rig.session.clone();
+    mine.project_root = repo.path().to_path_buf();
+    mine.touch();
+    mine.updated_at += Duration::from_millis(5);
+    rig.bus.publish_session(mine);
+    let other = TaskSession::new("Neighbour", "", repo.path());
+    rig.bus.publish_session(other.clone());
+    let (line, neighbour) = (
+        Line::to(&rig.bridge, rig.session.id),
+        Line::to(&rig.bridge, other.id),
+    );
+    line.send("ask", "UserPromptSubmit", json!({ "prompt": "Go" }))
+        .await;
+    let CheckpointNews::Taken(point) = news(&mut rig).await else {
+        panic!("no point to go back to");
+    };
+    std::fs::write(repo.path().join("cart.rs"), "mine\n").unwrap();
+    let held = std::fs::File::create(repo.path().join(LOCK_OF_THE_POINTS)).unwrap();
+    held.lock().unwrap();
+
+    rig.bus.go_back(GoBack {
+        session_id: rig.session.id,
+        checkpoint: point.id,
+        seen: None,
+        leave: Vec::new(),
+    });
+    let asked = json!({ "prompt": wakes_the_neighbour });
+    let (_, heard) = neighbour.send("ask", "UserPromptSubmit", asked).await;
+    drop(held);
+
+    let went_back = loop {
+        match news(&mut rig).await {
+            CheckpointNews::Refused { reason } => break Err(reason),
+            CheckpointNews::WentBack(_) => break Ok(()),
+            _ => {}
+        }
+    };
+    match went_back {
+        Ok(()) => assert!(heard.contains("Change no file now"), "it heard: {heard}"),
+        Err(reason) => assert!(reason.contains("Another session"), "{reason}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_neighbour_that_asks_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+    is_told_so_or_nothing_goes_back("Go").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_neighbour_a_task_wakes_while_the_folder_goes_back_is_told_so_or_nothing_goes_back() {
+    is_told_so_or_nothing_goes_back(A_TASK_ENDED).await;
 }

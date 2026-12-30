@@ -1,4 +1,6 @@
-use ade_core::{AgentStatus, GateStatus, LineOfWork, Request, Stood, TaskSession, Timeline};
+use ade_core::{
+    AgentStatus, GateStatus, LineOfWork, Request, SessionId, Stood, TaskSession, Timeline,
+};
 
 use crate::cockpit::Cockpit;
 use crate::evidence::Checked;
@@ -29,6 +31,7 @@ pub enum Tail {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Drawn {
+    pub session: SessionId,
     pub marks: Vec<Mark>,
     pub tail: Option<Tail>,
     pub waits: bool,
@@ -138,6 +141,7 @@ impl Drawn {
         let marks: Vec<Mark> = marks.chain([now]).collect();
         let works = marks.last().is_some_and(|mark| mark.sign == Sign::Now);
         Some(Self {
+            session: session.id,
             tail: works.then(|| tail_of(session, last)),
             waits: works && waits(session, cockpit),
             marks,

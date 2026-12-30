@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::SessionId;
@@ -13,7 +14,6 @@ use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::{denied, joined};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
-use crate::guards::Verdict;
 use crate::patience::Patience;
 use crate::phone::phone_in;
 use crate::visit::Visit;
@@ -158,9 +158,12 @@ impl Shared {
         asked: HookEvent,
         again: impl Fn() -> Option<HookEvent>,
     ) -> Option<Value> {
-        let Verdict { refusal, question } = self.guards.verdict(session, &asked).await;
+        let verdict = self.guards.verdict(session, &asked).await;
+        let (refusal, question) = (verdict.refusal, verdict.question);
         let mut looked = looks::look(self, session, &asked).await;
         looked.is_refused = refusal.is_some();
+        looked.calling = verdict.calling.map(Arc::new);
+        looked.passed = self.is_heard_again(session);
         let is_shown = looked.may_be_shown && !self.guards.would_ask(session, &asked).await;
         looked.may_be_shown = is_shown;
         let mut waiting = Waiting {

@@ -105,15 +105,62 @@ pub(crate) fn reads_on(ink: Hsla, surfaces: &[Hsla], least: f32) -> bool {
 }
 
 pub(crate) fn readable(ink: Hsla, surfaces: &[Hsla], least: f32) -> Option<Hsla> {
-    if reads_on(ink, surfaces, least) {
+    moved_until(ink, |ink| reads_on(ink, surfaces, least))
+}
+
+pub(crate) fn moved_until(ink: Hsla, reads: impl Fn(Hsla) -> bool) -> Option<Hsla> {
+    if reads(ink) {
         return Some(ink);
     }
     let shade = Shade::of(ink);
     let steps = (1..=(1.0 / STEP) as u32).map(|step| f64::from(step) * STEP);
     let moved = steps.flat_map(|by| [shade.lighter(by), shade.lighter(-by)]);
-    moved
-        .map(Shade::color)
-        .find(|color| reads_on(*color, surfaces, least))
+    moved.map(Shade::color).find(|color| reads(*color))
+}
+
+pub(crate) fn of_the_same_hue(ink: Hsla, reads: impl Fn(Hsla) -> bool) -> Option<Hsla> {
+    let steps = (0..=(1.0 / STEP) as u32).map(|step| (f64::from(step) * STEP) as f32);
+    let moved = steps.flat_map(|by| [ink.l + by, ink.l - by]);
+    let shades = moved.map(|l| Hsla {
+        l: l.clamp(0.0, 1.0),
+        ..ink
+    });
+    shades.into_iter().find(|shade| reads(*shade))
+}
+
+fn lab(color: Hsla) -> [f64; 3] {
+    let color = Rgba::from(color);
+    let [r, g, b] = [color.r, color.g, color.b].map(linear);
+    let white = [0.950_47, 1.0, 1.088_83];
+    let seen = [
+        0.412_456_4 * r + 0.357_576_1 * g + 0.180_437_5 * b,
+        0.212_672_9 * r + 0.715_152_2 * g + 0.072_175 * b,
+        0.019_333_9 * r + 0.119_192 * g + 0.950_304_1 * b,
+    ];
+    let bent = |at: usize| {
+        let share: f64 = seen[at] / white[at];
+        match share > 0.008_856 {
+            true => share.cbrt(),
+            false => 7.787 * share + 16.0 / 116.0,
+        }
+    };
+    let [x, y, z] = [bent(0), bent(1), bent(2)];
+    [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
+}
+
+pub(crate) fn apart(one: Hsla, other: Hsla) -> f32 {
+    let (one, other) = (lab(one), lab(other));
+    let squares = (0..3).map(|at| (one[at] - other[at]).powi(2));
+    squares.sum::<f64>().sqrt() as f32
+}
+
+pub(crate) fn tinted(ink: Hsla, share: f32, surface: Hsla) -> Hsla {
+    over(Hsla { a: share, ..ink }, surface)
+}
+
+pub(crate) fn reads_in_a_pill(ink: Hsla, share: f32, surfaces: &[Hsla], least: f32) -> bool {
+    let fills = surfaces.iter().map(|surface| tinted(ink, share, *surface));
+    fills.into_iter().all(|fill| ratio(ink, fill) >= least)
 }
 
 #[cfg(test)]

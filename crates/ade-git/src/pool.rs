@@ -135,16 +135,21 @@ impl Pool {
         Ok(released)
     }
 
-    pub fn holding_nothing(&self, holders: &Holders) -> Result<u8, GitError> {
-        let mut spare = 0;
+    pub fn who_hold_nothing(&self, holders: &Holders) -> Result<Vec<String>, GitError> {
+        let mut spare = Vec::new();
         for slot in self.slots()? {
             let lease = lease::read(&self.lease_path(slot.index))?;
-            let rests = lease.is_some_and(|lease| holders.rests(&lease));
-            if rests && !slot.dirty && !slot.hides_edits && slot.ahead == 0 {
-                spare += 1;
-            }
+            let rests = lease.filter(|lease| holders.rests(lease));
+            let holds_nothing = !slot.dirty && !slot.hides_edits && slot.ahead == 0;
+            spare.extend(rests.filter(|_| holds_nothing).map(|lease| lease.holder));
         }
-        Ok(spare.min(MOST_FOR_A_PERSON))
+        Ok(spare)
+    }
+
+    pub fn holding_nothing(&self, holders: &Holders) -> Result<u8, GitError> {
+        let spare = self.who_hold_nothing(holders)?.len();
+        let most = usize::from(MOST_FOR_A_PERSON);
+        Ok(u8::try_from(spare.min(most)).unwrap_or(MOST_FOR_A_PERSON))
     }
 
     pub fn hides_edits_of_nobody_here(&self, holders: &Holders) -> Result<bool, GitError> {

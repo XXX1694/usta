@@ -7,6 +7,7 @@ mod hearing;
 mod looks;
 mod moving;
 mod noting;
+mod passed;
 
 use std::io;
 use std::sync::Arc;
@@ -27,7 +28,7 @@ use tokio::net::TcpListener;
 use tokio::sync::{mpsc, oneshot};
 
 use crate::doorstep::Bound;
-use crate::engine::{Step, Told};
+use crate::engine::{Calling, Step, Told};
 use crate::event::{HookEvent, ToolCall};
 use crate::forwarder::SESSION_HEADER;
 use crate::guards::Guards;
@@ -40,6 +41,7 @@ use crate::visit::{AskId, Visit};
 use gate::{Gate, Leaves, Shown};
 use given::Given;
 use moving::Moving;
+use passed::Passed;
 
 const BODY_LIMIT: usize = 64 * 1024 * 1024;
 const STATUS_PATIENCE: Duration = Duration::from_millis(800);
@@ -53,6 +55,8 @@ pub(crate) struct Looked {
     pub(crate) private: Option<String>,
     pub(crate) is_refused: bool,
     pub(crate) may_be_shown: bool,
+    pub(crate) calling: Option<Arc<Calling>>,
+    pub(crate) passed: Option<Arc<Calling>>,
 }
 
 #[derive(Debug)]
@@ -60,6 +64,7 @@ pub(crate) enum Incoming {
     Event {
         session: SessionId,
         event: HookEvent,
+        passed: Option<Arc<Calling>>,
     },
     Ask {
         session: SessionId,
@@ -145,6 +150,7 @@ pub(crate) struct Shared {
     tools: Option<Arc<dyn Tools>>,
     patience: Duration,
     given: Given,
+    passed: Passed,
     prefs: Arc<std::path::Path>,
     loaded: Option<LoadedRules>,
 }
@@ -166,6 +172,7 @@ impl Shared {
             tools,
             patience,
             given: Given::default(),
+            passed: Passed::default(),
             prefs: Arc::from(prefs),
             loaded: None,
         }

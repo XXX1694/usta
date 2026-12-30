@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use crate::support::island;
 use crate::support::keys::bind;
 use crate::support::mac::{Mac, SIGNED_IN, until};
 use crate::support::wakeups::pass;
@@ -89,7 +90,7 @@ fn the_three_heads_share_one_line_at_the_top_of_the_window(cx: &mut TestAppConte
     cx.update(|window, _| {
         for head in [ids::SIDEBAR_HEAD, ids::SESSION_HEAD, ids::PANEL_HEAD] {
             let bounds = window.find(head).bounds();
-            assert_eq!(bounds.top(), px(0.), "{head}");
+            assert_eq!(bounds.top(), px(island::EDGE), "{head}");
             assert_eq!(bounds.size.height, px(HEAD), "{head}");
         }
     });

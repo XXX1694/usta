@@ -15,6 +15,7 @@ const PAINTERS: [&str; 7] = [
     "session/cards/body.rs",
     "team/",
 ];
+const LIGHTS: [&str; 2] = ["over_shadow", "BoxShadow"];
 const FINEST: f32 = 1.5;
 const LEAST_LENGTH: f32 = 3.5;
 const HASHES: [&str; 2] = ["agent_look.rs", "field/rows.rs"];
@@ -139,6 +140,24 @@ fn no_view_names_a_colour() {
     assert_none(
         found,
         "a colour is a role in look/, a view asks cx.look() or fill::",
+    );
+}
+
+#[test]
+fn only_what_covers_others_casts_a_shadow() {
+    let mut found = Vec::new();
+    for (file, tokens) in views() {
+        if is_in(&file, &OWNERS) || file == "surface.rs" {
+            continue;
+        }
+        let shadows = tokens
+            .iter()
+            .filter(|token| LIGHTS.iter().any(|light| token.is(light)));
+        found.extend(shadows.map(|token| format!("{file}:{} {}", token.line, token.text)));
+    }
+    assert_none(
+        found,
+        "an island is flat: surface::island lays the one shadow, under an overlay",
     );
 }
 

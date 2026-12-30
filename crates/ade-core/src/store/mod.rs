@@ -6,7 +6,6 @@ mod copies;
 mod details;
 mod forge;
 mod fork;
-mod handoff;
 mod hurry;
 mod line;
 mod made;
@@ -17,6 +16,7 @@ mod ports;
 mod project;
 mod prompts;
 mod queue;
+mod reader;
 mod renew;
 mod repair;
 mod requests;
@@ -26,6 +26,7 @@ mod spoken;
 mod trace;
 mod unsent;
 mod variants;
+mod worn;
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -58,6 +59,7 @@ const LOOKS_AGAIN_AFTER: Duration = Duration::from_millis(10);
 
 #[derive(Debug)]
 pub struct Store {
+    reader: Mutex<Option<Connection>>,
     connection: Mutex<Connection>,
     not_open: Mutex<Option<PathBuf>>,
     hurry: Hurry,
@@ -140,14 +142,14 @@ impl Store {
 
     pub fn open_telling(path: &Path, copy_begins: &mut dyn FnMut()) -> Result<Self, StoreError> {
         updated(path, copy_begins)
-            .map(Self::on)
+            .map(Self::beside)
             .map_err(|error| naming(path, error))
     }
 
     pub fn open_at_a_host(path: &Path) -> Result<Self, StoreError> {
         let opened = opened(path).and_then(|connection| {
             migrations::is_of_now(&connection)?;
-            Ok(Self::on(connection))
+            Ok(Self::beside(connection))
         });
         opened.map_err(|error| naming(path, error))
     }
@@ -158,8 +160,16 @@ impl Store {
         Ok(Self::on(connection))
     }
 
+    fn beside(connection: Connection) -> Self {
+        Self {
+            reader: Mutex::new(reader::beside(&connection)),
+            ..Self::on(connection)
+        }
+    }
+
     fn on(connection: Connection) -> Self {
         Self {
+            reader: Mutex::new(None),
             connection: Mutex::new(connection),
             not_open: Mutex::new(None),
             hurry: Hurry::default(),
@@ -189,7 +199,6 @@ impl Store {
             match event {
                 BusEvent::Trace(event) => details::row::upsert(&transaction, event)?,
                 BusEvent::Session(session) => session::upsert(&transaction, session)?,
-                BusEvent::Handoff(packet) => handoff::insert(&transaction, packet)?,
                 BusEvent::Project(project) => keep_project(&transaction, project)?,
                 BusEvent::ProjectRemoved(id) => project::remove(&transaction, *id)?,
                 BusEvent::Activity(item) => activity::upsert(&transaction, item)?,
@@ -244,6 +253,7 @@ impl Store {
         let mut not_open = self.not_open.lock().map_err(|_| StoreError::Poisoned)?;
         if let Some(file) = not_open.as_deref() {
             *connection = updated(file, &mut || {})?;
+            self.reads_beside(&connection)?;
             *not_open = None;
         }
         Ok(connection)

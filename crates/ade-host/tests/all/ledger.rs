@@ -246,3 +246,103 @@ async fn a_history_that_cannot_be_opened_costs_no_terminal() {
     assert_eq!(written(&mut window, 1).await, Some(shut));
     window.runs("echo still here; read x").await;
 }
+
+async fn hears(
+    folder: &Path,
+    session: SessionId,
+    event: &'static str,
+    mut body: serde_json::Value,
+) {
+    body["hook_event_name"] = event.into();
+    body["session_id"] = "6020c294-1a2b-4c3d-8e9f-001122334455".into();
+    body["cwd"] = "/work/harbor".into();
+    let folder = folder.to_owned();
+    let said = tokio::task::spawn_blocking(move || hooks(&folder, session, event, body));
+    assert_eq!(said.await.unwrap(), "");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_agent_woken_under_a_new_host_works_on_under_its_launch() {
+    let house = House::keeping(tempfile::tempdir().unwrap()).await;
+    let session = living("Port it");
+    let id = session.id;
+    let mut window = house.lets_in(WindowId::new()).await;
+    opens(&mut window).await;
+    let new = BusEvent::Session(Arc::new(session));
+    window.says(Letters::default().writes(&new).unwrap()).await;
+    while !matches!(window.hears().await, ToWindow::Heard(1)) {}
+    let folder = house.folder.path().to_owned();
+    let task = json!({
+        "tool_name": "Agent", "tool_use_id": "toolu_a",
+        "tool_input": { "description": "Port one", "run_in_background": true },
+    });
+    let mut launched = task.clone();
+    launched["tool_response"] =
+        json!({ "isAsync": true, "status": "async_launched", "agentId": "a1" });
+    let own = |mut body: serde_json::Value| {
+        body["agent_id"] = "a1".into();
+        body["agent_type"] = "general-purpose".into();
+        body
+    };
+    hears(
+        &folder,
+        id,
+        "UserPromptSubmit",
+        json!({ "prompt": "Port it" }),
+    )
+    .await;
+    hears(&folder, id, "PreToolUse", task).await;
+    hears(&folder, id, "PostToolUse", launched).await;
+    hears(&folder, id, "SubagentStart", own(json!({}))).await;
+    let ported = json!({ "last_assistant_message": "Ported.", "background_tasks": [] });
+    hears(&folder, id, "SubagentStop", own(ported)).await;
+    let reads = store(&folder);
+    until("the report to be written", || {
+        let rows = reads.trace_events(id).unwrap();
+        rows.into_iter().find(|row| row.parent_id.is_some())
+    })
+    .await;
+    drop((reads, window));
+
+    let house = House::keeping(house.stops().await).await;
+    let mut window = house.lets_in(WindowId::new()).await;
+    opens(&mut window).await;
+    let resumed = BusEvent::Change(id, Arc::new(SessionChange::Noted("Resuming".into())));
+    window
+        .says(Letters::default().writes(&resumed).unwrap())
+        .await;
+    changed(&mut window).await;
+    let folder = house.folder.path().to_owned();
+    let letter = json!({
+        "tool_name": "SendMessage", "tool_use_id": "toolu_m",
+        "tool_input": { "to": "a1", "message": "And build it" },
+    });
+    let mut woke = letter.clone();
+    woke["tool_response"] = json!({ "success": true, "resumedAgentId": "a1" });
+    let builds = json!({
+        "tool_name": "Bash", "tool_use_id": "toolu_x",
+        "tool_input": { "command": "make build" },
+    });
+    hears(
+        &folder,
+        id,
+        "UserPromptSubmit",
+        json!({ "prompt": "Now build it" }),
+    )
+    .await;
+    hears(&folder, id, "PreToolUse", letter).await;
+    hears(&folder, id, "PostToolUse", woke).await;
+    hears(&folder, id, "SubagentStart", own(json!({}))).await;
+    hears(&folder, id, "PreToolUse", own(builds)).await;
+
+    let reads = store(&folder);
+    let (step, rows) = until("the step of the woken agent to be written", || {
+        let rows = reads.trace_events(id).unwrap();
+        let step = rows.iter().find(|row| row.summary.contains("make build"));
+        step.cloned().map(|step| (step, rows))
+    })
+    .await;
+    let mut launches = rows.iter().filter(|row| row.kind == TraceKind::Subagent);
+    let launch = launches.find(|row| row.parent_id.is_none()).unwrap();
+    assert_eq!(step.parent_id, Some(launch.id));
+}

@@ -40,6 +40,7 @@ mod kit;
 mod knowledge;
 mod known;
 mod lacks;
+mod last_turns;
 mod left_open;
 mod link;
 mod manage;
@@ -94,6 +95,7 @@ mod whereabouts;
 mod why;
 mod wiped;
 mod worklines;
+mod worn;
 
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
@@ -118,7 +120,8 @@ pub use commands::{Availability, nothing_was_said};
 pub use commits::ReadCommit;
 pub use decisions::Kept as KeptDecision;
 pub use devices::surface_of;
-pub use docker::{AsksDocker, FindsDocker};
+pub use docker::{AsksDocker, FindsDocker, FindsLsof};
+pub use farewell::Farewell;
 pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, TakenIssue};
@@ -141,7 +144,7 @@ pub use queued::Queued;
 pub use readiness::Watching;
 pub use repair::{Going, Probe};
 pub(crate) use review::{FETCH_LINE, PUSH_LINE};
-pub use review::{GitAction, GitNote};
+pub use review::{GitAction, GitNote, RunsLong};
 pub use rules::{RuleCard, RuleFile, RuleStands, own_words};
 pub use run::RunState;
 pub(crate) use server::TAKES_LONG;
@@ -155,7 +158,7 @@ pub(crate) use stand_in::{pretended, pretended_merge};
 pub use start::Link;
 pub(crate) use state::own_words::is_said_by_usta;
 pub use state::{Change, CockpitState, rests};
-pub use taking::Taking;
+pub use taking::{Offer, Taking};
 pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 pub(crate) use unsaved::{ToSave, unsaved_told};
@@ -218,6 +221,7 @@ pub struct Cockpit {
     turns: Turns,
     lines: Lines,
     worklines: worklines::Worklines,
+    last_turns: last_turns::LastTurns,
     of_requests: of_request::OfRequests,
     resync: history::Resync,
     search: spoken::Search,
@@ -319,6 +323,7 @@ impl Cockpit {
             turns: Turns::default(),
             lines: Lines::default(),
             worklines: worklines::Worklines::default(),
+            last_turns: last_turns::LastTurns::default(),
             of_requests: of_request::OfRequests::default(),
             resync: history::Resync::default(),
             search: spoken::Search::default(),

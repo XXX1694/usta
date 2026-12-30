@@ -2,7 +2,7 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use ade_core::asked::revealed;
-use ade_core::{QuestionAnswer, TraceEvent, TracePayload, UserReply};
+use ade_core::{Picks, QuestionAnswer, TraceEvent, TracePayload, UserReply};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -17,7 +17,7 @@ use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
 use super::rest::not_yet;
-use super::{beside, moved, slip, title_line, waits};
+use super::{beside, moved, slip, title_line};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -40,6 +40,7 @@ pub(in super::super) fn question(
         question,
         options,
         about,
+        several,
         answer,
         ..
     } = &event.payload
@@ -50,14 +51,8 @@ pub(in super::super) fn question(
     let question = revealed(question);
     let options: Vec<Cow<'_, str>> = options.iter().map(|option| revealed(option)).collect();
     if let Some(answer) = answer {
-        let usual = match answer {
-            QuestionAnswer::Chosen { index } => options.get(*index).map_or_else(
-                || say::cards::option(index + 1),
-                |option| option.to_string(),
-            ),
-            QuestionAnswer::Skipped => say::cards::skipped().to_owned(),
-        };
-        let chosen = told::answer(usual, *answer, event.settled_by());
+        let said = said(&options, *answer, *several);
+        let chosen = told::answer(said, *answer, event.settled_by());
         let theme = cx.theme();
         let text = SharedString::from(format!("{question}  {chosen}"));
         let answer = HighlightStyle {
@@ -84,6 +79,11 @@ pub(in super::super) fn question(
     let theme = cx.theme();
     let session_id = event.session_id;
     let choice = view.choice(id);
+    let picks = view.picks(id);
+    let is_marked = move |index: usize| match picks {
+        Some(picks) => picks.has(index),
+        None => choice == Some(index),
+    };
     let elsewhere = event.waits_in_terminal();
     let sent = !elsewhere && view.has_replied(id);
     let is_shown = event.is_shown_elsewhere();
@@ -126,8 +126,16 @@ pub(in super::super) fn question(
         })
         .idle(cx, sent)
         .on_click(skip);
-    let card = slip(cx)
-        .child(waits(!sent, cx))
+    let reply = picks.filter(|_| !elsewhere).map(|picks| {
+        Button::new(ids::question_action(id, "reply"))
+            .word(theme.foreground, cx)
+            .label(say::cards::reply())
+            .idle(cx, sent || picks.is_empty())
+            .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                this.send_picks(id, Some(click), window, cx);
+            }))
+    });
+    let card = slip(!sent, cx)
         .id(ids::question_card(id))
         .role(Role::Group)
         .aria_label(question.to_string())
@@ -150,38 +158,40 @@ pub(in super::super) fn question(
                             Some(about) => say::cards::label_and_about(label, about),
                             None => label.to_string(),
                         };
-                        option(
-                            label,
-                            about.as_deref(),
-                            Some(index),
-                            choice == Some(index),
-                            cx,
-                        )
-                        .id(ids::question_option(id, index))
-                        .role(Role::Button)
-                        .aria_label(spoken)
-                        .aria_selected(choice == Some(index))
-                        .aria_position_in_set(index + 1)
-                        .aria_size_of_set(options.len())
-                        .cursor_pointer()
-                        .hover(move |style| style.bg(hover))
-                        .keyboard_ring(cx)
-                        .kept_by_keyboard()
-                        .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
-                            this.point_at(id, index, window, cx);
-                            if !click.is_keyboard() {
-                                this.answer(id, Some(click), window, cx);
-                            }
-                        }))
-                        .test_support()
-                        .track_focus(&focus.clone().tab_stop(stop && !sent))
+                        option(label, about.as_deref(), Some(index), is_marked(index), cx)
+                            .id(ids::question_option(id, index))
+                            .role(Role::Button)
+                            .aria_label(spoken)
+                            .aria_selected(is_marked(index))
+                            .aria_position_in_set(index + 1)
+                            .aria_size_of_set(options.len())
+                            .cursor_pointer()
+                            .hover(move |style| style.bg(hover))
+                            .keyboard_ring(cx)
+                            .kept_by_keyboard()
+                            .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                                this.point_at(id, index, window, cx);
+                                if picks.is_some() {
+                                    this.pick(id, index, Some(click), cx);
+                                } else if !click.is_keyboard() {
+                                    this.answer(id, Some(click), window, cx);
+                                }
+                            }))
+                            .test_support()
+                            .track_focus(&focus.clone().tab_stop(stop && !sent))
                     },
                 )),
         )
         .when(elsewhere && in_terminal, |card| {
             card.child(moved(ids::question_action(id, "moved"), is_shown, cx))
         })
-        .child(h_flex().w_full().ml(-press::PAD).child(skip))
+        .child(
+            h_flex()
+                .w_full()
+                .ml(-press::PAD)
+                .children(reply)
+                .child(skip),
+        )
         .on_key_down(cx.listener(move |this, event, window, cx| {
             this.question_key(id, event, window, cx);
         }))
@@ -198,6 +208,21 @@ pub(in super::super) fn question(
     sheet
         .row(beside(event, sign, sheet, cx), card)
         .into_any_element()
+}
+
+fn said(options: &[Cow<'_, str>], answer: QuestionAnswer, several: Option<Picks>) -> String {
+    let named = |index: usize| {
+        let named = options.get(index).map(|option| option.to_string());
+        named.unwrap_or_else(|| say::cards::option(index + 1))
+    };
+    match (answer, several.filter(|picks| !picks.is_empty())) {
+        (QuestionAnswer::Skipped, _) => say::cards::skipped().to_owned(),
+        (QuestionAnswer::Chosen { .. }, Some(picks)) => {
+            let all: Vec<String> = picks.indices().map(named).collect();
+            all.join(", ")
+        }
+        (QuestionAnswer::Chosen { index }, None) => named(index),
+    }
 }
 
 pub(crate) fn option(
@@ -246,4 +271,31 @@ pub(crate) fn option(
                 .text_color(fill::idle(cx))
                 .child(SharedString::from((index + 1).to_string()))
         }))
+}
+
+#[cfg(test)]
+mod tests {
+    use std::borrow::Cow;
+
+    use ade_core::{Picks, QuestionAnswer};
+
+    use super::said;
+
+    #[test]
+    fn what_was_answered_names_every_answer() {
+        let options = ["Lint", "Tests", "Docs"].map(Cow::Borrowed);
+        let first = |index| QuestionAnswer::Chosen { index };
+        let several = |places: &[usize]| Some(places.iter().copied().collect::<Picks>());
+        assert_eq!(said(&options, first(0), several(&[2, 0])), "Lint, Docs");
+        assert_eq!(
+            said(&options, first(1), several(&[1, 5])),
+            "Tests, option 6"
+        );
+        assert_eq!(said(&options, first(1), None), "Tests");
+        assert_eq!(said(&options, first(1), several(&[])), "Tests");
+        assert_eq!(
+            said(&options, QuestionAnswer::Skipped, several(&[1])),
+            "Skipped"
+        );
+    }
 }

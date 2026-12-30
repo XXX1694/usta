@@ -7,6 +7,7 @@ use super::{SessionView, blank, composer, goal_card, queue, sheet, tasks};
 use crate::cockpit::SendBlock;
 use crate::motion::Edge;
 use crate::status::name_of;
+use crate::surface::Foot as _;
 use crate::tokens::{answer, space, workline as line};
 use crate::variants::strip::after_the_choice;
 use crate::widgets::quiet;
@@ -75,6 +76,7 @@ impl Render for SessionView {
                     .gap(space::S1)
                     .pb(space::S2)
                     .bg(cx.theme().background)
+                    .at_the_foot()
                     .child(self.measured_foot())
                     .children(
                         queue::queued_rows(self, session.id, cx)

@@ -18,7 +18,7 @@ Code: `ade-ui/src/home/welcome`, `ade-ui/src/readiness`, `ade-ui/src/first_tasks
 | `start-company` | 0.2.0 | `ade-ui/tests/all/first_run.rs::who_signs_in_elsewhere_is_not_held_at_the_sign_in` |
 | `start-folder` | 0.2.0 | `ade-ui/tests/all/first_run.rs::a_folder_dropped_on_the_window_is_chosen` |
 | `start-trust` | 0.2.0 | `ade-ui/tests/all/starts.rs::a_question_about_trust_is_told_and_nothing_is_typed_into_it` |
-| `start-examples` | 0.2.0 | `ade-ui/tests/all/first_run.rs::an_example_lands_in_the_message_box_and_is_not_sent` |
+| `start-examples` | 0.2.0 | `ade-ui/tests/all/first_examples.rs::an_example_lands_in_the_message_box_and_is_not_sent` |
 | `start-home-asks` | 0.9.0 | `ade-ui/tests/all/first_day.rs::an_example_on_the_first_home_opens_a_new_session` |
 | `start-hints` | 0.7.0 | `ade-ui/tests/all/tips.rs::one_hint_at_a_time_and_each_only_once` |
 
@@ -108,6 +108,8 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | Sub-feature | Since | Test |
 | - | - | - |
 | `home-sentence` | 0.6.0 | `ade-ui/src/home/stand.rs::one_sentence_says_how_things_stand` |
+| `home-lanes` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::every_session_is_an_island_of_its_own_in_the_lane_of_its_state` |
+| `home-overview` | 0.13.0 | `ade-ui/tests/all/home_overview.rs::the_overview_says_what_the_sessions_of_home_stand_at` |
 | `home-answer` | 0.4.0 | `ade-ui/src/home/tests/allow.rs::a_number_answers_a_question_that_has_stood_and_only_once` |
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
@@ -285,7 +287,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | - | - | - |
 | `chat-text` | 0.1.0 | `ade-ui/tests/all/said.rs::agent_text_with_markdown_takes_its_place_in_the_timeline` |
 | `chat-steps` | 0.1.0 | `ade-ui/tests/all/window.rs::a_tool_row_expands_inline_and_collapses_again` |
-| `chat-line` | 0.4.0 | `ade-ui/tests/all/motion.rs::a_working_agent_breathes_until_motion_is_reduced` |
+| `chat-line` | 0.4.0 | `ade-ui/tests/all/motion.rs::a_working_agent_breathes_in_its_session_until_motion_is_reduced` |
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
@@ -805,7 +807,7 @@ Code: `ade-services`, `ade-ui/src/panel/services`, `ade-ui/src/cockpit/services.
 | `serv-list` | 0.7.0 | `ade-ui/tests/all/services.rs::every_service_says_its_state_and_its_port_and_others_only_their_names` |
 | `serv-start` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::the_first_start_asks_and_a_changed_file_asks_again` |
 | `serv-danger` | 0.7.0 | `ade-services/tests/all/dangers.rs::what_is_dangerous_in_a_file_is_found` |
-| `serv-port` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::a_taken_port_is_said_under_the_service_and_nothing_starts` |
+| `serv-port` | 0.7.0 | `ade-ui/tests/all/services_port.rs::a_taken_port_is_said_under_the_service_and_nothing_starts` |
 | `serv-others` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::a_service_that_another_session_needs_is_not_stopped_at_once` |
 | `serv-log` | 0.7.0 | `ade-ui/tests/all/services_log.rs::a_click_opens_the_log_and_errors_stand_alone` |
 | `serv-give` | 0.7.0 | `ade-ui/tests/all/services_acts.rs::the_log_goes_into_the_field_once_without_its_keys` |
@@ -849,7 +851,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 ## look
 
-Code: `ade-ui/src/look`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
+Code: `ade-ui/src/look`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ade-ui/src/pill.rs`, `ade-ui/src/surface.rs`, `ade-ui/src/cockpit/worn.rs`, `ade-core/src/worn.rs`, `ade-core/src/store/worn.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -859,6 +861,10 @@ Code: `ade-ui/src/look`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/th
 | `look-accent` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_chosen_accent_dyes_the_look_that_is_worn` |
 | `look-font` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_font_that_this_mac_lacks_gives_way_to_the_system_one` |
 | `look-density` | 0.6.2 | `ade-ui/tests/all/text_size.rs::the_chosen_density_is_there_after_a_restart` |
+| `look-glass` | 0.12.0 | `ade-ui/tests/all/islands.rs::the_window_is_a_wash_over_the_desk_and_a_plain_field_without_glass` |
+| `look-sessions` | 0.12.0 | `ade-ui/tests/all/waiting_light.rs::living_sessions_get_colours_and_dots_that_differ_and_keep_them` |
+| `look-pills` | 0.12.0 | `ade-ui/tests/all/waiting_light.rs::a_session_wears_its_own_sign_wherever_it_is_listed` |
+| `look-warm` | 0.12.0 | `ade-ui/tests/all/waiting_light.rs::what_waits_lies_on_one_even_warm_sheet` |
 | `look-size` | 0.5.1 | `ade-ui/tests/all/text_size.rs::the_keys_make_the_text_larger_and_smaller` |
 | `look-tongue` | 0.6.1 | `ade-ui/tests/all/tongue.rs::the_tongue_changes_in_an_open_window` |
 

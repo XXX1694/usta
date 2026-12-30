@@ -4,6 +4,7 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
+use crate::support::island;
 use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::settings::{choose, click};
@@ -38,7 +39,7 @@ fn the_diff_can_be_read_side_by_side_and_a_file_can_be_put_aside(cx: &mut TestAp
     frame(cx);
     assert!(panel.read_with(cx, |panel, _| panel.shows_split()));
     assert!(
-        width(cx) >= px(SPLIT),
+        width(cx) >= px(SPLIT - island::at_the_side(1440.)),
         "the panel makes room for two columns"
     );
     cx.update(|window, _| {

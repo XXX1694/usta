@@ -1,8 +1,10 @@
+use std::ops::Range;
 use std::time::Duration;
 
 use ade_words::{self as say, figures};
-use gpui_kit::{HighlightStyle, Hsla, SharedString, StyledText};
+use gpui_kit::{Hsla, IntoElement, SharedString, StyledText};
 
+use crate::motion::Part;
 use crate::tokens::{mix, motion};
 
 pub const VERBS: [fn() -> &'static str; 9] = [
@@ -30,21 +32,20 @@ pub fn clock(elapsed: Duration) -> String {
 }
 
 pub fn shimmer(text: SharedString, base: Hsla, bright: Hsla, at: f32) -> StyledText {
+    let whole = 0..text.len();
+    shimmer_of(text, &whole, (base, bright), at).into_element()
+}
+
+pub fn shimmer_of(
+    text: SharedString,
+    shown: &Range<usize>,
+    (base, bright): (Hsla, Hsla),
+    at: f32,
+) -> Part {
     let count = text.chars().count() as f32;
     let center = at * (count + 2.0 * BAND) - BAND;
-    let mut offset = 0;
-    let mut highlights = Vec::new();
-    for (index, ch) in text.chars().enumerate() {
+    Part::lit(text, shown, |index| {
         let share = 1.0 - ((index as f32) - center).abs() / BAND;
-        let len = ch.len_utf8();
-        highlights.push((
-            offset..offset + len,
-            HighlightStyle {
-                color: Some(mix(base, bright, share.max(0.0))),
-                ..HighlightStyle::default()
-            },
-        ));
-        offset += len;
-    }
-    StyledText::new(text).with_highlights(highlights)
+        mix(base, bright, share.max(0.0))
+    })
 }

@@ -70,14 +70,14 @@ impl Cockpit {
     }
 
     pub fn halves(&self, room: Pixels) -> (Pixels, Pixels) {
-        let least = layout::CENTER_MIN.px();
+        let least = layout::CENTER_MIN.px().min(room / 2.);
         let left = (room * self.pair.share).round();
         let left = left.max(least).min(room - least);
         (left, room - left)
     }
 
     pub fn size_the_left(&mut self, left: Pixels, room: Pixels, cx: &mut Context<Self>) {
-        let least = layout::CENTER_MIN.px();
+        let least = layout::CENTER_MIN.px().min(room / 2.);
         let share = left.max(least).min(room - least) / room;
         if self.pair.share != share {
             self.pair.share = share;

@@ -13,6 +13,7 @@ fn view() -> GitView {
             branch: Some("coupons".to_owned()),
             head: Some("a1b2c3".to_owned()),
             committed_at: None,
+            elsewhere: ade_git::Elsewhere::default(),
             upstream: None,
             ahead: 0,
             behind: 0,
@@ -41,6 +42,7 @@ fn edited(view: GitView) -> GitView {
         removed: 0,
         binary: false,
         too_large: false,
+        not_here: false,
         stamp: None,
         hunks: Vec::new(),
     };

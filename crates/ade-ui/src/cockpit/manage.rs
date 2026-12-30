@@ -137,7 +137,7 @@ impl Cockpit {
         true
     }
 
-    fn keep(&mut self, ask: StoreAsk, cx: &mut Context<Self>) {
+    pub(super) fn keep(&mut self, ask: StoreAsk, cx: &mut Context<Self>) {
         let Some(pen) = self.pen.clone() else {
             return;
         };
@@ -260,6 +260,7 @@ impl Cockpit {
         self.loaded.remove(&id);
         self.pages.forget(id);
         self.turns.forget(id);
+        self.forgets_the_last_turn(id);
         self.worklines.forget(id);
         self.pinned.retain(|pinned| *pinned != id);
         if !self.leaves_its_column(id) && self.selected == Some(id) {

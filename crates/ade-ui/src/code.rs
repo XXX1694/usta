@@ -1,3 +1,4 @@
+mod opens;
 mod rows;
 mod text;
 mod wrap;
@@ -14,6 +15,7 @@ use ade_core::{TraceEvent, TracePayload};
 use gpui_kit::base::text::CodeBlock;
 use gpui_kit::{App, HighlightStyle, Hsla, SharedString};
 
+pub use self::opens::Opens;
 pub use self::rows::{
     HunkPlace, Lead, Numbering, Side, code_block, code_column, code_rows, diff_cell, gutter,
     output_block, quiet_line,
@@ -21,7 +23,7 @@ pub use self::rows::{
 pub use self::text::CodeText;
 use self::text::Highlights;
 use crate::look::{ActiveLook as _, Code, Look};
-use crate::syntax::{Lang, Lexer, Spans, Token, highlight};
+use crate::syntax::{Lang, Lexer, Open, Spans, Token, highlight};
 
 const PAINT_CACHE: usize = 4_096;
 
@@ -58,7 +60,11 @@ fn style(token: Token, code: &Code) -> HighlightStyle {
 }
 
 fn line_spans(lang: Option<Lang>, text: &str) -> Spans {
-    lang.map(|lang| Lexer::new(lang).line(text))
+    spans_after(lang, Open::Nothing, text)
+}
+
+fn spans_after(lang: Option<Lang>, open: Open, text: &str) -> Spans {
+    lang.map(|lang| Lexer::after(lang, open).line(text))
         .unwrap_or_default()
 }
 
@@ -86,6 +92,7 @@ pub fn lang_of(event: &TraceEvent) -> Option<Lang> {
 }
 
 struct Painted {
+    whole: Option<Token>,
     source: Box<str>,
     shown: SharedString,
     highlights: Highlights,
@@ -93,6 +100,20 @@ struct Painted {
 
 thread_local! {
     static PAINTED: RefCell<HashMap<u64, Painted>> = RefCell::new(HashMap::new());
+}
+
+pub fn drawn_whole_as(source: &str) -> Vec<Option<Token>> {
+    PAINTED.with_borrow(|cache| {
+        let drawn = cache.values().filter(|drawn| &*drawn.source == source);
+        drawn.map(|drawn| drawn.whole).collect()
+    })
+}
+
+fn whole(spans: &Spans, text: &str) -> Option<Token> {
+    match spans.as_slice() {
+        [(range, token)] if range.len() == text.len() => Some(*token),
+        _ => None,
+    }
 }
 
 fn painted(
@@ -111,7 +132,9 @@ fn painted(
             return CodeText::new(hit.shown.clone(), Rc::clone(&hit.highlights));
         }
         let shown = SharedString::from(source.replace('\t', TAB).replace('\n', " "));
-        let highlights: Highlights = paint(&shown)
+        let spans = paint(&shown);
+        let whole = whole(&spans, &shown);
+        let highlights: Highlights = spans
             .into_iter()
             .map(|(range, token)| (range, style(token, &look.code)))
             .collect();
@@ -121,6 +144,7 @@ fn painted(
         cache.insert(
             hash,
             Painted {
+                whole,
                 source: source.into(),
                 shown: shown.clone(),
                 highlights: Rc::clone(&highlights),
@@ -131,7 +155,13 @@ fn painted(
 }
 
 pub fn source_text(source: &str, lang: Option<Lang>, cx: &App) -> CodeText {
-    painted(lang, source, cx.look(), |text| line_spans(lang, text))
+    source_text_after(source, lang, Open::Nothing, cx)
+}
+
+pub fn source_text_after(source: &str, lang: Option<Lang>, open: Open, cx: &App) -> CodeText {
+    painted((lang, open), source, cx.look(), |text| {
+        spans_after(lang, open, text)
+    })
 }
 
 fn quiet_text(source: &str, cx: &App) -> CodeText {

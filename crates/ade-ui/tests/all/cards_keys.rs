@@ -70,6 +70,7 @@ fn question(of: &TaskSession, options: &[&str]) -> TraceEvent {
         request_id: "question-1".to_owned(),
         question: "Which one?".to_owned(),
         options: options.iter().map(|&option| option.to_owned()).collect(),
+        several: None,
         answer: None,
         about: Vec::new(),
         settled: None,

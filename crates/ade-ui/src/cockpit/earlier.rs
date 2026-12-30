@@ -2,7 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use ade_core::{
-    BusEvent, BusRecv, EarlierTitle, ProjectId, SessionId, Store, StoreError, TaskSession,
+    BusEvent, BusRecv, EarlierTitle, ProjectId, SessionId, Store, StoreError, TaskSession, Worn,
 };
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task, Window};
@@ -50,6 +50,7 @@ fn read(
     let mut rows = Vec::new();
     for (shelf, limit) in wanted {
         let found = store.earlier_sessions(shelf.0, shelf.1, held, limit)?;
+        let found = found.into_iter().map(Worn::as_it_was_kept).collect();
         rows.push((shelf, found));
     }
     let mut heirs = Vec::new();

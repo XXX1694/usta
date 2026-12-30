@@ -62,7 +62,7 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta` and the worktrees of agents in `~/.ade/worktrees` until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Remove says first what becomes of your `.claude/settings.local.json`. In a project that a version after 0.11.0 was added to, a file that stood there before Usta comes back byte for byte, a file Usta made goes, and so does the line Usta added to `.git/info/exclude`. In a project an earlier version was added to, Usta's lines leave the file, the rest is written anew, and the line in `.git/info/exclude` stays, because nobody can tell whether it is yours. Usta's lines leave every worktree of the project in the same step, whoever made it, and the line stays only while a worktree still holds a settings file: one of yours, or one Usta cannot read. A folder that git still lists as a worktree of the project although it is another project by now is named and left alone. A settings file that is a link is never changed. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta`, the worktrees of agents in `~/.ade/worktrees` and the checkpoints of sessions in `.git/usta` of a project until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 
@@ -74,14 +74,14 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 Usta has no server and no account. It counts one thing, how many people use it, and you can switch that off.
 
-- At every start and every four hours it asks GitHub whether a newer version is out, and loads it from there. You can switch both off in Settings.
+- At every start and every four hours it asks GitHub whether a newer version is out, loads it from there and puts it in place when you quit and nobody works. You can switch both off in Settings.
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
 - On a day you use it, Usta downloads [a tiny file](https://github.com/XXX1694/usta/releases/tag/usage) from GitHub: `day.txt` once a day, `week.txt` once a week, `month.txt` once a month, `first.txt` once ever. GitHub counts the downloads, and [the numbers](https://github.com/XXX1694/usta/tree/stats) are open to everybody. The request has no name, no ID and no version in it. GitHub sees your network address, as with any download, and Usta never gets it. Usta says so before it counts you for the first time, and a build of your own is never counted. Settings → Usta → Count me in the open counter switches it off, and then not one request is made.
 - About the pull requests of your sessions it asks GitHub or GitLab through your own `gh` or `glab`, and writes there only when you press a button.
 - Claude Code talks to Anthropic as it always does, and shows a session on your phone the same way if you sent it there. Another agent talks to its own company.
 - A report about a problem is a text you see, copy and post yourself.
 
-Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does.
+Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta writes the lines again whenever Claude Code is started there.
 
 ## Known limits
 

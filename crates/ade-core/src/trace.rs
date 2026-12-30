@@ -1,8 +1,10 @@
+mod answer;
 mod card;
 mod nobody_asked;
 mod settled;
 mod told;
 
+pub use answer::{Picks, QuestionAnswer};
 pub use nobody_asked::{done_unasked, refused_by_claude};
 pub use settled::Settled;
 
@@ -110,13 +112,6 @@ pub enum PermissionDecision {
     NotAsked,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum QuestionAnswer {
-    Chosen { index: usize },
-    Skipped,
-}
-
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub enum TracePayload {
@@ -191,6 +186,8 @@ pub enum TracePayload {
         options: Vec<String>,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         about: Vec<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        several: Option<Picks>,
         answer: Option<QuestionAnswer>,
         #[serde(
             default,

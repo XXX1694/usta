@@ -22,7 +22,6 @@ pub mod given;
 pub mod goal;
 pub mod guard;
 mod guest;
-pub mod handoff;
 pub mod ids;
 pub mod journal;
 pub mod lack;
@@ -71,6 +70,7 @@ mod whisper;
 pub mod why;
 pub mod wire;
 pub mod wish;
+pub mod worn;
 
 pub use abilities::{Abilities, Ability};
 pub use activity::{ActivityItem, ActivityState, DetailLevel};
@@ -94,7 +94,6 @@ pub use guest::{
     Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
     SettingChoice, SettingKind,
 };
-pub use handoff::{GateResult, HandoffPacket};
 pub use ids::{
     ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
     VariantGroupId, WindowId,
@@ -110,8 +109,8 @@ pub use open_files::allow_many_files;
 pub use phone::{OnThePhone, PhoneAsks, PhoneLack, PhoneLink, PhoneNews};
 pub use plain::plain;
 pub use prefs::{
-    Density, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError, TEXT_SIZES,
-    TextSize,
+    Density, Glass, HintsSeen, LocalModel, LookChoice, OwnKeys, PREFS_FILE, Prefs, PrefsError,
+    TEXT_SIZES, TextSize,
 };
 pub use private::is_private;
 pub use program::{
@@ -124,11 +123,12 @@ pub use proof::{
     is_of_a_screen, leaves_the_proof_as_it_was,
 };
 pub use queue::{
-    AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_RESETS, Morning, Move, NotNow,
-    Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo, QueueDraft,
-    QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask, RESERVES,
-    Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, Stretch, TaskAfter,
-    TaskCheck, TaskPlace, began_its_copy, keep_their_copies, may_be_removed,
+    AfterRule, Cost, DraftRefused, Due, Facts, MOST_AT_ONCE, MOST_COPIES, MOST_RESETS, Morning,
+    Move, NotNow, Notice, OnSchedule, Outcome, PlanSeen, PlanSpent, PlanWindow, QueueAsk, QueueDo,
+    QueueDraft, QueueNews, QueueReason, QueueRules, QueueRun, QueueSend, QueueStep, QueuedTask,
+    RESERVES, Routine, RoutineDays, RoutineDo, RoutineDraft, RunWhy, SendState, SendWhy, Stretch,
+    TaskAfter, TaskCheck, TaskPlace, began_its_copy, copies_held, keep_their_copies,
+    may_be_removed,
 };
 pub use recorder::{Recorder, Writes, spawn_recorder};
 pub use reply::UserReply;
@@ -145,7 +145,7 @@ pub use store::{
     Spoken, Store, StoreAsk, StoreCopy, StoreSize, WayBack, go_back, left_aside, prepare,
     projects_left_in, renew, set_aside, way_back,
 };
-pub use team::{Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
+pub use team::{Joined, Party, Picture, Reel, Standing, Team, Teams, Word, WordKind};
 pub use telemetry::{ContextUsage, PlanUsage, SessionTask, TaskProgress, TaskState};
 pub use tidies::Tidies;
 pub use timeline::{
@@ -155,7 +155,7 @@ pub use timeline::{
 pub use toil::Toil;
 pub use toll::Toll;
 pub use trace::{
-    BOARD, PermissionDecision, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
+    BOARD, PermissionDecision, Picks, QuestionAnswer, Settled, ToolStatus, TraceEvent, TraceKind,
     TracePayload, board_platform, done_unasked, refused_by_claude,
 };
 pub use trouble::{Cause, Limit, Trouble};
@@ -169,3 +169,4 @@ pub use variants::{
 };
 pub use whisper::Whisper;
 pub use wish::Wish;
+pub use worn::Worn;

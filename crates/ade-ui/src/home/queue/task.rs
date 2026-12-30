@@ -6,11 +6,12 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, AnyElement, App, Div, Entity, MouseButton, Pixels, SharedString, TestSupportExt,
-    Window, div,
+    Anchor, AnyElement, AnyView, App, Div, Entity, MouseButton, Pixels, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::super::keys::{Acts, Keys, Spot};
@@ -18,7 +19,7 @@ use super::super::leaf::Leaf;
 use super::super::line::{line_frame, sign};
 use crate::cockpit::Cockpit;
 use crate::figures::figures;
-use crate::tokens::{Type, home, press, size, space};
+use crate::tokens::{Type, home, press, size, space, width};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, new_task, queue};
@@ -29,6 +30,7 @@ pub(in crate::home) struct Line {
     task: Arc<QueuedTask>,
     name: SharedString,
     why: SharedString,
+    whole: SharedString,
     project: SharedString,
     at: usize,
     all: usize,
@@ -44,6 +46,10 @@ fn with_the_phone(why: String, task: &QueuedTask) -> String {
     }
 }
 
+fn in_full(task: &QueuedTask, cockpit: &Cockpit) -> String {
+    with_the_phone(queue::whole_reason(task, cockpit.state()), task)
+}
+
 impl Line {
     pub(super) fn of(
         task: &Arc<QueuedTask>,
@@ -57,7 +63,8 @@ impl Line {
             id: task.id,
             task: Arc::clone(task),
             name: queue::name(task).into(),
-            why: with_the_phone(queue::reason(task, state.queue()), task).into(),
+            why: with_the_phone(queue::reason(task, state), task).into(),
+            whole: in_full(task, cockpit).into(),
             project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
             at,
             all,
@@ -74,7 +81,7 @@ impl Line {
     }
 
     fn spoken(&self) -> SharedString {
-        let (name, why, project) = (&*self.name, &*self.why, &*self.project);
+        let (name, why, project) = (&*self.name, &*self.whole, &*self.project);
         say::queue::number_spoken(self.at, self.all, name, why, project).into()
     }
 
@@ -99,8 +106,18 @@ impl Line {
         let row = keys
             .walkable(row, spot, self.spoken(), press, cx)
             .gap(space::S4)
-            .child(sign(self.number(cx)))
-            .child(self.words(cx))
+            .child(
+                h_flex()
+                    .id(ids::queue_words(self.id))
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .gap(space::S4)
+                    .child(sign(self.number(cx)))
+                    .child(self.words(cx))
+                    .tooltip(self.told(cockpit))
+                    .test_support(),
+            )
             .children(self.starts_now(cockpit, cx))
             .child(self.last_place(cockpit, acts, cx))
             .test_support()
@@ -124,6 +141,35 @@ impl Line {
             })
             .child(row)
             .into_any_element()
+    }
+
+    fn told(
+        &self,
+        cockpit: &Entity<Cockpit>,
+    ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+        let (id, named, cockpit) = (self.id, self.name.clone(), cockpit.clone());
+        move |window, cx| {
+            let (named, cockpit) = (named.clone(), cockpit.clone());
+            let told_now = move |_: &mut Window, cx: &mut App| {
+                let view = cockpit.read(cx);
+                let task = view.state().queue().task(id);
+                let name = task.map(|task| SharedString::from(queue::name(task)));
+                let name = name.unwrap_or_else(|| named.clone());
+                let why = match view.is_leaving_the_queue(id) {
+                    true => Some(say::queue::removed().to_owned()),
+                    false => task.map(|task| in_full(task, view)),
+                };
+                let why = why.filter(|why| !why.is_empty()).map(SharedString::from);
+                v_flex()
+                    .id(ids::QUEUE_TASK_TOLD)
+                    .max_w(width::POPOVER)
+                    .py(space::S1)
+                    .type_meta()
+                    .child(div().font_medium().child(name))
+                    .children(why.map(|why| div().child(why.clone()).test_text(why)))
+            };
+            Tooltip::element(told_now).build(window, cx)
+        }
     }
 
     fn number(&self, cx: &App) -> Div {

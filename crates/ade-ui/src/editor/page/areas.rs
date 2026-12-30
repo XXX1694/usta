@@ -103,6 +103,7 @@ impl CodePage {
         document: &Entity<Document>,
         cx: &mut Context<Self>,
     ) {
+        document.update(cx, |document, _| document.is_moved_by_a_hand());
         if self.page_of_the_agent(cx) == Some(document) {
             self.lets_the_agent_go(cx);
         }
@@ -251,9 +252,12 @@ impl CodePage {
         let document = path.and_then(|path| self.document(&path).cloned());
         let other = match document {
             Some(document) => {
-                document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
                 let blocks = self.places_in(&document, window, cx);
-                self.shows(&document, blocks, cx)
+                document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
+                let shown = self.shows(&document, blocks, cx);
+                let parts = shown.len();
+                document.update(cx, |document, cx| document.stands_under(parts, window, cx));
+                shown
             }
             None => vec![nothing::nothing(self, cx).into_any_element()],
         };

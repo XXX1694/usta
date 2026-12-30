@@ -9,7 +9,7 @@ use ade_ui::cockpit::{CockpitState, GroupKey, HomeKey, is_moving, sidebar_groups
 use ade_ui::ids;
 use chrono::TimeDelta;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Pixels, TestAppContext, VisualTestContext};
+use gpui_kit::{Bounds, ElementId, Pixels, TestAppContext, VisualTestContext};
 
 fn top(cx: &mut VisualTestContext, id: ElementId) -> Pixels {
     cx.update(|window, _| window.find(id).bounds().origin.y)
@@ -164,7 +164,18 @@ fn home_draws_its_sessions_in_attention_order(cx: &mut TestAppContext) {
         .map(|session| ids::session_menu("home", session.id))
         .collect();
     order.push(ids::HOME_PROJECTS.into());
-    assert!(in_order(cx, order));
+    let places: Vec<Bounds<Pixels>> = order
+        .into_iter()
+        .map(|id| cx.update(|window, _| window.find(id).bounds()))
+        .collect();
+    let lanes = [0, 0, 1, 2, 2, 2];
+    for at in 1..places.len() {
+        let (before, here) = (places[at - 1], places[at]);
+        match lanes[at - 1] == lanes[at] {
+            true => assert!(before.top() < here.top(), "{at}: under it in its lane"),
+            false => assert!(before.right() <= here.left(), "{at}: in the next lane"),
+        }
+    }
 }
 
 #[gpui_kit::test]

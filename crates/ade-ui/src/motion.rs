@@ -1,7 +1,13 @@
+mod anew;
 mod edge;
+mod hover;
+mod part;
 mod path;
 
+pub use anew::{Words, said_anew};
 pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
+pub use hover::{Press, WeakPress, hover_fill, pressing};
+pub use part::{Part, part_of};
 pub use path::down_and_across;
 
 use std::collections::HashMap;
@@ -11,9 +17,7 @@ use std::time::{Duration, Instant};
 
 use gpui_kit::base::{MotionReveal, Transition};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    Animation, AnimationExt, AnyElement, App, Div, ElementId, Hsla, Pixels, Window, div,
-};
+use gpui_kit::{Animation, AnimationExt, AnyElement, App, Div, ElementId, Pixels, Window, div};
 
 use crate::tokens::motion::{self, OPENS};
 use crate::tokens::{ease_out, space};
@@ -44,45 +48,6 @@ pub fn progress(
     window.request_animation_frame();
     let eased = ease_out(elapsed.as_secs_f32() / length.as_secs_f32());
     if on { eased } else { 1.0 - eased }
-}
-
-#[derive(Clone, Copy, Default)]
-struct Hover {
-    on: bool,
-    since: Option<Instant>,
-}
-
-pub fn hovering(
-    id: &ElementId,
-    window: &mut Window,
-    cx: &mut App,
-) -> (f32, impl Fn(&bool, &mut Window, &mut App) + 'static) {
-    let state = window.use_keyed_state(child(id, "hovered"), cx, |_, _| Hover::default());
-    let Hover { on, since } = *state.read(cx);
-    let share = progress(on, since, motion::FAST, window, cx);
-    let track = move |now_on: &bool, _: &mut Window, cx: &mut App| {
-        let at = now(cx);
-        state.update(cx, |hover, cx| {
-            if hover.on != *now_on {
-                *hover = Hover {
-                    on: *now_on,
-                    since: Some(at),
-                };
-                cx.notify();
-            }
-        });
-    };
-    (share, track)
-}
-
-pub fn hover_fill(
-    id: &ElementId,
-    fill: Hsla,
-    window: &mut Window,
-    cx: &mut App,
-) -> (Hsla, impl Fn(&bool, &mut Window, &mut App) + 'static) {
-    let (share, track) = hovering(id, window, cx);
-    (fill.opacity(share), track)
 }
 
 pub fn glides() -> Transition {

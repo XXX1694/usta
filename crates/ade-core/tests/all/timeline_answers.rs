@@ -177,6 +177,7 @@ fn an_answered_question_of_a_subagent_goes_with_its_steps() {
         request_id: "q1".to_owned(),
         question: "Which one?".to_owned(),
         options: vec!["One".to_owned()],
+        several: None,
         answer,
         about: Vec::new(),
         settled: None,

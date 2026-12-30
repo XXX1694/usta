@@ -1,5 +1,8 @@
 mod edits;
 mod learnt;
+mod looked;
+#[cfg(test)]
+pub(super) mod tests;
 
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
@@ -16,6 +19,7 @@ use super::{Cockpit, GitView};
 use crate::crew::capitalized;
 use crate::fault::{Fault, about_neighbour};
 use edits::Edits;
+use looked::{Seen, Shown};
 
 const AT_ONCE: Duration = Duration::from_secs(5);
 const STAYS: Duration = Duration::from_secs(3);
@@ -169,6 +173,7 @@ fn is_at_it(session: &TaskSession) -> bool {
 
 impl Cockpit {
     pub(super) fn follow_edits(&mut self, batch: &[BusRecv], at: Instant) {
+        let mut edited: Vec<(SessionId, &str)> = Vec::new();
         for message in batch {
             let BusRecv::Event(BusEvent::Trace(event)) = message else {
                 continue;
@@ -188,8 +193,21 @@ impl Cockpit {
                 self.sharing.note_changed_files(event.session_id);
                 let at = event.finished_at.unwrap_or(event.started_at);
                 self.sharing.note_an_edit(event.session_id, path, at);
+                edited.push((event.session_id, path));
             }
         }
+        for (id, path) in edited {
+            if let Some(seen) = self.git_shows_it_changed(id, path) {
+                self.sharing.was_seen_changed(id, path, seen);
+            }
+        }
+    }
+
+    fn git_shows_it_changed(&self, id: SessionId, path: &str) -> Option<Seen> {
+        let known = self.state.session(id)?;
+        let view = self.git_of(known)?;
+        let shown = Shown::by(view);
+        shown.looked(&known.project_root, view, &[]).sees(path)
     }
 
     fn name_of(&self, touch: &Touch) -> Option<String> {
@@ -268,16 +286,23 @@ impl Cockpit {
     pub(super) fn lands_the_edits(&mut self, root: &Path, view: &GitView) {
         let here = self.state.sessions().iter();
         let here = here.filter(|session| session.project_root == root);
-        let here: Vec<SessionId> = here.map(|session| session.id).collect();
-        let dirty: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
-        self.sharing.land(&here, view.snapshot.committed_at, &dirty);
+        let here: Vec<&Arc<TaskSession>> = here.collect();
+        let at_work = here.iter().filter(|session| is_at_it(session));
+        let at_work: Vec<SessionId> = at_work.map(|session| session.id).collect();
+        let here: Vec<SessionId> = here.iter().map(|session| session.id).collect();
+        let shown = Shown::by(view);
+        self.sharing.land(&here, shown.looked(root, view, &at_work));
     }
 
-    pub(crate) fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
+    pub fn has_loose_work(&self, session: &TaskSession) -> Option<bool> {
         match session.slot {
             Some(_) => Some(session.diff.files > 0),
             None => self.sharing.has_loose_edits(session.id),
         }
+    }
+
+    pub(crate) fn took_its_edits_back(&self, session: &TaskSession) -> bool {
+        self.sharing.took_every_edit_back(session.id)
     }
 
     pub(super) fn has_work_to_commit(&self, session: SessionId) -> bool {
@@ -322,18 +347,5 @@ impl Cockpit {
             self.sharing.dismissed.insert((id, other));
         }
         cx.notify();
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_first_changed_line_of_a_diff_is_told() {
-        let diff = "@@ -10,4 +12,5 @@\n one\n two\n-three\n+3\n four";
-        assert_eq!(line_of(diff), Some(14));
-        assert_eq!(line_of("@@ -0,0 +1 @@\n+new"), Some(1));
-        assert_eq!(line_of("+a whole file"), None);
     }
 }

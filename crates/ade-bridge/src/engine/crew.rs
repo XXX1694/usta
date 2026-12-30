@@ -35,7 +35,7 @@ const FINISHED: [&str; 17] = [
     "timed_out",
 ];
 const TEAMMATE_AWAY: Duration = Duration::from_secs(15 * 60);
-const MOST_KNOWN: usize = 256;
+pub(super) const MOST_KNOWN: usize = 256;
 const SILENT_FOR: Duration = Duration::from_secs(5 * 60);
 
 fn may_change_the_project(task: &BackgroundTask) -> bool {
@@ -146,6 +146,18 @@ impl Crew {
         if background {
             member.duty = Duty::Background;
         }
+    }
+
+    pub(super) fn came_back(&mut self, id: &str, launch: EventId, kind: &str) -> bool {
+        if self.knows(id) {
+            return false;
+        }
+        let kind = Some(kind).filter(|kind| *kind != SUBAGENT);
+        self.name(id, kind);
+        let member = self.member(id);
+        member.group = launch;
+        member.launch_known = true;
+        true
     }
 
     pub(super) fn launched_by_one_of(&mut self, id: &str, open: &[EventId]) {

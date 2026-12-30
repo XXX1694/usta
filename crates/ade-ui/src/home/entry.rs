@@ -22,7 +22,7 @@ pub(super) struct Entry {
     pub(super) has_its_change: bool,
     pub(super) asked: Option<String>,
     pub(super) compares: Option<VariantGroupId>,
-    asks_at_rest: bool,
+    pub(super) asks_at_rest: bool,
     pub(super) work: Option<Drawn>,
     way_to_the_pr: Option<&'static str>,
 }
@@ -66,6 +66,10 @@ impl Entry {
                 .and_then(|line| Drawn::on_home(session, line, cockpit)),
             way_to_the_pr: cockpit.way_to_the_pr(session.id),
         }
+    }
+
+    pub(super) fn fell_meanwhile(&self) -> bool {
+        self.section == HomeKey::Away && self.line.sign == Sign::Failed
     }
 
     pub(super) fn waits_to_be_sent(&self) -> bool {
