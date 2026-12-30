@@ -14,6 +14,14 @@ ru = "Новая сессия с этими словами"
 en = "start agent"
 ru = "создать начать агент чат"
 
+[copy_the_morning]
+en = "Copy the morning summary"
+ru = "Скопировать утренний итог"
+
+[copy_the_morning_also]
+en = "night report queue results"
+ru = "ночь отчёт очередь итоги"
+
 [next_needs_you]
 en = "Next that needs you"
 ru = "Следующая, где ждут вас"

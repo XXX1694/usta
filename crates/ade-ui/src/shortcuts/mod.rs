@@ -9,7 +9,7 @@ use crate::cockpit::{Cockpit, PanelTab};
 use crate::shell::Shell;
 use crate::tips::{self, Tip};
 use crate::toasts::{self, Toast};
-use crate::{about, command_palette, new_session, new_task, projects, quit, release, sounds};
+use crate::{about, command_palette, home, new_session, new_task, projects, quit, release, sounds};
 
 const SOUNDS: &str = "sounds";
 
@@ -77,7 +77,8 @@ actions!(
         SendToPhone,
         DisconnectPhone,
         SaveDecision,
-        CompareVariants
+        CompareVariants,
+        CopyMorning
     ]
 );
 
@@ -234,6 +235,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<NewTask>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         new_task::open(&cockpit, window, cx);
+    });
+    on::<CopyMorning>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        home::summary::copy(&cockpit, window, cx);
     });
     on::<OpenPalette>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

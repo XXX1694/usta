@@ -495,3 +495,26 @@ fn ordinary_paths_and_words_stay_in_the_search() {
         assert_eq!(without_keys(text), text);
     }
 }
+
+#[test]
+fn words_for_others_keep_everything_but_keys_and_homes() {
+    let own = Some("/data/anna");
+    for (text, told) in [
+        (
+            "Open /Users/anna/work/app and press run",
+            "Open ~/work/app and press run",
+        ),
+        ("cd /home/anna, then wait", "cd ~, then wait"),
+        ("(/data/anna/app)", "(~/app)"),
+        ("/data/annabel/app", "/data/annabel/app"),
+        ("file:///Users/anna/a.md", "file://~/a.md"),
+        ("https://harbor.app/home/new", "https://harbor.app/home/new"),
+        ("see src/home/mod.rs", "see src/home/mod.rs"),
+        ("/Users/ and /usr/bin/", "/Users/ and /usr/bin/"),
+    ] {
+        assert_eq!(handed::without_homes(text, own), told);
+    }
+    let told =
+        for_others("It says sk-ant-api03-abcdefghijklmnopqrstuvwxyz012345 in\n/Users/anna/x");
+    assert_eq!(told, "It says ••• in\n~/x");
+}

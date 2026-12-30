@@ -1,3 +1,5 @@
+use std::sync::Arc;
+
 use ade_core::{
     Cost, Morning, Notice, Outcome, Proof, QueueStep, QueuedTask, TaskCheck, Tone, WhichChecks,
 };
@@ -178,6 +180,14 @@ impl Night {
         queued: &Queued,
         is_changed_since: impl Fn(&QueuedTask) -> bool,
     ) -> Option<Self> {
+        Self::counted(queued.unseen(), queued, is_changed_since)
+    }
+
+    pub fn counted<'a>(
+        over: impl Iterator<Item = &'a Arc<QueuedTask>>,
+        queued: &Queued,
+        is_changed_since: impl Fn(&QueuedTask) -> bool,
+    ) -> Option<Self> {
         let mut night = Self::default();
         let by_the_agent = |task: &QueuedTask| {
             let proof = queued
@@ -185,7 +195,7 @@ impl Night {
                 .and_then(|known| known.proof.as_ref());
             proof.is_some_and(Proof::was_checked_by_the_agent_alone)
         };
-        for task in queued.unseen() {
+        for task in over {
             match (task.step, outcome(task, queued)) {
                 (QueueStep::Failed, _) => night.failed += 1,
                 (QueueStep::Stopped, _) => night.stopped += 1,
@@ -228,8 +238,6 @@ impl Night {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Arc;
-
     use ade_core::{BusEvent, ProjectId, ProvenChange, ProvenCheck, QueueDraft, SessionId, time};
     use ade_words::{Tongue, said_in};
 

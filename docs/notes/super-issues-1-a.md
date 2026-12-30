@@ -2,6 +2,7 @@
 
 - One folder is one project, also when its path is written with a slash at its end.
 - A comment on a line of a file with a space in its path points Claude at that file and that line.
+- The morning summary can be copied: `Copy summary` beside `Mark all as seen`, or `Copy the morning summary` in the palette, also after everything was seen. It is a short text by project with the links of the pull requests, without keys and home folders.
 
 ## Progress
 
@@ -11,3 +12,6 @@
 - **Б-62, a path with a space is a mention.** A comment on a line was written as `"docs/release notes.md":3`, which Claude Code does not read as a file. It is `@"docs/release notes.md#L3"` now, the form the editor already gives to the chat (`enclosed::with_lines`). Which form the agent reads was seen on Claude Code 2.1.358 against a local stand-in for the API and stands in `.ade/docs/claude-code-notes.md`: the lines belong inside the quotes, `@"…":3` reads the whole file and loses the line. `panel::changes::comment::tests::a_comment_points_at_its_file_and_line`.
 - Known, not changed: `@src/lib.rs:42`, the form of a path without a space, is only read as words: Claude Code attaches nothing for it and opens the file itself. `@src/lib.rs#L42` would attach the line, also for a comment on a removed line, where the line of that number is another one by now.
 - Whoever releases: the line of Known issues about `"path with space":12` is over.
+- **Б-49, the morning summary as a text.** `home/summary.rs` builds it from what Home shows: the first line is the sentence of the night, each line is the result and the notice of `Over`, or the line of the session, so the words are those of the screen and of its language. Sorted as Home sorts: who waits, what failed, not checked, checked. Queue tasks are taken by the time they ended (the absence, or 24 hours without one) and not by whether they were seen, so the text stays the same after `Mark all as seen` for as long as the task is in the queue. After that the heading leaves Home with its rows; the palette is the way that stays. `home::tests::summary`: two projects with a done, a failed and a waiting task; the same text after the mark; a session without the queue.
+- `ade_core::veil::for_others` is new: words a person gives to others lose keys (`•••`) and the home folder (`~`) and keep the rest. `scrubbed` of the report on a trouble cuts a line at the first path, which would lose the words behind it.
+- **New Kazakh phrases for a reader (Б-12):** `home.copy_summary`, `home.summary_copied`, `home.no_summary`, `commands.copy_the_morning`, `commands.copy_the_morning_also`.
