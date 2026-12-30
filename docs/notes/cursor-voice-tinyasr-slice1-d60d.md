@@ -18,6 +18,8 @@
 - compile (for-the-mac): импорты `HearFail`/`Hearing` в UI-тесте только под `cfg(not(macos))`, иначе unused на aarch64-apple-darwin.
 - Bugbot: открытие микрофона в background; cancel сразу показывает отказ, повторный hold после cancel поднимает запись когда загрузка дозакрылась.
 
+- Merged origin/beta (#51/#79): took beta `disk::free_space`/`space()`; voice slice kept.
+
 ## Design
 
 - Один крейт `ade-voice` для всех будущих полей (срезы 2–4 только подключают дверь).

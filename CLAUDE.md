@@ -89,7 +89,7 @@ Create a crate in the phase that first needs it. Never add empty placeholder cra
 
 ## Skills (`.claude/skills/`)
 
-Index: `.claude/skills/README.md`. Prefer structure over prose: types, tests and scripts before more text. For non-trivial work call `usta-work`; it routes to the playbook.
+Index: `.claude/skills/README.md`. Prefer structure over prose: types, tests and scripts before more text. For non-trivial work call `usta-work`; it routes to the playbook. Principles: `.claude/skills/usta-work/references/principles.md`.
 
 | Skill | When |
 | - | - |
@@ -100,6 +100,7 @@ Index: `.claude/skills/README.md`. Prefer structure over prose: types, tests and
 | `fix-usta` | Reproduce, find the cause, then fix |
 | `review-usta` | Independent review of a diff or PR |
 | `correct-usta` | Turn a repeated mistake into a check |
+| `overnight-usta` | Unattended run: goal, predicate, worktree, stop hatch, decision log |
 | `verify-usta` | Drive the window; pictures, films, feature map (read the file; not Skill-invocable) |
 | `gpui-kit` / `gpui-kit-design-guides` | GPUI Kit APIs and visible design |
 
@@ -111,9 +112,9 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 
 | Rule | Enforced by |
 | - | - |
-| No comments in Rust | `rust-gatekeeper` greps `//` and `/*`; human review until clippy owns it |
+| No comments in Rust | `scripts/no-comments.sh` via `scripts/check.sh` lint |
+| Crate arrows toward `ade-core`; only `ade-ui` uses `gpui-kit` | `scripts/crate-arrows.sh` via `scripts/check.sh` lint |
 | User-visible words only through `ade-words` | Tests and review; no raw strings in views |
-| `gpui-kit` facade only, never `gpui` / `gpui-component` | Workspace deps; `ade-ui` alone depends on `gpui-kit` |
 | Nothing blocking on the GPUI main thread | Review + UI tests; no file/network/git/SQLite on that thread |
 | `ElementId` from domain ids | Review and UI tests |
 | One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
@@ -121,6 +122,7 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
+| Overnight handoff complete | `overnight-usta` contract; decision log for morning audit |
 
 Treat review-only rows as debt and promote them with `correct-usta` after the second failure.
 

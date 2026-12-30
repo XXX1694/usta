@@ -110,7 +110,7 @@ fn revert_takes_back_the_change_that_was_on_screen_when_it_was_clicked(cx: &mut 
     cx.update(|window, cx| {
         let button = window.find(ids::hunk_revert(FILE, drawn)).bounds().center();
         desk.cockpit.update(cx, |cockpit, cx| {
-            cockpit.git_read(&desk.repo.root, Ok(newer), cx);
+            cockpit.git_read(&desk.repo.root, Ok((newer, Default::default())), cx);
         });
         press_and_release(button, window, cx);
     });

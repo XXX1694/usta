@@ -17,7 +17,7 @@ If it will not reproduce, say what you tried and stop inventing causes.
 
 ## Cause
 
-Trace to the first place the system went wrong. Read owners and callers (`how-usta` when the area is unfamiliar). After two fixes that fail for the same reason, write down the shared premise and test that premise before a third try (`Attack the premise` in `usta-work` principles).
+Trace to the first place the system went wrong. Read owners and callers (`how-usta` when the area is unfamiliar). After two fixes that fail for the same reason, write down the shared premise and test that premise before a third try (`Attack the Premise` in `usta-work` principles).
 
 Prefer fixing the cause over a guard. A guard is fine only when the state it handles is legitimate.
 
