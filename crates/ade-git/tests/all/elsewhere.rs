@@ -185,10 +185,10 @@ fn a_young_stash_is_known_by_its_commit_even_when_refs_are_packed() {
         !repo.root.join(".git/refs/stash").exists(),
         "the stash lives in packed-refs only"
     );
-    time::hold(at(made_at));
+    time::hold(at(made_at + 1));
     let (unsteady, ()) = look(&repo.root, |_| Ok(())).unwrap();
     assert_eq!(unsteady.elsewhere.head_went, None);
-    time::hold(at(made_at + 10));
+    time::hold(at(made_at + 2));
     let (steady, ()) = look(&repo.root, |_| Ok(())).unwrap();
     assert!(steady.elsewhere.head_went.is_some());
     assert!(steady.elsewhere.stash.is_some());
