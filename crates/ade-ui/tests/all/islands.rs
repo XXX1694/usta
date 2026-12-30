@@ -16,6 +16,7 @@ use crate::support::wakeups::{nudge, pass};
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 const EDGE: f32 = 8.;
+const HEAD: f32 = 52.;
 const GAP: f32 = 8.;
 const GAP_TIGHT: f32 = 4.;
 const UNTIL_IT_RESTS: usize = 90;
@@ -60,21 +61,24 @@ fn stand_on(desk: StandIn, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn three_islands_lie_eight_from_the_window_and_eight_apart(cx: &mut TestAppContext) {
+fn two_islands_lie_under_the_strip_eight_from_the_window_and_eight_apart(cx: &mut TestAppContext) {
     let (_, cx) = session(cx);
     sized(1440., 900., cx);
-    let side = island(cx, ids::ISLAND_SIDEBAR);
+    cx.update(|window, _| assert!(window.try_find(ids::SIDEBAR_GROUPS).is_none()));
+    let strip = island(cx, ids::WINDOW_STRIP);
     let centre = island(cx, ids::ISLAND_CENTRE);
     let panel = island(cx, ids::ISLAND_PANEL);
-    assert_eq!((side.left(), side.top()), (px(EDGE), px(EDGE)));
-    assert_eq!(centre.left() - side.right(), px(GAP));
+    assert_eq!((strip.top(), strip.size.height), (px(0.), px(HEAD)));
+    assert_eq!((strip.left(), strip.right()), (px(0.), px(1440.)));
+    assert_eq!((centre.left(), centre.top()), (px(EDGE), px(HEAD)));
     assert_eq!(panel.left() - centre.right(), px(GAP));
     assert_eq!(panel.right(), px(1440. - EDGE));
-    assert_eq!((centre.top(), panel.top()), (px(EDGE), px(EDGE)));
     assert_eq!(
-        (side.bottom(), centre.bottom()),
-        (panel.bottom(), panel.bottom())
+        panel.top(),
+        px(HEAD),
+        "the islands begin where the strip ends"
     );
+    assert_eq!(centre.bottom(), panel.bottom());
     let bar = island(cx, ids::BAR);
     assert_eq!(
         bar.top() - panel.bottom(),
@@ -89,8 +93,7 @@ fn a_narrow_window_keeps_the_edge_and_halves_the_gap(cx: &mut TestAppContext) {
     let (shell, cx) = session(cx);
     sized(880., 640., cx);
     let fit = cockpit(&shell, cx).read_with(cx, |cockpit, _| cockpit.fit());
-    assert!(!fit.sidebar && fit.panel);
-    cx.update(|window, _| assert!(window.try_find(ids::ISLAND_SIDEBAR).is_none()));
+    assert!(fit.panel, "the chat and the panel fit side by side at 880");
     let centre = island(cx, ids::ISLAND_CENTRE);
     let panel = island(cx, ids::ISLAND_PANEL);
     assert_eq!((centre.left(), panel.right()), (px(EDGE), px(880. - EDGE)));
@@ -118,7 +121,7 @@ fn the_window_is_a_wash_over_the_desk_and_a_plain_field_without_glass(cx: &mut T
     assert_eq!(painted_at(cx, beside_the_islands), laid);
     assert!(glass.window.a < 1.0, "the wash lets the desk through");
 
-    let side = island(cx, ids::ISLAND_SIDEBAR);
+    let side = island(cx, ids::STRIP_PILLS);
     let centre = island(cx, ids::ISLAND_CENTRE);
     let fills = |cx: &mut VisualTestContext, of: Bounds<Pixels>| {
         let just_inside = point(of.left() + px(2.), of.top() + of.size.height / 2.);
@@ -250,14 +253,14 @@ fn a_full_screen_is_opaque_and_wears_the_inks_it_has_without_glass(cx: &mut Test
 }
 
 #[gpui_kit::test]
-fn the_chosen_row_of_the_sidebar_lies_on_a_plate_of_glass(cx: &mut TestAppContext) {
+fn the_chosen_pill_of_the_strip_lies_on_a_plate_of_glass(cx: &mut TestAppContext) {
     let (_, cx) = session(cx);
     sized(1440., 900., cx);
     stand_on(StandIn::Picture, cx);
     pass(UNTIL_IT_RESTS, cx);
     let glass = cx.update(|_, cx| cx.look().glass);
     let opaque = cx.update(|_, cx| Background::from(cx.theme().list_hover));
-    let chosen = island(cx, ids::SIDEBAR_PLATE).center();
+    let chosen = island(cx, ids::STRIP_PLATE).center();
     let under = painted_at(cx, chosen);
     assert!(
         under.contains(&Background::from(glass.plate_lit)),
@@ -266,7 +269,7 @@ fn the_chosen_row_of_the_sidebar_lies_on_a_plate_of_glass(cx: &mut TestAppContex
     assert!(!under.contains(&opaque), "a grey of the page is left");
     assert!(glass.plate_lit.a < 1.0 && glass.plate.a < glass.plate_lit.a);
 
-    let home = island(cx, ids::SIDEBAR_HOME).center();
+    let home = island(cx, ids::STRIP_HOME).center();
     cx.simulate_mouse_move(home, None, Modifiers::default());
     pass(UNTIL_IT_RESTS, cx);
     let under = painted_at(cx, home);
@@ -276,13 +279,14 @@ fn the_chosen_row_of_the_sidebar_lies_on_a_plate_of_glass(cx: &mut TestAppContex
 
 #[gpui_kit::test]
 #[should_panic(expected = "not implemented")]
-fn the_edge_of_the_window_above_the_islands_moves_the_window(cx: &mut TestAppContext) {
+fn the_bare_glass_of_the_strip_between_its_capsules_moves_the_window(cx: &mut TestAppContext) {
     let (_, cx) = session(cx);
     sized(1440., 900., cx);
-    let edge = island(cx, ids::WINDOW_EDGE);
-    assert_eq!((edge.top(), edge.size.height), (px(0.), px(EDGE)));
-    assert_eq!(edge.size.width, px(1440.));
-    let at = point(px(700.), px(EDGE / 2.));
+    let strip = island(cx, ids::WINDOW_STRIP);
+    assert_eq!((strip.top(), strip.size.height), (px(0.), px(HEAD)));
+    assert_eq!(strip.size.width, px(1440.));
+    let room = island(cx, ids::STRIP_ROOM);
+    let at = point(room.right() - px(6.), px(HEAD / 2.));
     cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::none());
     cx.simulate_mouse_move(
         at + point(px(6.), px(0.)),

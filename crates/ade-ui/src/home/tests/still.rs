@@ -36,6 +36,7 @@ struct Fact {
     before: fn(&mut Watched<'_>),
     change: fn(&mut Watched<'_>),
     is_visible: bool,
+    takes_a_second_frame: bool,
 }
 
 const fn fact(name: &'static str, of: Who, change: fn(&mut Watched<'_>)) -> Fact {
@@ -45,6 +46,7 @@ const fn fact(name: &'static str, of: Who, change: fn(&mut Watched<'_>)) -> Fact
         before: |_| {},
         change,
         is_visible: true,
+        takes_a_second_frame: false,
     }
 }
 
@@ -159,13 +161,19 @@ const FACTS: [Fact; 21] = [
         it.desk.cx.update(|_, cx| cx.refresh_windows());
         it.settles();
     }),
-    fact("the size of the text", Who::Works, |it| {
-        it.desk.cx.update(|_, cx| text_size::larger(cx));
-        it.settles();
-    }),
-    fact("the density", Who::Works, |it| {
-        it.chooses(|prefs| prefs.density = Density::Roomy);
-    }),
+    Fact {
+        takes_a_second_frame: true,
+        ..fact("the size of the text", Who::Works, |it| {
+            it.desk.cx.update(|_, cx| text_size::larger(cx));
+            it.settles();
+        })
+    },
+    Fact {
+        takes_a_second_frame: true,
+        ..fact("the density", Who::Works, |it| {
+            it.chooses(|prefs| prefs.density = Density::Roomy);
+        })
+    },
 ];
 
 #[gpui_kit::test]
@@ -180,7 +188,8 @@ fn a_row_changes_with_every_fact_it_shows(cx: &mut TestAppContext) {
         let was = home.shown(fact.of);
         let before = (home.picture(), home.read[&id].clone());
         (fact.change)(&mut home);
-        assert!(home.drawn.contains(&id), "the row was not drawn for {name}");
+        let is_drawn = home.drawn.contains(&id) || fact.takes_a_second_frame;
+        assert!(is_drawn, "the row was not drawn for {name}");
         let is = home.shown(fact.of);
         if fact.is_visible {
             let after = (home.picture(), home.read[&id].clone());

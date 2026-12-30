@@ -3,6 +3,7 @@ use ade_words as say;
 use gpui_kit::{App, Context, FocusHandle};
 
 use super::{CenterView, Cockpit, HomeKey};
+use crate::closed::Part;
 use crate::demo;
 use crate::look::shelf;
 use crate::tips::{self, Tip};
@@ -15,6 +16,8 @@ pub enum PanelTab {
     Terminal,
     Team,
     Chat,
+    Commits,
+    Files,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -24,11 +27,13 @@ pub enum Chapter {
 }
 
 impl PanelTab {
-    pub const ALL: [PanelTab; 4] = [
+    pub const ALL: [PanelTab; 6] = [
         PanelTab::Changes,
         PanelTab::Preview,
         PanelTab::Terminal,
         PanelTab::Team,
+        PanelTab::Commits,
+        PanelTab::Files,
     ];
 
     pub fn label(self) -> &'static str {
@@ -38,6 +43,37 @@ impl PanelTab {
             PanelTab::Terminal => say::cockpit::terminal(),
             PanelTab::Team => say::cockpit::team(),
             PanelTab::Chat => say::code::chat(),
+            PanelTab::Commits => say::commands::commits(),
+            PanelTab::Files => say::code::files(),
+        }
+    }
+
+    pub fn is_of_the_project(self) -> bool {
+        matches!(self, PanelTab::Commits | PanelTab::Files)
+    }
+
+    pub fn kept(self) -> Option<String> {
+        let name = match self {
+            PanelTab::Changes => "changes",
+            PanelTab::Preview => "preview",
+            PanelTab::Terminal => "terminal",
+            PanelTab::Team => "team",
+            PanelTab::Chat => return None,
+            PanelTab::Commits => "commits",
+            PanelTab::Files => "files",
+        };
+        Some(name.to_owned())
+    }
+
+    pub fn from_kept(name: &str) -> Option<Self> {
+        match name {
+            "changes" => Some(PanelTab::Changes),
+            "preview" => Some(PanelTab::Preview),
+            "terminal" => Some(PanelTab::Terminal),
+            "team" => Some(PanelTab::Team),
+            "commits" => Some(PanelTab::Commits),
+            "files" => Some(PanelTab::Files),
+            _ => None,
         }
     }
 }
@@ -49,11 +85,17 @@ impl Cockpit {
     }
 
     pub fn panel_tabs(&self, cx: &App) -> impl Iterator<Item = PanelTab> + use<> {
-        let (has_a_team, is_a_demo) = (self.team_of_the_panel().is_some(), demo::is_here(cx));
+        let is_a_demo = demo::is_here(cx);
+        let without_a_session = matches!(self.view, CenterView::Home | CenterView::Project(_));
+        let is_beside_one = self.panel_is_apart() || !without_a_session;
+        let has_a_team = self.team_of_the_panel().is_some() && is_beside_one;
+        let has_a_session = self.session_of_the_panel().is_some() && is_beside_one;
         let is_there = move |tab: &PanelTab| match tab {
             PanelTab::Team => has_a_team,
-            PanelTab::Terminal => !is_a_demo,
-            PanelTab::Chat | PanelTab::Changes | PanelTab::Preview => true,
+            PanelTab::Terminal => has_a_session && !is_a_demo,
+            PanelTab::Chat | PanelTab::Changes | PanelTab::Preview => has_a_session,
+            PanelTab::Commits => true,
+            PanelTab::Files => Part::Code.is_open(),
         };
         let chat = self.may_have_the_chat_aside().then_some(PanelTab::Chat);
         chat.into_iter()

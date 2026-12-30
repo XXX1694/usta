@@ -1,6 +1,6 @@
 # Files of the project
 
-The tree of files stands at the foot of the sidebar, with what git says of them and where an agent reads or edits right now.
+The tree of files is a tab of the right island, with what git says of them and where an agent reads or edits right now.
 
 ## Sub-features
 
@@ -14,7 +14,7 @@ The tree of files stands at the foot of the sidebar, with what git says of them 
 
 ## How to get to it (user POV)
 
-- `Files` at the foot of the sidebar, `Files` in the palette, `New file` in the palette.
+- The tab `Files` of the right island, `Files` at the foot of the list of projects, `Files` in the palette, `New file` in the palette. Each brings the island on that tab and gives the tree the keyboard.
 
 ## Driving it with the driver
 
@@ -26,7 +26,7 @@ Preconditions:
 
 Steps:
 
-- **Unfold.** `click id:floor-files`. The tree `id:files-list` has the keyboard.
+- **Unfold.** `click id:strip-projects`, `click id:projects-files`. The right island shows `id:floor-files` and the tree `id:files-list`.
 - **Filter.** `type theme`. Only rows with the word stay, `key escape` brings all back.
 
 ## Gotchas

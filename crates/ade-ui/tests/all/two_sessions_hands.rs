@@ -48,7 +48,7 @@ fn a_row_carried_to_the_right_half_of_the_chat_opens_there(cx: &mut TestAppConte
     press(desk.cx, "cmd-shift-\\");
     pass(STANDS, desk.cx);
     assert_eq!(desk.stand(), (splits, None));
-    let row = bounds(desk.cx, ids::sidebar_session(table)).unwrap();
+    let row = bounds(desk.cx, ids::pill(table)).unwrap();
     let head = bounds(desk.cx, ids::SESSION_HEAD).unwrap();
     let middle = head.bottom() + px(260.);
     let left = point(head.left() + head.size.width * 0.25, middle);
@@ -73,10 +73,10 @@ fn the_border_goes_with_the_pointer_and_two_clicks_share_evenly(cx: &mut TestApp
     carry(desk.cx, border, border + point(px(100.), px(0.)));
     pass(STANDS, desk.cx);
     let (left, right) = (desk.width(ids::CHAT_FRONT), desk.width(ids::CHAT_BESIDE));
-    let both = 1176. - island::at_the_side(1440.);
+    let both = 960. - island::at_the_side(1440.);
     assert!(
-        (left - 682.).abs() < 3. && (left + right - both).abs() < 1.,
-        "{left}, {right}"
+        (left - (both - 440.)).abs() < 1. && (left + right - both).abs() < 1.,
+        "beside the panel the other chat is already near its least: {left}, {right}"
     );
     let far = border - point(px(900.), px(0.));
     let border = bounds(desk.cx, ids::CHAT_BORDER).unwrap().center();

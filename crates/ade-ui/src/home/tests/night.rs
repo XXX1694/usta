@@ -274,3 +274,35 @@ fn a_reverted_edit_updates_the_night_ladder_and_its_summary(cx: &mut TestAppCont
     let narrow = desk.words_of(&night.tasks[0]);
     assert!(narrow.contains("Not checked"), "{narrow}");
 }
+
+#[gpui_kit::test]
+fn in_the_morning_the_capsule_counts_what_lies_under_it(cx: &mut TestAppContext) {
+    let (mut desk, _night, [_, asks]) = a_night(cx);
+    let sentence = desk.sentence();
+    assert!(
+        sentence.starts_with("Two need you"),
+        "the sentence counts the step that fell too: {sentence}"
+    );
+    let needs = ids::home_section(HomeKey::NeedsYou.name());
+    let count = desk.cx.update(|window, _| {
+        let drawn = gpui_kit::base::test_support::texts(window);
+        let own = drawn.iter().filter(|text| text.path().contains(&needs));
+        own.map(|text| text.text().to_owned()).collect::<Vec<_>>()
+    });
+    assert_eq!(
+        count,
+        ["1"],
+        "the step that fell lies in the ladder above the lanes, not under this capsule"
+    );
+    assert!(desk.sees(ids::session_menu("home", asks.id)));
+    let strip = desk.cx.update(|window, _| {
+        window
+            .try_find(ids::TITLE_WAITING)
+            .and_then(|it| it.label().map(ToString::to_string))
+    });
+    assert_eq!(
+        strip.as_deref(),
+        Some("1 needs you"),
+        "the strip counts the same as the capsule, not the sentence"
+    );
+}

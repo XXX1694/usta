@@ -130,7 +130,7 @@ fn the_palette_offers_the_sessions_that_wait_first(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppContext) {
+fn keys_step_through_the_sessions_in_the_order_of_the_strip(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor_app");
     let ledger = project("ledger_web");
@@ -153,7 +153,7 @@ fn keys_step_through_the_sessions_in_the_order_of_the_sidebar(cx: &mut TestAppCo
     assert_eq!(
         listed,
         [failed.id, asking.id, working.id, idle.id],
-        "who needs me leads the sidebar, then who works, in the order of their projects"
+        "who needs me leads the strip, then who works, in the order of their projects"
     );
 
     press(cx, "ctrl-tab");

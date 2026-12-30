@@ -52,22 +52,19 @@ fn desk(status: AgentStatus, agents: usize, cx: &mut TestAppContext) -> Desk<'_>
 
 impl Desk<'_> {
     fn everywhere(&mut self, mut check: impl FnMut(&str, Wakeups)) {
-        for sidebar in [true, false] {
+        for projects in [false, true] {
             for place in PLACES {
-                self.go(place, sidebar);
+                self.go(place, projects);
                 let woke = watch(&self.shell, self.cx);
                 live_for(WATCHED, self.cx);
-                check(&format!("{place:?}, sidebar {sidebar}"), woke);
+                check(&format!("{place:?}, projects {projects}"), woke);
             }
         }
     }
 
-    fn go(&mut self, place: Place, sidebar: bool) {
+    fn go(&mut self, place: Place, projects: bool) {
         let first = self.first;
         self.cockpit.update(self.cx, |cockpit, cx| {
-            if cockpit.sidebar_shown() != sidebar {
-                cockpit.toggle_sidebar(cx);
-            }
             let project = cockpit.state().session(first).unwrap().project_id.unwrap();
             match place {
                 Place::Home => cockpit.show_home(cx),
@@ -77,6 +74,12 @@ impl Desk<'_> {
             }
         });
         frame(self.cx);
+        if projects {
+            self.cockpit
+                .update(self.cx, |cockpit, cx| cockpit.toggle_projects(cx));
+            frame(self.cx);
+            live_for(Duration::from_millis(1_500), self.cx);
+        }
         pass(SETTLED, self.cx);
     }
 }

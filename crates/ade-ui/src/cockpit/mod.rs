@@ -131,7 +131,7 @@ pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{CommitWords, GitView, Review, SentNowhere};
 pub use given::{Gift, Kind, Wrapped};
 pub use ground::Look;
-pub use groups::{GroupKey, HomeKey, SidebarGroup, is_moving, sidebar_groups};
+pub use groups::{GroupKey, HomeKey, SidebarGroup, by_project, is_moving, sidebar_groups};
 pub use keeping::Door;
 pub use knowledge::{Looked, Person};
 pub use link::SendBlock;

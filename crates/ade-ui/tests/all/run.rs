@@ -180,9 +180,10 @@ fn a_web_preview_opens_only_web_addresses(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn check_results_show_in_the_sidebar(cx: &mut TestAppContext) {
+fn check_results_show_in_the_row_of_the_session(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, Surface::Runtime, Run::default(), cx);
+    crate::support::kept::call_the_projects(&shell, cx);
     cx.update(|window, _| {
         assert!(window.try_find(ids::sidebar_checks(desk.session)).is_none());
     });

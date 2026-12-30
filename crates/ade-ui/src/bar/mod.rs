@@ -30,17 +30,16 @@ use crate::focus::Walk;
 use crate::kept::still;
 use crate::look::ActiveLook as _;
 use crate::motion::now;
-use crate::panel::ServicesView;
+use crate::panel::{ServicesView, Trees};
 use crate::prefs::AppPrefs;
 use crate::session::SessionView;
-use crate::sidebar::Sidebar;
 use crate::tokens::bar::{EDGE, HEIGHT, MIDDLE, PAD};
 use crate::tokens::motion::{AGES, SECOND};
 use crate::tokens::{Type, face as letters, size};
 use crate::{ids, prefs, release};
 
 pub struct Around {
-    pub sidebar: Entity<Sidebar>,
+    pub trees: Trees,
     pub session: Entity<SessionView>,
     pub services: Entity<ServicesView>,
     pub code: Entity<CodePage>,
@@ -48,7 +47,7 @@ pub struct Around {
 
 pub struct Bar {
     cockpit: Entity<Cockpit>,
-    sidebar: Entity<Sidebar>,
+    trees: Trees,
     session: Entity<SessionView>,
     services: Entity<ServicesView>,
     code: Entity<CodePage>,
@@ -80,8 +79,8 @@ pub fn shows(is_shown: bool, cx: &mut App) {
 
 pub(crate) fn placed(bar: &Entity<Bar>, window: &Window, cx: &App) -> Option<AnyElement> {
     let is_here = is_shown(bar.read(cx).cockpit.read(cx), cx);
-    let has_a_fault = bar.read(cx).facts.has_a_fault_of_the_app();
-    (is_here || has_a_fault).then(|| {
+    let must_be_told = bar.read(cx).facts.must_be_told();
+    (is_here || must_be_told).then(|| {
         let bar = still(bar.clone(), HEIGHT.px(), true, window);
         div().flex_none().w_full().child(bar).into_any_element()
     })
@@ -90,7 +89,7 @@ pub(crate) fn placed(bar: &Entity<Bar>, window: &Window, cx: &App) -> Option<Any
 impl Bar {
     pub fn new(cockpit: Entity<Cockpit>, around: Around, cx: &mut Context<Self>) -> Self {
         let Around {
-            sidebar,
+            trees,
             session,
             services,
             code,
@@ -116,7 +115,7 @@ impl Bar {
             row: told::row(&facts, prefs::read(cx).status_bar),
             facts,
             cockpit,
-            sidebar,
+            trees,
             session,
             services,
             code,

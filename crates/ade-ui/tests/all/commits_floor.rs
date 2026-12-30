@@ -1,6 +1,5 @@
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use crate::support::history::{Told, history, id, settle, show_commits, told, wait_for_commits};
 use crate::support::island;
@@ -10,15 +9,14 @@ use crate::support::repo::{Repo, commit_all, git, write};
 use crate::support::wakeups::pass;
 use crate::support::{feed, frame, open, open_session, wait_until};
 use ade_core::{AgentStatus, BusEvent, TaskSession};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::shortcuts::ToggleCommits;
-use ade_ui::{Shell, ids, layout_memory};
+use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    Bounds, Entity, Modifiers, MouseButton, Pixels, ScrollDelta, ScrollEvent, TestAppContext,
-    VisualTestContext, point, px, size,
+    Bounds, Entity, Pixels, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px,
+    size,
 };
-
-const LEAST: Pixels = px(160.);
 
 fn desk(cx: &mut TestAppContext) -> (Entity<Shell>, Told, &mut VisualTestContext) {
     let (shell, cx) = open(cx, None);
@@ -83,9 +81,12 @@ fn where_i_am_never_scrolls_away_and_leads_back(cx: &mut TestAppContext) {
     }
     let read = wait_for_commits(&shell, 41, cx);
     let tip = ids::commit(id(&read, 0));
-    let (head, row) = (place(cx, ids::COMMITS_FOLD), place(cx, ids::COMMITS_HERE));
+    let (head, row) = (place(cx, ids::PANEL_PROJECT), place(cx, ids::COMMITS_HERE));
     assert_eq!(row.size.height, px(28.));
-    assert!(row.top() >= head.bottom() && row.top() < head.bottom() + px(6.));
+    assert!(
+        row.top() >= head.bottom() && row.top() < head.bottom() + px(12.),
+        "right under the name of the project: {row:?} under {head:?}"
+    );
     scroll(cx, px(700.));
     assert!(
         bounds(cx, tip.clone()).is_none(),
@@ -130,7 +131,9 @@ fn i_am_on_the_branch_of_the_open_session(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn arrows_stand_beside_the_branch_and_move_to_the_head_when_folded(cx: &mut TestAppContext) {
+fn arrows_stand_beside_the_branch_and_in_the_head_while_the_files_are_shown(
+    cx: &mut TestAppContext,
+) {
     let (shell, told, cx) = desk(cx);
     let arrows = || ids::branch_distance("main");
     let server = told.repo.base.join("server.git");
@@ -143,12 +146,13 @@ fn arrows_stand_beside_the_branch_and_move_to_the_head_when_folded(cx: &mut Test
     wait_for_commits(&shell, 2, cx);
     wait_until(cx, "the arrow", |cx| bounds(cx, arrows()).is_some());
     assert!(bounds(cx, ids::COMMITS_DISTANCE).is_none(), "said once");
-    cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
+    told.cockpit
+        .update(cx, |cockpit, cx| cockpit.show_panel(PanelTab::Files, cx));
     settle(cx);
     assert!(bounds(cx, ids::COMMITS_HERE).is_none());
     assert!(
         bounds(cx, ids::COMMITS_DISTANCE).is_some(),
-        "the folded head says it"
+        "the head of the island says it while the tree is not shown"
     );
 }
 
@@ -176,7 +180,7 @@ fn one_row_unfolds_the_other_branches_and_folds_them(cx: &mut TestAppContext) {
     assert!(few.width() <= 4);
     assert_eq!(said(cx, ids::COMMITS_MORE), "4 more branches");
     let more = place(cx, ids::COMMITS_MORE);
-    assert!(more.bottom() <= place(cx, ids::COMMITS_FLOOR).bottom());
+    assert!(more.bottom() <= place(cx, ids::FLOOR_COMMITS).bottom());
     cx.update(|window, cx| window.click(ids::COMMITS_MORE, cx));
     let every = wait_for_commits(&shell, 7, cx);
     assert!(every.shows_every_branch());
@@ -185,121 +189,30 @@ fn one_row_unfolds_the_other_branches_and_folds_them(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn sessions_get_their_room_first_and_the_tree_the_rest(cx: &mut TestAppContext) {
-    let (shell, told, cx) = desk(cx);
-    let floor = |cx: &mut VisualTestContext| place(cx, ids::COMMITS_FLOOR);
-    let roomy = floor(cx);
-    let list = place(cx, ids::SIDEBAR_GROUPS);
-    assert!(roomy.size.height > px(400.), "{roomy:?}");
-    assert!((roomy.top() - list.bottom()).abs() <= px(1.));
-    cx.simulate_resize(size(px(880.), px(640.)));
-    frame(cx);
-    told.cockpit
-        .update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
-    frame(cx);
-    assert!(floor(cx).size.height <= px(256.), "{:?}", floor(cx));
-    let below = place(cx, ids::BAR).top() - floor(cx).bottom();
-    let gap = px(island::gap(880.));
-    assert!(
-        (below - gap).abs() <= px(1.),
-        "only the gap of its island under it: {below}"
-    );
-    cx.simulate_resize(size(px(1440.), px(900.)));
-    let more = (0..30).map(|number| {
-        let mut session = told.session.clone();
-        session.id = ade_core::SessionId::new();
-        session.title = format!("More work {number}");
-        BusEvent::Session(Arc::new(session))
-    });
-    feed(&shell, cx, more.collect());
-    pass(30, cx);
-    assert_eq!(floor(cx).size.height, LEAST, "the list needs the room");
+fn the_tree_has_the_whole_island_under_its_head(cx: &mut TestAppContext) {
+    let (_shell, _told, cx) = desk(cx);
+    for (wide, high) in [(1440., 900.), (880., 640.)] {
+        cx.simulate_resize(size(px(wide), px(high)));
+        pass(30, cx);
+        let (floor, head) = (place(cx, ids::FLOOR_COMMITS), place(cx, ids::PANEL_HEAD));
+        let island = place(cx, ids::ISLAND_PANEL);
+        assert_eq!(floor.top(), head.bottom(), "at {wide}");
+        assert!(
+            (island.bottom() - floor.bottom()).abs() <= px(1.),
+            "at {wide}"
+        );
+        assert_eq!(island.right(), px(wide - island::EDGE), "at {wide}");
+        let below = place(cx, ids::BAR).top() - island.bottom();
+        let gap = px(island::gap(wide));
+        assert!(
+            (below - gap).abs() <= px(1.),
+            "only the gap under it: {below}"
+        );
+    }
 }
 
 #[gpui_kit::test]
-fn the_border_is_dragged_kept_and_put_back(cx: &mut TestAppContext) {
-    let (shell, _told, cx) = desk(cx);
-    let floor = |cx: &mut VisualTestContext| place(cx, ids::COMMITS_FLOOR).size.height;
-    let usual = floor(cx);
-    let kept = |cx: &mut VisualTestContext| cx.update(|_, cx| layout_memory::current(cx));
-    assert!(!kept(cx).commits_hidden);
-    assert_eq!(kept(cx).commits_height, None);
-    let border = place(cx, ids::COMMITS_BORDER).center();
-    let to = border + point(px(0.), px(200.));
-    cx.simulate_mouse_move(border, None, Modifiers::default());
-    cx.simulate_mouse_down(border, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_move(
-        border + point(px(0.), px(8.)),
-        MouseButton::Left,
-        Modifiers::default(),
-    );
-    cx.simulate_mouse_move(to, MouseButton::Left, Modifiers::default());
-    cx.simulate_mouse_up(to, MouseButton::Left, Modifiers::default());
-    frame(cx);
-    let dragged = floor(cx);
-    assert!(
-        (dragged - (usual - px(200.))).abs() < px(3.),
-        "{usual} {dragged}"
-    );
-    assert_eq!(kept(cx).commits_height.map(px), Some(dragged));
-
-    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
-    sidebar.update(cx, |sidebar, cx| {
-        sidebar.restore_commits(true, None, cx);
-        sidebar.restore_commits(false, Some(px(300.)), cx);
-    });
-    frame(cx);
-    assert_eq!(floor(cx), px(300.), "a restart puts it back");
-
-    let border = place(cx, ids::COMMITS_BORDER).center();
-    cx.simulate_event(gpui_kit::MouseDownEvent {
-        position: border,
-        button: MouseButton::Left,
-        click_count: 2,
-        ..gpui_kit::MouseDownEvent::default()
-    });
-    cx.simulate_event(gpui_kit::MouseUpEvent {
-        position: border,
-        button: MouseButton::Left,
-        click_count: 2,
-        ..gpui_kit::MouseUpEvent::default()
-    });
-    frame(cx);
-    assert_eq!(floor(cx), usual, "a double click gives the usual height");
-}
-
-#[gpui_kit::test]
-fn the_tree_folds_by_its_edge_and_its_rows_stand(cx: &mut TestAppContext) {
-    let (shell, _told, cx) = desk(cx);
-    let row = ids::commit(id(&history(&shell, cx).unwrap(), 0));
-    let rests = |cx: &mut VisualTestContext| bounds(cx, row.clone()).map(|row| row.top());
-    let (whole, stood) = (place(cx, ids::COMMITS_FLOOR), rests(cx));
-    cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    let begins = place(cx, ids::COMMITS_FLOOR);
-    assert!(
-        (begins.top() - whole.top()).abs() < px(1.),
-        "it does not jump"
-    );
-    cx.executor().advance_clock(Duration::from_millis(16));
-    frame(cx);
-    assert_eq!(rests(cx), stood, "the rows stand");
-    cx.executor().advance_clock(Duration::from_millis(40));
-    frame(cx);
-    let half_way = place(cx, ids::COMMITS_FLOOR);
-    assert!(half_way.top() > whole.top() + px(20.));
-    assert_eq!(half_way.bottom(), whole.bottom(), "only the edge moves");
-    cx.update(|window, cx| window.click(ids::COMMITS_FOLD, cx));
-    let turned = place(cx, ids::COMMITS_FLOOR);
-    assert!(
-        (turned.top() - half_way.top()).abs() < px(4.),
-        "it turns round"
-    );
-    settle(cx);
-    assert_eq!(place(cx, ids::COMMITS_FLOOR), whole);
-}
-
-#[gpui_kit::test]
-fn the_palette_shows_the_tree_and_hides_it(cx: &mut TestAppContext) {
+fn the_command_puts_the_tree_away_and_brings_it_with_the_keyboard(cx: &mut TestAppContext) {
     let (shell, told, cx) = desk(cx);
     bind(&shell, cx);
     let toggle = |cx: &mut VisualTestContext| {
@@ -307,16 +220,14 @@ fn the_palette_shows_the_tree_and_hides_it(cx: &mut TestAppContext) {
         settle(cx);
     };
     toggle(cx);
-    assert!(bounds(cx, ids::COMMITS_FLOOR).is_none());
-    told.cockpit
-        .update(cx, |cockpit, cx| cockpit.toggle_sidebar(cx));
-    frame(cx);
+    assert!(bounds(cx, ids::FLOOR_COMMITS).is_none());
+    assert!(bounds(cx, ids::ISLAND_PANEL).is_none(), "the island went");
     toggle(cx);
-    assert!(
-        bounds(cx, ids::COMMITS_FLOOR).is_some(),
-        "it brings the sidebar with it"
-    );
+    assert!(bounds(cx, ids::FLOOR_COMMITS).is_some());
     assert!(has_focus(cx, ids::COMMITS_KEYS));
+    told.cockpit.read_with(cx, |cockpit, _| {
+        assert_eq!(cockpit.panel_tab(), PanelTab::Commits);
+    });
 }
 
 #[gpui_kit::test]

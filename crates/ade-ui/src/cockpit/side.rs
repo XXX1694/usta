@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Window};
 
 use super::frame::Lead;
 use super::{CenterView, Cockpit, PanelTab};
+use crate::closed::Part;
 
 const A_SCORE_FROM: usize = 4;
 
@@ -64,11 +65,12 @@ impl Cockpit {
         match self.panel_tab {
             PanelTab::Team if self.team_of_the_panel().is_none() => PanelTab::Changes,
             PanelTab::Terminal if self.frame.has_no_terminal => PanelTab::Changes,
+            PanelTab::Files if !Part::Code.is_open() => PanelTab::Commits,
             tab => tab,
         }
     }
 
-    pub(super) fn turn_the_panel_to(&mut self, tab: PanelTab) {
+    pub fn turn_the_panel_to(&mut self, tab: PanelTab) {
         self.frame.chat_is_aside = tab == PanelTab::Chat;
         if tab == PanelTab::Chat {
             return;
@@ -99,7 +101,6 @@ impl Cockpit {
     }
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
-        self.turn_from_commit();
         self.turn_the_panel_to(tab);
         self.reveal_panel(cx);
         if tab != PanelTab::Terminal {

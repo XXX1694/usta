@@ -236,7 +236,7 @@ impl ProjectView {
             return None;
         };
         let name = view.state().project(id)?.name.clone();
-        page::running_head(&self.cockpit, &self.scroll, name, cx)
+        page::running_head(&self.scroll, name, cx)
     }
 }
 

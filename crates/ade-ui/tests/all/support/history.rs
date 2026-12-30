@@ -4,7 +4,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, BusEvent, ProjectId, TaskSession};
 use ade_git::{CommitId, History};
 use ade_ui::Shell;
-use ade_ui::cockpit::Cockpit;
+use ade_ui::cockpit::{Cockpit, PanelTab};
 use gpui_kit::{Entity, VisualTestContext};
 
 use super::repo::Repo;
@@ -43,8 +43,11 @@ pub fn show_commits(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
 }
 
 pub fn set_commits(shell: &Entity<Shell>, shown: bool, cx: &mut VisualTestContext) {
-    let sidebar = shell.read_with(cx, |shell, _| shell.sidebar().clone());
-    sidebar.update(cx, |sidebar, cx| sidebar.show_commits(shown, cx));
+    let tab = match shown {
+        true => PanelTab::Commits,
+        false => PanelTab::Changes,
+    };
+    cockpit(shell, cx).update(cx, |cockpit, cx| cockpit.show_panel(tab, cx));
     settle(cx);
 }
 

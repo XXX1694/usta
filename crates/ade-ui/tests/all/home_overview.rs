@@ -135,3 +135,53 @@ fn home_lies_on_the_glass_of_the_window_and_its_islands_ask_for_no_frames(cx: &m
         "an island at work and one that is ready stand still"
     );
 }
+
+#[gpui_kit::test]
+fn past_eight_branches_the_overview_says_how_many_more(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let sessions: Vec<TaskSession> = (0..10)
+        .map(|at| {
+            let mut works = session(&harbor, &format!("Task {at}"), AgentStatus::Working);
+            works.branch = Some(format!("feature/task-{at}"));
+            works
+        })
+        .collect();
+    let all: Vec<&TaskSession> = sessions.iter().collect();
+    let (_, cx) = home(&all, cx);
+    let rows = sessions.iter().filter(|session| {
+        let row = ids::branch_on_home(session.id);
+        cx.update(|window, _| window.try_find(row).is_some())
+    });
+    assert_eq!(rows.count(), 8, "eight branches at once");
+    let said = said_in(cx, ids::HOME_BRANCHES);
+    assert!(
+        said.iter().any(|said| said == "2 more"),
+        "the two that are left are counted: {said:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn the_request_of_a_waiting_island_is_told_whole_under_the_pointer(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let asks = session(&harbor, "Biometric unlock", AgentStatus::NeedsYou);
+    let mut waits = session(&harbor, "Invoice table", AgentStatus::NeedsYou);
+    let whole = "Wants to install a package and run other commands, then rebuild the lockfile \
+                 of the whole workspace and push it";
+    waits.attention = Some(whole.to_owned());
+    let (_, cx) = home(&[&asks, &waits], cx);
+    let told = |cx: &mut VisualTestContext| {
+        cx.update(|window, _| {
+            let said = texts(window).into_iter();
+            said.filter(|text| text.text() == whole).count()
+        })
+    };
+    assert_eq!(told(cx), 1, "the island says it, cut to its lines");
+    let words = ids::session_words("home", waits.id);
+    cx.update(|window, cx| window.hover(words, cx));
+    pass(1, cx);
+    cx.executor()
+        .advance_clock(std::time::Duration::from_secs(2));
+    cx.run_until_parked();
+    pass(2, cx);
+    assert_eq!(told(cx), 2, "and the pointer is told all of it");
+}

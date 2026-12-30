@@ -2,5 +2,7 @@
 wait 700
 key cmd-shift-h
 wait 700
-click id:floor-files
+click id:strip-projects
+wait 400
+click id:projects-files
 wait 1200

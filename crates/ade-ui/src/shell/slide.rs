@@ -8,11 +8,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Pixels, TestSupportExt as _, Window, div};
 
 use crate::cockpit::{CenterView, Fit, Half as Side};
+use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
 use crate::surface;
 use crate::theme::layout;
 use crate::tokens::island::Around;
+use crate::tokens::radius;
 
 pub(super) type Page = (CenterView, Option<SessionId>, bool);
 
@@ -36,7 +38,7 @@ pub(super) struct Moving {
 #[derive(Debug, Default)]
 pub(super) struct Slides {
     page: Option<Page>,
-    columns: Option<[Column; 2]>,
+    column: Option<Column>,
 }
 
 #[derive(Debug, Default)]
@@ -99,37 +101,32 @@ impl Slides {
         &mut self,
         page: Page,
         fit: Fit,
-        widths: (Pixels, Pixels),
-        spare: Pixels,
+        (width, spare): (Pixels, Pixels),
         window: &Window,
         cx: &App,
-    ) -> [Moving; 2] {
+    ) -> Moving {
         let now = now(cx);
         let is_same_page = self.page.replace(page) == Some(page);
-        let at_rest = |side, open, width| Column {
-            side,
-            open,
+        let column = self.column.get_or_insert(Column {
+            side: Side::Right,
+            open: fit.panel,
             since: None,
             width,
-        };
-        let columns = self.columns.get_or_insert([
-            at_rest(Side::Left, fit.sidebar, widths.0),
-            at_rest(Side::Right, fit.panel, widths.1),
-        ]);
-        columns[0].follow(fit.sidebar, widths.0, is_same_page, now);
-        columns[1].follow(fit.panel, widths.1, is_same_page, now);
-        let columns = columns.each_mut().map(|column| column.moving(window, cx));
-        columns.map(|column| Moving { spare, ..column })
+        });
+        column.follow(fit.panel, width, is_same_page, now);
+        Moving {
+            spare,
+            ..column.moving(window, cx)
+        }
     }
 
-    pub(super) fn carry(columns: &[Moving; 2], page: AnyElement) -> Div {
-        let [aside, beside] = columns;
-        let pushed = aside.pushes() + beside.pushes();
+    pub(super) fn carry(beside: &Moving, page: AnyElement) -> Div {
+        let pushed = beside.pushes();
         let stands = div()
             .absolute()
             .top_0()
             .bottom_0()
-            .left(aside.reach() + pushed)
+            .left(pushed)
             .right(beside.reach() - pushed)
             .child(page);
         div().absolute().inset_0().overflow_hidden().child(stands)
@@ -137,12 +134,11 @@ impl Slides {
 
     pub(super) fn between(
         id: &'static str,
-        columns: &[Moving; 2],
+        beside: &Moving,
         (around, material): (Around, Option<Material>),
         page: impl IntoElement,
         cx: &App,
     ) -> Div {
-        let [aside, beside] = columns;
         let island = match material {
             Some(material) => surface::rimmed(material, page, cx),
             None => surface::bare(page),
@@ -152,19 +148,14 @@ impl Slides {
             .absolute()
             .top(around.top)
             .bottom(around.bottom)
-            .left(around.left - aside.reach())
+            .left(around.left)
             .right(around.right - beside.reach())
             .child(island.test_support());
         div().relative().size_full().child(stands)
     }
 
-    pub(super) fn leaves(columns: &[Moving; 2], cx: &App) -> Vec<Div> {
-        let [aside, beside] = columns;
-        let leaving = [
-            aside.leaves(Material::Chrome, cx),
-            beside.leaves(Material::Pane, cx),
-        ];
-        leaving.into_iter().flatten().collect()
+    pub(super) fn leaves(panel: &Moving, across: Pixels, cx: &App) -> Option<Div> {
+        panel.leaves_as_island(across, cx)
     }
 
     pub(super) fn dividers() -> ResizeHandleRenderer {
@@ -253,11 +244,46 @@ impl Moving {
         }))
     }
 
-    pub(super) fn leaves(&self, material: Material, cx: &App) -> Option<Div> {
+    pub(super) fn leaves_as_sheet(&self, material: Material, cx: &App) -> Option<Div> {
         let is_gone = self.is_at_rest() || self.open;
         (!is_gone).then(|| {
             self.lined(self.width * self.edge.opened, cx)
                 .bg(cx.look().glass.solid(material))
+        })
+    }
+
+    pub(super) fn leaves_as_island(&self, across: Pixels, cx: &App) -> Option<Div> {
+        let is_gone = self.is_at_rest() || self.open;
+        (!is_gone).then(|| {
+            let glass = &cx.look().glass;
+            let width = (self.width - across) * self.edge.opened;
+            let body = div().size_full().opacity(self.edge.words);
+            let rim = div()
+                .absolute()
+                .inset_0()
+                .border_1()
+                .border_color(glass.hair)
+                .rounded(radius::PANE);
+            let island = div()
+                .id(ids::ISLAND_PANEL)
+                .relative()
+                .size_full()
+                .overflow_hidden()
+                .bg(glass.solid(Material::Pane))
+                .rounded(radius::PANE)
+                .child(body)
+                .child(rim);
+            let sheet = div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .w(width)
+                .overflow_hidden()
+                .child(island.test_support());
+            match self.side {
+                Side::Left => sheet.left_0(),
+                Side::Right => sheet.right_0(),
+            }
         })
     }
 
@@ -319,5 +345,15 @@ mod tests {
             assert_eq!(moving(side, open, 500).pushes(), px(0.));
             assert!(moving(side, open, 500).is_at_rest());
         }
+    }
+
+    #[test]
+    fn the_middle_gives_way_as_the_island_grows() {
+        let opening = moving(Side::Right, true, 0);
+        assert!(opening.reach() > px(400.), "{:?}", opening.reach());
+        let open = moving(Side::Right, true, 500);
+        assert_eq!(open.reach(), px(0.));
+        let leaving = moving(Side::Right, false, 80);
+        assert_eq!(leaving.reach(), px(0.));
     }
 }

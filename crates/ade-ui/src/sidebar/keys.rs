@@ -13,7 +13,6 @@ pub(super) enum Spot {
     Session(SessionId),
     Earlier(ProjectId, bool),
     More(ProjectId, bool),
-    Queue,
     Quiet,
 }
 
@@ -46,9 +45,12 @@ impl Sidebar {
             .on_click(cx.listener(move |this, event: &ClickEvent, _, cx| {
                 this.walk.stand(spot);
                 match spot {
-                    Spot::Session(id) if event.modifiers().alt => this
-                        .cockpit
-                        .update(cx, |cockpit, cx| cockpit.open_beside(id, cx)),
+                    Spot::Session(id) if event.modifiers().alt => {
+                        this.cockpit.update(cx, |cockpit, cx| {
+                            cockpit.close_projects(cx);
+                            cockpit.open_beside(id, cx);
+                        });
+                    }
                     _ => this.press(spot, cx),
                 }
             }))
@@ -68,7 +70,7 @@ impl Sidebar {
                 self.cockpit.read(cx).earlier_unfolded(project, archived)
             }
             Spot::Quiet => self.quiet_unfolded,
-            Spot::Session(_) | Spot::More(..) | Spot::Queue => false,
+            Spot::Session(_) | Spot::More(..) => false,
         }
     }
 
@@ -77,7 +79,10 @@ impl Sidebar {
             Spot::Group(GroupKey::Project(project)) if self.live_in(project, cx) == 0 => {
                 let holds = self.holds(project, 0, cx);
                 self.cockpit.update(cx, |cockpit, cx| match holds.earlier {
-                    0 => cockpit.open_project(project, cx),
+                    0 => {
+                        cockpit.close_projects(cx);
+                        cockpit.open_project(project, cx);
+                    }
                     _ => cockpit.toggle_earlier(project, false, cx),
                 });
             }
@@ -86,10 +91,10 @@ impl Sidebar {
                 self.quiet_unfolded = !self.quiet_unfolded;
                 cx.notify();
             }
-            Spot::Queue => self.cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx)),
-            Spot::Session(id) => self
-                .cockpit
-                .update(cx, |cockpit, cx| cockpit.reach_session(id, cx)),
+            Spot::Session(id) => self.cockpit.update(cx, |cockpit, cx| {
+                cockpit.close_projects(cx);
+                cockpit.reach_session(id, cx);
+            }),
             Spot::Earlier(project, archived) => self.cockpit.update(cx, |cockpit, cx| {
                 cockpit.toggle_earlier(project, archived, cx);
             }),
@@ -124,13 +129,20 @@ impl Sidebar {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if !self.walk.is_focused(window) || event.keystroke.modifiers.modified() {
+        if event.keystroke.modifiers.modified() {
+            return;
+        }
+        let key = event.keystroke.key.as_str();
+        if key == "escape" {
+            cx.stop_propagation();
+            return self.leaves(cx);
+        }
+        if !self.walk.is_focused(window) {
             return;
         }
         let Some(here) = self.walk.here() else {
             return;
         };
-        let key = event.keystroke.key.as_str();
         let turned = self.turned(key, here, cx);
         let above = || self.walk.before(Spot::folds);
         let moved = match (turned, key) {

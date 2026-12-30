@@ -88,7 +88,7 @@ impl Rung {
     ) -> Self {
         let (stands, said) = match task.step {
             step if step.is_over() => {
-                let over = Over::of(task, leaf, cockpit);
+                let over = Over::of(task, cockpit);
                 let said = told(&over, task, leaf);
                 (Stands::Over(Box::new(over)), said)
             }

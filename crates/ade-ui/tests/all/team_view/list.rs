@@ -13,7 +13,7 @@ fn a_session_without_a_team_has_no_tab_for_it(cx: &mut TestAppContext) {
     let mut set = set(Scene::Team, WIDE, cx);
     assert_eq!(set.tab(), PanelTab::Team);
     let other = set.cockpit.read_with(set.cx, |cockpit, cx| {
-        assert_eq!(cockpit.panel_tabs(cx).count(), 4);
+        assert_eq!(cockpit.panel_tabs(cx).count(), 6);
         let state = cockpit.state();
         let alone = |id: &SessionId| state.team(*id).is_none();
         state.sessions().iter().map(|it| it.id).find(alone).unwrap()
@@ -23,7 +23,11 @@ fn a_session_without_a_team_has_no_tab_for_it(cx: &mut TestAppContext) {
     set.rest();
     assert_eq!(set.tab(), PanelTab::Changes);
     let tabs = |cockpit: &Cockpit, cx: &App| cockpit.panel_tabs(cx).count();
-    assert_eq!(set.cockpit.read_with(set.cx, tabs), 3);
+    assert_eq!(
+        set.cockpit.read_with(set.cx, tabs),
+        5,
+        "Changes, Preview, Terminal, Commits and Files"
+    );
     assert!(!set.sees(ids::TEAM));
 }
 

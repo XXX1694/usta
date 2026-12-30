@@ -36,7 +36,7 @@ fn rested(of: &TaskSession) -> BusEvent {
 }
 
 #[gpui_kit::test]
-fn the_tooltip_of_a_row_in_the_list_says_what_the_row_says_now(cx: &mut TestAppContext) {
+fn the_tooltip_of_a_pill_says_what_its_session_says_now(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let harbor = project("harbor");
     let working = session(&harbor, "Face ID", AgentStatus::Working).with_tasks(Vec::new());
@@ -46,11 +46,33 @@ fn the_tooltip_of_a_row_in_the_list_says_what_the_row_says_now(cx: &mut TestAppC
     ];
     feed(&shell, cx, known);
 
-    points_at_until_told(cx, ids::sidebar_session(working.id));
+    points_at_until_told(cx, ids::pill(working.id));
     assert_eq!(tooltip_says(cx), ["Thinking"]);
 
     feed(&shell, cx, vec![rested(&working)]);
     assert_eq!(tooltip_says(cx), ["Finished"], "the pointer did not move");
+}
+
+#[gpui_kit::test]
+fn the_tooltip_of_a_pinned_pill_says_it_is_pinned(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor");
+    let working = session(&harbor, "Face ID", AgentStatus::Working).with_tasks(Vec::new());
+    let known = vec![
+        BusEvent::Project(Arc::new(harbor)),
+        BusEvent::Session(Arc::new(working.clone())),
+    ];
+    feed(&shell, cx, known);
+    crate::support::cockpit(&shell, cx).update(cx, |cockpit, cx| {
+        cockpit.toggle_pin(working.id, cx);
+    });
+
+    points_at_until_told(cx, ids::pill(working.id));
+    let said = tooltip_says(cx);
+    assert!(
+        said.iter().any(|line| line == "Pinned"),
+        "a pinned pill says so: {said:?}"
+    );
 }
 
 fn reads(of: &TaskSession, file: &str) -> BusEvent {

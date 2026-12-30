@@ -297,13 +297,9 @@ fn scroll(window: &mut Window, cx: &mut App) -> ScrollHandle {
     scroll.read(cx).clone()
 }
 
-pub fn running_head(
-    cockpit: &Entity<Cockpit>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Option<AnyElement> {
+pub fn running_head(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
     let scroll = scroll(window, cx);
-    page::running_head(cockpit, &scroll, say::settings::settings(), cx)
+    page::running_head(&scroll, say::settings::settings(), cx)
 }
 
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {

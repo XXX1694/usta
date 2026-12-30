@@ -23,8 +23,7 @@ pub mod layout {
 
     use crate::tokens::scale::{Size, at};
 
-    pub const TRAFFIC_LIGHTS: Pixels = px(27.);
-    pub const TRAFFIC_LIGHTS_ON_A_PAGE: Pixels = px(19.);
+    pub const TRAFFIC_LIGHTS: Pixels = px(19.);
     #[cfg(target_os = "macos")]
     pub const LIGHTS_ROOM: Pixels = px(86.);
     #[cfg(not(target_os = "macos"))]
@@ -34,7 +33,7 @@ pub mod layout {
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
-    pub const WINDOW_MIN_HEIGHT: Pixels = px(640.);
+    pub const WINDOW_MIN_HEIGHT: Pixels = px(678.);
     pub const PANEL_WINDOW_WIDTH: Pixels = px(720.);
     pub const PANEL_WINDOW_HEIGHT: Pixels = px(800.);
     pub const PANEL_WINDOW_LEAST: Pixels = px(480.);
@@ -42,10 +41,6 @@ pub mod layout {
     pub const REACHABLE_HEIGHT: Pixels = px(52.);
     pub const REFUSAL_WIDTH: Pixels = px(440.);
     pub const REFUSAL_HEIGHT: Pixels = px(240.);
-    pub const SIDEBAR_WIDTH: Pixels = px(264.);
-    pub const SIDEBAR_NARROW: Pixels = px(240.);
-    pub const SIDEBAR_WORDED: Size = at(248.);
-    pub const SIDEBAR_RANGE: Range<Pixels> = px(216.)..px(360.);
     pub const PANEL_WIDTH: Pixels = px(480.);
     pub const PANEL_RANGE: Range<Pixels> = px(320.)..px(760.);
     const PANEL_WORDS: Size = at(284.);
@@ -91,5 +86,34 @@ pub mod layout {
 
     pub fn panel_range() -> Range<Pixels> {
         PANEL_RANGE.start.max(PANEL_WORDS.px())..PANEL_RANGE.end
+    }
+}
+
+#[cfg(test)]
+mod least_window {
+    use gpui_kit::px;
+
+    use super::layout;
+    use crate::tokens::size;
+
+    #[test]
+    fn the_least_window_is_shorter_than_the_strip_alone_forced() {
+        assert_eq!(layout::WINDOW_MIN_WIDTH, px(880.));
+        assert_eq!(layout::WINDOW_MIN_HEIGHT, px(678.));
+        assert_eq!(size::HEAD, px(52.));
+        assert_eq!(size::ISLAND_HEAD, px(46.));
+        assert!(
+            size::ISLAND_HEAD < size::HEAD,
+            "island heads sit under the strip and are shorter"
+        );
+        assert!(
+            layout::WINDOW_MIN_HEIGHT < px(684.),
+            "the six the island heads gave back left the least window"
+        );
+        assert_eq!(
+            layout::WINDOW_MIN_HEIGHT,
+            px(640.) + (size::HEAD - px(8.)) - (size::HEAD - size::ISLAND_HEAD),
+            "strip costs forty-four over the old edge of eight; shorter heads return six"
+        );
     }
 }

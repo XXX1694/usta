@@ -311,19 +311,19 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
         toggle_beside_the_chat(shell, window, cx, |cockpit, _, cx| cockpit.toggle_panel(cx));
     });
     in_cockpit::<ToggleSidebar>(shell, handle, cx, |cockpit, _, cx| {
-        cockpit.toggle_sidebar(cx);
+        cockpit.toggle_projects(cx);
     });
     on::<ToggleCommits>(shell, handle, cx, |shell, window, cx| {
-        let (cockpit, sidebar) = {
+        let (cockpit, trees) = {
             let shell = shell.read(cx);
-            (shell.cockpit().clone(), shell.sidebar().clone())
+            (shell.cockpit().clone(), shell.trees().clone())
         };
-        let hides = cockpit.read(cx).sidebar_shown() && sidebar.read(cx).commits_in_view(cx);
-        cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
-        sidebar.update(cx, |sidebar, cx| match hides {
-            true => sidebar.show_commits(false, cx),
-            false => sidebar.focus_commits(window, cx),
-        });
+        let view = cockpit.read(cx);
+        let hides = view.panel_tab() == PanelTab::Commits && view.panel_shown();
+        match hides {
+            true => cockpit.update(cx, |cockpit, cx| cockpit.toggle_panel(cx)),
+            false => trees.show(PanelTab::Commits, &cockpit, window, cx),
+        }
     });
     on::<ShowChanges>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

@@ -15,11 +15,11 @@ use gpui_kit::{
 };
 
 use super::super::keys::{Acts, Keys, Spot};
-use super::super::leaf::Leaf;
 use super::super::line::{line_frame, sign};
 use crate::cockpit::Cockpit;
 use crate::figures::figures;
-use crate::tokens::{Type, home, press, size, space, width};
+use crate::names::Script;
+use crate::tokens::{Type, face, home, press, size, space, width};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, new_task, queue};
@@ -32,9 +32,9 @@ pub(in crate::home) struct Line {
     why: SharedString,
     whole: SharedString,
     project: SharedString,
+    lines: usize,
     at: usize,
     all: usize,
-    leaf: Leaf,
     is_leaving: bool,
 }
 
@@ -46,6 +46,14 @@ fn with_the_phone(why: String, task: &QueuedTask) -> String {
     }
 }
 
+fn of_its_project(project: &str, why: &str) -> SharedString {
+    match (project.is_empty(), why.is_empty()) {
+        (true, _) => why.to_owned().into(),
+        (false, true) => project.to_owned().into(),
+        (false, false) => format!("{project} · {why}").into(),
+    }
+}
+
 fn in_full(task: &QueuedTask, cockpit: &Cockpit) -> String {
     with_the_phone(queue::whole_reason(task, cockpit.state()), task)
 }
@@ -54,30 +62,45 @@ impl Line {
     pub(super) fn of(
         task: &Arc<QueuedTask>,
         (at, all): (usize, usize),
-        leaf: Leaf,
+        room: Pixels,
         cockpit: &Cockpit,
+        window: &Window,
+        cx: &App,
     ) -> Self {
         let state = cockpit.state();
         let project = state.project(task.project_id);
+        let project: SharedString = project.map(|it| it.name.clone()).unwrap_or_default().into();
+        let why = with_the_phone(queue::reason(task, state), task);
+        let said = of_its_project(&project, &why);
+        let room = room - home::BESIDE_A_TASK;
+        let reach = Script::words(face::META.px()).reaches(&said, window, cx);
+        let lines = match reach <= room {
+            true => 1,
+            false => (reach * home::WRAPS / room).ceil() as usize,
+        };
         Self {
             id: task.id,
             task: Arc::clone(task),
             name: queue::name(task).into(),
-            why: with_the_phone(queue::reason(task, state), task).into(),
+            why: why.into(),
             whole: in_full(task, cockpit).into(),
-            project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
+            project,
+            lines: lines.clamp(1, home::REASON_LINES),
             at,
             all,
-            leaf,
             is_leaving: cockpit.is_leaving_the_queue(task.id),
         }
     }
 
-    pub(in crate::home) fn height(&self) -> Pixels {
-        match self.leaf {
-            Leaf::Annotated => size::ROW_XL.px(),
-            Leaf::Plain => home::LINE_TWO.px(),
+    fn reason_lines(&self) -> usize {
+        match self.is_leaving {
+            true => 1,
+            false => self.lines,
         }
+    }
+
+    pub(in crate::home) fn height(&self) -> Pixels {
+        home::LINE_TWO.px() + size::META_LINE.px() * (self.reason_lines() - 1) as f32
     }
 
     fn spoken(&self) -> SharedString {
@@ -148,8 +171,9 @@ impl Line {
         cockpit: &Entity<Cockpit>,
     ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
         let (id, named, cockpit) = (self.id, self.name.clone(), cockpit.clone());
+        let project = self.project.clone();
         move |window, cx| {
-            let (named, cockpit) = (named.clone(), cockpit.clone());
+            let (named, cockpit, project) = (named.clone(), cockpit.clone(), project.clone());
             let told_now = move |_: &mut Window, cx: &mut App| {
                 let view = cockpit.read(cx);
                 let task = view.state().queue().task(id);
@@ -166,6 +190,7 @@ impl Line {
                     .py(space::S1)
                     .type_meta()
                     .child(div().font_medium().child(name))
+                    .child(div().text_color(fill::idle(cx)).child(project.clone()))
                     .children(why.map(|why| div().child(why.clone()).test_text(why)))
             };
             Tooltip::element(told_now).build(window, cx)
@@ -197,30 +222,21 @@ impl Line {
             .text_color(ink)
             .child(self.name.clone())
             .test_text(self.name.clone());
-        let quiet = |text: SharedString| {
-            div()
-                .truncate()
-                .type_meta()
-                .tabular()
-                .text_color(theme.muted_foreground)
-                .child(text.clone())
-                .test_text(text)
-        };
-        match self.leaf {
-            Leaf::Annotated => h_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::S4)
-                .child(name.flex_1())
-                .child(quiet(why).flex_none().w(home::WHY)),
-            Leaf::Plain => v_flex().flex_1().min_w_0().child(name).child(
-                h_flex()
-                    .min_w_0()
-                    .gap(space::S2)
-                    .child(quiet(why))
-                    .child(quiet(self.project.clone()).flex_none()),
-            ),
-        }
+        let lines = self.reason_lines();
+        let said = of_its_project(&self.project, &why);
+        let reason = div()
+            .id(ids::queue_reason(self.id))
+            .w_full()
+            .h(size::META_LINE * lines as f32)
+            .line_clamp(lines)
+            .text_ellipsis()
+            .type_meta()
+            .tabular()
+            .text_color(theme.muted_foreground)
+            .child(said.clone())
+            .test_text(said)
+            .test_support();
+        v_flex().flex_1().min_w_0().child(name).child(reason)
     }
 
     fn starts_now(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Option<Button> {
@@ -252,33 +268,18 @@ impl Line {
             return place.child(undo);
         }
         let near = acts == Acts::Shown;
-        let project = div()
-            .truncate()
-            .text_right()
-            .type_meta()
-            .text_color(fill::idle(cx))
-            .child(self.project.clone())
-            .when(near, |project| project.invisible())
-            .group_hover(ROW_GROUP, |project| project.invisible());
-        let width = match self.leaf {
-            Leaf::Annotated => home::OF_A_PROJECT.px(),
-            Leaf::Plain => size::ICON.px(),
-        };
-        place
-            .w(width)
-            .when(self.leaf.annotated(), |place| place.child(project))
-            .child(
-                self.menu(cockpit)
-                    .absolute()
-                    .right(-space::S0_5)
-                    .top_0()
-                    .bottom_0()
-                    .items_center()
-                    .when(!near, |menu| {
-                        menu.invisible()
-                            .group_hover(ROW_GROUP, |menu| menu.visible())
-                    }),
-            )
+        place.w(size::ICON).child(
+            self.menu(cockpit)
+                .absolute()
+                .right(-space::S0_5)
+                .top_0()
+                .bottom_0()
+                .items_center()
+                .when(!near, |menu| {
+                    menu.invisible()
+                        .group_hover(ROW_GROUP, |menu| menu.visible())
+                }),
+        )
     }
 
     fn menu(&self, cockpit: &Entity<Cockpit>) -> Div {

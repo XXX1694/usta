@@ -283,7 +283,7 @@ fn both_are_opened_and_warned_and_nothing_is_sent(cx: &mut TestAppContext) {
 
 fn line_of(names: [&str; 2], cx: &mut TestAppContext) -> (Pixels, String) {
     let mut desk = without_git(&names, cx);
-    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    desk.cx.simulate_resize(size(px(1000.), px(700.)));
     assert_eq!(desk.shows(&[(THEME, 1)]), 1);
     desk.lets_the_row_grow();
     let both = found(&desk.cockpit, desk.cx)[0].both;

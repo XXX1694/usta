@@ -8,7 +8,6 @@ use gpui_kit::{AnyElement, App, Entity, Global, Pixels, Window, div, px};
 
 use crate::board::{BoardPage, Place};
 use crate::cockpit::Cockpit;
-use crate::theme::layout;
 
 const WIDTH: Pixels = px(900.);
 const HEIGHT: Pixels = px(860.);
@@ -90,7 +89,7 @@ impl Global for Sample {}
 pub(super) fn set_up(window: &mut Window, cx: &mut App) {
     let cockpit = cx.new(|cx| Cockpit::new(None, None, cx));
     cockpit.update(cx, |cockpit, cx| {
-        cockpit.set_window_width(layout::SIDEBAR_WIDTH + WIDTH, cx);
+        cockpit.set_window_width(WIDTH, cx);
     });
     let page = cx.new(|cx| BoardPage::new(cockpit.clone(), window, cx));
     let desk = cockpit.read(cx).desk().clone();

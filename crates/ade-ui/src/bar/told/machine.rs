@@ -7,8 +7,8 @@ use crate::bar::facts::{Agents, Limit, Limits};
 use crate::release::Offered;
 
 const MOST_NAMES: usize = 5;
-const NEARLY_SPENT: Range<u8> = 80..100;
-const NEARLY: u8 = NEARLY_SPENT.start;
+const NEARLY_SPENT: Range<u8> = NEARLY..100;
+const NEARLY: u8 = Limits::NEARLY;
 
 fn names(agents: &Agents) -> Vec<String> {
     let waiting = agents.waiting.iter().map(say::bar::one_waits);

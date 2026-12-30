@@ -3,7 +3,6 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
-pub const SIDEBAR_HEAD: &str = "sidebar-head";
 pub const SESSION_HEAD: &str = "session-head";
 pub const CHAT_COLUMNS: &str = "chat-columns";
 pub const CHAT_FRONT: &str = "chat-front";
@@ -15,6 +14,7 @@ pub const CHAT_LANDING: &str = "chat-landing";
 pub const SESSION_NAME: &str = "session-name";
 pub const SESSION_STATUS: &str = "session-status";
 pub const PANEL_HEAD: &str = "panel-head";
+pub const PANEL_PROJECT: &str = "panel-project";
 pub const PANEL_APART: &str = "panel-apart";
 pub const PANEL_STAYS: &str = "panel-stays";
 pub const PANEL_OF: &str = "panel-of";
@@ -92,9 +92,11 @@ pub fn home_begin(id: ProjectId) -> ElementId {
 
 pub const HOME_HEADLINE: &str = "home-headline";
 pub const HOME_NIGHT_ROOMS: &str = "home-night-rooms";
+pub const HOME_AWAY_ROOMS: &str = "home-away-rooms";
 pub const HOME_NIGHT_OPENED: &str = "home-night-opened";
 pub const HOME_SENTENCE: &str = "home-sentence";
 pub const HOME_ROOMS: &str = "home-rooms";
+pub const HOME_STOOD: &str = "home-stood";
 pub const HOME_ROWS: &str = "home-rows";
 pub const HOME_UNFOLDED: &str = "home-unfolded";
 pub const HOME_NAMES: &str = "home-names";

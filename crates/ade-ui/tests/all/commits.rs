@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -5,10 +6,10 @@ use crate::support::history::{Told, history, id, settle, show_commits, told, wai
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::repo::{Repo, commit_all, git, write};
-use crate::support::wakeups::{live_for, watch};
+use crate::support::wakeups::{UNTIL_IT_STANDS, live_for, pass, watch};
 use crate::support::{self, command_said, feed, frame, open, wait_until};
 use ade_core::{BusEvent, Store};
-use ade_ui::cockpit::CenterView;
+use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
@@ -30,12 +31,19 @@ fn is_shown(cx: &mut VisualTestContext, id: impl Into<gpui_kit::ElementId>) -> b
 }
 
 #[gpui_kit::test]
-fn the_history_of_the_open_project_stands_in_the_sidebar(cx: &mut TestAppContext) {
+fn the_history_of_the_open_project_stands_in_the_right_island(cx: &mut TestAppContext) {
     let (shell, told, cx) = desk(cx);
     let read = history(&shell, cx).unwrap();
     let top = bounds(cx, ids::commit(id(&read, 0))).unwrap();
     let next = bounds(cx, ids::commit(id(&read, 1))).unwrap();
     assert!(top.bottom() <= next.top() + px(0.5));
+    let island = bounds(cx, ids::ISLAND_PANEL).unwrap();
+    assert!(
+        top.left() >= island.left() && top.right() <= island.right(),
+        "a tab of the right island: {top:?} in {island:?}"
+    );
+    let named = bounds(cx, ids::PANEL_PROJECT).unwrap();
+    assert!(named.top() < top.top(), "its head names the project");
     let names = ids::commit_names(id(&read, 0));
     assert!(!is_shown(cx, names.clone()), "the row above says my branch");
     git(&told.repo.root, &["branch", "--quiet", "other", "HEAD~1"]);
@@ -58,10 +66,10 @@ fn a_click_opens_a_commit_beside_the_tree_and_escape_leaves_it(cx: &mut TestAppC
     settle(cx);
     let page = bounds(cx, ids::COMMIT_PAGE).unwrap();
     let row = bounds(cx, ids::commit(tip)).unwrap();
-    assert!(row.right() < page.left(), "the tree stays where it was");
+    assert!(page.right() < row.left(), "it is read beside the tree");
     assert!(
-        !is_shown(cx, ids::PANEL_TABS),
-        "it takes the place of the panel"
+        is_shown(cx, ids::PANEL_HEAD) && is_shown(cx, ids::FLOOR_COMMITS),
+        "the right island keeps its head and the tree"
     );
     cx.update(|window, cx| window.click(ids::COMMIT_CLOSE, cx));
     frame(cx);
@@ -82,7 +90,10 @@ fn in_a_narrow_window_the_commit_takes_the_middle_and_the_tree_stays(cx: &mut Te
     frame(cx);
     let page = bounds(cx, ids::COMMIT_PAGE).unwrap();
     assert!(is_shown(cx, ids::commit(tip)), "the tree is beside it");
-    assert!(page.size.width > px(500.));
+    assert!(
+        page.size.width >= px(430.),
+        "the least a chat has: {page:?}"
+    );
     support::open_session(&shell, cx, told.session.id);
     assert!(!is_shown(cx, ids::COMMIT_PAGE), "the session comes back");
 }
@@ -95,8 +106,11 @@ fn the_tree_is_one_stop_and_arrows_walk_it(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.click(ids::commit(id(&read, 0)), cx));
     frame(cx);
     cx.update(|window, cx| {
-        let sidebar = shell.read(cx).sidebar().clone();
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_commits(window, cx));
+        let (cockpit, trees) = (
+            shell.read(cx).cockpit().clone(),
+            shell.read(cx).trees().clone(),
+        );
+        trees.show(PanelTab::Commits, &cockpit, window, cx);
     });
     frame(cx);
     assert!(has_focus(cx, ids::COMMITS_KEYS));
@@ -238,7 +252,7 @@ fn a_project_whose_folder_is_gone_offers_to_find_it(cx: &mut TestAppContext) {
     cx.simulate_resize(size(px(1000.), px(700.)));
     frame(cx);
     cx.update(|window, _| {
-        let floor = window.find(ids::COMMITS_FLOOR).bounds();
+        let floor = window.find(ids::FLOOR_COMMITS).bounds();
         for button in [ids::fault_main(ids::COMMITS), ids::fault_also(ids::COMMITS)] {
             let place = window.find(button).bounds();
             assert!(place.bottom() <= floor.bottom(), "{place:?} in {floor:?}");
@@ -296,6 +310,41 @@ fn a_worktree_of_an_agent_grows_beside_the_line_of_the_project(cx: &mut TestAppC
     assert_eq!(read.names(0)[0].text, "usta/login");
     assert_eq!(read.names(0)[0].folder.as_deref(), Some(slot.as_path()));
     assert_eq!(read.lane(1), 0, "the project stays in the first lane");
+}
+
+#[gpui_kit::test]
+fn a_hover_on_a_pill_highlights_the_branch_of_its_folder(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(cx);
+    let slot = told.repo.base.join("slot-hover");
+    let folder = slot.to_str().unwrap();
+    let add = ["worktree", "add", "--quiet", "-b", "usta/hover", folder];
+    git(&told.repo.root, &add);
+    write(&slot, "hover.txt", "x\n");
+    commit_all(&slot, "feat: hover");
+    wait_for_commits(&shell, 3, cx);
+    let harbor = ade_core::Project::new("harbor", &told.repo.root).with_id(told.project);
+    let mut agent = support::session(&harbor, "Hover branch", ade_core::AgentStatus::Idle);
+    agent.project_root = slot.clone();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(agent.clone()))]);
+    support::open_session(&shell, cx, agent.id);
+    frame(cx);
+    frame(cx);
+    pass(UNTIL_IT_STANDS, cx);
+    let tree = shell.read_with(cx, |shell, _| shell.trees().commits().clone());
+    let pointed = |cx: &mut VisualTestContext| {
+        tree.read_with(cx, |tree, _| tree.points_at().map(PathBuf::from))
+    };
+    assert_eq!(pointed(cx), None);
+    cx.update(|window, cx| window.hover(ids::pill(agent.id), cx));
+    frame(cx);
+    assert_eq!(
+        pointed(cx).as_deref(),
+        Some(slot.as_path()),
+        "the branch of its worktree lights up"
+    );
+    cx.update(|window, cx| window.hover(ids::STRIP_HOME, cx));
+    frame(cx);
+    assert_eq!(pointed(cx), None, "and goes when the pointer leaves");
 }
 
 #[gpui_kit::test]

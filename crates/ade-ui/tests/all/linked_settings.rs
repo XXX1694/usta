@@ -134,6 +134,7 @@ fn linked_settings_wait_for_nobody_and_offer_no_install_in_the_menu(cx: &mut Tes
         assert!(window.try_find(ids::home_mend(shop)).is_none());
     });
 
+    crate::support::kept::projects(cx);
     cx.update(|window, cx| window.hover(ids::sidebar_project(shop), cx));
     frame(cx);
     cx.update(|window, cx| window.click(ids::project_menu(shop), cx));

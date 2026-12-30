@@ -13,7 +13,7 @@ use gpui_kit::{App, Entity, Window};
 use self::head::Top;
 use self::task::Line;
 use super::away::Away;
-use super::leaf::{Columns, Leaf};
+use super::leaf::Columns;
 use super::sections::{Fold, Item};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -62,7 +62,6 @@ pub(super) fn over(
     cockpit: &Entity<Cockpit>,
     away: &Away,
     key: HomeKey,
-    leaf: Leaf,
     cx: &App,
 ) -> impl Iterator<Item = Over> + use<> {
     let view = cockpit.read(cx);
@@ -73,7 +72,7 @@ pub(super) fn over(
     let news = view.state().queue().unseen();
     let mut all: Vec<Over> = news
         .filter(|task| section(task) == key)
-        .map(|task| Over::of(task, leaf, view))
+        .map(|task| Over::of(task, view))
         .collect();
     all.sort_by_key(Over::order);
     all.into_iter()
@@ -86,11 +85,10 @@ pub(super) fn items(
     window: &Window,
     cx: &App,
 ) -> Vec<Item> {
-    let leaf = columns.leaf;
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
-    let routines = routines(view, leaf, is_open(Fold::Routines));
+    let routines = routines(view, is_open(Fold::Routines));
     if all == 0 && routines.is_empty() && !may_begin(view) {
         return Vec::new();
     }
@@ -108,14 +106,18 @@ pub(super) fn items(
         cx,
     ))];
     let lines = tasks.into_iter().take(shown).enumerate();
-    items.extend(lines.map(|(at, task)| Item::Task(Line::of(&task, (at + 1, all), leaf, view))));
+    let room = columns.text;
+    let line = |(at, task): (usize, Arc<QueuedTask>)| {
+        Item::Task(Line::of(&task, (at + 1, all), room, view, window, cx))
+    };
+    items.extend(lines.map(line));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_whole).then_some(rest))));
     items.push(Item::AddTask);
     items.extend(routines);
     items
 }
 
-fn routines(cockpit: &Cockpit, leaf: Leaf, is_whole: bool) -> Vec<Item> {
+fn routines(cockpit: &Cockpit, is_whole: bool) -> Vec<Item> {
     let known = cockpit.state().queue().routines();
     let all = known.len();
     if all == 0 || !Part::Schedule.is_open() {
@@ -124,7 +126,7 @@ fn routines(cockpit: &Cockpit, leaf: Leaf, is_whole: bool) -> Vec<Item> {
     let rest = all.saturating_sub(home::ROUTINES_AT_ONCE);
     let shown = all - if is_whole { 0 } else { rest };
     let lines = known.iter().take(shown);
-    let lines = lines.map(|routine| Item::Routine(RoutineLine::of(routine, leaf, cockpit)));
+    let lines = lines.map(|routine| Item::Routine(RoutineLine::of(routine, cockpit)));
     let more = || Item::More(Fold::Routines, (!is_whole).then_some(rest));
     let heading = std::iter::once(Item::Routines);
     heading.chain(lines).chain((rest > 0).then(more)).collect()

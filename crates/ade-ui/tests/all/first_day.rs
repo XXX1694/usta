@@ -45,6 +45,7 @@ fn a_folded_project_says_how_many_sessions_it_holds(cx: &mut TestAppContext) {
     let sessions =
         ["Biometric unlock", "Trip totals"].map(|title| session(&harbor, title, AgentStatus::Idle));
     let (_, cx) = window_with(from_ref(&harbor), &sessions, cx);
+    crate::support::kept::projects(cx);
     let count = ids::sidebar_folded(harbor.id);
     assert_eq!(label(count.clone(), cx), None, "they are all in sight");
     cx.update(|window, cx| window.click(ids::sidebar_project(harbor.id), cx));

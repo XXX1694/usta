@@ -10,10 +10,11 @@ use crate::cockpit::Cockpit;
 use crate::commits::Chronicle;
 use crate::editor::page::CodePage;
 use crate::home::Home;
-use crate::panel::Panel;
+use crate::panel::{Panel, Trees};
 use crate::project::ProjectView;
 use crate::session::SessionView;
 use crate::sidebar::Sidebar;
+use crate::strip::Strip;
 use crate::variants::VariantsPage;
 
 impl Shell {
@@ -27,6 +28,10 @@ impl Shell {
 
     pub fn sidebar(&self) -> &Entity<Sidebar> {
         &self.sidebar
+    }
+
+    pub fn strip(&self) -> &Entity<Strip> {
+        &self.strip
     }
 
     pub fn bar(&self) -> &Entity<Bar> {
@@ -43,6 +48,10 @@ impl Shell {
 
     pub fn project(&self) -> &Entity<ProjectView> {
         &self.project
+    }
+
+    pub fn trees(&self) -> &Trees {
+        &self.trees
     }
 
     pub fn chronicle(&self) -> &Entity<Chronicle> {

@@ -8,11 +8,10 @@ use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::{Shell, demo, ids, new_session};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px};
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext};
 use tempfile::TempDir;
 
 use crate::support::agent::written;
-use crate::support::island;
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::mac::{API_KEY, Mac, SIGNED_IN, until};
 use crate::support::pointer::drop_on;
@@ -20,7 +19,6 @@ use crate::support::wakeups::pass;
 use crate::support::{self, agent_screen, feed, frame, open, project, session};
 
 const VERSION: &str = "2.1.357 (Claude Code)";
-const SIDEBAR: f32 = 264.;
 
 pub fn shows(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
@@ -135,20 +133,37 @@ fn the_first_screen_stands_alone_until_the_chat_opens(cx: &mut TestAppContext) {
     let mac = ready_mac();
     let folder = web_shop();
     let (_, cockpit, cx) = arrive(&mac, cx);
-    for id in [ids::SIDEBAR_HOME, ids::SIDEBAR_TOGGLE, ids::FIELD] {
+    for id in [ids::STRIP_HOME, ids::STRIP_PROJECTS, ids::FIELD] {
         assert!(!shows(cx, id), "{id}");
     }
     choose(folder.path(), cx);
     until(cx, "the first session", |cx| opened(&cockpit, cx).is_some());
     frame(cx);
-    assert!(shows(cx, ids::SIDEBAR_HOME));
-    assert!(cockpit.read_with(cx, |cockpit, _| !cockpit.sidebar_hidden()));
     frame(cx);
-    let head = cx.update(|window, _| window.find(ids::SIDEBAR_HEAD).bounds());
-    assert_eq!(
-        head.size.width,
-        px(SIDEBAR - island::at_the_side(1440.)),
-        "its usual width, not its least"
+    assert!(shows(cx, ids::STRIP_HOME) && shows(cx, ids::STRIP_PROJECTS));
+    let first = opened(&cockpit, cx).expect("the first session is open");
+    assert!(shows(cx, ids::pill(first)), "it has its pill in the strip");
+}
+
+#[gpui_kit::test]
+fn the_first_start_keeps_the_strip_alone_over_the_sheet(cx: &mut TestAppContext) {
+    let mac = ready_mac();
+    let (_, _, cx) = arrive(&mac, cx);
+    assert!(shows(cx, ids::HOME_WELCOME));
+    assert!(shows(cx, ids::WINDOW_STRIP));
+    for id in [
+        ids::STRIP_HOME,
+        ids::STRIP_PROJECTS,
+        ids::PROJECTS_POPOVER,
+        ids::PROJECTS_SCRIM,
+    ] {
+        assert!(!shows(cx, id), "{id}");
+    }
+    press(cx, "cmd-b");
+    frame(cx);
+    assert!(
+        !shows(cx, ids::PROJECTS_POPOVER),
+        "without a project the list stays away"
     );
 }
 

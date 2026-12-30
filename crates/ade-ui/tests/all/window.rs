@@ -6,6 +6,7 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
+use crate::support::kept::{call_the_projects, send_the_projects_away};
 use crate::support::wakeups::pass;
 use crate::support::{feed, frame, open, open_session, trace, world};
 
@@ -37,7 +38,7 @@ fn home_shows_a_card_per_session_and_opens_one_on_click(cx: &mut TestAppContext)
         assert!(window.try_find(ids::home_card(ready.id)).is_none());
     });
 
-    cx.update(|window, cx| window.click(ids::SIDEBAR_HOME, cx));
+    cx.update(|window, cx| window.click(ids::STRIP_HOME, cx));
     frame(cx);
     shell.read_with(cx, |shell, cx| {
         assert_eq!(shell.cockpit().read(cx).view(), CenterView::Home);
@@ -150,34 +151,47 @@ fn a_tool_row_expands_inline_and_collapses_again(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext) {
+fn the_strip_lists_the_sessions_a_project_folds_its_own_and_a_pin_goes_first(
+    cx: &mut TestAppContext,
+) {
     let (shell, cx) = open(cx, None);
     let (harbor, running, ready, events) = world();
     feed(&shell, cx, events);
 
+    cx.update(|window, _| {
+        assert!(window.find(ids::pill(running.id)).visible());
+        assert!(window.find(ids::pill(ready.id)).visible());
+        let (first, second) = (
+            window.find(ids::pill(running.id)).bounds(),
+            window.find(ids::pill(ready.id)).bounds(),
+        );
+        assert!(first.left() < second.left(), "who works before who rests");
+    });
+    call_the_projects(&shell, cx);
     cx.update(|window, cx| {
         assert!(window.find(ids::sidebar_session(running.id)).visible());
         assert!(window.find(ids::sidebar_session(ready.id)).visible());
-        assert!(
-            window
-                .try_find(ids::sidebar_group(GroupKey::Pinned))
-                .is_none()
-        );
-        window.click(ids::sidebar_group(GroupKey::Working), cx);
+        window.click(ids::sidebar_group(GroupKey::Project(harbor.id)), cx);
     });
     pass(UNFOLDED, cx);
     shell.read_with(cx, |shell, cx| {
-        assert!(shell.sidebar().read(cx).is_collapsed(GroupKey::Working));
+        let list = shell.sidebar().read(cx);
+        assert!(list.is_collapsed(GroupKey::Project(harbor.id)));
     });
-    cx.update(|window, cx| {
+    cx.update(|window, _| {
         assert!(window.try_find(ids::sidebar_session(running.id)).is_none());
         assert!(
             window
                 .find(ids::sidebar_group(GroupKey::Project(harbor.id)))
                 .visible()
         );
-        window.click(ids::sidebar_session(ready.id), cx);
+        assert!(
+            window.find(ids::pill(running.id)).visible(),
+            "its pill stays"
+        );
     });
+    send_the_projects_away(&shell, cx);
+    cx.update(|window, cx| window.click(ids::pill(ready.id), cx));
     frame(cx);
 
     cx.update(|window, cx| window.click(ids::SESSION_PIN, cx));
@@ -186,6 +200,10 @@ fn the_sidebar_groups_sessions_collapses_groups_and_pins(cx: &mut TestAppContext
         assert!(shell.cockpit().read(cx).is_pinned(ready.id));
     });
     cx.update(|window, _| {
-        assert!(window.find(ids::sidebar_group(GroupKey::Pinned)).visible());
+        let (pinned, other) = (
+            window.find(ids::pill(ready.id)).bounds(),
+            window.find(ids::pill(running.id)).bounds(),
+        );
+        assert!(pinned.left() < other.left(), "the pinned one goes first");
     });
 }

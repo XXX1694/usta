@@ -9,7 +9,7 @@ One task is done by two to four agents, each in a copy of its own, and stands co
 - `variants-compare`: columns with the picture, the last words, checks, size, time and cost.
 - `variants-take`: `Take this` lets one go on and the others rest, also when that one was stopped.
 - `variants-kept`: keeps the others for seven days and brings one back whole.
-- `variants-one-line`: a group is one line on Home and in the sidebar.
+- `variants-one-line`: a group is one line on Home and in the list of projects.
 
 ## How to get to it (user POV)
 
@@ -27,7 +27,7 @@ Preconditions:
 Steps:
 
 - **Compare.** Open scene `variants`. `key right` goes from column to column, `key enter` opens the chat of one.
-- **Form.** In scene `home`, `click id:sidebar-new-session`, `click id:new-session-choices`, `click id:try-several`. A list of variants takes the place of the agent.
+- **Form.** In scene `home`, `click id:strip-new-session`, `click id:new-session-choices`, `click id:try-several`. A list of variants takes the place of the agent.
 - **After the choice.** Open scene `variants-chosen`. The strip `id:variants-strip` says until when the others stay.
 
 ## Gotchas

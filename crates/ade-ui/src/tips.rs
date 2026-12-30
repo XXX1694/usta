@@ -95,8 +95,7 @@ impl Tip {
             }
             Tip::NextNeedsYou => {
                 let mut others = state.sessions().iter().filter(|it| Some(it.id) != shown);
-                shown.is_some()
-                    && cockpit.sidebar_shown()
+                cockpit.view() == CenterView::Home
                     && others.any(|other| HomeKey::of(other) == HomeKey::NeedsYou)
             }
             Tip::AskAboutALine => {

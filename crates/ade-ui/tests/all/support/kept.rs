@@ -84,8 +84,27 @@ pub fn click(cx: &mut VisualTestContext, id: ElementId) {
     frame(cx);
 }
 
+pub fn projects(cx: &mut VisualTestContext) {
+    let are_called = cx.update(|window, _| window.try_find(ids::PROJECTS_POPOVER).is_some());
+    if !are_called {
+        click(cx, ids::STRIP_PROJECTS.into());
+        frame(cx);
+    }
+}
+
 pub fn unfold(cx: &mut VisualTestContext, project: ProjectId) {
-    turn(cx, ids::sidebar_group(GroupKey::Project(project)));
+    projects(cx);
+    cx.update(|window, cx| window.hover(ids::sidebar_project(project), cx));
+    frame(cx);
+    let way = ids::earlier(project, false);
+    let leads = cx.update(|window, _| {
+        let way = window.try_find(way.clone());
+        way.is_some_and(|way| way.visible())
+    });
+    match leads {
+        true => turn(cx, way),
+        false => turn(cx, ids::sidebar_group(GroupKey::Project(project))),
+    }
 }
 
 pub fn turn(cx: &mut VisualTestContext, id: ElementId) {
@@ -94,6 +113,7 @@ pub fn turn(cx: &mut VisualTestContext, id: ElementId) {
 }
 
 pub fn choose(cx: &mut VisualTestContext, row: SessionId, item: usize) {
+    projects(cx);
     cx.update(|window, cx| window.right_click(ids::sidebar_session(row), cx));
     frame(cx);
     cx.update(|window, cx| window.within(MENU).click(item, cx));
@@ -101,5 +121,21 @@ pub fn choose(cx: &mut VisualTestContext, row: SessionId, item: usize) {
 }
 
 pub fn listed(cx: &mut VisualTestContext, id: SessionId) -> bool {
+    projects(cx);
     cx.update(|window, _| window.try_find(ids::sidebar_session(id)).is_some())
+}
+
+pub fn call_the_projects(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cockpit(shell, cx).update(cx, |cockpit, cx| {
+        if !cockpit.projects_open() {
+            cockpit.toggle_projects(cx);
+        }
+    });
+    frame(cx);
+    frame(cx);
+}
+
+pub fn send_the_projects_away(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    cockpit(shell, cx).update(cx, |cockpit, cx| cockpit.close_projects(cx));
+    frame(cx);
 }

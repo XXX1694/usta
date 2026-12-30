@@ -83,7 +83,7 @@ fn another_tab_of_the_panel_takes_the_place_of_the_chat(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn a_window_without_room_gives_all_of_it_to_the_code(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
-    yard.is_wide(1000.);
+    yard.is_wide(900.);
     yard.hides_the_panel();
     yard.reads("lib/total.dart");
     assert!(!yard.panel().0 && !yard.shows_the_chat());

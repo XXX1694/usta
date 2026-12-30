@@ -11,7 +11,7 @@ fn press(cx: &mut VisualTestContext, keys: &str) {
 }
 
 #[gpui_kit::test]
-fn a_narrow_window_folds_the_sidebar_and_brings_it_back(cx: &mut TestAppContext) {
+fn a_narrow_window_keeps_the_panel_and_the_projects_come_over_it(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let (_, running, _, events) = world();
     feed(&shell, cx, events);
@@ -24,32 +24,37 @@ fn a_narrow_window_folds_the_sidebar_and_brings_it_back(cx: &mut TestAppContext)
     support::open_session(&shell, cx, running.id);
     let fit = |cx: &mut VisualTestContext| {
         cockpit.read_with(cx, |cockpit, _| {
-            (cockpit.sidebar_shown(), cockpit.panel_shown())
+            (cockpit.projects_open(), cockpit.panel_shown())
         })
     };
 
     cx.simulate_resize(size(px(1440.), px(900.)));
     frame(cx);
-    assert_eq!(fit(cx), (true, true));
+    assert_eq!(fit(cx), (false, true));
 
     cx.simulate_resize(size(px(1000.), px(700.)));
     frame(cx);
     assert_eq!(fit(cx), (false, true), "the panel keeps its room");
+    let chat = bounds(cx, ids::SESSION_HEAD).unwrap();
 
     press(cx, "cmd-b");
-    assert_eq!(fit(cx), (true, false), "the sidebar asked for comes back");
+    assert_eq!(fit(cx), (true, true), "the projects push nothing out");
+    let over = bounds(cx, ids::PROJECTS_POPOVER).unwrap();
+    assert_eq!(over.size.width, px(300.));
+    assert_eq!(
+        bounds(cx, ids::SESSION_HEAD).unwrap(),
+        chat,
+        "the chat stays"
+    );
 
     press(cx, "cmd-j");
-    assert_eq!(fit(cx), (false, true));
-
-    cx.simulate_resize(size(px(1440.), px(900.)));
-    frame(cx);
-    assert_eq!(fit(cx), (true, true), "a wide window shows both again");
+    assert_eq!(fit(cx), (true, false), "cmd-j is still the panel's");
 
     press(cx, "cmd-b");
-    assert_eq!(fit(cx), (false, true), "hidden on purpose stays hidden");
+    assert_eq!(fit(cx), (false, false), "and cmd-b sends the projects away");
     cx.update(|window, _| {
-        assert!(window.try_find(ids::SIDEBAR_TOGGLE).is_some());
+        assert!(window.try_find(ids::PROJECTS_POPOVER).is_none());
+        assert!(window.try_find(ids::STRIP_PROJECTS).is_some());
     });
 }
 

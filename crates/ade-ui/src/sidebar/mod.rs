@@ -1,7 +1,5 @@
 mod carried;
-mod commits;
 mod earlier;
-mod floors;
 mod foot;
 mod group;
 mod keys;
@@ -18,32 +16,28 @@ use std::collections::HashSet;
 use std::rc::Rc;
 
 use ade_core::{ProjectId, SessionId, time};
-use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FocusHandle, Pixels, ScrollHandle, Subscription, TestSupportExt,
-    Window, canvas, div,
+    AnyElement, App, Context, Entity, FocusHandle, KeystrokeEvent, Pixels, ScrollHandle,
+    Subscription, TestSupportExt, WeakFocusHandle, Window, canvas, div,
 };
 
-use crate::cockpit::{CenterView, Cockpit, GroupKey};
-use crate::column_head::{self, Rule};
-use crate::commits::{Chronicle, cut_below};
+use crate::cockpit::{Cockpit, GroupKey};
+use crate::commits::cut_below;
 use crate::focus::Walk;
+use crate::motion::Plate;
 use crate::names::Names;
 use crate::page::scrolled;
-use crate::shortcuts::{NewSession, OpenPalette};
-use crate::tips::{self, Tip};
+use crate::theme::layout;
 use crate::tokens::space;
-use crate::{command_palette, ids, new_session, release};
+use crate::{ids, release};
 pub(crate) use carried::CarriedSession;
 pub(crate) use group::quiet_logo;
 use keys::Spot;
 use lines::Line;
 pub(crate) use lines::Row;
-use moves::{Plate, Plated};
-use nav::{hint, keys as keys_of, nav_row};
+use moves::Plated;
 pub(crate) use room::{Block, Placed, Rooms};
 pub(crate) use row::{Look, name_script, room_for_a_name, words};
 pub(crate) use stay::{Growth, Stay};
@@ -56,23 +50,29 @@ pub struct Sidebar {
     quiet_unfolded: bool,
     rooms: Rooms<Line>,
     names: Names,
-    plate: Plate,
+    plate: Plate<lines::Place>,
     walk: Walk<Spot>,
-    finder: FocusHandle,
+    came_from: Option<WeakFocusHandle>,
+    around: FocusHandle,
     scroll: ScrollHandle,
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
     pointed_project: Option<ProjectId>,
     over: Option<SessionId>,
-    commits: commits::Commits,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl Sidebar {
-    pub fn new(chronicle: Entity<Chronicle>, cx: &mut Context<Self>) -> Self {
-        let cockpit = chronicle.read(cx).cockpit().clone();
+    pub fn new(cockpit: Entity<Cockpit>, cx: &mut Context<Self>) -> Self {
         let updating = release::update(cx);
+        let list = cx.weak_entity();
         let subscriptions = [
+            cx.intercept_keystrokes(move |event, window, cx| {
+                let kept = list.update(cx, |list, cx| list.keeps_a_tab(event, window, cx));
+                if kept.unwrap_or_default() {
+                    cx.stop_propagation();
+                }
+            }),
             cx.observe(&cockpit, |_, _, cx| cx.notify()),
             cx.observe(&updating, |_, _, cx| cx.notify()),
         ];
@@ -84,13 +84,13 @@ impl Sidebar {
             names: Names::default(),
             plate: Plate::default(),
             walk: Walk::new(cx),
-            finder: cx.focus_handle().tab_stop(true),
+            came_from: None,
+            around: cx.focus_handle(),
             scroll: ScrollHandle::new(),
             overflows: Rc::default(),
             pointed: None,
             pointed_project: None,
             over: None,
-            commits: commits::Commits::new(chronicle, cx),
             _subscriptions: subscriptions,
         }
     }
@@ -109,6 +109,65 @@ impl Sidebar {
         )
         .absolute()
         .size_0()
+    }
+
+    pub fn tall(&self, cx: &App) -> Pixels {
+        let lines = self.lines(cx);
+        let list = lines.iter().map(Line::height);
+        let lines = layout::HAIRLINE * 3.;
+        list.fold(foot::tall() + space::S2 + lines, |all, line| all + line)
+    }
+
+    pub fn take_the_keyboard(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let held = window.focused(cx);
+        self.came_from = held.map(|held| held.downgrade());
+        self.walk.focus().focus(window, cx);
+        cx.notify();
+    }
+
+    pub(crate) fn around(&self) -> &FocusHandle {
+        &self.around
+    }
+
+    fn keeps_a_tab(
+        &mut self,
+        event: &KeystrokeEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let pressed = &event.keystroke;
+        let held = pressed.modifiers;
+        let is_a_tab = pressed.key == "tab" && !(held.platform || held.control || held.alt);
+        let is_inside =
+            self.cockpit.read(cx).projects_open() && self.around.contains_focused(window, cx);
+        if !is_a_tab || !is_inside {
+            return false;
+        }
+        match held.shift {
+            true => window.focus_prev(cx),
+            false => window.focus_next(cx),
+        }
+        if !self.around.contains_focused(window, cx) {
+            self.walk.focus().focus(window, cx);
+        }
+        cx.notify();
+        true
+    }
+
+    pub(super) fn is_walked_by_keys(&self, window: &Window, cx: &App) -> bool {
+        self.walk.holds(window, cx) && window.last_input_was_keyboard()
+    }
+
+    pub fn gives_the_keyboard_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let came_from = self.came_from.take();
+        if let Some(back) = came_from.and_then(|back| back.upgrade()) {
+            back.focus(window, cx);
+        }
+    }
+
+    pub(super) fn leaves(&mut self, cx: &mut Context<Self>) {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.close_projects(cx));
     }
 
     pub fn is_collapsed(&self, key: GroupKey) -> bool {
@@ -159,7 +218,6 @@ impl Sidebar {
             } => self.earlier_line((*project, *archived, *count), window, cx),
             Line::More { project, archived } => self.more_line(*project, *archived, window, cx),
             Line::Quiet(quiet) => self.quiet_projects(*quiet, window, cx),
-            Line::Queue(count) => self.queue_line(*count, window, cx),
             Line::Air(_) => div()
                 .flex_none()
                 .w_full()
@@ -167,81 +225,20 @@ impl Sidebar {
                 .into_any_element(),
         }
     }
-
-    fn navigation(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement + use<> {
-        let at_home = self.cockpit.read(cx).view() == CenterView::Home;
-        let home = nav_row(
-            ids::SIDEBAR_HOME,
-            IconName::House,
-            say::commands::home(),
-            at_home,
-            window,
-            cx,
-        );
-        let search = nav_row(
-            ids::SIDEBAR_SEARCH,
-            IconName::Search,
-            say::sidebar::search(),
-            false,
-            window,
-            cx,
-        );
-        let opens = keys_of(&OpenPalette, window, cx);
-        let begin = nav_row(
-            ids::SIDEBAR_NEW_SESSION,
-            IconName::SquarePen,
-            say::commands::new_session(),
-            false,
-            window,
-            cx,
-        );
-        let keys = hint(&NewSession, window, cx);
-        let [homeward, finder, launcher] = [(); 3].map(|()| self.cockpit.clone());
-        v_flex()
-            .flex_none()
-            .px(space::S2)
-            .child(
-                home.on_click(move |_, _, cx| {
-                    homeward.update(cx, |cockpit, cx| cockpit.show_home(cx));
-                })
-                .test_support(),
-            )
-            .child(
-                search
-                    .children(opens)
-                    .on_click(move |_, window, cx| command_palette::open(&finder, window, cx))
-                    .test_support()
-                    .track_focus(&self.finder),
-            )
-            .child(
-                begin
-                    .children(keys)
-                    .on_click(move |_, window, cx| {
-                        new_session::open(&launcher, None, window, cx);
-                    })
-                    .test_support(),
-            )
-    }
 }
 
 impl Render for Sidebar {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let blocks = self.list(window, cx);
-        let navigation = self.navigation(window, cx);
         let foot = self.foot(window, cx);
-        let tip = tips::line(Tip::NextNeedsYou, &self.cockpit, cx);
-        let theme = cx.theme();
-        let head = column_head::column_head(
-            ids::SIDEBAR_HEAD,
-            Rule::Open,
-            column_head::sidebar_row(&self.cockpit, window, cx),
-            cx,
-        );
+        let ink = cx.theme().sidebar_foreground;
         let (over, under) = (self.cockpit.clone(), self.cockpit.clone());
         let list = div()
             .id(ids::SIDEBAR_LIST)
             .relative()
-            .size_full()
+            .flex_1()
+            .min_h_0()
+            .w_full()
             .on_mouse_move(move |_, _, cx| over.update(cx, |over, cx| over.point_at_the_list(cx)))
             .on_hover(move |is_over, _, cx| {
                 if !is_over {
@@ -257,7 +254,7 @@ impl Render for Sidebar {
                 v_flex()
                     .relative()
                     .px(space::S2)
-                    .pb(space::S3)
+                    .pb(space::S2)
                     .children(blocks),
                 cx,
             ))
@@ -267,18 +264,12 @@ impl Render for Sidebar {
                 list.when(below > Pixels::ZERO, |list| {
                     list.child(cut_below(cx).id(ids::SIDEBAR_EDGE).test_support())
                 })
-            })
-            .into_any_element();
-        let ink = theme.sidebar_foreground;
-        let middle = self.with_commits(list, window, cx);
+            });
         v_flex()
             .relative()
             .size_full()
             .text_color(ink)
-            .child(head)
-            .child(navigation)
-            .children(tip.map(|tip| div().flex_none().px(space::S5).child(tip)))
-            .child(middle)
-            .children(foot)
+            .child(list)
+            .child(foot)
     }
 }

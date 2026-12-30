@@ -24,7 +24,7 @@ pub fn press(cx: &mut VisualTestContext, keys: &str) {
 
 pub fn onto_the_search_row(cx: &mut VisualTestContext) {
     for _ in 0..MOST_STOPS {
-        if has_focus(cx, ids::SIDEBAR_SEARCH) {
+        if has_focus(cx, ids::STRIP_SEARCH) {
             return;
         }
         press(cx, "tab");

@@ -38,12 +38,6 @@ impl Yard<'_> {
             (name(front), name(other), page.side_in_front())
         })
     }
-
-    fn has_a_sidebar(&self) -> bool {
-        self.shell.read_with(self.cx, |shell, cx| {
-            shell.cockpit().read(cx).sidebar_shown()
-        })
-    }
 }
 
 fn told(front: &str, other: &str, side: Side) -> (Option<String>, Option<String>, Option<Side>) {
@@ -54,7 +48,6 @@ fn told(front: &str, other: &str, side: Side) -> (Option<String>, Option<String>
 fn two_files_stand_side_by_side_and_the_keyboard_goes_between(cx: &mut TestAppContext) {
     let mut yard = yard(cx, &SHOP);
     yard.is_wide(1440.);
-    let had_a_sidebar = yard.has_a_sidebar();
     yard.reads_both(["lib/a.dart", "lib/b.dart"]);
     yard.presses("cmd-\\");
     assert_eq!(yard.areas(), told("b.dart", "a.dart", Side::Left));
@@ -75,12 +68,10 @@ fn two_files_stand_side_by_side_and_the_keyboard_goes_between(cx: &mut TestAppCo
 
     let had_two = yard.areas();
     yard.presses("cmd-e");
-    assert_eq!(yard.has_a_sidebar(), had_a_sidebar, "the chat has it back");
     yard.presses("cmd-e");
     assert_eq!(yard.areas(), had_two);
     yard.presses("cmd-shift-\\");
     assert_eq!(yard.areas().1, None);
-    assert_eq!(yard.has_a_sidebar(), had_a_sidebar);
 }
 
 #[gpui_kit::test]

@@ -351,7 +351,7 @@ fn a_card_that_comes_back_into_sight_is_looked_at_first(cx: &mut TestAppContext)
     desk.tell(card);
     pass(ANSWERED, desk.cx);
     desk.cx
-        .update(|window, cx| window.click(ids::SIDEBAR_HOME, cx));
+        .update(|window, cx| window.click(ids::STRIP_HOME, cx));
     pass(ANSWERED, desk.cx);
     open_session(&desk.shell, desk.cx, desk.waiting.id);
     let allow = desk.middle(ids::permission_action(id, "allow"));

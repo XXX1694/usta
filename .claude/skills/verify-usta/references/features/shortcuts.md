@@ -25,7 +25,7 @@ Preconditions:
 
 Steps:
 
-- **Search.** Play `scripts/shots/keys-search.txt`. `side` leaves the rows of the sidebar and the panel.
+- **Search.** Play `scripts/shots/keys-search.txt`. `side` leaves the rows of the list of projects and the panel.
 - **Record.** Play `scripts/shots/keys-recorded.txt`. The row says `Press new keys. Esc cancels, ⌫ removes.`
 - **Taken.** Play `scripts/shots/keys-taken.txt`. The row names the owner of the key and offers `Move it here`.
 

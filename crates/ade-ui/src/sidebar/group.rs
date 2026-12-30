@@ -88,7 +88,7 @@ impl Sidebar {
         let spot = Spot::Group(key);
         let title = SharedString::from(title.to_owned());
         let is_folded = self.is_collapsed(key);
-        let near = self.walk.is_here(spot) && self.walk.holds(window, cx);
+        let near = self.walk.is_here(spot) && self.is_walked_by_keys(window, cx);
         let row = caption_row(cx)
             .id(ids::sidebar_group(key))
             .group(ROW_GROUP)
@@ -170,7 +170,7 @@ impl Sidebar {
         };
         let row = chrome_row(ids::sidebar_project(id), selected, pointed, window, cx);
         let here = self.walk.is_here(spot);
-        let near = here && self.walk.holds(window, cx);
+        let near = here && self.is_walked_by_keys(window, cx);
         let is_asked = here || self.pointed_project == Some(id) || window.is_a11y_active();
         let menu = match is_asked {
             true => self.project_menu(id, here, cx).into_any_element(),

@@ -74,6 +74,7 @@ pub fn places(
     }
 }
 
+#[allow(dead_code)]
 pub fn every_place(
     scene: Scene,
     cx: &mut TestAppContext,
@@ -82,6 +83,7 @@ pub fn every_place(
     places(scene, PLACES.len(), cx, look);
 }
 
+#[allow(dead_code)]
 pub fn every_dialog(
     cx: &mut VisualTestContext,
     mut look: impl FnMut(&str, &mut VisualTestContext),

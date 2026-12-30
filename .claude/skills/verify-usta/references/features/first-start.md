@@ -12,7 +12,7 @@ From an empty Mac to the first answer. Usta looks for Claude Code, the account a
 - `start-trust`: tells the question of Claude Code about trust in words and never types into it.
 - `start-examples`: puts a first task into the message box without sending it.
 - `start-home-asks`: the first Home of a project asks `What should Claude do in <project>?` with three tasks.
-- `start-hints`: four small hints, one at a time, each gone for ever once used or closed.
+- `start-hints`: four small hints, one at a time, each gone for ever once used or closed. The one about the next session that needs the person is a line at the foot of Home; the others stand where they speak of.
 
 ## How to get to it (user POV)
 

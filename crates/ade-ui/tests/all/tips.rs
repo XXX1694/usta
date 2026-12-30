@@ -27,6 +27,14 @@ struct Set<'a> {
 }
 
 fn set(cx: &mut TestAppContext) -> Set<'_> {
+    let set = at_home(cx);
+    opens(&set.shell, set.asking.id, set.cx);
+    permission(&set.shell, set.asking.id, set.cx);
+    settles(set.cx);
+    set
+}
+
+fn at_home(cx: &mut TestAppContext) -> Set<'_> {
     let (shell, cx) = open(cx, Some(EventBus::new(256)));
     cx.simulate_resize(size(px(1440.), px(900.)));
     let cockpit = bind(&shell, cx);
@@ -37,8 +45,6 @@ fn set(cx: &mut TestAppContext) -> Set<'_> {
     let mut events = vec![BusEvent::Project(Arc::new(harbor))];
     events.extend([&asking, &other].map(|it| BusEvent::Session(Arc::new(it.clone()))));
     feed(&shell, cx, events);
-    opens(&shell, asking.id, cx);
-    permission(&shell, asking.id, cx);
     settles(cx);
     Set {
         shell,
@@ -51,6 +57,12 @@ fn set(cx: &mut TestAppContext) -> Set<'_> {
 
 fn opens(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) {
     open_session(shell, cx, id);
+    settles(cx);
+}
+
+fn goes_home(cockpit: &Entity<Cockpit>, cx: &mut VisualTestContext) {
+    cockpit.update(cx, |cockpit, cx| cockpit.show_home(cx));
+    settles(cx);
     settles(cx);
 }
 
@@ -76,24 +88,39 @@ fn click(id: impl Into<ElementId>, cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn one_hint_at_a_time_and_each_only_once(cx: &mut TestAppContext) {
-    let set = set(cx);
-    assert_eq!(shown(set.cx), ["answer"], "two are possible, one is shown");
-    click(ids::tip_close("answer"), set.cx);
-    assert_eq!(shown(set.cx), ["next-needs-you"]);
+    let set = at_home(cx);
+    assert_eq!(
+        shown(set.cx),
+        ["next-needs-you"],
+        "Home says once in words what the capsule of the strip says in keys"
+    );
+    let (tip, lane, centre) = set.cx.update(|window, _| {
+        let tip = window.find(ids::HOME_TIP).bounds();
+        let lane = window.find(ids::home_lane("needs-you")).bounds();
+        (tip, lane, window.find(ids::ISLAND_CENTRE).bounds())
+    });
+    assert!(tip.top() >= lane.top(), "at the foot of Home: {tip:?}");
+    assert!(tip.bottom() <= centre.bottom() && tip.left() >= centre.left());
 
     press(set.cx, "cmd-shift-a");
     settles(set.cx);
     let now = set
         .cockpit
         .read_with(set.cx, |cockpit, _| cockpit.shown_session());
-    assert_eq!(now, Some(set.asking.id), "what is in sight comes first");
+    assert_eq!(now, Some(set.asking.id), "who asked first comes first");
     assert!(shown(set.cx).is_empty(), "the deed itself puts it out");
+    permission(&set.shell, set.asking.id, set.cx);
+    settles(set.cx);
+    assert_eq!(shown(set.cx), ["answer"], "the next one, alone");
+    click(ids::tip_close("answer"), set.cx);
     for id in [set.other.id, set.asking.id] {
         set.cockpit
             .update(set.cx, |cockpit, cx| cockpit.open_session(id, cx));
         settles(set.cx);
         assert!(shown(set.cx).is_empty(), "and neither comes back");
     }
+    goes_home(&set.cockpit, set.cx);
+    assert!(shown(set.cx).is_empty(), "on Home neither");
 }
 
 #[gpui_kit::test]
@@ -112,14 +139,18 @@ fn a_hint_that_was_seen_stays_away_after_a_restart(cx: &mut TestAppContext) {
     let again = Loaded::read(Some(file));
     set.cx.update(|_, cx| prefs::install(again, cx));
     settles(set.cx);
+    goes_home(&set.cockpit, set.cx);
     assert_eq!(shown(set.cx), ["next-needs-you"]);
 }
 
 #[gpui_kit::test]
 fn who_closes_two_in_a_row_sees_no_more_until_asking(cx: &mut TestAppContext) {
-    let set = set(cx);
-    click(ids::tip_close("answer"), set.cx);
+    let set = at_home(cx);
     click(ids::tip_close("next-needs-you"), set.cx);
+    opens(&set.shell, set.asking.id, set.cx);
+    permission(&set.shell, set.asking.id, set.cx);
+    settles(set.cx);
+    click(ids::tip_close("answer"), set.cx);
     let over = set.cx.update(|_, cx| {
         let hints = prefs::read(cx).hints.clone();
         Tip::ALL.map(|tip| hints.is_over(tip.name()))

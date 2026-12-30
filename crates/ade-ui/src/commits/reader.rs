@@ -24,7 +24,7 @@ use crate::panel::changes::{file_place, hidden_lines, side_of, story, sunk};
 use crate::syntax::Lang;
 use crate::text_size;
 use crate::theme::layout;
-use crate::tokens::{Type, commits as token, size, space};
+use crate::tokens::{Type, commits as token, radius, size, space};
 use crate::widgets::{diff_stat, empty_state};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -91,7 +91,7 @@ impl Reader {
             .on_click(move |_, window, cx| run(&chronicle, commit, window, cx))
     }
 
-    fn head(&self, id: CommitId, window: &Window, cx: &Context<Self>) -> impl IntoElement {
+    fn head(&self, id: CommitId, cx: &Context<Self>) -> impl IntoElement {
         let cockpit = self.chronicle.read(cx).cockpit().clone();
         let theme = cx.theme();
         let page = acts::is_on_the_server(&self.chronicle, id, cx);
@@ -114,7 +114,7 @@ impl Reader {
                 id,
                 cx,
             ));
-        let row = column_head::row(&cockpit, space::S5, true, window, cx)
+        let row = column_head::row(space::S5)
             .gap(space::S1)
             .child(hash)
             .when(page, |row| {
@@ -322,7 +322,7 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
 }
 
 impl Render for Reader {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let opened = self.chronicle.read(cx).opened();
         let Some(id) = opened.map(|opened| opened.read.id) else {
             return div().into_any_element();
@@ -353,6 +353,7 @@ impl Render for Reader {
                         .flex_1()
                         .min_h_0()
                         .overflow_hidden()
+                        .rounded_b(radius::PANE)
                         .child(
                             list(
                                 rows.clone(),
@@ -371,10 +372,12 @@ impl Render for Reader {
         v_flex()
             .id(ids::COMMIT_PAGE)
             .size_full()
+            .overflow_hidden()
+            .rounded(radius::PANE)
             .track_focus(&self.focus)
             .on_key_down(cx.listener(|this, event, _, cx| this.key(event, cx)))
-            .child(self.head(id, window, cx))
-            .child(div().flex_1().min_h_0().child(body))
+            .child(self.head(id, cx))
+            .child(div().flex_1().min_h_0().overflow_hidden().child(body))
             .test_support()
             .into_any_element()
     }

@@ -210,3 +210,58 @@ fn a_name_that_was_seen_goes_quiet_in_170_ms(cx: &mut TestAppContext) {
     let goes_down = inks.windows(2).all(|two| left(two[1]) <= left(two[0]));
     assert!(goes_down, "it only grows quieter: {inks:?}");
 }
+
+#[gpui_kit::test]
+fn when_only_what_fell_ended_meanwhile_the_absence_still_has_its_capsule(cx: &mut TestAppContext) {
+    let start = time::now();
+    let mut desk = desk(cx);
+    let works = desk.session("Write the test", AgentStatus::Working);
+    let at = start + TimeDelta::minutes(30);
+    let failed = rested(&desk, "Currency picker", AgentStatus::GateFailed, at);
+    desk.is_away(start, 200);
+    let known = [&works, &failed].map(told).into_iter();
+    desk.hears(known.chain([edited(&failed)]).collect());
+    desk.comes_back();
+    assert!(desk.sees(ids::home_card(failed.id)), "it lies in Needs you");
+    assert!(
+        desk.sees(ids::home_section("away")),
+        "the absence is named, with how long it was"
+    );
+    assert!(desk.sees(ids::HOME_AWAY_MORE), "and can be marked as seen");
+}
+
+#[gpui_kit::test]
+fn a_narrow_window_tells_the_absence_above_its_lanes(cx: &mut TestAppContext) {
+    let start = time::now();
+    let mut desk = desk(cx);
+    let works = desk.session("Write the test", AgentStatus::Working);
+    let asks = desk.session("Choose a port", AgentStatus::NeedsYou);
+    let at = start + TimeDelta::minutes(20);
+    let ready = rested(&desk, "Rate limits", AgentStatus::ReadyForReview, at);
+    desk.is_away(start, 200);
+    let known = [&works, &asks, &ready].map(told).into_iter();
+    desk.hears(known.chain([edited(&ready)]).collect());
+    desk.comes_back();
+    let away = ids::home_section("away");
+    let lane = ids::home_lane("needs-you");
+    let wide = [desk.top_of(lane.clone()), desk.top_of(away.clone())];
+    assert!(
+        wide[0] < wide[1],
+        "a wide window has it under Ready: {wide:?}"
+    );
+
+    desk.cx
+        .simulate_resize(gpui_kit::size(gpui_kit::px(880.), gpui_kit::px(678.)));
+    desk.pass(RESTED);
+    let narrow = [
+        desk.top_of(away),
+        desk.top_of(ids::home_card(ready.id)),
+        desk.top_of(lane),
+    ];
+    assert!(
+        narrow.is_sorted_by(|one, next| one < next),
+        "as the ladder of the morning does: {narrow:?}"
+    );
+    let low = desk.cx.update(|window, _| window.viewport_size().height);
+    assert!(narrow[1] < low, "and what got ready is in sight");
+}

@@ -143,7 +143,7 @@ pub fn tell(shell: &Entity<Shell>, runs: Vec<RunState>, cx: &mut VisualTestConte
 }
 
 pub fn show(shell: &Entity<Shell>, run: RunState, cx: &mut VisualTestContext) {
-    cx.simulate_resize(size(px(1440.), px(900.)));
+    cx.simulate_resize(size(px(1440.), px(944.)));
     let id = run.id.clone();
     tell(shell, vec![run], cx);
     cockpit(shell, cx).update(cx, |cockpit, cx| {

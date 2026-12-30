@@ -49,7 +49,7 @@ fn begins_anew_on_a_press(stand: &Stand, cx: &mut VisualTestContext) {
     );
     cx.update(|window, _| {
         assert!(window.find(ids::fault(ids::HISTORY)).visible());
-        assert!(window.try_find(ids::SIDEBAR_HOME).is_none());
+        assert!(window.try_find(ids::STRIP_HOME).is_none());
     });
     assert_eq!(fs::read_to_string(stand.file()).unwrap(), broken);
 

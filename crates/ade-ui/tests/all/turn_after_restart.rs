@@ -142,7 +142,7 @@ fn restarted<'a>(
 impl Restarted<'_> {
     fn row_of(&mut self, of: &TaskSession) -> String {
         frame(self.cx);
-        label(self.cx, ids::sidebar_session(of.id)).unwrap_or_default()
+        label(self.cx, ids::pill(of.id)).unwrap_or_default()
     }
 
     fn waits_for_the_row(&mut self, of: &TaskSession, words: &str) {
@@ -150,7 +150,7 @@ impl Restarted<'_> {
         wait_until(self.cx, words, |cx| {
             cockpit.update(cx, |_, cx| cx.notify());
             frame(cx);
-            let told = label(cx, ids::sidebar_session(id));
+            let told = label(cx, ids::pill(id));
             told.is_some_and(|told| told.contains(words))
         });
     }

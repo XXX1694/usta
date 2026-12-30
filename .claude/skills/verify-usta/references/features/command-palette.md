@@ -18,7 +18,7 @@ One field finds files, sessions, projects, commands, words said in old conversat
 
 ## How to get to it (user POV)
 
-- `cmd-k`, `cmd-p` or `cmd-shift-p`. The command island at the foot of Home. `Search` in the sidebar. `Usta` > `Command Palette…`.
+- `cmd-k`, `cmd-p` or `cmd-shift-p`. The search at the right of the strip. The command island at the foot of Home. `Usta` > `Command Palette…`.
 
 ## Driving it with the driver
 
@@ -38,6 +38,6 @@ Steps:
 
 ## Gotchas
 
-- From the keyboard the palette is there in its first frame and gone in the frame of `Escape` or `Enter`. Opened with the pointer on Home it grows out of the command island over 430 ms and a click beside it sends it back over 360 ms; in a session it fades over 160 ms and settles from 8 px above. A picture taken right after the click shows it half way.
+- From the keyboard the palette is there in its first frame and gone in the frame of `Escape` or `Enter`. Opened with the pointer on Home it grows out of the command island over 430 ms and a click beside it sends it back over 360 ms; opened from the strip search or closed with the pointer it fades over 160 ms and settles from 4 px above. A picture taken right after `click id:home-command` or `click id:strip-search` shows it half way.
 - Rows of the text and of conversations come later than the others. Wait for the section, not for a time.
 - The palette is the only door to some commands: `Past versions of the file`, `Format this language on save, on or off`, `Mute or unmute sounds` in one press, and `Agent terminal` while nothing asks there.

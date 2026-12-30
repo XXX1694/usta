@@ -173,7 +173,7 @@ impl SessionView {
         let bright = self.brightness(window, cx);
         let inset = self.sheet().text_left(self.room.get());
         let row = match half {
-            Half::Left => column_head::row(&self.cockpit, inset, false, window, cx),
+            Half::Left => column_head::row(inset),
             Half::Right => h_flex().pr(space::S3).gap(space::S2).pl(inset),
         };
         let place = whole_place(session, project);

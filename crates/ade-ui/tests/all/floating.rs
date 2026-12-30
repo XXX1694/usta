@@ -203,7 +203,7 @@ fn a_click_that_closes_a_session_menu_answers_nothing(cx: &mut TestAppContext) {
     feed(&shell, cx, events);
     cx.simulate_resize(size(px(1440.), px(900.)));
     open_session(&shell, cx, running.id);
-    cx.update(|window, cx| window.right_click(ids::sidebar_session(running.id), cx));
+    cx.update(|window, cx| window.right_click(ids::pill(running.id), cx));
     settled(cx);
     assert!(bounds(cx, MENU).is_some());
     let spot = bounds(cx, allow).unwrap().center();

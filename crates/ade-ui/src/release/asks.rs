@@ -148,7 +148,7 @@ fn wait_for(
 
 fn go(cockpit: &Entity<Cockpit>, cx: &mut App) {
     let Some(staged) = staged(cx) else { return };
-    let is_seen = cockpit.read(cx).sidebar_shown() && !is_put_off(cx);
+    let is_seen = !cockpit.read(cx).stands_alone() && !is_put_off(cx);
     let has_begun = update(cx).update(cx, |update, cx| {
         if !is_seen {
             update.slot.set(None);

@@ -16,7 +16,7 @@ A form that begins with the question `What should Claude do?` and starts an agen
 
 ## How to get to it (user POV)
 
-- `cmd-n`, `New session` in the sidebar, `Session` > `New Session…`, the menu of a project, the row of a project without sessions on Home, `New session from here…` on a commit.
+- `cmd-n`, `+` after the pills of the strip, `Session` > `New Session…`, the menu of a project, the row of a project without sessions on Home, `New session from here…` on a commit.
 
 ## Driving it with the driver
 

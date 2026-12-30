@@ -10,6 +10,7 @@ mod run_control;
 mod runtime;
 pub(crate) mod services;
 mod terminal;
+mod trees;
 mod turn;
 mod verification;
 
@@ -25,6 +26,7 @@ use gpui_kit::{App, Context, Entity, EntityId, Subscription, TestSupportExt, Win
 
 use self::outputs::{FileView, Outputs};
 pub use self::services::ServicesView;
+pub use self::trees::Trees;
 use self::turn::Coming;
 use crate::cockpit::{Change, Cockpit, PanelTab, ShowFile};
 use crate::column_head::{self, Rule};
@@ -50,13 +52,15 @@ pub struct Panel {
     turned: turn::Turned,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
-    _subscriptions: [Subscription; 6],
+    trees: Trees,
+    _subscriptions: [Subscription; 8],
 }
 
 impl Panel {
     pub fn new(
         cockpit: Entity<Cockpit>,
         session: Entity<SessionView>,
+        trees: Trees,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -70,8 +74,11 @@ impl Panel {
             this.follow_the_checks(cx);
             this.follow_device(window, cx);
             this.follow_the_services(cx);
+            this.trees.are_looked_at(&this.cockpit, cx);
             cx.notify();
         });
+        let commits = cx.observe(trees.commits(), |_, _, cx| cx.notify());
+        let files = cx.observe(trees.files(), |_, _, cx| cx.notify());
         let chat = cx.observe(&session, |this, chat, cx| {
             if this.chat_leads != chat.read(cx).leads(cx) {
                 cx.notify();
@@ -111,7 +118,10 @@ impl Panel {
             turned: turn::Turned::default(),
             team,
             services,
-            _subscriptions: [observer, chat, changes, docks, wanted, turned],
+            trees,
+            _subscriptions: [
+                observer, chat, changes, docks, wanted, turned, commits, files,
+            ],
         }
     }
 
@@ -195,6 +205,10 @@ impl Panel {
         &self.services
     }
 
+    pub fn trees(&self) -> &Trees {
+        &self.trees
+    }
+
     fn edited_files(&mut self, session: &TaskSession, cx: &App) -> Rc<Vec<Rc<FileView>>> {
         let timeline = self.cockpit.read(cx).state().timeline(session.id);
         self.outputs.files(session, timeline)
@@ -216,12 +230,15 @@ impl Render for Panel {
         self.see_who_writes(window, cx);
         self.chat_leads = self.chat.read(cx).leads(cx);
         self.seats_the_terminal(window, cx);
-        let theme = cx.theme();
+        let quiet_ink = cx.theme().muted_foreground;
         let view = self.cockpit.read(cx);
-        let Some(session) = view.session_of_the_panel().cloned() else {
-            return quiet(say::panel::no_session_open(), cx).into_any_element();
-        };
         let tab = view.panel_tab();
+        let Some(session) = view.session_of_the_panel().cloned() else {
+            return match tab.is_of_the_project() {
+                true => self.alone_with_the_project(tab, window, cx),
+                false => quiet(say::panel::no_session_open(), cx).into_any_element(),
+            };
+        };
         let all: Rc<[PanelTab]> = view.panel_tabs(cx).collect();
         let selected = all
             .iter()
@@ -250,14 +267,15 @@ impl Render for Panel {
             PanelTab::Terminal => terminal::terminal(self, &session, cx),
             PanelTab::Team => kept(&self.team),
             PanelTab::Chat => self.chat.clone().into_any_element(),
+            PanelTab::Commits | PanelTab::Files => self.of_the_project(tab, window, cx),
         };
         let head = segmented_within(
             self.room_for_tabs(window, cx),
             ids::PANEL_TABS,
             all.iter().map(|tab| {
                 let (count, ink) = match tab {
-                    PanelTab::Team if !tells_the_team => (at_work, theme.muted_foreground),
-                    _ => (0, theme.muted_foreground),
+                    PanelTab::Team if !tells_the_team => (at_work, quiet_ink),
+                    _ => (0, quiet_ink),
                 };
                 let segment = Segment::new(tab.label())
                     .counted(count, ink)
@@ -277,7 +295,7 @@ impl Render for Panel {
         );
         let view = self.cockpit.read(cx);
         let row = if view.panel_is_whole() {
-            column_head::row(&self.cockpit, space::S5, true, window, cx).gap(space::S5)
+            column_head::row(space::S5).gap(space::S5)
         } else if view.panel_is_apart() {
             h_flex().pl(column_head::lights_room(window)).pr(space::S3)
         } else {
@@ -288,6 +306,7 @@ impl Render for Panel {
             .team_is_whole()
             .then(|| self.team.read(cx).way_back(cx));
         let whose = self.whose_it_is(&session, cx);
+        let whose = whose.filter(|_| !tab.is_of_the_project());
         let air = whose.is_none().then(|| div().flex_1());
         let row = match back.flatten() {
             Some(back) => row.child(back),

@@ -111,7 +111,7 @@ fn the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens(cx: &m
     feed(&shell, cx, events);
     let cockpit = bind(&shell, cx);
 
-    click(ids::SIDEBAR_SEARCH, cx);
+    click(ids::STRIP_SEARCH, cx);
     cx.update(|window, cx| {
         assert!(window.try_find(ids::PALETTE).is_some());
         window.input("currency", cx);

@@ -4,6 +4,7 @@ mod closing;
 mod known;
 mod line;
 mod question;
+mod running;
 mod told;
 mod turn;
 
@@ -37,6 +38,8 @@ use crate::session_sign::sign_of;
 use crate::tokens::size;
 use crate::variants::words::told_in_a_list;
 use crate::widgets::{dot, glyph, inline_icon};
+
+pub use running::Running;
 
 pub fn of(session: &TaskSession, cockpit: &Cockpit, now: DateTime<Utc>) -> Line {
     told_in_a_list(session, cockpit, now)
@@ -121,12 +124,16 @@ pub fn ended(agent: AgentKind, cx: &App) -> AnyElement {
 }
 
 pub fn own(session: SessionId, place: &'static str) -> AnyElement {
+    own_with(session, place, sign_of(session, None).into_any_element())
+}
+
+pub(crate) fn own_with(session: SessionId, place: &'static str, child: AnyElement) -> AnyElement {
     h_flex()
         .id(ids::own_sign(place, session))
         .flex_none()
         .size(size::ICON)
         .justify_center()
-        .child(sign_of(session, None))
+        .child(child)
         .test_support()
         .into_any_element()
 }

@@ -34,21 +34,15 @@ pub struct Layout {
     #[serde(deserialize_with = "readable")]
     pub window: Option<WindowPlace>,
     #[serde(deserialize_with = "readable")]
-    pub sidebar_width: Option<f32>,
-    #[serde(deserialize_with = "readable")]
     pub panel_width: Option<f32>,
-    #[serde(deserialize_with = "readable")]
-    pub sidebar_hidden: bool,
     #[serde(deserialize_with = "readable")]
     pub panel_hidden: bool,
     #[serde(deserialize_with = "readable")]
     pub panel_waits: bool,
     #[serde(deserialize_with = "readable")]
+    pub panel_tab: Option<String>,
+    #[serde(deserialize_with = "readable")]
     pub every_choice: bool,
-    #[serde(deserialize_with = "readable")]
-    pub commits_hidden: bool,
-    #[serde(deserialize_with = "readable")]
-    pub commits_height: Option<f32>,
     #[serde(deserialize_with = "readable")]
     pub left_at: Option<i64>,
     #[serde(deserialize_with = "readable")]
@@ -85,8 +79,6 @@ pub struct Layout {
     pub went_on: Vec<EventId>,
     #[serde(deserialize_with = "each_readable")]
     pub in_worktrees: Vec<ProjectId>,
-    #[serde(deserialize_with = "each_readable")]
-    pub with_files: Vec<ProjectId>,
     #[serde(deserialize_with = "each_readable")]
     pub left_open: Vec<SessionId>,
     #[serde(deserialize_with = "each_readable")]
@@ -173,7 +165,6 @@ mod tests {
         std::fs::write(&file, text).unwrap();
         let expected = Layout {
             panel_width: Some(500.),
-            sidebar_hidden: true,
             pinned: vec![kept],
             ..Layout::default()
         };
@@ -192,9 +183,7 @@ mod tests {
                 width: 1200.,
                 height: 800.,
             }),
-            sidebar_width: Some(300.),
-            commits_hidden: true,
-            commits_height: Some(320.),
+            panel_width: Some(480.),
             pinned: vec![SessionId::new()],
             folded: vec!["pinned".to_owned()],
             ..Layout::default()

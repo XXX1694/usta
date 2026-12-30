@@ -54,6 +54,10 @@ fn limits(plan: Option<PlanUsage>, now: DateTime<Utc>) -> Vec<(SharedString, u8)
     five.into_iter().chain(week).collect()
 }
 
+pub(crate) fn limits_now(cockpit: &Cockpit) -> Vec<(SharedString, u8)> {
+    limits(cockpit.state().plan(), time::now())
+}
+
 impl Overview {
     pub(super) fn of(entries: &[Entry], queued: usize, cockpit: &Cockpit) -> Self {
         let checks = entries.iter().filter_map(|entry| {

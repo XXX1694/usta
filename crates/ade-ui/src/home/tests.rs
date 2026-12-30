@@ -9,6 +9,7 @@ mod stands;
 mod still;
 mod still_session;
 mod takes_over;
+mod travels;
 mod unsent;
 mod watched;
 

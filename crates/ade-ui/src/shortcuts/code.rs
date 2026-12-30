@@ -7,10 +7,11 @@ use super::command::command;
 use super::lines::asks_by;
 use super::{Command, on};
 use crate::closed::Part;
-use crate::cockpit::CenterView;
+use crate::cockpit::{CenterView, PanelTab};
 use crate::command_palette::asked::Sign;
 use crate::editor::page::CodePage;
 use crate::editor::{AT_A_PLACE, ON_THE_PAGE};
+use crate::files::Files;
 use crate::shell::Shell;
 
 actions!(
@@ -198,9 +199,13 @@ pub(super) fn on_the_page<A: Action>(
     });
 }
 
-fn shows_the_sidebar(shell: &Entity<Shell>, cx: &mut App) {
-    let cockpit = shell.read(cx).cockpit().clone();
-    cockpit.update(cx, |cockpit, cx| cockpit.show_sidebar(cx));
+fn shows_the_files(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) -> Entity<Files> {
+    let (cockpit, trees) = {
+        let shell = shell.read(cx);
+        (shell.cockpit().clone(), shell.trees().clone())
+    };
+    trees.show(PanelTab::Files, &cockpit, window, cx);
+    trees.files().clone()
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
@@ -218,18 +223,11 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         }
     });
     on::<ShowFiles>(shell, handle, cx, |shell, window, cx| {
-        shows_the_sidebar(shell, cx);
-        let sidebar = shell.read(cx).sidebar().clone();
-        sidebar.update(cx, |sidebar, cx| sidebar.focus_files(window, cx));
+        shows_the_files(shell, window, cx);
     });
     on::<NewCodeFile>(shell, handle, cx, |shell, window, cx| {
-        shows_the_sidebar(shell, cx);
-        let sidebar = shell.read(cx).sidebar().clone();
-        sidebar.update(cx, |sidebar, cx| {
-            sidebar.focus_files(window, cx);
-            let files = sidebar.files().clone();
-            files.update(cx, |files, cx| files.names_a_new_here(false, window, cx));
-        });
+        let files = shows_the_files(shell, window, cx);
+        files.update(cx, |files, cx| files.names_a_new_here(false, window, cx));
     });
     on::<GoToLine>(shell, handle, cx, |shell, window, cx| {
         asks_by(Sign::Line, shell, window, cx);

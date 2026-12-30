@@ -7,9 +7,9 @@ use gpui_kit::{App, Pixels, SharedString, Window};
 use super::keys::Spot;
 use super::room::Placed;
 use super::{Sidebar, row};
-use crate::cockpit::{CenterView, Cockpit, GroupKey};
-use crate::tokens::{size, space, toc};
-use crate::{home, signal};
+use crate::cockpit::{CenterView, Cockpit, GroupKey, by_project};
+use crate::signal;
+use crate::tokens::{size, space, strip, toc};
 
 const FOLDS_FROM: usize = 2;
 
@@ -41,7 +41,6 @@ pub(super) enum Line {
         project: ProjectId,
         archived: bool,
     },
-    Queue(usize),
     Quiet(Quiet),
     Air(GroupKey),
 }
@@ -98,7 +97,6 @@ impl Placed for Line {
                 project, archived, ..
             } => Place::Spot(Spot::Earlier(*project, *archived)),
             Self::More { project, archived } => Place::Spot(Spot::More(*project, *archived)),
-            Self::Queue(_) => Place::Spot(Spot::Queue),
             Self::Quiet(_) => Place::Spot(Spot::Quiet),
             Self::Air(key) => Place::Air(*key),
         }
@@ -135,11 +133,9 @@ impl Line {
         match self {
             Self::Label { .. } | Self::Projects => toc::OVER_A_CAPTION + size::ROW_SM,
             Self::Session(row) => row.height(),
-            Self::Project { .. }
-            | Self::Earlier { .. }
-            | Self::More { .. }
-            | Self::Queue(_)
-            | Self::Quiet(_) => size::ROW_SM.px(),
+            Self::Project { .. } | Self::Earlier { .. } | Self::More { .. } | Self::Quiet(_) => {
+                size::ROW_SM.px()
+            }
             Self::Air(_) => space::S2,
         }
     }
@@ -258,9 +254,9 @@ impl Sidebar {
 
     pub(super) fn lines(&self, cx: &App) -> Vec<Line> {
         let view = self.cockpit.read(cx);
-        let (mut above, mut other) = (Vec::new(), Vec::new());
+        let mut other = Vec::new();
         let mut projects: Vec<(bool, Vec<Line>)> = Vec::new();
-        for group in view.listed_groups() {
+        for group in by_project(view.state()) {
             let sessions: Vec<Arc<TaskSession>> = group.sessions.into_iter().cloned().collect();
             match group.key {
                 GroupKey::Project(id) => {
@@ -273,28 +269,23 @@ impl Sidebar {
                     let is_quiet = !holds.live && self.is_quiet(id, cx);
                     projects.push((is_quiet, lines.collect()));
                 }
-                key @ GroupKey::Other => other = self.labelled(key, group.title, &sessions, cx),
-                key => above.extend(self.labelled(key, group.title, &sessions, cx)),
+                key => other = self.labelled(key, group.title, &sessions, cx),
             }
         }
-        let has_sessions = !above.is_empty()
-            || !other.is_empty()
-            || projects.iter().any(|(_, lines)| lines.len() > 1);
+        let has_sessions = !other.is_empty() || projects.iter().any(|(_, lines)| lines.len() > 1);
         let quiet = projects.iter().filter(|(is_quiet, _)| *is_quiet).count();
         let projects = match has_sessions && quiet >= FOLDS_FROM {
             true => self.with_the_quiet_folded(projects),
             false => projects.into_iter().flat_map(|(_, lines)| lines).collect(),
         };
-        let queued = home::in_the_queue(view);
-        above.extend((queued > 0).then_some(Line::Queue(queued)));
-        above.push(Line::Projects);
-        above.extend(projects);
-        above.extend(other);
-        above
+        let mut lines = vec![Line::Projects];
+        lines.extend(projects);
+        lines.extend(other);
+        lines
     }
 
     pub(super) fn name_them(&mut self, lines: &mut [Line], window: &Window, cx: &App) {
-        let width = row::room_for_a_name(self.cockpit.read(cx).fit_widths().sidebar);
+        let width = row::room_for_a_name(strip::POPOVER);
         let mut rows: Vec<&mut Row> = lines
             .iter_mut()
             .filter_map(|line| match line {
@@ -317,7 +308,7 @@ impl Sidebar {
     }
 
     pub(super) fn live_in(&self, project: ProjectId, cx: &App) -> usize {
-        let groups = self.cockpit.read(cx).listed_groups();
+        let groups = by_project(self.cockpit.read(cx).state());
         let mut groups = groups.iter();
         let own = groups.find(|group| group.key == GroupKey::Project(project));
         own.map_or(0, |group| group.sessions.len())

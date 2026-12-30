@@ -258,7 +258,13 @@ fn a_limit_near_its_end_says_when_it_resets(cx: &mut TestAppContext) {
     });
     session.touch();
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(session))]);
-    assert!(limit(cx).unwrap().starts_with("40% of the 5-hour limit"));
+    let in_the_bar = cx.update(|window, _| window.try_find(ids::BAR_PLAN).is_some());
+    assert!(
+        !in_the_bar,
+        "a limit that is far from its end is said by the strip alone"
+    );
+    let above = cx.update(|window, _| window.find(ids::STRIP_LIMITS).label().map(str::to_owned));
+    assert!(above.unwrap_or_default().contains("40%"));
 }
 
 #[gpui_kit::test]

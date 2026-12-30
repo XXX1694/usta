@@ -122,6 +122,26 @@ pub fn sidebar_groups<'a>(state: &'a CockpitState, pinned: &[SessionId]) -> Vec<
         .collect()
 }
 
+pub fn by_project(state: &CockpitState) -> Vec<SidebarGroup<'_>> {
+    let shown = state.on_home();
+    let within = |key: GroupKey| -> Vec<&Arc<TaskSession>> {
+        let shown = shown.iter().copied();
+        match key {
+            GroupKey::Project(id) => shown
+                .filter(|session| session.project_id == Some(id))
+                .collect(),
+            _ => shown
+                .filter(|session| state.project_of(session).is_none())
+                .collect(),
+        }
+    };
+    let projects = state.projects().iter();
+    let keys = projects.map(|project| GroupKey::Project(project.id));
+    keys.chain([GroupKey::Other])
+        .filter_map(|key| SidebarGroup::of(state, key, within(key)))
+        .collect()
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum HomeKey {
     NeedsYou,

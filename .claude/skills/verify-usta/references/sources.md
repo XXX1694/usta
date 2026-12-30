@@ -35,11 +35,12 @@ Code: `ade-ui/src/demo.rs`, `ade-ui/src/stage`, `ade-ui/src/demo_ground`, `ade-c
 
 ## window-frame
 
-Code: `ade-ui/src/shell`, `ade-ui/src/layout_memory.rs`, `ade-ui/src/panel/apart.rs`, `ade-ui/src/instance.rs`, `ade-ui/src/shortcuts/menu.rs`
+Code: `ade-ui/src/shell`, `ade-ui/src/strip`, `ade-ui/src/cockpit/frame.rs`, `ade-ui/src/layout_memory.rs`, `ade-ui/src/panel/apart.rs`, `ade-ui/src/instance.rs`, `ade-ui/src/shortcuts/menu.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `frame-columns` | 0.2.0 | `ade-ui/tests/all/frame.rs::the_column_opened_last_stays_when_both_do_not_fit` |
+| `frame-strip` | 0.13.0 | `ade-ui/tests/all/strip.rs::the_strip_gives_way_by_the_width_of_the_window` |
+| `frame-columns` | 0.2.0 | `ade-ui/tests/all/frame.rs::the_panel_stays_beside_the_chat_down_to_the_least_window` |
 | `frame-memory` | 0.2.0 | `ade-ui/tests/all/layout_memory.rs::a_new_window_takes_up_what_the_last_one_left` |
 | `frame-quiet-panel` | 0.9.0 | `ade-ui/tests/all/side_panel.rs::an_empty_panel_is_folded_at_every_width_until_the_first_change` |
 | `frame-panel-window` | 0.6.2 | `ade-ui/tests/all/panel_window.rs::the_panel_goes_to_a_window_of_its_own_and_comes_back` |
@@ -53,12 +54,13 @@ Code: `ade-ui/src/bar`, `ade-ui/src/shortcuts/bar.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `bar-cells` | 0.7.0 | `ade-ui/tests/all/bar.rs::each_cell_opens_its_own_place` |
-| `bar-keys` | 0.7.0 | `ade-ui/tests/all/bar.rs::f6_leads_into_the_bar_and_escape_back` |
-| `bar-limits` | 0.7.0 | `ade-ui/tests/all/settings_usage.rs::the_limit_in_the_bar_leads_to_where_it_went` |
-| `bar-context` | 0.7.0 | `ade-ui/tests/all/bar.rs::the_bar_says_where_i_am_and_how_the_machine_is` |
-| `bar-hide` | 0.7.0 | `ade-ui/tests/all/bar.rs::a_hidden_bar_gives_the_gear_and_the_counter_back` |
+| `bar-cells` | 0.7.0 | `ade-ui/tests/all/bar/keys.rs::each_cell_opens_its_own_place` |
+| `bar-keys` | 0.7.0 | `ade-ui/tests/all/bar/keys.rs::f6_leads_into_the_bar_and_escape_back` |
+| `bar-limits` | 0.7.0 | `ade-ui/tests/all/settings_usage.rs::the_limit_in_the_strip_leads_to_where_it_went` |
+| `bar-context` | 0.7.0 | `ade-ui/tests/all/bar/told.rs::the_bar_says_where_i_am_and_how_the_machine_is` |
+| `bar-hide` | 0.7.0 | `ade-ui/tests/all/bar/fit.rs::a_hidden_bar_leaves_the_gear_to_the_projects_and_the_counter_to_the_strip` |
 | `bar-code` | 0.8.0 | `ade-ui/tests/all/tongues.rs::the_bar_below_hears_where_the_cursor_is_and_what_the_server_found` |
+| `bar-missed` | 0.13.0 | `ade-ui/tests/all/window_feed.rs::a_window_that_falls_behind_says_how_much_it_missed` |
 
 ## command-palette
 
@@ -196,14 +198,16 @@ Code: `ade-ui/src/new_session`, `ade-ui/src/cockpit/start.rs`, `ade-host/src/lau
 
 ## session-list
 
-Code: `ade-ui/src/sidebar`, `ade-ui/src/session_menu`, `ade-ui/src/cockpit/manage.rs`
+Code: `ade-ui/src/strip` (the pills), `ade-ui/src/sidebar` and `ade-ui/src/shell/projects.rs` (the list of projects), `ade-ui/src/session_menu`, `ade-ui/src/cockpit/manage.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `list-groups` | 0.5.1 | `ade-ui/tests/all/window.rs::the_sidebar_groups_sessions_collapses_groups_and_pins` |
-| `list-row` | 0.5.1 | `ade-ui/tests/all/look.rs::a_row_takes_two_lines_and_an_ended_one_takes_one` |
+| `list-pills` | 0.13.0 | `ade-ui/tests/all/strip_pills.rs::every_session_has_a_pill_in_the_order_of_the_list_and_the_pinned_one_first` |
+| `list-projects` | 0.13.0 | `ade-ui/tests/all/projects_keys.rs::cmd_b_calls_the_projects_with_the_keyboard_in_them_and_escape_gives_it_back` |
+| `list-groups` | 0.5.1 | `ade-ui/tests/all/window.rs::the_strip_lists_the_sessions_a_project_folds_its_own_and_a_pin_goes_first` |
+| `list-row` | 0.5.1 | `ade-ui/tests/all/look.rs::a_row_of_the_projects_takes_two_lines_and_a_pill_one` |
 | `list-asks` | 0.11.0 | `ade-ui/tests/all/asks_at_rest.rs::an_answer_that_ends_with_a_question_waits_in_every_place` |
-| `list-step` | 0.2.0 | `ade-ui/tests/all/keys.rs::keys_step_through_the_sessions_in_the_order_of_the_sidebar` |
+| `list-step` | 0.2.0 | `ade-ui/tests/all/keys.rs::keys_step_through_the_sessions_in_the_order_of_the_strip` |
 | `list-pin` | 0.1.0 | `ade-ui/tests/all/sessions_manage.rs::a_pinned_session_is_listed_once_and_survives_being_outside_the_window` |
 | `list-rename` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::a_name_given_in_the_menu_is_kept_over_what_the_agent_says` |
 | `list-archive` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::an_archived_session_waits_on_its_own_line_and_comes_back` |
@@ -438,8 +442,8 @@ Code: `ade-core/src/proof`, `ade-bridge/src/proofs`, `ade-ui/src/session/passing
 | `proof-commit` | 0.11.0 | `ade-ui/tests/all/same_folder.rs::the_word_about_the_tests_stands_at_the_commit_of_the_session` |
 | `proof-line` | 0.6.1 | `ade-core/tests/all/proof_told.rs::every_turn_has_one_line_of_proof` |
 | `proof-since` | 0.6.1 | `ade-bridge/tests/all/proof_since.rs::a_commit_of_the_same_files_keeps_the_proof_and_a_commit_of_others_does_not` |
-| `proof-one-word` | 0.9.0 | `ade-ui/src/home/tests/one_word.rs::a_row_the_headline_and_the_sidebar_say_what_the_checks_said` |
-| `proof-details` | 0.6.1 | `ade-ui/tests/all/run.rs::check_results_show_in_the_sidebar` |
+| `proof-one-word` | 0.9.0 | `ade-ui/src/home/tests/one_word.rs::a_row_and_the_headline_say_what_the_checks_said` |
+| `proof-details` | 0.6.1 | `ade-ui/tests/all/run.rs::check_results_show_in_the_row_of_the_session` |
 | `proof-green-again` | 0.6.2 | `ade-ui/tests/all/win.rs::a_red_check_that_turns_green_is_told_once_and_moves_nothing` |
 | `broke-find` | 0.9.0 | `ade-ui/tests/all/broke.rs::a_red_check_leads_to_the_message_that_broke_it_and_back_before_it` |
 | `broke-unsteady` | 0.9.0 | `ade-bridge/tests/all/broke.rs::a_flickering_check_blames_nobody_in_ten_searches` |
@@ -525,7 +529,7 @@ Code: `ade-ui/src/commits`, `ade-git/src/history`
 
 | Sub-feature | Since | Test |
 | - | - | - |
-| `commits-tree` | 0.3.0 | `ade-ui/tests/all/commits.rs::the_history_of_the_open_project_stands_in_the_sidebar` |
+| `commits-tree` | 0.3.0 | `ade-ui/tests/all/commits.rs::the_history_of_the_open_project_stands_in_the_right_island` |
 | `commits-open` | 0.3.0 | `ade-ui/tests/all/commits.rs::a_click_opens_a_commit_beside_the_tree_and_escape_leaves_it` |
 | `commits-server` | 0.3.0 | `ade-ui/tests/all/commits_edges.rs::my_branch_says_in_words_what_the_server_has` |
 | `commits-agents` | 0.3.0 | `ade-ui/tests/all/commits.rs::a_worktree_of_an_agent_grows_beside_the_line_of_the_project` |

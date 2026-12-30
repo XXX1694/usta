@@ -49,7 +49,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## The window
 
-- [window-frame](window-frame.md): One window with a sidebar, a middle and a side panel.
+- [window-frame](window-frame.md): One window with a strip of capsules on top, a middle and a side panel.
 - [status-bar](status-bar.md): One line of 24 points at the bottom says where the person is and how the machine is: branch, edits, checks, pull request, context, services, queue, agents, limits, version.
 - [command-palette](command-palette.md): One field finds files, sessions, projects, commands, words said in old conversations, saved decisions and servers.
 - [shortcuts](shortcuts.md): Every command with a key can get another one, and the whole window can be used without a mouse.
@@ -66,7 +66,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 ## Sessions
 
 - [new-session](new-session.md): A form that begins with the question `What should Claude do?` and starts an agent in the project folder or in a worktree of its own.
-- [session-list](session-list.md): The sidebar: groups, rows, order, pin, rename, archive, delete, resume, earlier sessions.
+- [session-list](session-list.md): The pills of the strip and the list of projects: order, pin, rename, archive, delete, resume, earlier sessions.
 - [two-sessions](two-sessions.md): A second chat beside the first, which one hears the keyboard, closing a column.
 - [other-agents](other-agents.md): Codex and a shell in the terminal; Gemini CLI and own agents in the chat.
 - [variants](variants.md): One task is done by two to four agents, each in a copy of its own, and stands compared side by side.
@@ -99,7 +99,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## Code
 
-- [files](files.md): The tree of files stands at the foot of the sidebar, with what git says of them and where an agent reads or edits right now.
+- [files](files.md): The tree of files is a tab of the right island, with what git says of them and where an agent reads or edits right now.
 - [editor](editor.md): Tabs, saving, unsaved text after a crash, two areas, search in the file, folds, marks of git.
 - [project-search](project-search.md): Finds a word in every file, shows every place before it changes, and takes the whole replacement back with one undo.
 - [language-servers](language-servers.md): Errors, definitions, uses, new names and fixes from the language servers that stand on this Mac.

@@ -49,7 +49,7 @@ fn island(cx: &mut VisualTestContext) -> Option<Bounds<Pixels>> {
 }
 
 fn clicks_the_search_row(cx: &mut VisualTestContext) {
-    let row = bounds(cx, ids::SIDEBAR_SEARCH).expect("the search row");
+    let row = bounds(cx, ids::STRIP_SEARCH).expect("the search row");
     click_on(cx, row.center());
 }
 
@@ -223,10 +223,12 @@ fn with_reduced_motion_the_pointer_opens_and_closes_it_at_once(cx: &mut TestAppC
 fn a_click_on_the_palette_or_beside_it_reaches_nothing_beneath(cx: &mut TestAppContext) {
     let Desk { cx, .. } = desk(cx);
     let rest = where_it_rests(cx);
-    let beneath = bounds(cx, ids::SIDEBAR_NEW_SESSION).expect("a row beneath");
+    let beneath = bounds(cx, ids::STRIP_NEW_SESSION).expect("a door outside the palette");
     assert!(
-        beneath.right() < rest.left(),
-        "the row lies beside the palette"
+        beneath.bottom() <= rest.top()
+            || beneath.right() <= rest.left()
+            || beneath.left() >= rest.right(),
+        "the door lies outside the palette"
     );
 
     press(cx, "cmd-k");

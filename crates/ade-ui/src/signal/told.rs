@@ -24,6 +24,7 @@ pub struct Told {
     pub note: Option<SharedString>,
     pub place: Option<SharedString>,
     pub figures: Option<SharedString>,
+    pub pinned: Option<SharedString>,
 }
 
 struct Said {
@@ -103,12 +104,16 @@ impl Told {
                 .or_else(|| came_out(session, state)),
         };
         let place = state.project_of(session);
+        let pinned = cockpit
+            .is_pinned(session.id)
+            .then(|| SharedString::from(say::signal::pinned()));
         Self {
             title: SharedString::from(session.shown_title().to_owned()),
             line: line.said().map(SharedString::from),
             note: note.map(SharedString::from),
             place: place.map(|project| SharedString::from(project.name.clone())),
             figures: (!figures.is_empty()).then(|| SharedString::from(figures)),
+            pinned,
         }
     }
 
@@ -124,6 +129,7 @@ impl Told {
             note: None,
             place: None,
             figures: None,
+            pinned: None,
         }
     }
 
@@ -153,6 +159,11 @@ impl Told {
             .gap(space::S3)
             .tabular()
             .text_color(quiet)
+            .children(
+                self.pinned
+                    .clone()
+                    .map(|pinned| div().child(pinned.clone()).test_text(pinned)),
+            )
             .children(self.place.clone())
             .children(self.figures.clone());
         let note = self.note.clone();

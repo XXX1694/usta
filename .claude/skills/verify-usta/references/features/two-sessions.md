@@ -31,5 +31,5 @@ Steps:
 
 ## Gotchas
 
-- In a narrow window the sidebar and the panel give way first, two chats last.
+- In a narrow window the panel gives way first, two chats last.
 - While the code is in front the same keys split the code.

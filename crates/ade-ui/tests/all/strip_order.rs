@@ -2,7 +2,6 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
-use ade_ui::cockpit::GroupKey;
 use ade_ui::{Shell, ids};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
@@ -48,14 +47,14 @@ impl Crowd {
         listed.iter().filter_map(place).collect()
     }
 
-    fn row(&self, at: usize) -> ElementId {
-        ids::sidebar_session(self.sessions[at].id)
+    fn pill(&self, at: usize) -> ElementId {
+        ids::pill(self.sessions[at].id)
     }
 }
 
-fn top(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Pixels {
+fn left(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Pixels {
     let id = id.into();
-    cx.update(|window, _| window.find(id).bounds().origin.y)
+    cx.update(|window, _| window.find(id).bounds().origin.x)
 }
 
 fn wait(millis: u64, cx: &mut VisualTestContext) {
@@ -70,30 +69,60 @@ fn leaves_the_list(cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
-fn a_session_that_asks_goes_up_at_once_when_no_hand_is_near(cx: &mut TestAppContext) {
+fn a_session_that_asks_travels_to_its_new_place_when_no_hand_is_near(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
     assert_eq!(crowd.listed(cx), [0, 1, 2]);
+    let from = left(cx, crowd.pill(2));
+    let to = left(cx, crowd.pill(0));
     crowd.turns(2, AgentStatus::NeedsYou, cx);
     assert_eq!(crowd.listed(cx), [2, 0, 1]);
+    pass(6, cx);
+    let midway = left(cx, crowd.pill(2));
+    assert!(
+        midway < from && midway > to,
+        "midway between old and new left: {from:?} {midway:?} {to:?}"
+    );
     pass(TRAVEL, cx);
-    let above = top(cx, ids::sidebar_group(GroupKey::NeedsYou));
-    assert!(above < top(cx, ids::sidebar_group(GroupKey::Working)));
+    assert_eq!(left(cx, crowd.pill(2)), to, "it ends at the first place");
+    assert!(left(cx, crowd.pill(2)) < left(cx, crowd.pill(0)));
+    assert!(left(cx, crowd.pill(0)) < left(cx, crowd.pill(1)));
+}
+
+#[gpui_kit::test]
+fn with_reduce_motion_a_pill_that_asks_is_at_its_new_place_at_once(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    cx.update(|_, cx| cx.set_reduce_motion(true));
+    frame(cx);
+    let to = left(cx, crowd.pill(0));
+    crowd.turns(2, AgentStatus::NeedsYou, cx);
+    frame(cx);
+    assert_eq!(crowd.listed(cx), [2, 0, 1]);
+    assert_eq!(
+        left(cx, crowd.pill(2)),
+        to,
+        "with reduced motion it is simply there"
+    );
+    assert!(left(cx, crowd.pill(2)) < left(cx, crowd.pill(0)));
 }
 
 #[gpui_kit::test]
 fn nothing_changes_its_place_under_the_pointer(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
-    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
     crowd.turns(2, AgentStatus::NeedsYou, cx);
     assert_eq!(
         crowd.listed(cx),
         [0, 1, 2],
         "a click lands where it was aimed"
     );
-    let waits = ids::sidebar_waiting(crowd.sessions[2].id);
+    let waits = ids::pill_waits(crowd.sessions[2].id);
     assert!(
         cx.update(|window, _| window.try_find(waits).is_some()),
-        "the row itself says at once that it waits"
+        "the pill itself says at once that it waits"
+    );
+    assert!(
+        left(cx, crowd.pill(0)) < left(cx, crowd.pill(2)),
+        "and stands where it stood"
     );
     leaves_the_list(cx);
     wait(250, cx);
@@ -105,7 +134,7 @@ fn nothing_changes_its_place_under_the_pointer(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_pointer_left_over_the_list_holds_it_for_five_seconds_only(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
-    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
     crowd.turns(1, AgentStatus::NeedsYou, cx);
     wait(4_900, cx);
     assert_eq!(crowd.listed(cx), [0, 1, 2]);
@@ -121,7 +150,7 @@ fn the_numbers_mean_the_same_as_long_as_command_is_held(cx: &mut TestAppContext)
     crowd.turns(2, AgentStatus::NeedsYou, cx);
     wait(20_000, cx);
     assert_eq!(crowd.listed(cx), [0, 1, 2], "it is still held");
-    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
     leaves_the_list(cx);
     wait(400, cx);
     assert_eq!(
@@ -140,7 +169,7 @@ fn the_numbers_mean_the_same_as_long_as_command_is_held(cx: &mut TestAppContext)
 fn a_key_that_comes_up_does_not_take_the_list_from_under_the_pointer(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
     open_session(&crowd.shell, cx, crowd.sessions[0].id);
-    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
     crowd.turns(2, AgentStatus::NeedsYou, cx);
     for keys in [
         Modifiers::shift(),
@@ -158,50 +187,10 @@ fn a_key_that_comes_up_does_not_take_the_list_from_under_the_pointer(cx: &mut Te
 #[gpui_kit::test]
 fn what_the_person_does_to_the_list_is_done_at_once(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(3, cx);
-    cx.update(|window, cx| window.hover(crowd.row(0), cx));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
     let pinned = crowd.sessions[2].id;
     cockpit(&crowd.shell, cx).update(cx, |cockpit, cx| cockpit.toggle_pin(pinned, cx));
     assert_eq!(crowd.listed(cx), [2, 0, 1]);
-}
-
-#[gpui_kit::test]
-fn a_row_travels_to_its_new_place_and_the_others_part(cx: &mut TestAppContext) {
-    let (crowd, cx) = crowd(4, cx);
-    let (from, still) = (top(cx, crowd.row(3)), top(cx, crowd.row(0)));
-    let below = top(cx, ids::SIDEBAR_PROJECTS);
-    crowd.turns(3, AgentStatus::NeedsYou, cx);
-    let begins = top(cx, crowd.row(3));
-    pass(6, cx);
-    let sixth = top(cx, crowd.row(3));
-    pass(5, cx);
-    let eleventh = top(cx, crowd.row(3));
-    pass(TRAVEL, cx);
-    let to = top(cx, crowd.row(3));
-    assert!(to < from && to < top(cx, crowd.row(0)));
-    let share = |at: Pixels| (from - at) / (from - to);
-    assert!(
-        share(begins) < 0.05,
-        "it begins where it was: {}",
-        share(begins)
-    );
-    assert!((share(sixth) - 0.62).abs() < 0.04, "{}", share(sixth));
-    assert!((share(eleventh) - 0.89).abs() < 0.03, "{}", share(eleventh));
-    assert!(top(cx, crowd.row(0)) > still, "the others made room");
-    assert!(top(cx, ids::SIDEBAR_PROJECTS) > below, "a heading came");
-}
-
-#[gpui_kit::test]
-fn a_row_with_a_long_way_goes_out_and_comes_up_there(cx: &mut TestAppContext) {
-    let (crowd, cx) = crowd(9, cx);
-    let from = top(cx, crowd.row(8));
-    crowd.turns(8, AgentStatus::NeedsYou, cx);
-    pass(2, cx);
-    assert_eq!(top(cx, crowd.row(8)), from);
-    pass(3, cx);
-    let there = top(cx, crowd.row(8));
-    assert!(there < top(cx, crowd.row(0)), "it is never seen on its way");
-    pass(TRAVEL, cx);
-    assert_eq!(top(cx, crowd.row(8)), there);
 }
 
 #[gpui_kit::test]
@@ -209,21 +198,20 @@ fn the_plate_of_the_open_session_glides_to_the_next(cx: &mut TestAppContext) {
     let (crowd, cx) = crowd(8, cx);
     open_session(&crowd.shell, cx, crowd.sessions[0].id);
     pass(TRAVEL, cx);
-    let from = top(cx, ids::SIDEBAR_PLATE);
-    assert_eq!(from, top(cx, crowd.row(0)));
+    let from = left(cx, ids::STRIP_PLATE);
+    assert_eq!(from, left(cx, crowd.pill(0)));
     open_session(&crowd.shell, cx, crowd.sessions[2].id);
-    let to = top(cx, crowd.row(2));
+    let to = left(cx, crowd.pill(2));
     pass(6, cx);
-    let share = (top(cx, ids::SIDEBAR_PLATE) - from) / (to - from);
+    let share = (left(cx, ids::STRIP_PLATE) - from) / (to - from);
     assert!((0.55..0.72).contains(&share), "{share}");
     pass(TRAVEL, cx);
-    assert_eq!(top(cx, ids::SIDEBAR_PLATE), to);
-    open_session(&crowd.shell, cx, crowd.sessions[0].id);
-    pass(TRAVEL, cx);
+    assert_eq!(left(cx, ids::STRIP_PLATE), to);
     open_session(&crowd.shell, cx, crowd.sessions[7].id);
-    assert_eq!(
-        top(cx, ids::SIDEBAR_PLATE),
-        top(cx, crowd.row(7)),
-        "farther than five rows it does not travel"
+    pass(3, cx);
+    let far = left(cx, ids::STRIP_PLATE);
+    assert!(
+        far > to && far < left(cx, crowd.pill(7)),
+        "in a strip it glides however far the next pill is: {far:?}"
     );
 }

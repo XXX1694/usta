@@ -1,5 +1,5 @@
 use std::ops::Range;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -132,6 +132,10 @@ impl Tree {
             self.pointed = folder;
             cx.notify();
         }
+    }
+
+    pub fn points_at(&self) -> Option<&Path> {
+        self.pointed.as_deref()
     }
 
     fn agents(&self, cx: &App) -> Vec<Agent> {

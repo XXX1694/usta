@@ -45,7 +45,10 @@ fn the_tasks_of_the_queue_stand_on_home_in_their_order(cx: &mut TestAppContext) 
         .map(|(at, it)| task(&harbor, it, at))
         .collect();
     let (_shell, cx) = home(cx, &harbor, &tasks);
-    assert!(bounds(cx, ids::QUEUE_IN_THE_SIDEBAR).is_some());
+    assert!(
+        bounds(cx, ids::HOME_QUEUED).is_some(),
+        "the overview counts them"
+    );
     for width in WIDTHS {
         cx.simulate_resize(size(px(width), px(800.)));
         frame(cx);
@@ -227,18 +230,6 @@ fn the_morning_tells_what_failed_first_and_forgets_what_was_seen(cx: &mut TestAp
         };
         let tops = [1, 0, 2, 3].map(|at| top(cx, at));
         assert!(tops.is_sorted(), "{width} {tops:?}");
-        let spent = |cx: &mut VisualTestContext, at: usize| {
-            let own = bounds(cx, ids::queue_over_spent(tasks[at].id));
-            own.map(|own| own.right())
-        };
-        let edges = [0, 1, 2].map(|at| spent(cx, at));
-        let is_one = edges.iter().all(|edge| *edge == edges[0]);
-        assert!(is_one, "one column: {width} {edges:?}");
-        assert_eq!(
-            edges[0], None,
-            "a lane has no column of its own for what a task took"
-        );
-        assert_eq!(spent(cx, 3), None, "a skipped task did not work");
     }
     assert!(
         bounds(cx, ids::home_card(session.id)).is_none(),

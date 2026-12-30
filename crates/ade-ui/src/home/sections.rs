@@ -6,7 +6,7 @@ use super::away::Away;
 use super::collide::{self, Part, Piece};
 use super::keys::Spot;
 use super::lanes::{Lane, Lay};
-use super::leaf::{Columns, Leaf};
+use super::leaf::Columns;
 use super::night::{self, Rung};
 use super::nowhere::{self, NowhereLine};
 use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
@@ -56,7 +56,7 @@ impl Fold {
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
-    Session(SessionId, HomeKey),
+    Session(SessionId),
     Collision(Both, Part),
     Unsaved,
     Nowhere(ProjectId),
@@ -167,6 +167,15 @@ impl Item {
         }
     }
 
+    pub(super) fn tells_the_absence(&self) -> bool {
+        match self {
+            Self::Row(entry, ..) => entry.section == HomeKey::Away && !entry.fell_meanwhile(),
+            Self::Heading(key, _) | Self::Over(_, key) => *key == HomeKey::Away,
+            Self::More(Fold::Section(key), _) => *key == HomeKey::Away,
+            _ => false,
+        }
+    }
+
     pub(super) fn joint(&self) -> Joint {
         match self {
             Self::Collision(piece) => piece.joint(),
@@ -219,7 +228,7 @@ impl Placed for Item {
     fn place(&self) -> Place {
         match self {
             Self::Waiting(Waiting { entry, .. }) | Self::Row(entry, ..) => {
-                Place::Session(entry.session.id, entry.section)
+                Place::Session(entry.session.id)
             }
             Self::Collision(piece) => Place::Collision(piece.both(), piece.part()),
             Self::Unsaved(_) => Place::Unsaved,
@@ -311,7 +320,6 @@ pub(super) fn items(
     let unfolded = Unfolded(kept.read(cx).0.clone());
     let needs = lay.columns(Lane::Needs, window);
     let ready = lay.columns(Lane::Ready, window);
-    let leaf = Leaf::Plain;
     let mut sections = named(entries, lay.narrowest(window), window, cx);
     let mut taken = |key: HomeKey| -> Vec<(Entry, SharedString)> {
         let all = std::mem::take(&mut sections).into_iter();
@@ -332,6 +340,7 @@ pub(super) fn items(
     let (fell, mut meanwhile): (Vec<_>, Vec<_>) = taken(HomeKey::Away)
         .into_iter()
         .partition(|(entry, _)| entry.fell_meanwhile());
+    let has_fallen = !fell.is_empty();
     items.extend(fell.into_iter().map(row));
     items.extend(Unsaved::of(cockpit.read(cx)).map(Item::Unsaved));
     items.extend(collisions(cockpit, needs, &unfolded, window, cx));
@@ -345,11 +354,12 @@ pub(super) fn items(
             HomeKey::Away => std::mem::take(&mut meanwhile),
             _ => taken(key),
         };
-        let over = queue::over(cockpit, away, key, leaf, cx);
+        let over = queue::over(cockpit, away, key, cx);
         let is_told = night_is_told && key == HomeKey::Away;
         let mut over = over.filter(|_| !is_told).peekable();
         let heads_a_lane = heads && Lane::of(key).key() == key;
-        if !these.is_empty() || over.peek().is_some() || heads_a_lane {
+        let names_the_absence = key == HomeKey::Away && has_fallen && !is_told;
+        if !these.is_empty() || over.peek().is_some() || heads_a_lane || names_the_absence {
             let fold = Fold::Section(key);
             let rest = these.len().saturating_sub(home::ROWS_AT_ONCE);
             let is_open = unfolded.has(fold);
