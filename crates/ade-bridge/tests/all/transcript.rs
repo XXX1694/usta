@@ -146,6 +146,7 @@ async fn without_streamed_messages_the_agent_text_and_usage_come_from_the_transc
     let mut finished = tool;
     finished["tool_response"] = json!({ "stdout": "a.txt", "stderr": "", "interrupted": false });
     send(&rig, "PostToolUse", finished).await;
+    rig.quiet().await;
     append(&path, &said("There is one file, a.txt.", 60_000));
     append(
         &path,
