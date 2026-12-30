@@ -262,7 +262,7 @@ impl Cockpit {
             return;
         };
         match read {
-            Ok((view, _)) if again => {
+            Ok(_) if again => {
                 tracked.fault = None;
             }
             Ok((view, _)) => {

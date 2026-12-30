@@ -229,7 +229,7 @@ fn a_new_file_deleted_before_git_could_be_sure_is_taken_back_later(cx: &mut Test
     let project = Project::new("harbor", &repo.root);
     let of = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
     let root = of.project_root.clone();
-    let mut desk = stand(project, vec![of.clone()], Some(repo), cx);
+    let desk = stand(project, vec![of.clone()], Some(repo), cx);
     write(&root, NOTES, "tea: 700\ncappuccino: 1100\n");
     let mut seen = Edited { desk, root, of };
     seen.waits_for_git_to_show(1);
