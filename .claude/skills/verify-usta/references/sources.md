@@ -921,7 +921,8 @@ Code: `ade-ui/src/release/count.rs`, `ade-ui/src/settings/counted.rs`, `ade-core
 | Sub-feature | Since | Test |
 | - | - | - |
 | `count-day` | 0.9.0 | `ade-ui/tests/all/count.rs::a_day_of_use_is_one_visit_however_long_it_lasts` |
-| `count-told` | 0.9.0 | `ade-ui/tests/all/count.rs::nobody_is_counted_before_the_line_was_on_the_screen` |
+| `count-told` | 0.9.0 | `ade-ui/tests/all/count.rs::a_home_with_sessions_still_says_the_counter_once` |
+| `count-version` | 0.12.0 | `ade-ui/tests/all/count.rs::a_version_is_asked_once_after_the_day_marks` |
 | `count-off` | 0.9.0 | `ade-ui/tests/all/count.rs::switched_off_is_not_one_request` |
 | `count-numbers` | 0.9.0 | `ade-ui/tests/all/count.rs::settings_lead_to_the_open_numbers` |
 
