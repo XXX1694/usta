@@ -6,10 +6,28 @@ use ade_core::{
 };
 use ade_ui::Shell;
 use ade_ui::cockpit::{Choices, Cockpit};
+use ade_ui::terminals::CliVersion;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, VisualTestContext};
 
 use super::{agent_says, agent_screen, cockpit, feed, frame, later, trace, wait_until};
+
+pub const SENDS_NOW: &str = "2.1.358 (Claude Code)";
+
+pub fn speaks(cockpit: &Entity<Cockpit>, version: &str, cx: &mut VisualTestContext) {
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.terminals().update(cx, |terminals, _| {
+            terminals.use_claude_version(CliVersion::parse(version));
+        });
+    });
+}
+
+pub fn at_once(cx: &mut VisualTestContext) -> &'static str {
+    match cx.update(|_, cx| cx.platform_info().is_mac()) {
+        true => "cmd-enter",
+        false => "ctrl-enter",
+    }
+}
 
 pub fn start(cockpit: &Entity<Cockpit>, folder: &Path, cx: &mut VisualTestContext) -> SessionId {
     let session = cx.update(|window, cx| {

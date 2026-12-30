@@ -1,21 +1,14 @@
 use std::path::Path;
-use std::time::Duration;
 
 use ade_bridge::{BridgeError, Health, Installer};
 use ade_core::{
-    Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed, time,
+    Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, time,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use ade_words::{self as say, Told};
-use gpui_kit::{App, AppContext as _, Context, Entity, Window};
+use gpui_kit::{App, AppContext as _, Context, Window};
 
 use super::{CenterView, Cockpit, Trouble, nothing_was_said};
-use crate::terminal::TerminalView;
-use crate::trouble::GO_ON;
-
-const SUBMIT_DELAY: Duration = Duration::from_millis(150);
-const ESCAPE: &str = "\u{1b}";
-const MENU_CLOSES: Duration = Duration::from_millis(250);
 
 pub(super) const SCRIPT_NAME: &str = "usta-hook";
 
@@ -162,132 +155,6 @@ impl Cockpit {
             }
         }
         cx.notify();
-    }
-
-    pub fn send_prompt(&mut self, text: &str, cx: &mut Context<Self>) -> bool {
-        self.selected
-            .is_some_and(|session| self.send_prompt_to(session, text, cx))
-    }
-
-    pub fn send_prompt_to(
-        &mut self,
-        session: SessionId,
-        text: &str,
-        cx: &mut Context<Self>,
-    ) -> bool {
-        let text = text.trim();
-        let ready = !text.is_empty() && self.send_block_for(session, cx).is_none();
-        if ready && self.stand_in_hears(session, text) {
-            return true;
-        }
-        if ready && self.has_a_guest(session) {
-            return self.says_to_the_guest(session, text);
-        }
-        let view = ready
-            .then(|| self.terminals.read(cx).running_agent(session, cx))
-            .flatten();
-        let Some(view) = view else {
-            return false;
-        };
-        let text = text.to_owned();
-        if self.may_show_a_menu(session) {
-            view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
-            let pause = cx.background_executor().timer(MENU_CLOSES);
-            cx.spawn(async move |this, cx| {
-                pause.await;
-                this.update(cx, |this, cx| this.paste_if_free(session, view, text, cx))
-                    .ok();
-            })
-            .detach();
-            return true;
-        }
-        if self.finds_a_choice(session, cx) {
-            return false;
-        }
-        self.paste(session, view, text, cx);
-        true
-    }
-
-    fn paste_if_free(
-        &mut self,
-        session: SessionId,
-        view: Entity<TerminalView>,
-        text: String,
-        cx: &mut Context<Self>,
-    ) {
-        if !self.finds_a_choice(session, cx) && self.send_block_for(session, cx).is_none() {
-            return self.paste(session, view, text, cx);
-        }
-        self.report(
-            Trouble::new(
-                format!("unsent-{session}"),
-                say::cockpit::message_was_not_sent(),
-                say::cockpit::claude_code_asks_something(),
-            ),
-            cx,
-        );
-        if text != GO_ON {
-            self.offer_draft(session, text, cx);
-        }
-    }
-
-    fn may_show_a_menu(&self, id: SessionId) -> bool {
-        self.state
-            .session(id)
-            .and_then(|session| session.trouble.as_ref())
-            .is_some_and(|trouble| matches!(trouble.cause, Cause::Limit(_)))
-    }
-
-    fn paste(
-        &mut self,
-        session: SessionId,
-        view: Entity<TerminalView>,
-        text: String,
-        cx: &mut Context<Self>,
-    ) {
-        let whole = match enclosed::ends_in_a_mention(&text) {
-            true => format!("{text} "),
-            false => text.clone(),
-        };
-        let clears = self.clears_what_was_given_back(session);
-        view.update(cx, |view, cx| {
-            if let Some(clears) = clears {
-                view.type_text(&clears, cx);
-            }
-            view.paste_text(&whole, cx);
-        });
-        let pause = cx.background_executor().timer(SUBMIT_DELAY);
-        cx.spawn(async move |this, cx| {
-            pause.await;
-            this.update(cx, |this, cx| this.submit_pasted(session, view, &text, cx))
-                .ok();
-        })
-        .detach();
-    }
-
-    fn submit_pasted(
-        &mut self,
-        session: SessionId,
-        view: Entity<TerminalView>,
-        text: &str,
-        cx: &mut Context<Self>,
-    ) {
-        let same_agent = self.terminals.read(cx).running_agent(session, cx).as_ref() == Some(&view);
-        let is_free =
-            self.send_block_for(session, cx).is_none() && !self.finds_a_choice(session, cx);
-        if same_agent && is_free {
-            view.update(cx, |view, cx| view.type_text("\r", cx));
-            self.expect_an_answer(session, text, cx);
-        } else {
-            self.report(
-                Trouble::new(
-                    format!("unsent-{session}"),
-                    say::cockpit::message_was_not_sent(),
-                    say::cockpit::agent_started_asking_something(),
-                ),
-                cx,
-            );
-        }
     }
 
     pub fn can_resume(&self, id: SessionId, cx: &App) -> bool {

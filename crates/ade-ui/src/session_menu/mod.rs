@@ -1,6 +1,6 @@
 mod dialogs;
 
-use ade_core::VariantGroup;
+use ade_core::{TaskSession, VariantGroup};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -11,6 +11,7 @@ use gpui_kit::{Anchor, App, Context, Div, Entity, MouseButton, Window};
 
 use crate::cockpit::Cockpit;
 use crate::ids;
+use crate::transcript;
 use crate::variants::asks_to_take_none;
 
 pub use dialogs::what_stays;
@@ -121,6 +122,7 @@ fn items(
             },
         )),
     };
+    let menu = of_the_talk(menu, cockpit, &session);
     if running {
         return menu.separator().item(entry(
             say::commands::end_session(),
@@ -164,6 +166,24 @@ fn items(
             )
             .danger(),
         )
+}
+
+fn of_the_talk(menu: PopupMenu, cockpit: &Entity<Cockpit>, session: &TaskSession) -> PopupMenu {
+    if !session.talks_in_the_chat() {
+        return menu;
+    }
+    let id = session.id;
+    menu.separator()
+        .item(entry(
+            say::session_menu::copy_the_talk(),
+            cockpit,
+            move |cockpit, window, cx| transcript::copy(&cockpit, id, window, cx),
+        ))
+        .item(entry(
+            say::session_menu::save_the_talk(),
+            cockpit,
+            move |cockpit, window, cx| transcript::save(&cockpit, id, window, cx),
+        ))
 }
 
 fn entry(

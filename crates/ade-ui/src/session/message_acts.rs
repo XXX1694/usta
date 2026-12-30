@@ -1,4 +1,4 @@
-use ade_core::{Ability, EventId, TraceEvent};
+use ade_core::{Ability, EventId, TraceEvent, enclosed};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TextSelection;
@@ -18,6 +18,7 @@ use super::rule;
 use crate::closed::Part;
 use crate::fill;
 use crate::ids;
+use crate::saved;
 use crate::tokens::{Type, inner_ring, sheet, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 use crate::words::Words as _;
@@ -221,11 +222,13 @@ pub(super) fn menu(
                 view.update(cx, |view, cx| view.opens_the_return(message, window, cx));
             })
         });
+        let cockpit = view.read(cx).cockpit.clone();
         let menu = menu
             .item(copies(say::editing::copy_message(), whole.clone()))
             .separator()
-            .item(changes)
-            .item(keeps);
+            .item(changes);
+        let words = enclosed::opened(&whole).words.to_owned();
+        let menu = saved::menu_of(menu, words, &cockpit, window, cx).item(keeps);
         let menu = match ruled {
             Some(ruled) => menu.item(ruled),
             None => menu,

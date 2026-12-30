@@ -72,3 +72,44 @@ ru = "История сессии уйдёт из Usta. В копии перед
 with = ["slot"]
 en = "Worktree {slot} keeps its files."
 ru = "Файлы в рабочей копии {slot} останутся."
+
+[copy_the_talk]
+en = "Copy conversation"
+ru = "Скопировать разговор"
+
+[save_the_talk]
+en = "Save as Markdown…"
+ru = "Сохранить как Markdown…"
+
+[talk_also]
+en = "export transcript markdown text whole chat"
+ru = "экспорт текст весь чат разговор выгрузить"
+
+[talk_is_copied]
+en = "The whole conversation is copied"
+ru = "Разговор скопирован целиком"
+
+[talk_is_saved]
+en = "The conversation is saved"
+ru = "Разговор сохранён"
+
+[talk_is_empty]
+en = "Nothing was said in this session yet"
+ru = "В этой сессии ещё ничего не сказано"
+
+[talk_was_not_saved]
+en = "The conversation was not saved"
+ru = "Разговор не сохранён"
+
+[talk_was_not_read]
+en = "The conversation could not be read whole"
+ru = "Разговор не удалось прочитать целиком"
+
+[you]
+en = "You"
+ru = "Вы"
+
+[helper]
+with = ["task"]
+en = "Helper: {task}"
+ru = "Помощник: {task}"

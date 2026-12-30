@@ -17,6 +17,7 @@ pub mod error;
 pub mod fact;
 pub mod forecast;
 pub mod forge;
+mod frequent;
 pub mod gist;
 pub mod given;
 pub mod goal;
@@ -90,13 +91,14 @@ pub use demo::{
 pub use error::{StoreError, StoreTrouble};
 pub use fact::{Fact, Line};
 pub use forecast::{Expected, Forecast, PlanStep};
+pub use frequent::{MOST_SAVED_PROMPTS, NotSaved, SAVED_PROMPTS_FILE, SavedPrompt, SavedPrompts};
 pub use guest::{
     Can, Guest, GuestAsk, GuestCommand, GuestStart, GuestTrouble, GuestWish, Setting,
     SettingChoice, SettingKind,
 };
 pub use ids::{
-    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SessionId, TerminalId,
-    VariantGroupId, WindowId,
+    ActivityId, EventId, HandoffId, ProjectId, QueueTaskId, RoutineId, SavedPromptId, SessionId,
+    TerminalId, VariantGroupId, WindowId,
 };
 pub use lack::{Lack, Remedy};
 pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};

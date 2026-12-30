@@ -15,10 +15,10 @@ use super::{cockpit, feed, frame, open_on, project, session};
 pub const MENU: &str = "popup-menu";
 pub const RENAME: usize = 0;
 pub const BESIDE: usize = 2;
-pub const ACT: usize = 3;
-pub const ARCHIVE: usize = 4;
-pub const DELETE: usize = 6;
-pub const UNARCHIVE: usize = 3;
+pub const ACT: usize = 6;
+pub const ARCHIVE: usize = 7;
+pub const DELETE: usize = 9;
+pub const UNARCHIVE: usize = 6;
 const ROOM_IS_THERE: usize = 30;
 
 pub struct Kept {

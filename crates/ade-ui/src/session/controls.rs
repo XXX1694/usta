@@ -15,6 +15,7 @@ use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command, Pick};
 use crate::ids;
 use crate::key_caps::first_keys;
+use crate::saved;
 use crate::shortcuts::AddFiles;
 use crate::tokens::{Type, space};
 use crate::widgets::row_icon;
@@ -63,7 +64,7 @@ impl Controls<'_> {
             .icon(IconName::Plus)
             .idle(cx, !self.enabled)
             .tooltip(self.hint(say::session::files_and_commands()))
-            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, _, _| {
+            .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
                 let attach = view.clone();
                 let clear = view.clone();
                 let mention = PopupMenuItem::element(|window, cx| {
@@ -83,14 +84,15 @@ impl Controls<'_> {
                 });
                 let aims = view.clone();
                 let goal = command_item(Pick::Goal.command());
-                let menu = menu
-                    .item(mention.on_click(move |_, window, cx| {
-                        attach.update(cx, |view, cx| view.attach(window, cx));
-                    }))
-                    .separator()
-                    .item(goal.on_click(move |_, window, cx| {
-                        aims.update(cx, |view, cx| view.enter_goal_mode(window, cx));
-                    }));
+                let menu = menu.item(mention.on_click(move |_, window, cx| {
+                    attach.update(cx, |view, cx| view.attach(window, cx));
+                }));
+                let written = view.read(cx).composer.read(cx).value().to_string();
+                let cockpit = view.read(cx).cockpit.clone();
+                let menu = saved::menu_of(menu, written, &cockpit, window, cx);
+                let menu = menu.separator().item(goal.on_click(move |_, window, cx| {
+                    aims.update(cx, |view, cx| view.enter_goal_mode(window, cx));
+                }));
                 COMMANDS
                     .into_iter()
                     .fold(menu, |menu, command| {

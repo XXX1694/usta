@@ -10,6 +10,8 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 - `chat-helpers`: every helper has an entry with its role, steps and report.
 - `chat-tasks`: the task list of the agent stands pinned on top.
 - `chat-long`: a long chat opens at its end at once.
+- `chat-find`: `cmd-f` finds words in the whole conversation, also in pages not read yet and in lines that are folded; the count says `2 of 7`, `cmd-g`, Enter, `cmd-shift-g` and `shift-enter` go round, a folded line opens, `escape` closes. On the page of the code `cmd-f` finds in the file.
+- `chat-as-text`: `Copy conversation` and `Save as Markdown…` give the whole conversation in its order: messages, answers and one line for each act, without keys and home folders.
 - `chat-still`: nothing that comes or goes moves the line that is read.
 - `chat-pictures`: sent pictures open large.
 - `chat-paths`: a path in an answer or in an output opens the file.
@@ -19,6 +21,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 ## How to get to it (user POV)
 
 - Open any session. `id:jump-to-latest` leads to the end.
+- `cmd-f` in the chat; `Copy conversation` and `Save as Markdown…` stand in the menu of a session and in `cmd-k`.
 
 ## Driving it with the driver
 
@@ -32,10 +35,12 @@ Steps:
 
 - **Unfold.** `click` a row of the feed or walk with `tab` and `key down`, then `key enter`. The detail stands under it.
 - **Far up.** In scene `long`, `scroll id:session-timeline 0 4000`. Earlier pages come and the read line stays.
+- **Find.** In scene `long`, `key cmd-f`, `type total`. `id:chat-find-count` says which place of how many, `key cmd-g` goes on.
 - **Next step.** `next 1` plays one step of the scene. The line over the box changes its words.
 
 ## Gotchas
 
 - `next` works only in a scene with steps left.
 - Not every step of an agent is a row: work of one kind joins into one line.
+- What a drawing, a card of the device board or a rule says is not searched, and of a long output only what the unfolded line shows.
 - What a command prints of a private file never stands here, only in the terminal.

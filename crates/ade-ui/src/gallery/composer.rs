@@ -236,6 +236,7 @@ fn queued_samples(state: &str, cx: &App) -> Vec<AnyElement> {
 
 pub fn queue(cx: &App) -> AnyElement {
     let send_now = Button::new(gallery_id("queued-send", "waiting"));
+    let at_once = Button::new(gallery_id("queued-at-once", "working"));
     let buttons = h_flex()
         .gap(space::S1)
         .child(stop_button(cx))
@@ -248,11 +249,18 @@ pub fn queue(cx: &App) -> AnyElement {
     v_flex()
         .w(width::COMPOSER_ROOMY)
         .gap(space::S6)
-        .child(queue_list(queued_samples("working", cx), None, None, cx))
+        .child(queue_list(
+            queued_samples("working", cx),
+            None,
+            None,
+            Some(at_once),
+            cx,
+        ))
         .child(queue_list(
             queued_samples("waiting", cx),
             Some(ade_words::session::goes_with_continue_after()),
             Some(send_now),
+            None,
             cx,
         ))
         .child(labelled(

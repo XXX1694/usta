@@ -203,6 +203,7 @@ impl SessionView {
             .find(|stop| self.walk.is_here(stop.key));
         let page = self.list.viewport_bounds().size.height * PAGE;
         match event.keystroke.key.as_str() {
+            "escape" if self.finds_no_more(window, cx) => {}
             "escape" => self.focus_composer(window, cx),
             "pageup" => {
                 self.goes_elsewhere();

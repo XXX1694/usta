@@ -218,6 +218,7 @@ impl Row {
             (Target::File { path, .. }, Target::File { path: other, .. }) => path == other,
             (Target::Session(id), Target::Session(other)) => id == other,
             (Target::Project(id), Target::Project(other)) => id == other,
+            (Target::Saved(one), Target::Saved(other)) => one.id == other.id,
             (Target::Server(name), Target::Server(other)) => name == other,
             (Target::Services, Target::Services) | (Target::Connections, Target::Connections) => {
                 true

@@ -27,6 +27,7 @@ pub(crate) mod effort_face;
 mod entry;
 mod feed;
 mod figure;
+pub(crate) mod find;
 mod found;
 mod goal;
 pub(crate) mod goal_card;
@@ -48,6 +49,7 @@ mod page;
 mod pages;
 mod pair;
 mod passing;
+mod paste;
 mod paths;
 mod prompt;
 pub(crate) mod queue;
@@ -70,6 +72,7 @@ mod stop;
 pub(crate) mod subagent;
 mod tasks;
 mod thinking;
+mod unfolded;
 mod unsent;
 mod voice;
 mod walk;
@@ -126,6 +129,7 @@ pub struct SessionView {
     page_room: Pixels,
     trimmed: u64,
     sought: Option<pages::Sought>,
+    find: Option<find::Find>,
     found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
@@ -283,6 +287,7 @@ impl SessionView {
             page_room: size::PLAN.px(),
             trimmed: 0,
             sought: None,
+            find: None,
             found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),

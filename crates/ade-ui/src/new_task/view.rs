@@ -291,7 +291,9 @@ impl Render for NewTaskForm {
         let what = say::new_session::what_should_claude_do();
         let text = match &self.list {
             Some(list) => self.rows_of(list, cx).into_any_element(),
-            None => lines(ids::NEW_TASK_TEXT, &self.text, what).into_any_element(),
+            None => self
+                .with_the_saved(lines(ids::NEW_TASK_TEXT, &self.text, what), cx)
+                .into_any_element(),
         };
         let project = h_flex().w_full().child(self.project_field(cx));
         v_flex()

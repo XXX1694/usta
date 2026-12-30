@@ -3,6 +3,7 @@ mod issue;
 mod list;
 mod list_view;
 mod routine;
+mod saved;
 mod sent;
 mod told;
 mod view;

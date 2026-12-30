@@ -31,5 +31,5 @@ Steps:
 
 ## Gotchas
 
-- One key means two things by place. In the code `cmd-l`, `cmd-shift-l`, `cmd-.`, `cmd-\` and `cmd-shift-]` belong to the editor, elsewhere to the chat and the sessions.
+- One key means two things by place. In the code `cmd-l`, `cmd-shift-l`, `cmd-.`, `cmd-\` and `cmd-shift-]` belong to the editor, elsewhere to the chat and the sessions; `cmd-f` and `cmd-g` find in the file there and in the conversation elsewhere, and `cmd-shift-g` goes back through the found places while the search of the chat is open.
 - Some usual keys are not in `docs/KEYS.md`: `cmd-shift-h`, `cmd-o`, `cmd-shift-v`, `cmd-l`, `cmd-shift-m`, `cmd-shift-i`, `ctrl-space`.

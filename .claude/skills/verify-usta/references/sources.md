@@ -283,6 +283,8 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/
 | `box-island` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::the_composer_is_an_island_of_its_own_as_wide_as_the_chat` |
 | `box-send` | 0.1.0 | `ade-ui/tests/all/shelf.rs::a_message_goes_with_its_files_and_the_shelf_is_empty_again` |
 | `box-queue` | 0.2.0 | `ade-ui/tests/all/composer_keys.rs::a_message_written_while_the_agent_works_waits_in_the_queue` |
+| `box-saved` | 0.13.0 | `ade-ui/tests/all/saved_prompts.rs::a_saved_request_is_put_in_beside_the_draft_and_nothing_is_sent` |
+| `box-force` | 0.13.0 | `ade-ui/tests/all/composer_force.rs::a_forced_message_enters_the_turn_and_the_queue_stays` |
 | `box-draft` | 0.2.0 | `ade-ui/tests/all/unsent.rs::a_draft_and_the_queue_come_back_with_their_session` |
 | `box-recall` | 0.2.0 | `ade-ui/tests/all/composer_recall.rs::arrows_walk_the_earlier_prompts_and_come_back_to_empty` |
 | `box-change` | 0.6.2 | `ade-ui/tests/all/message_change.rs::the_agent_is_stopped_first_and_the_message_goes_once` |
@@ -306,6 +308,8 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
+| `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
+| `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
 | `chat-pictures` | 0.5.0 | `ade-ui/tests/all/shelf.rs::a_picture_opens_large_and_the_arrows_go_through_them` |
 | `chat-paths` | 0.8.0 | `ade-ui/tests/all/output_paths.rs::a_file_in_the_output_of_a_command_opens_with_a_press` |

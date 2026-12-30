@@ -7,3 +7,5 @@ stops_first = "Алдымен Claude тоқтайды, сосын хабарла
 copy_message = "Хабарламаны көшіру"
 copy_selected = "Таңдалғанын көшіру"
 up_brings_it_back = "↑ жібергеніңізді қайтарады"
+reads_it_now = "Claude бірден оқиды. Орындалып жатқан команда фонда жалғасады, аяқталмаған жауап үзіледі"
+with_its_key = "{what} · ⌘Enter"

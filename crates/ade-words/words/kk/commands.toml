@@ -188,3 +188,5 @@ restart_the_server = "Тілдік серверді қайта іске қосу
 restart_the_server_also = "кеңестер lsp қателер тұрып қалды"
 past_versions = "Файлдың бұрынғы нұсқалары"
 past_versions_also = "тарих қайтару болдырмау қалпына келтіру бұрын"
+find_in_the_chat = "Осы әңгімеден табу"
+find_in_the_chat_also = "табу іздеу чат хабарлама сөз"

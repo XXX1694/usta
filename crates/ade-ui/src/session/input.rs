@@ -44,7 +44,7 @@ impl SessionView {
 
     pub(crate) fn holds_the_keyboard(&self, window: &Window, cx: &App) -> bool {
         let composer = self.composer.read(cx).focus_handle(cx);
-        composer.is_focused(window) || self.walk.holds(window, cx)
+        composer.is_focused(window) || self.walk.holds(window, cx) || self.finds_by_key(window, cx)
     }
 
     pub fn focus_composer(&mut self, window: &mut Window, cx: &mut Context<Self>) {
