@@ -140,12 +140,7 @@ pub(crate) fn puts_in(
         return cockpit.update(cx, |cockpit, cx| cockpit.offer_draft(id, text, cx));
     }
     let project = prompt.project.or_else(|| project_of(view));
-    match project {
-        Some(project) => {
-            new_session::open_with_a_task(cockpit, project, &prompt.text, window, cx);
-        }
-        None => new_session::open(cockpit, None, window, cx),
-    }
+    new_session::open_with_a_task(cockpit, project, &prompt.text, window, cx);
 }
 
 pub(crate) fn menu_of(

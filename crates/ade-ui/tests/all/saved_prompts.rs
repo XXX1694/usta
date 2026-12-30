@@ -9,6 +9,7 @@ use crate::support::agent::{ready, settle, written};
 use crate::support::keys::{bind, press};
 use crate::support::pointer::bounds;
 use crate::support::settings::click;
+use crate::support::yard::desk;
 use crate::support::{agent_screen, frame, open, use_fake_agent, wait_until};
 
 const RUN: &str = "Run the checks and fix what fails";
@@ -145,6 +146,33 @@ fn the_palette_finds_a_saved_request_and_puts_it_in(cx: &mut TestAppContext) {
     settle(cx);
     assert_eq!(written(&shell, cx), format!("First:\n{RUN}"));
     assert!(!agent_screen(&shell, id, cx).contains("Run the checks"));
+}
+
+#[gpui_kit::test]
+fn a_saved_request_with_no_project_in_view_stands_in_the_form(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    bind(&shell, cx);
+    let desk = desk(&shell, cx);
+    use_fake_agent(&shell, &desk.repo.base, cx);
+    let in_view = desk
+        .cockpit
+        .read_with(cx, |cockpit, _| cockpit.selected_session().is_some());
+    assert!(!in_view);
+    keeps(RUN, cx);
+    press(cx, "cmd-k");
+    cx.update(|window, cx| window.input("fix what fails", cx));
+    settle(cx);
+    settle(cx);
+    press(cx, "enter");
+    settle(cx);
+    press(cx, "enter");
+    settle(cx);
+    let queued = shell.read_with(cx, |shell, cx| {
+        let session = shell.session().read(cx);
+        let shown = desk.cockpit.read(cx).shown_session();
+        shown.map(|shown| session.queued(shown))
+    });
+    assert_eq!(queued, Some(vec![RUN.to_owned()]));
 }
 
 #[gpui_kit::test]
