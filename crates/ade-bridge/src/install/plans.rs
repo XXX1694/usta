@@ -55,8 +55,7 @@ impl Installer {
         let trees = Trees::of(root);
         let hidden = trees.as_ref();
         let hidden = hidden.and_then(|trees| out_of_git::keeps_out(root, trees, &mut steps));
-        let noted_at = trees.filter(|trees| !trees.is_at_home);
-        let noted_at = noted_at.map(|trees| trees.home);
+        let noted_at = trees.and_then(|trees| trees.noted_apart_from(root));
         let excluded = hidden.filter(|_| noted_at.is_none());
         steps.comes = hidden.map(|excluded| OfTheLine { excluded, noted_at });
         let old = steps.shelf.holds(root);
@@ -100,7 +99,7 @@ impl Installer {
     pub fn would_remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<Steps, BridgeError> {
         let trees = Trees::of(root);
         let (left, beside): (Vec<PathBuf>, Vec<PathBuf>) = match &trees {
-            Some(trees) if trees.is_at_home => {
+            Some(trees) if trees.leads => {
                 let copies = trees.copies.iter().cloned();
                 copies.partition(|copy| !trees::is_one_of(copy, kept))
             }
@@ -119,9 +118,12 @@ impl Installer {
         let a_tree_needs_the_line = a_copy_keeps_its_file || beside.iter().any(has_a_file);
         let mut steps = self.would_leave(root)?;
         if let Some(trees) = &trees {
-            lets_the_line_go(trees, a_tree_needs_the_line, &mut steps);
+            lets_the_line_go((root, trees), a_tree_needs_the_line, &mut steps);
             steps.not_its_copies.clone_from(&trees.strangers);
+        } else {
+            steps.may_have_copies = trees::may_have_copies_nobody_finds(root);
         }
+        steps.keeps_states = trees::keeps_earlier_states(root);
         let (of_the_copies, unread): (Vec<_>, Vec<_>) =
             left.into_iter().partition(|(plan, _)| plan.is_ok());
         steps.of_the_copies = of_the_copies
@@ -201,13 +203,13 @@ impl Installer {
     }
 }
 
-fn lets_the_line_go(trees: &Trees, a_tree_needs_it: bool, steps: &mut Steps) {
+fn lets_the_line_go((root, trees): (&Path, &Trees), a_tree_needs_it: bool, steps: &mut Steps) {
     let noted = steps.shelf.holds(&trees.home);
     let excluded = noted.and_then(|noted| noted.excluded);
     let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);
     steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(trees);
     steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
-    let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
+    let noted_at = trees.noted_apart_from(root);
     if let (Line::Kept, Then::Forgets, None) = (line, &steps.then, &noted_at) {
         steps.then = Then::Notes(Was::Unknown, excluded);
     }

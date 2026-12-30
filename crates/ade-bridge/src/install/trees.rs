@@ -2,6 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 const LINKED: &str = "worktrees";
+const INSIDE_ANOTHER: &str = "worktree";
+const WITHOUT_FILES: &str = "bare";
+const EARLIER_STATES: &str = "usta";
+const MOST_LOOKED_AT: usize = 1_000;
 const POINTS_TO: &str = "gitdir:";
 
 #[derive(Clone, Debug)]
@@ -10,6 +14,7 @@ pub(super) struct Trees {
     pub within: PathBuf,
     pub exclude: PathBuf,
     pub is_at_home: bool,
+    pub leads: bool,
     pub main: Option<PathBuf>,
     pub copies: Vec<PathBuf>,
     pub strangers: Vec<PathBuf>,
@@ -19,17 +24,24 @@ impl Trees {
     pub fn of(root: &Path) -> Option<Self> {
         let own = root.join(".git");
         let is_at_home = own.is_dir();
-        let git = match is_at_home {
-            true => own.clone(),
-            false => shared_by(&own)?,
+        let apart = git_apart(root);
+        let leads = is_at_home || apart.is_some();
+        let git = match (is_at_home, apart) {
+            (true, _) => own.clone(),
+            (false, Some(apart)) => apart,
+            (false, None) => shared_by(&own)?,
         };
         let is_plain = git.file_name().is_some_and(|name| name == ".git");
-        let main = git.parent().filter(|_| is_plain && !is_at_home);
-        let main = main.filter(|main| main.join(".git").is_dir());
-        let home = match (is_at_home, main) {
+        let main = match (leads, is_plain) {
+            (true, _) => None,
+            (false, true) => git.parent().map(Path::to_path_buf),
+            (false, false) => files_of(&git),
+        };
+        let main = main.filter(|main| main.join(".git").exists());
+        let home = match (is_at_home, &main) {
             (true, _) => root.to_path_buf(),
-            (false, Some(main)) => main.to_path_buf(),
-            (false, None) => git.clone(),
+            (false, Some(main)) if is_plain => main.clone(),
+            (false, _) => git.clone(),
         };
         let within = match is_at_home {
             true => root.to_path_buf(),
@@ -44,12 +56,17 @@ impl Trees {
             within,
             exclude,
             is_at_home,
-            main: main.map(Path::to_path_buf),
+            leads,
+            main,
             copies: Vec::new(),
             strangers: Vec::new(),
         };
         found.looks_for_copies(root, &git);
         Some(found)
+    }
+
+    pub fn noted_apart_from(&self, root: &Path) -> Option<PathBuf> {
+        (!self.is_at_home && self.home != root).then(|| self.home.clone())
     }
 
     pub fn beside(&self) -> impl Iterator<Item = &PathBuf> {
@@ -60,10 +77,15 @@ impl Trees {
         let Ok(noted) = fs::read_dir(git.join(LINKED)) else {
             return;
         };
+        let mut moved = Vec::new();
         for note in noted.flatten().map(|note| note.path()) {
             let Some(folder) = named_in(&note).and_then(|its_git| folder_of(&its_git)) else {
                 continue;
             };
+            if is_gone(&folder) {
+                moved.push((note, folder));
+                continue;
+            }
             let is_known = |known: &Path| same(known, &folder);
             if is_known(root) || self.main.as_deref().is_some_and(is_known) {
                 continue;
@@ -75,6 +97,11 @@ impl Trees {
                 false => {}
             }
         }
+        let found = found_again(root, &moved);
+        let main = self.main.as_deref();
+        let is_new =
+            |folder: &PathBuf| !same(folder, root) && !main.is_some_and(|main| same(main, folder));
+        self.copies.extend(found.into_iter().filter(is_new));
         self.copies.sort();
         self.strangers.sort();
     }
@@ -84,7 +111,7 @@ pub(super) fn door_of(root: &Path) -> PathBuf {
     let own = root.join(".git");
     let shared = match own.is_dir() {
         true => Some(own),
-        false => shared_by(&own),
+        false => git_apart(root).or_else(|| shared_by(&own)),
     };
     shared.unwrap_or_else(|| root.to_path_buf())
 }
@@ -98,7 +125,91 @@ fn shared_by(own: &Path) -> Option<PathBuf> {
     let back = named_in(&note)?;
     let linked = note.parent()?;
     let is_linked = linked.file_name().is_some_and(|name| name == LINKED);
-    (is_linked && same(&back, own)).then(|| linked.parent().map(Path::to_path_buf))?
+    let is_its_own = same(&back, own) || is_gone(&back);
+    (is_linked && is_its_own).then(|| linked.parent().map(Path::to_path_buf))?
+}
+
+pub(super) fn may_have_copies_nobody_finds(root: &Path) -> bool {
+    root.join(".git").is_file()
+}
+
+pub(super) fn keeps_earlier_states(root: &Path) -> bool {
+    let own = root.join(".git");
+    let git = match own.is_dir() {
+        true => Some(own),
+        false => pointed_to_by(&own).or_else(|| git_apart(root)),
+    };
+    let kept = git.and_then(|git| fs::read_dir(git.join(EARLIER_STATES)).ok());
+    kept.is_some_and(|kept| kept.flatten().any(|entry| entry.path().is_dir()))
+}
+
+fn git_apart(root: &Path) -> Option<PathBuf> {
+    let own = root.join(".git");
+    if !own.exists() {
+        return holds_no_files(root).then(|| root.to_path_buf());
+    }
+    let git = pointed_to_by(&own).filter(|_| own.is_file())?;
+    let is_of_the_root = files_of(&git).is_some_and(|files| same(&files, root));
+    let is_beside = git.parent().is_some_and(|folder| same(folder, root)) && holds_no_files(&git);
+    (is_of_the_root || is_beside).then_some(git)
+}
+
+fn holds_no_files(git: &Path) -> bool {
+    let is_one = git.join("HEAD").is_file() && git.join("objects").is_dir();
+    is_one && set_in(git, WITHOUT_FILES).is_some_and(|bare| bare == "true")
+}
+
+fn files_of(git: &Path) -> Option<PathBuf> {
+    let files = git.join(set_in(git, INSIDE_ANOTHER)?);
+    let back = pointed_to_by(&files.join(".git"))?;
+    same(&back, git).then(|| files.canonicalize().ok())?
+}
+
+fn set_in(git: &Path, wanted: &str) -> Option<String> {
+    let text = fs::read_to_string(git.join("config")).ok()?;
+    let mut is_core = false;
+    let mut found = None;
+    for line in text.lines().map(str::trim) {
+        if line.starts_with('[') {
+            is_core = line.eq_ignore_ascii_case("[core]");
+        }
+        let Some((name, value)) = line.split_once('=').filter(|_| is_core) else {
+            continue;
+        };
+        if name.trim().eq_ignore_ascii_case(wanted) {
+            found = Some(value.trim().trim_matches('"').to_owned());
+        }
+    }
+    found
+}
+
+fn is_gone(place: &Path) -> bool {
+    place.try_exists().is_ok_and(|is_there| !is_there)
+}
+
+fn found_again(root: &Path, moved: &[(PathBuf, PathBuf)]) -> Vec<PathBuf> {
+    if moved.is_empty() {
+        return Vec::new();
+    }
+    let home = std::env::home_dir();
+    let stands_above_home = |place: &Path| home.as_deref().is_some_and(|it| it.starts_with(place));
+    let old = moved.iter().filter_map(|(_, folder)| folder.parent());
+    let mut places: Vec<&Path> = old.chain(root.parent()).collect();
+    places.sort_unstable();
+    places.dedup();
+    places.retain(|place| !stands_above_home(place));
+    let beside = places
+        .into_iter()
+        .filter_map(|place| fs::read_dir(place).ok())
+        .flat_map(|entries| entries.flatten().take(MOST_LOOKED_AT))
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+        .map(|entry| entry.path());
+    let is_noted = |folder: &PathBuf| {
+        let own = folder.join(".git");
+        let note = pointed_to_by(&own).filter(|_| own.is_file());
+        note.is_some_and(|note| moved.iter().any(|(known, _)| same(known, &note)))
+    };
+    beside.filter(is_noted).collect()
 }
 
 fn pointed_to_by(file: &Path) -> Option<PathBuf> {

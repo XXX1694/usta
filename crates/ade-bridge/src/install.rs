@@ -125,7 +125,7 @@ impl Installer {
         let Some(excluded) = out_of_git::keeps_out(root, &trees, &mut steps) else {
             return Ok(());
         };
-        let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
+        let noted_at = trees.noted_apart_from(root);
         if noted_at.is_none() {
             let stood = steps
                 .shelf

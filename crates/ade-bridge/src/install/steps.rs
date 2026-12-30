@@ -59,6 +59,8 @@ pub struct Steps {
     pub(super) of_the_copies: Vec<Steps>,
     pub(super) not_its_copies: Vec<PathBuf>,
     pub(super) unread_copies: Vec<PathBuf>,
+    pub(super) may_have_copies: bool,
+    pub(super) keeps_states: bool,
     pub(super) first: Option<(Was, Option<Excluded>)>,
     pub(super) comes: Option<OfTheLine>,
     pub(super) goes: Option<OfTheLine>,
@@ -88,6 +90,8 @@ impl Steps {
             of_the_copies: Vec::new(),
             not_its_copies: Vec::new(),
             unread_copies: Vec::new(),
+            may_have_copies: false,
+            keeps_states: false,
             first: None,
             comes: None,
             goes: None,
@@ -131,6 +135,14 @@ impl Steps {
 
     pub fn unread_copies(&self) -> &[PathBuf] {
         &self.unread_copies
+    }
+
+    pub fn may_have_copies_nobody_finds(&self) -> bool {
+        self.may_have_copies
+    }
+
+    pub fn keeps_earlier_states(&self) -> bool {
+        self.keeps_states
     }
 
     pub fn does_to(&self, path: &Path) -> Option<Does> {
