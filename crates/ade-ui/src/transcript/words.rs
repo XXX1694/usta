@@ -2,12 +2,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::timeline::event_label;
-use ade_core::veil::without_keys;
+use ade_core::veil::for_others;
 use ade_core::{RowKind, RowLabel, Timeline, TimelineItem, TraceEvent, TracePayload, enclosed};
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
 
-use crate::format::without_the_machine;
+use crate::format::from_the_root;
 use crate::session::body_of;
 use crate::status::gate_word;
 
@@ -68,7 +68,7 @@ fn check(event: &TraceEvent) -> String {
 
 impl Sheet<'_> {
     fn clean(&self, text: &str) -> String {
-        without_the_machine(&without_keys(text), self.of.root)
+        for_others(&from_the_root(text, self.of.root))
     }
 
     fn apart(&mut self) {
@@ -232,6 +232,38 @@ mod tests {
         assert_eq!(text.matches("## Claude").count(), 1, "{text}");
         for hidden in [key.as_str(), "/Users/dev", "secret output"] {
             assert!(!text.contains(hidden), "{hidden}: {text}");
+        }
+    }
+
+    #[test]
+    fn the_name_of_the_account_stays_here_and_other_text_as_it_was() {
+        let session = SessionId::new();
+        let said = [
+            "Look at /Users/serikbay/Desktop",
+            "cd /Users/serikbay",
+            "HOME=/Users/serikbay/work",
+            "file:///Users/serikbay/notes/plan.md",
+            "GET /api/v1/users answers",
+            "cat /etc/nginx/conf.d/shop.conf",
+        ];
+        let events = said.map(|text| {
+            let text = text.to_owned();
+            event(session, TraceKind::Message, TracePayload::Text { text })
+        });
+        let told = Told {
+            title: "/Users/serikbay/work/shop",
+            agent: "Claude",
+            project: None,
+            root: Path::new("/Users/serikbay/work/shop"),
+        };
+        let text = written(&told, &Timeline::from_events(events));
+        assert!(!text.contains("serikbay"), "{text}");
+        for whole in [
+            "Look at ~/Desktop",
+            "GET /api/v1/users answers",
+            "cat /etc/nginx/conf.d/shop.conf",
+        ] {
+            assert!(text.contains(whole), "{whole}: {text}");
         }
     }
 }
