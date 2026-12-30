@@ -137,6 +137,18 @@ impl Book {
         }
     }
 
+    pub(super) fn logcat_after(&mut self, line: &str, known: &mut Vec<Entry>) -> Option<Arc<str>> {
+        let read = from_logcat(line.trim_end())?;
+        let is_it = |entry: &Entry| *entry.at == *read.at && *entry.text == *read.text;
+        if let Some(at) = known.iter().position(is_it) {
+            known.remove(at);
+            return None;
+        }
+        let at = read.at.into();
+        self.logcat(line);
+        Some(at)
+    }
+
     pub fn console(&mut self, line: &str) {
         let line = line.trim_end();
         if !line.trim().is_empty() {

@@ -7,7 +7,17 @@ use crate::error::DeviceError;
 
 const COMES_WITHIN: Duration = Duration::from_secs(4);
 const LOOK_AGAIN: Duration = Duration::from_millis(150);
-const IN_FRONT: &str = "dumpsys window | grep mFocusedApp";
+const IN_FRONT: &str = "dumpsys window | grep -e mCurrentFocus -e mFocusedApp";
+const FOCUSED_APP: &str = "mFocusedApp=";
+const FOCUSED_WINDOW: &str = "mCurrentFocus=Window{";
+const OF_THE_SYSTEM: [&str; 6] = [
+    "NotificationShade",
+    "StatusBar",
+    "Keyguard",
+    "Bouncer",
+    "GlobalActions",
+    "VolumeDialog",
+];
 const ITS_FLAGS: &str = "lags=[";
 const FOR_DEVELOPERS: &str = "DEBUGGABLE";
 const ONLY_APPS: &str = "This is the phone of a person. On it open_app takes the package name of \
@@ -36,11 +46,38 @@ fn left(app: &str, shown: Option<&str>) -> DeviceError {
 }
 
 fn package_in_front(said: &str) -> Option<&str> {
-    said.lines().find_map(|line| {
+    let mut of_apps = said.lines().filter(|line| line.contains(FOCUSED_APP));
+    of_apps.find_map(|line| {
         let mut words = line.split([' ', '{', '}']);
         let component = words.find(|word| word.contains('/'))?;
         component.split('/').next()
     })
+}
+
+fn window_in_front(said: &str) -> Option<&str> {
+    said.lines().find_map(|line| {
+        let (_, window) = line.split_once(FOCUSED_WINDOW)?;
+        let window = window.trim_end().trim_end_matches('}');
+        window.splitn(3, ' ').nth(2)
+    })
+}
+
+fn owner_of(window: &str) -> Option<&str> {
+    let (package, _) = window.split_once('/')?;
+    package.rsplit([':', ' ']).next()
+}
+
+fn is_the_app_in_front(said: &str, app: &str) -> bool {
+    let its_window = window_in_front(said).is_some_and(|window| match owner_of(window) {
+        Some(package) => package == app,
+        None => !OF_THE_SYSTEM.iter().any(|name| window.contains(name)),
+    });
+    its_window && package_in_front(said) == Some(app)
+}
+
+fn shown_in(said: &str) -> Option<&str> {
+    let window = window_in_front(said).map(|window| owner_of(window).unwrap_or(window));
+    window.or_else(|| package_in_front(said))
 }
 
 impl Fence {
@@ -83,12 +120,11 @@ impl Fence {
                 Err(silent) if silent.failed_silently() => String::new(),
                 Err(other) => return Err(other),
             };
-            let shown = package_in_front(&said);
-            if shown == Some(app) {
+            if is_the_app_in_front(&said, app) {
                 return Ok(());
             }
             if begun.elapsed() >= COMES_WITHIN {
-                return Err(left(app, shown));
+                return Err(left(app, shown_in(&said)));
             }
             thread::sleep(LOOK_AGAIN);
         }
@@ -109,5 +145,42 @@ mod tests {
             assert_eq!(package_in_front(said), Some("com.example.shop"), "{said}");
         }
         assert_eq!(package_in_front("mFocusedApp=null"), None);
+    }
+
+    #[test]
+    fn only_a_window_of_the_app_lets_an_agent_touch() {
+        const APP: &str = "com.example.shop";
+        let said = |window: &str| {
+            format!(
+                "  mCurrentFocus={window}\n  mFocusedApp=ActivityRecord{{6b1 u0 {APP}/.Main t9}}\n"
+            )
+        };
+        for window in [
+            "Window{4f1 u0 com.example.shop/com.example.shop.MainActivity}",
+            "Window{4f1 u0 PopupWindow:9c1d2}",
+            "Window{4f1 u0 Pop-Up Window}",
+            "Window{4f1 u0 Panel:com.example.shop/com.example.shop.MainActivity}",
+        ] {
+            assert!(is_the_app_in_front(&said(window), APP), "{window}");
+        }
+        for (window, shown) in [
+            ("Window{4f1 u0 NotificationShade}", "NotificationShade"),
+            ("Window{4f1 u0 StatusBar}", "StatusBar"),
+            ("Window{4f1 u0 Keyguard}", "Keyguard"),
+            ("Window{4f1 u0 Bouncer}", "Bouncer"),
+            (
+                "Window{4f1 u0 com.whatsapp/com.whatsapp.Main}",
+                "com.whatsapp",
+            ),
+            ("null", APP),
+        ] {
+            let said = said(window);
+            assert!(!is_the_app_in_front(&said, APP), "{window}");
+            assert_eq!(shown_in(&said), Some(shown));
+        }
+        assert!(!is_the_app_in_front(
+            "mCurrentFocus=Window{4f1 u0 PopupWindow:9c1d2}\nmFocusedApp=null",
+            APP
+        ));
     }
 }
