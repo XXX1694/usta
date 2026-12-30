@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -309,6 +310,40 @@ fn a_worktree_of_an_agent_grows_beside_the_line_of_the_project(cx: &mut TestAppC
     assert_eq!(read.names(0)[0].text, "usta/login");
     assert_eq!(read.names(0)[0].folder.as_deref(), Some(slot.as_path()));
     assert_eq!(read.lane(1), 0, "the project stays in the first lane");
+}
+
+#[gpui_kit::test]
+fn a_hover_on_a_pill_highlights_the_branch_of_its_folder(cx: &mut TestAppContext) {
+    let (shell, told, cx) = desk(cx);
+    let slot = told.repo.base.join("slot-hover");
+    let folder = slot.to_str().unwrap();
+    let add = ["worktree", "add", "--quiet", "-b", "usta/hover", folder];
+    git(&told.repo.root, &add);
+    write(&slot, "hover.txt", "x\n");
+    commit_all(&slot, "feat: hover");
+    wait_for_commits(&shell, 3, cx);
+    let harbor = ade_core::Project::new("harbor", &told.repo.root).with_id(told.project);
+    let mut agent = support::session(&harbor, "Hover branch", ade_core::AgentStatus::Idle);
+    agent.project_root = slot.clone();
+    feed(&shell, cx, vec![BusEvent::Session(Arc::new(agent.clone()))]);
+    support::open_session(&shell, cx, agent.id);
+    frame(cx);
+    frame(cx);
+    let tree = shell.read_with(cx, |shell, _| shell.trees().commits().clone());
+    let pointed = |cx: &mut VisualTestContext| {
+        tree.read_with(cx, |tree, _| tree.points_at().map(PathBuf::from))
+    };
+    assert_eq!(pointed(cx), None);
+    cx.update(|window, cx| window.hover(ids::pill(agent.id), cx));
+    frame(cx);
+    assert_eq!(
+        pointed(cx).as_deref(),
+        Some(slot.as_path()),
+        "the branch of its worktree lights up"
+    );
+    cx.update(|window, cx| window.hover(ids::STRIP_HOME, cx));
+    frame(cx);
+    assert_eq!(pointed(cx), None, "and goes when the pointer leaves");
 }
 
 #[gpui_kit::test]

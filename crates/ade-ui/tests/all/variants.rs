@@ -9,6 +9,7 @@ use ade_ui::cockpit::{Between, CenterView};
 use ade_ui::{Shell, ids};
 use chrono::TimeDelta;
 use gpui_kit::component::WindowExt as _;
+use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::press;
@@ -16,7 +17,7 @@ use crate::support::pointer::{bounds, click_on};
 use crate::support::triage::{KEY, asks};
 use crate::support::tried::{Tried, WIDTHS};
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
-use crate::support::{cockpit, feed, frame};
+use crate::support::{cockpit, feed, frame, session};
 
 fn view(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> CenterView {
     cockpit(shell, cx).read_with(cx, |it, _| it.view())
@@ -81,6 +82,42 @@ fn three_variants_are_one_line_and_one_who_needs_you(cx: &mut TestAppContext) {
         }
         cx.update(|window, _| window.remove_window());
         cx.run_until_parked();
+    }
+}
+
+#[gpui_kit::test]
+fn the_open_pill_of_a_variants_group_stays_chosen(cx: &mut TestAppContext) {
+    let mut tried = Tried::so_many(3);
+    tried.goes(&[QueueStep::Done; 3]).is_judged();
+    let ordinary = session(&tried.harbor, "Ordinary work", AgentStatus::Idle);
+    let (shell, cx) = tried.opens(cx);
+    feed(
+        &shell,
+        cx,
+        vec![BusEvent::Session(Arc::new(ordinary.clone()))],
+    );
+    pass(UNTIL_IT_STANDS, cx);
+    tried.compares(&shell, cx);
+    let face = cockpit(&shell, cx).read_with(cx, |it, _| {
+        it.state()
+            .ways()
+            .face_of(tried.group.id)
+            .map(|face| face.id)
+    });
+    let face = face.expect("a group keeps one face");
+    let selected = |cx: &mut VisualTestContext, id: SessionId| {
+        cx.update(|window, _| window.find(ids::pill(id)).selected())
+    };
+    assert_eq!(selected(cx, face), Some(true));
+    assert!(bounds(cx, ids::STRIP_PLATE).is_some());
+    assert_eq!(selected(cx, ordinary.id), Some(false));
+    for variant in &tried.group.variants {
+        if variant.session != face {
+            assert!(
+                bounds(cx, ids::pill(variant.session)).is_none(),
+                "the rest stand behind the face"
+            );
+        }
     }
 }
 

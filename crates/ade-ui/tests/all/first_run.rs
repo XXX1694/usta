@@ -146,6 +146,28 @@ fn the_first_screen_stands_alone_until_the_chat_opens(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_first_start_keeps_the_strip_alone_over_the_sheet(cx: &mut TestAppContext) {
+    let mac = ready_mac();
+    let (_, _, cx) = arrive(&mac, cx);
+    assert!(shows(cx, ids::HOME_WELCOME));
+    assert!(shows(cx, ids::WINDOW_STRIP));
+    for id in [
+        ids::STRIP_HOME,
+        ids::STRIP_PROJECTS,
+        ids::PROJECTS_POPOVER,
+        ids::PROJECTS_SCRIM,
+    ] {
+        assert!(!shows(cx, id), "{id}");
+    }
+    press(cx, "cmd-b");
+    frame(cx);
+    assert!(
+        !shows(cx, ids::PROJECTS_POPOVER),
+        "without a project the list stays away"
+    );
+}
+
+#[gpui_kit::test]
 fn a_folder_dropped_on_the_window_is_chosen(cx: &mut TestAppContext) {
     let mac = ready_mac();
     let folder = web_shop();

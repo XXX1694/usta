@@ -104,6 +104,11 @@ fn a_hidden_bar_still_comes_for_missed_updates(cx: &mut TestAppContext) {
             bar.contains(&missed.bounds().center()),
             "the bar comes even where it is switched off"
         );
+        assert!(
+            window.try_find(ids::BAR_BRANCH).is_none()
+                && window.try_find(ids::BAR_VERSION).is_none(),
+            "a forced bar says only what is in the way"
+        );
     });
     let _ = shell;
 }

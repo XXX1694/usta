@@ -88,3 +88,16 @@ pub mod layout {
         PANEL_RANGE.start.max(PANEL_WORDS.px())..PANEL_RANGE.end
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::px;
+
+    use super::layout;
+
+    #[test]
+    fn the_least_window_is_eight_eighty_by_six_eighty_four() {
+        assert_eq!(layout::WINDOW_MIN_WIDTH, px(880.));
+        assert_eq!(layout::WINDOW_MIN_HEIGHT, px(684.));
+    }
+}

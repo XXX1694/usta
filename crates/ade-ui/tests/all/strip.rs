@@ -314,7 +314,7 @@ fn the_strip_at_rest_asks_for_no_frames_and_a_working_agent_does_not_wake_it(
         0,
         "five working agents do not redraw the strip"
     );
-    let _ = asked;
+    assert_eq!(asked, 0, "the strip at rest asks for no frames");
 }
 
 #[gpui_kit::test]

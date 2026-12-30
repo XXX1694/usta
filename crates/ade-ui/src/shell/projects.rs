@@ -59,6 +59,7 @@ impl Shell {
         let most = (window.viewport_size().height - under).max(strip::POPOVER_LEAST);
         let tall = self.sidebar.read(cx).tall(cx).min(most);
         let closer = self.cockpit.clone();
+        let closer_right = self.cockpit.clone();
         let scrim = div()
             .id(ids::PROJECTS_SCRIM)
             .absolute()
@@ -66,6 +67,9 @@ impl Shell {
             .occlude()
             .on_mouse_down(MouseButton::Left, move |_, _, cx| {
                 closer.update(cx, |cockpit, cx| cockpit.close_projects(cx));
+            })
+            .on_mouse_down(MouseButton::Right, move |_, _, cx| {
+                closer_right.update(cx, |cockpit, cx| cockpit.close_projects(cx));
             })
             .test_support();
         let sheet = surface::island(Material::Overlay, cx)
