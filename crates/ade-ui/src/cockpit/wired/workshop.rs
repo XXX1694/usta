@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::mpsc::{SyncSender, sync_channel};
 use std::time::Duration;
 
@@ -12,6 +13,7 @@ use crate::cockpit::{Cockpit, RunState};
 use crate::terminals::RUN_TAB;
 
 const ANSWERS_WITHIN: Duration = Duration::from_millis(2_500);
+const BEGINS_WITHIN: Duration = Duration::from_secs(20);
 const SILENT: &str = "Usta did not answer in time. Try once more.";
 const NO_WINDOW: &str = "The Usta window is closed, the project cannot be run.";
 const ANOTHER_PHONE: &str = "The person runs this project on another device. Ask them to choose \
@@ -24,11 +26,36 @@ const RUNS_ALREADY: &str = "The project runs already in the Run tab. Read it wit
                             ask the person to stop it first.";
 const CHANGED: &str = "The run command changed since the person was asked. Call device_run again.";
 
+const PERHAPS: &str = "Usta began the run and did not say how it went. Look with device_logs before \
+                       you call it again.";
+
 type Answer<T> = SyncSender<Result<T, String>>;
+
+const WAITS: u8 = 0;
+const TAKEN: u8 = 1;
+const GONE: u8 = 2;
+
+#[derive(Clone, Default)]
+struct Asker(Arc<AtomicU8>);
+
+impl Asker {
+    fn turns(&self, into: u8) -> bool {
+        let now = Ordering::SeqCst;
+        self.0.compare_exchange(WAITS, into, now, now).is_ok()
+    }
+
+    fn is_taken(&self) -> bool {
+        self.turns(TAKEN)
+    }
+
+    fn goes(&self) -> bool {
+        self.turns(GONE)
+    }
+}
 
 enum Wants {
     Plan(String, Answer<String>),
-    Run(String, String, Answer<()>),
+    Run(String, String, Asker, Answer<()>),
     Print(Answer<Option<String>>),
 }
 
@@ -55,7 +82,18 @@ impl Workshop for Bell {
 
     fn runs(&self, session: SessionId, phone: &str, line: &str) -> Result<(), String> {
         let (phone, line) = (phone.to_owned(), line.to_owned());
-        self.rings(session, |tell| Wants::Run(phone, line, tell))
+        let (asker, (tell, told)) = (Asker::default(), sync_channel(1));
+        let wants = Wants::Run(phone, line, asker.clone(), tell);
+        let is_heard = self.0.send((session, wants));
+        is_heard.map_err(|_| NO_WINDOW.to_owned())?;
+        if let Ok(begun) = told.recv_timeout(ANSWERS_WITHIN) {
+            return begun;
+        }
+        if asker.goes() {
+            return Err(SILENT.to_owned());
+        }
+        told.recv_timeout(BEGINS_WITHIN)
+            .unwrap_or_else(|_| Err(PERHAPS.to_owned()))
     }
 
     fn printed(&self, session: SessionId) -> Option<String> {
@@ -104,7 +142,10 @@ impl Cockpit {
             Wants::Plan(phone, tell) => {
                 let _ = tell.send(self.line_for(session, &phone, cx));
             }
-            Wants::Run(phone, shown, tell) => {
+            Wants::Run(phone, shown, asker, tell) => {
+                if !asker.is_taken() {
+                    return;
+                }
                 let begun = self.line_for(session, &phone, cx).and_then(|line| {
                     let is_the_same = line == shown;
                     let begins = is_the_same && self.run_dev(session, window, cx);
@@ -144,5 +185,39 @@ impl Cockpit {
                 line.ok_or_else(|| NO_COMMAND.to_owned())
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::thread;
+
+    use super::*;
+
+    fn rung() -> (thread::JoinHandle<Result<(), String>>, Asker, Answer<()>) {
+        let (bell, mut rings) = unbounded_channel();
+        let runs = move || Bell(bell).runs(SessionId::new(), "ios:1", "flutter run");
+        let asks = thread::spawn(runs);
+        match rings.blocking_recv() {
+            Some((_, Wants::Run(_, _, asker, tell))) => (asks, asker, tell),
+            _ => panic!("nobody wants a run"),
+        }
+    }
+
+    #[test]
+    fn a_run_nobody_waits_for_any_more_does_not_begin() {
+        let (asks, asker, _tell) = rung();
+        assert_eq!(asks.join().unwrap(), Err(SILENT.to_owned()));
+        assert!(!asker.is_taken());
+    }
+
+    #[test]
+    fn a_run_that_began_in_time_is_waited_for() {
+        let (asks, asker, tell) = rung();
+        assert!(asker.is_taken());
+        thread::sleep(ANSWERS_WITHIN + Duration::from_millis(300));
+        assert!(!asks.is_finished());
+        tell.send(Ok(())).unwrap();
+        assert_eq!(asks.join().unwrap(), Ok(()));
     }
 }
