@@ -1,3 +1,4 @@
+use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::timeline::event_label;
@@ -10,7 +11,7 @@ use super::SessionView;
 use super::called;
 use super::paths::lead;
 use crate::code::{code_block, lang_of, output_block};
-use crate::detail::event_detail;
+use crate::detail::{DetailLine, event_detail};
 use crate::ids;
 use crate::tokens::{Type, space};
 use crate::widgets::mono;
@@ -31,9 +32,18 @@ pub(super) fn detail(
         .pb(space::S3)
         .gap(space::S2)
         .children(events.iter().map(|event| {
-            let mut lines = event_detail(event, view.lines_of(event, marker.is_some()));
+            let limit = view.lines_of(event, marker.is_some());
+            let told = view.told_calls.told(event, limit);
+            let is_cut = told.as_ref().is_some_and(|told| told.is_cut);
+            let mut lines = match told {
+                Some(told) => told.lines,
+                None => Rc::new(event_detail(event, limit)),
+            };
             let marker = marker.as_ref();
-            let has_it = marker.is_some_and(|marker| marker.marks_lines(&mut lines));
+            let has_it = marker.is_some_and(|marker| {
+                let lines: &mut Vec<DetailLine> = Rc::make_mut(&mut lines);
+                marker.marks_lines(lines)
+            });
             let label = event_label(kind, event);
             v_flex()
                 .relative()
@@ -59,7 +69,12 @@ pub(super) fn detail(
                         _ => code_block(&lines, lang_of(event), cx),
                     })
                 })
-                .children(called::whole(view, event, marker.is_some(), cx))
+                .children(called::whole(
+                    view,
+                    event.id,
+                    is_cut && marker.is_none(),
+                    cx,
+                ))
         }))
         .test_support()
         .into_any_element()

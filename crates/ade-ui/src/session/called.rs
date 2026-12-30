@@ -7,7 +7,6 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
 use super::SessionView;
-use crate::call_told;
 use crate::fill;
 use crate::ids;
 use crate::theme::layout;
@@ -64,15 +63,13 @@ pub(super) fn sign(view: &SessionView, event: &TraceEvent, cx: &App) -> Option<S
 
 pub(super) fn whole(
     view: &SessionView,
-    event: &TraceEvent,
-    is_searched: bool,
+    id: EventId,
+    is_cut: bool,
     cx: &Context<SessionView>,
 ) -> Option<AnyElement> {
-    let call = ServerCall::of(event)?;
-    if is_searched || !call_told::is_cut(&call) {
+    if !is_cut {
         return None;
     }
-    let id = event.id;
     let label = match view.whole_calls.contains(&id) {
         true => say::called::show_less(),
         false => say::called::show_whole(),

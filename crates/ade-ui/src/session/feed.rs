@@ -40,6 +40,7 @@ impl SessionView {
         self.shown = session;
         self.expanded.clear();
         self.whole_calls.clear();
+        self.told_calls = Default::default();
         self.crews = Default::default();
         self.leaving.clear();
         self.last_seen = None;
