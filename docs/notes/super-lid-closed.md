@@ -10,7 +10,7 @@
 
 ### Step 1: what macOS allows for "work with the lid closed" (2026-12-28)
 
-Read before any code. Sources are named with each claim. "Read here" means read on the dev Mac (macOS 26.6.2, build 25G83, Mac16,7, Apple M4 Pro) with commands that change nothing: `man`, `pmset -g`, `ioreg`, `strings`, `notifyutil -g`. Nothing was set on that Mac, so every claim about what a real lid does is **not verified** and stands in `docs/backlog/owner.md` as a recipe.
+Read before any code. Sources are named with each claim. "Read here" means read on the dev Mac (macOS 26.6.2, build 25G83, Mac16,7, Apple M4 Pro) with commands that change nothing: `man`, `pmset -g`, `ioreg`, `strings`, `notifyutil -g`. Nothing was set on that Mac, so every claim about what a real lid does is **not verified** and stands in issue #96 (Б-48, `backlog:owner`) as a recipe.
 
 Apple's sources are the open ones on GitHub, `main` on that day: `apple-oss-distributions/xnu` (xnu-12377.1.9, macOS 26.0), `PowerManagement` (1846.0.25.0.1), `IOKitUser` (100231.100.18.0.1), `Libc`. The dev Mac runs xnu-12377.161.14, so 26.6 may differ.
 
@@ -90,7 +90,7 @@ What the paper cannot say is in "What only a real lid shows".
 
 ### Known issues that came
 
-- **Not verified on a real MacBook**, see above. The recipe is in `docs/backlog/owner.md`. The one line that was never run is `IOConnectCallScalarMethod` in `ade-host/src/awake/lid/mac.rs`.
+- **Not verified on a real MacBook**, see above. The recipe is in issue #96 (Б-48). The one line that was never run is `IOConnectCallScalarMethod` in `ade-host/src/awake/lid/mac.rs`.
 - The request is not an interface Apple describes. An update of macOS may refuse it; then Home says so and nothing else changes.
 - Worst case, said in the tooltip of the switch: parent and worker of the host killed in the same moment while the lid is held. Then a closed MacBook stays awake as long as anything keeps it from idle sleep (any assertion of any program does), until it is opened and put to sleep from the Apple menu, restarted, or Usta is started again.
 - A worker that hangs keeps the lid up to six minutes: five without a sign and one until the parent looks.
