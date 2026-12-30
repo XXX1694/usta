@@ -183,8 +183,14 @@ impl SessionView {
 
     fn voice_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.voice.held = true;
+        let downloading = matches!(self.voice.phase, Phase::Downloading)
+            && self
+                .voice
+                .going
+                .as_ref()
+                .is_none_or(|going| !going.is_cancelled());
         if matches!(self.voice.phase, Phase::Listening | Phase::Working)
-            || matches!(self.voice.phase, Phase::Downloading)
+            || downloading
             || self.voice.work.is_some()
         {
             return;
