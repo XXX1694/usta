@@ -127,6 +127,10 @@ What that step has to carry over:
 - Tests that press the rows of the sidebar and must be restated there: `palette_comes::on_home_the_pointer_lets_the_palette_grow_out_of_the_island` (second half), `palette_comes::in_a_session_the_palette_settles_from_just_above`, `palette_comes::with_reduced_motion_…`, `palette_comes::a_click_on_the_palette_or_beside_it_reaches_nothing_beneath` (it uses `sidebar-new-session` as the thing beneath), `palette::the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens`, and `support::keys::onto_the_search_row`.
 - The keyboard goes back to where it was when the palette closes; the search row keeps a focus handle for that (`Sidebar.finder`), the island its own (`Stood.focus`).
 
+### Full check on a Mac (30 December 2026)
+
+`./scripts/check.sh` on `b6c6b6b4b`: fmt, clippy, clippy-driver, smoke and sharp green; 6797 tests passed. Two failures also fail alone on `origin/beta` with the same words (`ade-git` `left_locks::a_lock_of_a_git_that_lives_is_left_to_it`, `ade-ui` `git_servers::a_host_with_a_typing_mistake_is_not_kept_either`); not of this branch. Focused Linux run of the slice: 45 of `command_island::` `palette_comes::` `composer_island::` `question_below::` `question_keys::` `second_chances::` green; `SMOKE_OK`. Stills under `/opt/cursor/artifacts/glass-command-proof/`. Ready to merge; the owner merges.
+
 ### Review of the bus and bridge repair (30 December 2026)
 
 Independent review of commit `222b97223` found no required findings. The fix is sound to merge after a green full check. Left optional and can wait: the window still applies its own bus copies a second time (a brief Failed beside a live agent); an older-stamp title, mode or effort change is answered away; `holds_the_bridge` parks both tokio workers and remains a load flake risk for tests.
