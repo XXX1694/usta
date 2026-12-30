@@ -168,11 +168,20 @@ Each by taking the thing away in the source and running the test, then putting i
 
 ### Owed
 
-- From the review of this pull request, not done yet: the first start with the eagle, the projects and the search in the strip; `Pinned` in the tooltip of a pill; lower heads inside the islands (44 of height); the tests the review asks for the smaller claims (the keys and the dot of `N need you`, the ring of a pill, `aria_selected` and `aria_expanded`, the bar that comes for missed updates while it is switched off, the least window); the fill of a diff past the round corners of the commit reader; the reason of a task cut silently in Russian; the five dead fields of the sidebar in `ade_core::Layout`; `tests/all/bar.rs` over 400 lines; `far_leaving::who_has_finished_is_only_let_go_when_everything_is_stopped`, which fell once for the reviewer under load.
+- **Done on this branch after the review:** five dead `Layout` fields gone; Linux lights room 12px; `tests/all/bar/` split under 400; `Pinned` in the pill tooltip; Commits/Files `panel_tab` kept across restart; queue count and missed updates bring a hidden bar; commit-reader diff clipped to the pane radius; queue reason uses `text_ellipsis`; `+N` menu shares the failed ✕ with the pill; tests for keys/amber of `N need you` from 1184, `aria_selected`/`aria_expanded`, pill keyboard stop, waiting mark for full ink, morning strip count matching the capsule, missed-while-off, queue-while-off, panel-tab memory.
 
-- The tip line under the command island, when the fourth step is in `beta`.
-- Lower heads inside the islands (the mock draws about 46), to give the height back.
-- `far_leaving::who_has_finished_is_only_let_go_when_everything_is_stopped` waits for a real process and a real file, with the limit only a hang reaches. Run six times alone and in the whole run here, never red. Not changed.
+- **First start strip:** mock wants eagle, search and settings; backlog asks the owner whether `Projects` belongs there. Notes once listed eagle, projects and search. Skipped until the owner picks the doors.
+
+- **Morning counts:** strip and capsule both say `1` for `a_night` (held by `in_the_morning_the_capsule_counts_what_lies_under_it`); the sentence still says `Two need you` on purpose (failed night step). If a live morning still shows `2 need you` in the strip against `Needs you 1`, that needs the owner with a repro — code paths agree on one session count.
+
+- **With B-45 when it lands:** take both in `home/mod.rs`, `docs/VISION.md`, `command-palette.md`; `palette_comes` still names `SIDEBAR_NEW_SESSION` here; move the tip under the command island.
+
+- **B-47:** lower heads inside the islands (~46 in the mock) to give back the 44 of height; least window can shrink again after that.
+
+- `far_leaving::who_has_finished_is_only_let_go_when_everything_is_stopped` fell once under load for the reviewer; waits for a real process and file. Run alone here, never red. Not changed.
+
+- PR text to the truth of what landed; second review of the fixes.
+
 - The panel in a window of its own shows Commits and Files too, but the window is not glass yet.
 
 ## Design
