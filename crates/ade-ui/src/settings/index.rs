@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt as _, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, ElementId, Entity, FocusHandle, Focusable as _, KeyDownEvent, Pixels,
-    Role, ScrollAnchor, ScrollHandle, Subscription, TestSupportExt, Window, canvas, div, point, px,
+    Role, ScrollAnchor, ScrollHandle, Subscription, TestSupportExt, Window, canvas, div, point,
 };
 
 use super::chapters::Chapter;
