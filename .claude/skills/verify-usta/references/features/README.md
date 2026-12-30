@@ -130,7 +130,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## Settings and upkeep
 
-- [settings](settings.md): One page that applies at once: new sessions, Claude Code, look, terminal, editor, system, projects, shortcuts, connections, usage and Usta itself.
+- [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, shortcuts and Usta itself.
 - [look](look.md): Six themes, own ones, an accent, a font, a density, a size of the text and three languages.
 - [notices-and-sounds](notices-and-sounds.md): Usta calls the person when a session needs them, is ready or has stopped, and only when they look elsewhere.
 - [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, Sentry, Figma.

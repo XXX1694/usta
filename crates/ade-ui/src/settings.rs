@@ -5,29 +5,37 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, ScrollHandle, TestSupportExt, Window, div,
+    AnyElement, App, Div, ElementId, Entity, Pixels, ScrollHandle, TestSupportExt, Window, div,
 };
 
-use self::leads::Anchors;
+use self::chapters::Chapter;
+use self::index::Index;
+use self::isle::Isle;
+use self::line::{Line, Sought};
 use self::stepper::Stepper;
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::connections::connections;
 use crate::fault::{Notice, Pane};
+use crate::home;
 use crate::ids;
-use crate::page::{self, Aside, Leaf, Opening};
+use crate::page::{self, Aside};
 use crate::prefs;
 use crate::sounds;
-use crate::tokens::space;
+use crate::tokens::{self, Type as _, leaf, space};
 use crate::words::Words as _;
 
+pub(crate) mod chapters;
 mod counted;
 mod fonts;
 mod history;
+mod index;
+mod isle;
 mod keys;
 mod leads;
 mod lid;
+pub(crate) mod line;
 mod looks;
 mod phone;
 mod projects;
@@ -89,12 +97,11 @@ fn motion_aside(chosen: Option<bool>) -> Aside {
     }
 }
 
-fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::new_sessions(),
+fn new_sessions(chosen: &Prefs, cx: &App) -> Isle {
+    Isle::of(
+        Chapter::NewSessions,
         [
-            page::setting(
+            Line::setting(
                 say::settings::model,
                 Aside::told(say::settings::newest()),
                 choice(
@@ -106,7 +113,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 ),
                 cx,
             ),
-            page::setting(
+            Line::setting(
                 say::settings::effort,
                 Aside::default(),
                 choice(
@@ -118,7 +125,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 ),
                 cx,
             ),
-            page::setting(
+            Line::setting(
                 say::settings::permissions,
                 Aside::default(),
                 choice(
@@ -134,7 +141,7 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 ),
                 cx,
             ),
-            page::setting(
+            Line::setting(
                 say::settings::orchestrator,
                 Aside {
                     regret: Some(say::settings::orchestrates().into()),
@@ -151,13 +158,12 @@ fn new_sessions(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
         ],
-        cx,
     )
 }
 
-fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+fn claude_code(chosen: &Prefs, cx: &App) -> Isle {
     let usual = [
-        page::setting(
+        Line::setting(
             say::settings::device_tools,
             Aside {
                 regret: Some(say::settings::device_tools_reach().into()),
@@ -173,7 +179,7 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
             ),
             cx,
         ),
-        page::setting(
+        Line::setting(
             say::settings::asks_before_final,
             Aside::told(say::settings::a_script_gets_around()),
             switch(
@@ -188,21 +194,20 @@ fn claude_code(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ),
     ];
     let rows = usual.into_iter().chain(phone::rows(chosen, cx));
-    page::section(leaf, say::settings::claude_code(), rows, cx)
+    Isle::of(Chapter::ClaudeCode, rows)
 }
 
-fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::terminal(),
+fn terminal(chosen: &Prefs, cx: &App) -> Isle {
+    Isle::of(
+        Chapter::Terminal,
         [
-            page::setting(
+            Line::setting(
                 say::settings::font_size,
                 Aside::default(),
                 Stepper::of_the_terminal(chosen).drawn(cx),
                 cx,
             ),
-            page::setting(
+            Line::setting(
                 say::settings::option_as_meta,
                 Aside::told(say::settings::option_types()),
                 switch(
@@ -216,27 +221,25 @@ fn terminal(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                 cx,
             ),
         ],
-        cx,
     )
 }
 
-fn editor(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+fn editor(chosen: &Prefs, cx: &App) -> Isle {
     let keys = switch(
         ids::SETTINGS_VIM,
         say::vim::keys(),
         chosen.vim_keys,
         |prefs, on| prefs.vim_keys = on,
     );
-    let keys = page::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
-    page::section(leaf, say::vim::editor(), [keys, saves::on_save(cx)], cx)
+    let keys = Line::setting(say::vim::keys, Aside::told(say::vim::keys_told()), keys, cx);
+    Isle::of(Chapter::Editor, [keys, saves::on_save(cx)])
 }
 
-fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
-    page::section(
-        leaf,
-        say::settings::system(),
+fn attention(chosen: &Prefs, cx: &App) -> Isle {
+    Isle::of(
+        Chapter::System,
         [
-            page::setting(
+            Line::setting(
                 say::settings::notifications,
                 Aside::told(say::settings::notifies()),
                 h_flex()
@@ -252,21 +255,20 @@ fn attention(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
                     )),
                 cx,
             ),
-            page::setting(
+            Line::setting(
                 say::settings::sounds,
                 Aside::told(say::settings::sounds_when()),
                 sounds_choice(chosen.sounds, cx),
                 cx,
             ),
             lid::row(chosen, cx),
-            page::setting(
+            Line::setting(
                 say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),
                 motion_choice(chosen.reduce_motion, cx),
                 cx,
             ),
         ],
-        cx,
     )
 }
 
@@ -292,62 +294,96 @@ fn allowed_by_macos(cx: &App) -> Button {
         .on_click(|_, _, cx| cx.open_url(Pane::Notifications.address()))
 }
 
-fn scroll(window: &mut Window, cx: &mut App) -> ScrollHandle {
-    let scroll = window.use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new());
-    scroll.read(cx).clone()
+fn isles(
+    cockpit: &Entity<Cockpit>,
+    (scroll, sought): (&ScrollHandle, &Sought),
+    window: &mut Window,
+    cx: &mut App,
+) -> Vec<Isle> {
+    let chosen = prefs::current(cx);
+    let links = connections(cockpit, cx).map(|lines| Isle::of(Chapter::Connections, lines));
+    let editor = Part::Code.is_open().then(|| editor(&chosen, cx));
+    [new_sessions(&chosen, cx), claude_code(&chosen, cx)]
+        .into_iter()
+        .chain(links)
+        .chain([small::small(&chosen, window, cx), looks::look(&chosen, cx)])
+        .chain(editor)
+        .chain([
+            terminal(&chosen, cx),
+            attention(&chosen, cx),
+            projects::projects(cockpit, window, cx),
+            usage::usage(cockpit, window, cx),
+            usta::usta(cockpit, &chosen, window, cx),
+            keys::isle(scroll, sought, window, cx),
+        ])
+        .collect()
 }
 
-pub fn running_head(window: &mut Window, cx: &mut App) -> Option<AnyElement> {
-    let scroll = scroll(window, cx);
-    page::running_head(&scroll, say::settings::settings(), cx)
+fn nothing(sought: &Sought, cx: &App) -> AnyElement {
+    isle::sheet(cx)
+        .child(
+            div()
+                .id(ids::SETTINGS_NOTHING)
+                .relative()
+                .px(tokens::isle::ASIDE)
+                .py(tokens::isle::OVER)
+                .type_body()
+                .text_color(cx.theme().muted_foreground)
+                .child(say::commands::nothing_with_the_words(sought.spelled()))
+                .test_support(),
+        )
+        .into_any_element()
 }
 
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
-    let scroll = scroll(window, cx);
-    let anchors = Anchors::of(&scroll, window, cx);
-    anchors.follow(cockpit, &scroll, window, cx);
-    let leaf = page::leaf(cockpit, cx);
-    let chosen = prefs::current(cx);
-    let title = Opening {
-        title: say::settings::settings().into(),
-        sign: None,
-        under: None,
-        actions: None,
+    let scroll = window.use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new());
+    let scroll = scroll.read(cx).clone();
+    let index = window.use_keyed_state(ids::SETTINGS_INDEX, cx, |window, cx| {
+        Index::new(&scroll, window, cx)
+    });
+    leads::follow(&index, cockpit, &scroll, window, cx);
+    let sought = index.read(cx).sought(cx);
+    let isles = isles(cockpit, (&scroll, &sought), window, cx);
+    let isles = isles.into_iter().filter_map(|isle| isle.narrowed(&sought));
+    let isles: Vec<_> = isles.collect();
+    index.update(cx, |index, _| {
+        index.shows(isles.iter().map(|(chapter, _)| *chapter).collect());
+    });
+    let ways = index::drawn(&index, window, cx);
+    let problem = prefs::fault(cx).map(|fault| {
+        let leaf = page::leaf(cockpit, cx);
+        let told = Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf);
+        let told = div().relative().p(tokens::isle::ASIDE).child(told);
+        isle::sheet(cx).child(told)
+    });
+    let is_empty = isles.is_empty();
+    let drawn: Vec<_> = {
+        let places = index.read(cx);
+        let drawn = isles.into_iter().filter_map(|(chapter, body)| {
+            let place = places.place(chapter)?;
+            Some(isle::drawn(chapter, place, body, cx))
+        });
+        drawn.collect()
     };
-    let problem =
-        prefs::fault(cx).map(|fault| Notice::on_a_page(ids::SETTINGS_FAULT, fault, cockpit, leaf));
+    let (room, gap) = home::room(cockpit.read(cx));
+    let pair = tokens::isle::INDEX.px() + gap + leaf::LINE.px();
+    let aside = ((room - pair) / 2.).max(Pixels::ZERO);
     let told = v_flex()
-        .w_full()
         .id(ids::SETTINGS)
-        .child(page::opening(leaf, title))
+        .w_full()
+        .max_w(leaf::LINE)
+        .gap(gap)
         .children(problem)
-        .child(new_sessions(leaf, &chosen, cx))
-        .child(claude_code(leaf, &chosen, cx))
-        .children(connections(leaf, cockpit, cx))
-        .child(small::small(leaf, &chosen, window, cx))
-        .child(looks::look(leaf, &chosen, cx))
-        .children(Part::Code.is_open().then(|| editor(leaf, &chosen, cx)))
-        .child(terminal(leaf, &chosen, cx))
-        .child(attention(leaf, &chosen, cx))
-        .child(projects::projects(leaf, cockpit, window, cx))
-        .child(
-            usage::usage(leaf, cockpit, window, cx)
-                .id(ids::SETTINGS_USAGE_CHAPTER)
-                .anchor_scroll(Some(anchors.usage))
-                .test_support(),
-        )
-        .child(
-            usta::usta(leaf, cockpit, &chosen, window, cx)
-                .id(ids::SETTINGS_USTA_CHAPTER)
-                .anchor_scroll(Some(anchors.usta))
-                .test_support(),
-        )
-        .child(page::chapter(
-            leaf,
-            say::settings::shortcuts(),
-            keys::list(&scroll, window, cx),
-            cx,
-        ))
+        .children(drawn)
+        .when(is_empty, |told| told.child(nothing(&sought, cx)))
         .test_support();
-    page::scrolled(ids::SETTINGS_SCROLL, &scroll, page::sheet(leaf, told), cx).into_any_element()
+    let pages = page::rolled(ids::SETTINGS_SCROLL, &scroll, told);
+    h_flex()
+        .size_full()
+        .items_start()
+        .pl(aside)
+        .gap(gap)
+        .child(ways)
+        .child(div().flex_1().min_w_0().h_full().child(pages))
+        .into_any_element()
 }

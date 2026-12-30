@@ -2,13 +2,16 @@ use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, Window};
+use gpui_kit::{App, Entity, Window};
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::Line;
 use super::trusted;
 use crate::cockpit::{Cockpit, Farewell};
 use crate::dialogs::{Question, Weight, ask};
 use crate::ids;
-use crate::page::{self, Aside, Leaf};
+use crate::page::Aside;
 use crate::toasts::{self, Toast};
 use crate::tokens::press;
 use crate::widgets::Idle as _;
@@ -36,12 +39,7 @@ fn ask_to_leave(cockpit: Entity<Cockpit>, farewell: Farewell, window: &mut Windo
     });
 }
 
-pub(super) fn projects(
-    leaf: Leaf,
-    cockpit: &Entity<Cockpit>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Div {
+pub(super) fn projects(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Isle {
     let count = cockpit.read(cx).projects_to_leave();
     let target = cockpit.clone();
     let leave = Button::new(ids::SETTINGS_LEAVE)
@@ -63,7 +61,7 @@ pub(super) fn projects(
             });
             asks.detach();
         });
-    let own_lines = page::setting(
+    let own_lines = Line::setting(
         say::settings::own_lines,
         Aside {
             regret: Some(say::settings::written_again().into()),
@@ -75,5 +73,5 @@ pub(super) fn projects(
     let rows = [own_lines]
         .into_iter()
         .chain(trusted::rows(cockpit, window, cx));
-    page::section(leaf, say::settings::projects(), rows, cx)
+    Isle::of(Chapter::Projects, rows)
 }

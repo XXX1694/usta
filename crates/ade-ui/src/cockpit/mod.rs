@@ -206,7 +206,7 @@ pub struct Cockpit {
     before_code: CenterView,
     before_settings: CenterView,
     file_in_front: Option<PathBuf>,
-    leads_to: Option<navigation::Chapter>,
+    leads_to: Option<navigation::Lead>,
     pinned: Vec<SessionId>,
     panel_tab: PanelTab,
     panel_collapsed: bool,

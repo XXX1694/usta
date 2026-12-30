@@ -1,0 +1,8 @@
+# scene home
+# only 1440x900-en 880x640-ru
+key cmd-,
+wait 900
+key cmd-f
+wait 300
+type mac
+wait 600

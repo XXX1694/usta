@@ -867,6 +867,8 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `set-chapters` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::every_chapter_is_an_island_of_its_own_with_a_way_to_it` |
+| `set-search` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::the_keyboard_alone_finds_a_setting_and_goes_into_its_chapter` |
 | `set-new-sessions` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_new_session_starts_with_what_was_chosen_in_settings` |
 | `set-claude` | 0.2.0 | `ade-ui/tests/all/keys.rs::settings_change_at_once_and_are_kept_in_their_file` |
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |

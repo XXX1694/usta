@@ -1,12 +1,15 @@
 use ade_core::{Density, Glass, Prefs};
 use ade_words as say;
-use gpui_kit::{App, Div, IntoElement};
+use gpui_kit::{App, IntoElement};
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::Line;
 use super::stepper::Stepper;
 use super::{fonts, switch, themes};
 use crate::choice::{Hang, Options, choice};
 use crate::look::accent;
-use crate::page::{self, Aside, Leaf};
+use crate::page::Aside;
 use crate::{ids, prefs, tongue};
 
 fn accents(worn: Option<&str>, cx: &App) -> impl IntoElement {
@@ -42,10 +45,10 @@ fn name_of_glass(glass: Glass) -> &'static str {
     }
 }
 
-pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
+pub(super) fn look(chosen: &Prefs, cx: &App) -> Isle {
     let wished = &chosen.look;
     let mut rows = themes::rows(wished, cx);
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::as_in_macos,
         Aside::told(say::settings::light_by_day()),
         switch(
@@ -56,13 +59,13 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ),
         cx,
     ));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::accent,
         Aside::told(say::settings::colour_of_the_agent()),
         accents(chosen.look.accent.as_deref(), cx),
         cx,
     ));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::glass,
         Aside::told(say::settings::desktop_through_the_window()),
         choice(
@@ -75,13 +78,13 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         cx,
     ));
     rows.push(fonts::row(wished, cx));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::text_size,
         Aside::told(say::settings::text_grows()),
         Stepper::of_the_text(chosen.text_size).drawn(cx),
         cx,
     ));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::density,
         Aside::told(say::settings::rows_and_the_air()),
         choice(
@@ -93,7 +96,7 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ),
         cx,
     ));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::status_bar,
         Aside::told(say::settings::what_the_bar_says()),
         switch(
@@ -104,7 +107,7 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ),
         cx,
     ));
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::settings::language,
         Aside::told(say::settings::programs_speak_their_own()),
         choice(
@@ -116,5 +119,5 @@ pub(super) fn look(leaf: Leaf, chosen: &Prefs, cx: &App) -> Div {
         ),
         cx,
     ));
-    page::section(leaf, say::settings::look(), rows, cx)
+    Isle::of(Chapter::Look, rows)
 }

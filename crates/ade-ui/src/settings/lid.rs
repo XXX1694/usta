@@ -1,10 +1,11 @@
 use ade_core::{LID_GUARDS, LidGuard, Prefs};
 use ade_words as say;
-use gpui_kit::{App, Div, Stateful};
+use gpui_kit::App;
 
+use super::line::Line;
 use super::switch;
 use crate::ids;
-use crate::page::{self, Aside};
+use crate::page::Aside;
 
 fn gives_back(guard: LidGuard) -> &'static str {
     match guard {
@@ -20,7 +21,7 @@ pub fn what_the_lid_does() -> String {
     say::settings::lid_closed_does(all.join(", "))
 }
 
-pub(super) fn row(chosen: &Prefs, cx: &App) -> Stateful<Div> {
+pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {
     let aside = Aside {
         regret: Some(what_the_lid_does().into()),
         told: Some(say::settings::lid_closed_told().into()),
@@ -31,5 +32,5 @@ pub(super) fn row(chosen: &Prefs, cx: &App) -> Stateful<Div> {
         chosen.lid_closed,
         |prefs, on| prefs.lid_closed = on,
     );
-    page::setting(say::settings::lid_closed, aside, control, cx)
+    Line::setting(say::settings::lid_closed, aside, control, cx)
 }

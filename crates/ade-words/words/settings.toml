@@ -2,6 +2,14 @@
 en = "Settings"
 ru = "Настройки"
 
+[search]
+en = "Find a setting"
+ru = "Найти настройку"
+
+[the_local_model]
+en = "Local model"
+ru = "Локальная модель"
+
 [new_sessions]
 en = "New sessions"
 ru = "Новые сессии"

@@ -1,12 +1,13 @@
 use ade_core::LookChoice;
 use ade_words as say;
-use gpui_kit::{App, Div, SharedString, Stateful};
+use gpui_kit::{App, SharedString};
 
+use super::line::Line;
 use crate::choice::{Hang, Options, choice};
 use crate::look::ActiveLook as _;
 use crate::look::font::{lost, name_of, offered};
 use crate::look::shelf::Shelf;
-use crate::page::{self, Aside};
+use crate::page::Aside;
 use crate::{ids, prefs};
 
 fn of_the_theme(cx: &App) -> Option<&str> {
@@ -30,7 +31,7 @@ fn label(name: Option<&str>, of_the_theme: Option<&str>) -> String {
     }
 }
 
-pub(super) fn row(wished: &LookChoice, cx: &App) -> Stateful<Div> {
+pub(super) fn row(wished: &LookChoice, cx: &App) -> Line {
     let chosen = wished.font.as_deref();
     let theirs = of_the_theme(cx);
     let names = names(chosen, cx);
@@ -57,5 +58,5 @@ pub(super) fn row(wished: &LookChoice, cx: &App) -> Stateful<Div> {
         },
         cx,
     );
-    page::setting(say::settings::font, aside, control, cx)
+    Line::setting(say::settings::font, aside, control, cx)
 }

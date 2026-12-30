@@ -2,12 +2,13 @@ use ade_core::{StoreSize, time};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Div, Entity, Stateful, Task, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Entity, Task, TestSupportExt, Window, div};
 
+use super::line::Line;
 use crate::cockpit::Cockpit;
 use crate::format::disk;
 use crate::ids;
-use crate::page::{self, Aside};
+use crate::page::Aside;
 use crate::tokens::space;
 
 struct Weighed {
@@ -40,11 +41,7 @@ impl Weighed {
     }
 }
 
-pub(super) fn row(
-    cockpit: &Entity<Cockpit>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Option<Stateful<Div>> {
+pub(super) fn row(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Option<Line> {
     let weighed =
         window.use_keyed_state(ids::SETTINGS_HISTORY, cx, |_, cx| Weighed::of(cockpit, cx));
     let size = weighed.read(cx).size?;
@@ -64,5 +61,5 @@ pub(super) fn row(
         copies => format!(" {}", say::settings::copies_take(disk(copies))),
     };
     let told = Aside::told(format!("{}{copies}", say::settings::nothing_is_lost()));
-    Some(page::setting(say::settings::history, told, weight, cx))
+    Some(Line::setting(say::settings::history, told, weight, cx))
 }

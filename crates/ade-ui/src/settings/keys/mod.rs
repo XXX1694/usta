@@ -11,6 +11,9 @@ use gpui_kit::{
     TestSupportExt, Window, div,
 };
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::Sought;
 use crate::focus::Walk;
 use crate::folio::{blank, measure};
 use crate::shortcuts::{self, Command, Layout, Refusal, shown};
@@ -40,6 +43,7 @@ pub struct KeysList {
     records: Option<&'static str>,
     asked: Asked,
     lost: Option<(&'static str, usize)>,
+    narrowed: String,
     _subscriptions: Vec<Subscription>,
 }
 
@@ -68,6 +72,20 @@ fn listed(layout: &Layout, wanted: &str) -> Vec<Command> {
 }
 
 impl KeysList {
+    fn is_narrowed(&mut self, wanted: String, cx: &mut Context<Self>) {
+        if self.narrowed != wanted {
+            self.narrowed = wanted;
+            self.rest(cx);
+        }
+    }
+
+    fn both(&self, layout: &Layout, wanted: &str) -> Vec<Command> {
+        let narrowed = plain(&self.narrowed);
+        let mut found = listed(layout, wanted);
+        found.retain(|command| fits(command, layout, &narrowed));
+        found
+    }
+
     pub fn new(scroll: ScrollHandle, window: &mut Window, cx: &mut Context<Self>) -> Self {
         let search = tongue::field(say::keys::search, window, cx);
         let walk = Walk::new(cx);
@@ -101,6 +119,7 @@ impl KeysList {
             records: None,
             asked: Asked::Nothing,
             lost: None,
+            narrowed: String::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -225,7 +244,7 @@ impl Render for KeysList {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let layout = Layout::in_force(cx);
         let wanted = self.search.read(cx).value();
-        let commands = listed(&layout, &wanted);
+        let commands = self.both(&layout, &wanted);
         let order = commands.iter().map(Command::name);
         let order = order.filter(|name| layout.is_movable(name)).collect();
         let held = self.walk.holds(window, cx);
@@ -262,9 +281,24 @@ impl Render for KeysList {
     }
 }
 
-pub(super) fn list(scroll: &ScrollHandle, window: &mut Window, cx: &mut App) -> Entity<KeysList> {
+pub(super) fn isle(
+    scroll: &ScrollHandle,
+    sought: &Sought,
+    window: &mut Window,
+    cx: &mut App,
+) -> Isle {
     let scroll = scroll.clone();
-    window.use_keyed_state(ids::KEYS_LIST, cx, |window, cx| {
+    let list = window.use_keyed_state(ids::KEYS_LIST, cx, |window, cx| {
         KeysList::new(scroll, window, cx)
-    })
+    });
+    let title = Chapter::Shortcuts.title().to_lowercase();
+    let is_named = sought.fits(&title);
+    let wanted = match is_named {
+        true => String::new(),
+        false => sought.spelled(),
+    };
+    list.update(cx, |list, cx| list.is_narrowed(wanted, cx));
+    let has_any = !list.read(cx).both(&Layout::in_force(cx), "").is_empty();
+    let said = if has_any { sought.spelled() } else { title };
+    Isle::whole(Chapter::Shortcuts, said, list)
 }
