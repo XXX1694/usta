@@ -3,6 +3,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Focusable, Stateful};
 
 use super::SessionView;
+use super::cards::Towards;
 
 pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stateful<Div> {
     frame
@@ -10,7 +11,9 @@ pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stat
             if view.slash_open(cx) {
                 view.slash_move(-1, cx);
                 cx.stop_propagation();
-            } else if view.recall_older(window, cx) {
+            } else if view.goes_to_the_answers(Towards::Last, window, cx)
+                || view.recall_older(window, cx)
+            {
                 cx.stop_propagation();
             }
         }))
@@ -18,7 +21,9 @@ pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stat
             if view.slash_open(cx) {
                 view.slash_move(1, cx);
                 cx.stop_propagation();
-            } else if view.recall_newer(window, cx) {
+            } else if view.goes_to_the_answers(Towards::First, window, cx)
+                || view.recall_newer(window, cx)
+            {
                 cx.stop_propagation();
             }
         }))

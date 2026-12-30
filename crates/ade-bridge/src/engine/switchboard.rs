@@ -47,8 +47,10 @@ impl Engine {
         neighbours: Neighbours,
         incoming: UnboundedReceiver<Incoming>,
     ) -> Self {
+        let heard = bus.queue(is_for_the_rooms);
+        let bus = bus.not_heard_by(&heard);
         Self {
-            heard: bus.queue(is_for_the_rooms),
+            heard,
             desk: Arc::new(Desk {
                 bus,
                 checks,

@@ -6,6 +6,10 @@ ru = "Команды"
 en = "New session"
 ru = "Новая сессия"
 
+[new_session_with_these_words]
+en = "New session with these words"
+ru = "Новая сессия с этими словами"
+
 [new_session_also]
 en = "start agent"
 ru = "создать начать агент чат"

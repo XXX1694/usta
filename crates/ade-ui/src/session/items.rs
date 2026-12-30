@@ -136,7 +136,9 @@ pub(super) fn step(
         TimelineItem::Gate(event) => rows::check(view, ix, event, sheet, window, cx),
         TimelineItem::Error(event) => rows::error(view, ix, event, sheet, window, cx),
         TimelineItem::Permission(event) => cards::permission(view, event, sheet, window, cx),
-        TimelineItem::Question(event) => cards::question(view, event, sheet, cx),
+        TimelineItem::Question(event) => {
+            cards::question(view, event, sheet, cards::Stands::InTheFeed, cx)
+        }
         TimelineItem::Subagent(_) | TimelineItem::Drawing(_) => div().into_any_element(),
     }
 }

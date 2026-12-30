@@ -88,7 +88,13 @@ impl Arrives {
         else {
             return false;
         };
-        EventBus { sender, listeners }.publish_from(self.who, event);
+        let who = self.who;
+        EventBus {
+            sender,
+            listeners,
+            who,
+        }
+        .publish(event);
         true
     }
 }
