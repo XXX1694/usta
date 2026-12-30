@@ -5,10 +5,22 @@ const LONGEST_ADDRESS: usize = 7_500;
 const LONGEST_TITLE: usize = 72;
 const CUT: char = '…';
 const PLAIN: [u8; 4] = *b"-_.~";
+const SIGN_IN: &str = "https://github.com/login?return_to=";
+const ENCODED: usize = "%00".len();
+
+fn is_plain(byte: u8) -> bool {
+    byte.is_ascii_alphanumeric() || PLAIN.contains(&byte)
+}
+
+fn length_through_the_sign_in(address: &str) -> usize {
+    let bytes = address.bytes();
+    let encoded = bytes.map(|byte| if is_plain(byte) { 1 } else { ENCODED });
+    SIGN_IN.len() + encoded.sum::<usize>()
+}
 
 fn put(address: &mut String, text: &str) {
     for byte in text.bytes() {
-        match byte.is_ascii_alphanumeric() || PLAIN.contains(&byte) {
+        match is_plain(byte) {
             true => address.push(char::from(byte)),
             false => {
                 let _ = write!(address, "%{byte:02X}");
@@ -38,7 +50,7 @@ pub(super) fn filled(own: &str, whole: &str) -> Option<String> {
         address.push('=');
         put(&mut address, text);
     }
-    (address.len() <= LONGEST_ADDRESS).then_some(address)
+    (length_through_the_sign_in(&address) <= LONGEST_ADDRESS).then_some(address)
 }
 
 #[cfg(test)]
@@ -76,5 +88,15 @@ mod tests {
         assert!(filled("Long", &"x".repeat(LONGEST_ADDRESS)).is_none());
         assert!(filled("Long", &"ж".repeat(LONGEST_ADDRESS / 6)).is_none());
         assert!(filled("Long", &"x".repeat(LONGEST_ADDRESS - 200)).is_some());
+    }
+
+    #[test]
+    fn the_way_through_the_sign_in_fits_too() {
+        let address = filled("", "Да & нет").unwrap();
+        let mut through = SIGN_IN.to_owned();
+        put(&mut through, &address);
+        assert_eq!(length_through_the_sign_in(&address), through.len());
+        assert!(filled("Long", &"ж".repeat(1_000)).is_none());
+        assert!(filled("Long", &"ж".repeat(700)).is_some());
     }
 }

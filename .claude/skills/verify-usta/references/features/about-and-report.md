@@ -6,7 +6,7 @@ The versions of everything, and a report in the words of the person with exactly
 
 - `about-versions`: versions of Usta, macOS and Claude Code to copy.
 - `report-write`: a problem or an idea; the form of a new issue opens in the browser with title and text filled in, the person posts it.
-- `report-too-long`: a text that does not fit into an address is copied, and the empty form opens.
+- `report-too-long`: a text that does not fit into an address is copied, and the empty form opens. The address is counted as GitHub's sign-in passes it on, encoded twice.
 - `report-leave-out`: any group of lines can be left out.
 
 ## How to get to it (user POV)
