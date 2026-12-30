@@ -1,0 +1,106 @@
+[choose_a_device]
+en = "Choose a device"
+ru = "Выбрать устройство"
+
+[runs_on]
+with = ["name"]
+en = "Runs on: {name}"
+ru = "Запуск на: {name}"
+
+[any_device]
+en = "Any device"
+ru = "Любое устройство"
+
+[on_this_mac]
+en = "On this Mac"
+ru = "На этом Mac"
+
+[by_cable]
+en = "By cable"
+ru = "По проводу"
+
+[over_the_cable]
+en = "Over the cable"
+ru = "По кабелю"
+
+[over_wifi]
+en = "Over Wi-Fi"
+ru = "По Wi-Fi"
+
+[choose]
+en = "Choose"
+ru = "Выбрать"
+
+[let_go]
+en = "Let go"
+ru = "Отпустить"
+
+[allow_debugging]
+en = "Allow USB debugging on the phone"
+ru = "Разрешите отладку по USB на телефоне"
+
+[offline]
+en = "Does not answer: unlock the phone or plug it in again"
+ru = "Не отвечает: разблокируйте телефон или подключите заново"
+
+[no_permissions]
+en = "This Mac may not open it over USB"
+ru = "Этому Mac нельзя открыть его по USB"
+
+[not_started]
+en = "The phone has not started yet"
+ru = "Телефон ещё не запустился"
+
+[trust]
+en = "Press Trust on the iPhone"
+ru = "Нажмите «Доверять» на iPhone"
+
+[developer_mode]
+en = "Turn on Developer Mode: Settings → Privacy & Security"
+ru = "Включите Режим разработчика: Настройки → Конфиденциальность и безопасность"
+
+[away]
+en = "Not here: plug it in with a cable"
+ru = "Не здесь: подключите кабелем"
+
+[unlock]
+en = "Unlock the phone"
+ru = "Разблокируйте телефон"
+
+[no_adb]
+en = "No adb: brew install --cask android-platform-tools"
+ru = "Нет adb: brew install --cask android-platform-tools"
+
+[old_xcode]
+en = "iPhones need Xcode 15 or newer"
+ru = "Для iPhone нужен Xcode 15 или новее"
+
+[connecting]
+with = ["name"]
+en = "Connecting {name}…"
+ru = "Подключаю: {name}…"
+
+[nothing_on_screen]
+en = "Nothing is on the screen yet"
+ru = "На экране пока ничего нет"
+
+[no_iphone_screen]
+with = ["name"]
+en = "{name} has no picture here yet"
+ru = "{name}: картинки здесь пока нет"
+
+[iphone_runs_it]
+en = "Run puts the project on it"
+ru = "Run запускает на нём проект"
+
+[hot_reload]
+en = "Hot reload"
+ru = "Hot reload"
+
+[hot_restart]
+en = "Hot restart"
+ru = "Hot restart"
+
+[reload_on_save]
+en = "Hot reload on save"
+ru = "Hot reload при сохранении"

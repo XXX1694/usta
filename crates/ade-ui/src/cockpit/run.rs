@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Window};
 
 use super::{Cockpit, PanelTab, ProjectSetup};
 use crate::demo;
+use crate::fault::Fault;
 use crate::terminals::{RUN_TAB, SETUP_TAB};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,12 +37,12 @@ impl ProjectSetup {
 }
 
 impl Cockpit {
-    fn setup_of(&self, session: SessionId) -> Option<&ProjectSetup> {
+    pub(super) fn setup_of(&self, session: SessionId) -> Option<&ProjectSetup> {
         let project = self.state.session(session)?.project_id?;
         self.setup(project).map(|setup| &**setup)
     }
 
-    fn reviewed_run(&self, session: SessionId) -> Option<&Run> {
+    pub(super) fn reviewed_run(&self, session: SessionId) -> Option<&Run> {
         let setup = self.setup_of(session)?;
         setup.approved_run.as_ref().filter(|_| setup.run_reviewed())
     }
@@ -77,10 +78,12 @@ impl Cockpit {
         let Some(setup) = self.setup_of(session) else {
             return RunState::NoCommand;
         };
-        if setup.config.run.dev.is_none() {
+        let aimed = self.aimed_run(session, cx);
+        if setup.config.run.dev.is_none() && aimed.is_none() {
             return RunState::NoCommand;
         }
-        let Some(command) = self.reviewed_run(session).and_then(|run| run.dev.clone()) else {
+        let usual = || self.reviewed_run(session).and_then(|run| run.dev.clone());
+        let Some(command) = aimed.or_else(usual) else {
             return RunState::Unreviewed;
         };
         let terminals = self.terminals.read(cx);
@@ -114,7 +117,30 @@ impl Cockpit {
         true
     }
 
+    pub(crate) fn fault_of_the_run_on_a_device(&self, id: SessionId, cx: &App) -> Option<Fault> {
+        self.chosen_device(id, cx)?;
+        let view = self.terminals.read(cx).named(id, RUN_TAB)?.view.read(cx);
+        let ended = view.has_ended() && !view.went_well();
+        ended.then(|| self.fault_of_the_app_in(id, cx)).flatten()
+    }
+
     pub fn run_dev(
+        &mut self,
+        session: SessionId,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        if self.run_state(session, cx).command().is_none() {
+            return false;
+        }
+        if self.brings_it_before_the_run(session, window, cx) {
+            self.show_panel_of(session, PanelTab::Preview, cx);
+            return true;
+        }
+        self.runs_now(session, window, cx)
+    }
+
+    pub(super) fn runs_now(
         &mut self,
         session: SessionId,
         window: &mut Window,
@@ -129,6 +155,7 @@ impl Cockpit {
             return false;
         }
         self.starts_anew(session);
+        self.watch_for_saves(session, cx);
         self.show_panel_of(session, PanelTab::Preview, cx);
         true
     }

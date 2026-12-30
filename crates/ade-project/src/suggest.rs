@@ -6,6 +6,7 @@ use crate::config::{Check, Run};
 use crate::detect::{Finding, parts};
 use crate::error::ProjectError;
 use crate::node;
+use crate::on_device::Apps;
 
 const ROLES: [&str; 3] = ["planner", "implementer", "reviewer"];
 const TESTER: &str = "qa";
@@ -15,6 +16,7 @@ pub struct Suggestion {
     pub run: Run,
     pub checks: Vec<Check>,
     pub agents: Vec<&'static str>,
+    pub apps: Apps,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -58,7 +60,10 @@ pub fn suggest(root: &Path) -> Result<Suggestion, ProjectError> {
     }
     let found = parts(root)?;
     let alone = found.len() == 1 && found.iter().all(|(folder, _)| folder == root);
-    let mut suggestion = Suggestion::default();
+    let mut suggestion = Suggestion {
+        apps: Apps::read(root),
+        ..Suggestion::default()
+    };
     let mut setups = Vec::new();
     let mut tested = false;
     for (folder, finding) in &found {
@@ -186,7 +191,7 @@ fn part(folder: &Path, finding: &Finding) -> Part {
     }
 }
 
-fn quote(text: &str) -> String {
+pub(crate) fn quote(text: &str) -> String {
     let plain = text
         .bytes()
         .all(|byte| byte.is_ascii_alphanumeric() || b"-_./".contains(&byte));

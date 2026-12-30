@@ -1316,3 +1316,59 @@ ru = "История откроется, когда они закончат. П�
 [settle_it_here]
 en = "Settle it here"
 ru = "Решить здесь"
+
+[no_team_to_sign]
+en = "Xcode has no team to sign with"
+ru = "В Xcode не выбрана команда для подписи"
+
+[choose_the_team]
+en = "In Xcode: the target, Signing & Capabilities, choose your Team. Then run again."
+ru = "В Xcode: цель, Signing & Capabilities, выберите Team. Потом запустите снова."
+
+[no_profile_for_app]
+en = "There is no profile for this app"
+ru = "Для этого приложения нет профиля"
+
+[let_xcode_manage_signing]
+en = "In Xcode: Signing & Capabilities, turn on Automatically manage signing."
+ru = "В Xcode: Signing & Capabilities, включите Automatically manage signing."
+
+[profile_ran_out]
+en = "The profile of the app has run out"
+ru = "Срок профиля приложения истёк"
+
+[free_profile_lives_a_week]
+en = "With a free account it lives 7 days. Run once from Xcode to renew it."
+ru = "С бесплатным аккаунтом он живёт 7 дней. Запустите раз из Xcode, он обновится."
+
+[phone_not_in_profile]
+en = "This phone is not in the profile"
+ru = "Этого телефона нет в профиле"
+
+[xcode_adds_the_phone]
+en = "Run once from Xcode with the phone plugged in: it adds the phone."
+ru = "Запустите раз из Xcode с подключённым телефоном: он добавит его сам."
+
+[developer_not_trusted]
+en = "The iPhone does not trust the developer yet"
+ru = "iPhone ещё не доверяет разработчику"
+
+[trust_the_developer]
+en = "On the iPhone: Settings, General, VPN & Device Management, then Trust."
+ru = "На iPhone: Настройки, Основные, VPN и управление устройством, Доверять."
+
+[iphone_is_locked]
+en = "The iPhone is locked"
+ru = "iPhone заблокирован"
+
+[unlock_and_run_again]
+en = "Unlock it and run again."
+ru = "Разблокируйте его и запустите снова."
+
+[developer_mode_is_off]
+en = "Developer Mode is off on the iPhone"
+ru = "На iPhone выключен Режим разработчика"
+
+[turn_developer_mode_on]
+en = "On the iPhone: Settings, Privacy & Security, Developer Mode. It restarts once."
+ru = "На iPhone: Настройки, Конфиденциальность и безопасность, Режим разработчика."

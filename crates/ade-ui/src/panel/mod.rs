@@ -1,4 +1,5 @@
 mod apart;
+mod board_button;
 pub(crate) mod changes;
 mod live;
 pub(crate) mod new_tab;
@@ -6,6 +7,7 @@ mod of_request;
 mod outputs;
 mod pointing;
 mod preview;
+mod reloads;
 mod run_control;
 mod runtime;
 pub(crate) mod services;
@@ -13,6 +15,7 @@ mod terminal;
 mod trees;
 mod turn;
 mod verification;
+mod wired;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -161,6 +164,7 @@ impl Panel {
             .filter(|_| surface == Some(Surface::Web));
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
+            cockpit.look_for_phones(shown, cx);
             cockpit.knock_while_shown(page, cx);
         });
     }

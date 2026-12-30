@@ -680,7 +680,7 @@ Code: `ade-ui/src/cockpit/ground.rs`, `ade-ui/src/cockpit/rehouse.rs`, `ade-proj
 
 ## run-the-app
 
-Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/src/cockpit/ports.rs`, `ade-project/src/served.rs`, `ade-git/src/ports.rs`
+Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/src/cockpit/flutter.rs`, `ade-project/src/on_device`, `ade-project/src/signing.rs`, `ade-ui/src/cockpit/ports.rs`, `ade-project/src/served.rs`, `ade-git/src/ports.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -689,6 +689,9 @@ Code: `ade-ui/src/panel/run_control.rs`, `ade-ui/src/cockpit/run.rs`, `ade-ui/sr
 | `run-approve` | 0.1.0 | `ade-ui/tests/all/run.rs::commands_that_came_with_the_project_wait_for_approval` |
 | `run-ports` | 0.6.2 | `ade-ui/tests/all/ports.rs::two_worktrees_of_one_site_show_two_pages` |
 | `run-why-ended` | 0.2.0 | `ade-ui/tests/all/app_run.rs::an_app_that_ended_says_why_in_preview` |
+| `run-on-a-device` | 0.13.0 | `ade-project/tests/all/on_device.rs::android_without_flutter_is_installed_and_opened` |
+| `run-reload` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::run_goes_to_the_chosen_phone_and_the_keys_of_flutter_work` |
+| `run-signing` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_build_without_a_team_says_what_to_do_in_xcode` |
 | `run-setup` | 0.1.0 | `ade-ui/tests/all/run.rs::the_setup_command_runs_from_the_preview_row` |
 
 ## checks
@@ -757,12 +760,14 @@ Code: `ade-services/src/base`, `ade-ui/src/project/bases.rs`, `ade-ui/src/cockpi
 
 ## preview
 
-Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
+Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/src/panel/live.rs`, `ade-ui/src/panel/wired.rs`, `ade-ui/src/cockpit/wired.rs`, `ade-ui/src/panel/runtime.rs`, `ade-mcp`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `live-ios` | 0.2.0 | `ade-ui/tests/all/devices.rs::the_preview_shows_the_screen_of_the_device_the_agent_started` |
 | `live-android` | 0.2.0 | `ade-ui/tests/all/preview_touch.rs::each_phone_shows_on_its_own_tab_and_a_click_reaches_it` |
+| `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
+| `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |

@@ -1,3 +1,5 @@
+use crate::signing::{Signing, why_not_signed};
+
 const PORT_SIGNS: [&str; 5] = [
     "eaddrinuse",
     "address already in use",
@@ -62,10 +64,14 @@ pub enum Ended {
     NoPackages,
     NoTool(String),
     NotFound(String),
+    NotSigned(Signing),
     Unknown,
 }
 
 pub fn why_it_ended(printed: &str) -> Ended {
+    if let Some(why) = why_not_signed(printed) {
+        return Ended::NotSigned(why);
+    }
     let lines = printed.lines().rev().filter(|line| !is_of_the_shell(line));
     for line in lines {
         let said = line.to_lowercase();

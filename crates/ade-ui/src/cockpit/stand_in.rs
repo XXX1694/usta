@@ -10,7 +10,7 @@ use tokio::sync::mpsc::UnboundedSender;
 
 use super::git::{GitView, Tracked, Watching};
 use super::review::{GitAction, GitNote};
-use super::{Availability, Change, Cockpit};
+use super::{Availability, Change, Cockpit, DemoGround};
 
 const PRETENDED: u32 = 64;
 
@@ -40,6 +40,10 @@ pub(super) struct StandIns {
 }
 
 impl Cockpit {
+    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
+        self.demo_ground = ground;
+    }
+
     pub fn stand_in(
         &mut self,
         sessions: impl IntoIterator<Item = SessionId>,

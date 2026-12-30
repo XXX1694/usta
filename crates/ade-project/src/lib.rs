@@ -14,10 +14,12 @@ mod kit;
 pub mod knowledge;
 mod log_sources;
 mod node;
+mod on_device;
 mod own_config;
 mod requests;
 pub mod safe;
 mod served;
+mod signing;
 mod suggest;
 
 pub use approved::{Approvals, ApprovedServices, Standing, standing};
@@ -39,7 +41,9 @@ pub use ground::{Ground, has_its_own_status_line, identity, is_gone, look, setti
 pub use import::{Draft, describe, drafts};
 pub use kit::{Kit, KitItem, KitKind, latin_slug, plain_name, slug, valid_name};
 pub use log_sources::{LogSource, LogSources};
+pub use on_device::{Aim, AndroidApp, AppleApp, Apps, RunsOn, is_flutter_run, last_dart_change};
 pub use own_config::OwnConfigs;
 pub use requests::{Request, requests};
 pub use served::{on_port, where_it_stands};
+pub use signing::{Signing, why_not_signed};
 pub use suggest::{Suggestion, suggest};

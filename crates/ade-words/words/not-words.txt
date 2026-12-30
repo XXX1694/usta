@@ -156,6 +156,9 @@ ade-project/src/knowledge/clash/
 ade-project/src/knowledge/new_rule.rs
 ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
+ade-project/src/on_device
+ade-project/src/on_device.rs
+ade-project/src/signing.rs
 ade-project/src/suggest.rs
 ade-release/src
 ade-services/src/act.rs

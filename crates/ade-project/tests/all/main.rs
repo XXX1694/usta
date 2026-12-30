@@ -2,6 +2,11 @@
 
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
+#[allow(dead_code)]
+#[path = "../../../ade-core/tests/shared/pretend.rs"]
+mod pretend;
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
 
 mod config;
 mod decisions;
@@ -14,6 +19,7 @@ mod ground;
 mod kit;
 mod knowledge;
 mod log_sources;
+mod on_device;
 mod own_config;
 mod services;
 mod suggest;

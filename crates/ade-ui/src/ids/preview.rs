@@ -45,4 +45,15 @@ pub fn live_restart(key: &str) -> ElementId {
 pub fn live_button(key: &str, button: &str) -> ElementId {
     scoped("live-button", format!("{key}-{button}"))
 }
+pub const PREVIEW_DEVICE: &str = "preview-device";
+pub const PREVIEW_DEVICE_NOTE: &str = "preview-device-note";
+pub const PREVIEW_BY_CABLE: &str = "preview-by-cable";
+pub const PREVIEW_RELOAD: &str = "preview-reload";
+pub const PREVIEW_RESTART: &str = "preview-restart";
+pub fn phone_row(phone: &str) -> ElementId {
+    scoped("phone-row", phone.to_owned())
+}
+pub fn phone_choice(phone: &str) -> ElementId {
+    scoped("phone-choice", phone.to_owned())
+}
 pub const PREVIEW_MISSING: &str = "preview-missing";
