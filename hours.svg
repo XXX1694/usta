@@ -6,8 +6,9 @@
 <text x="44.0" y="101.0" text-anchor="end">1</text>
 <path stroke="#737c87" stroke-opacity="0.25" d="M52 22.0H852"/>
 <text x="44.0" y="26.0" text-anchor="end">2</text>
+<path fill="#12988a" fill-opacity="1" d="M490.3 172V26.0Q490.3 22.0 494.3 22.0H509.7Q513.7 22.0 513.7 26.0V172Z"/>
+<text x="502.0" y="16.0" text-anchor="middle">2</text>
 <path fill="#12988a" fill-opacity="1" d="M557.0 172V101.0Q557.0 97.0 561.0 97.0H576.3Q580.3 97.0 580.3 101.0V172Z"/>
-<text x="568.7" y="91.0" text-anchor="middle">1</text>
 <path fill="#12988a" fill-opacity="1" d="M690.3 172V101.0Q690.3 97.0 694.3 97.0H709.7Q713.7 97.0 713.7 101.0V172Z"/>
 <text x="44.0" y="190.0" text-anchor="end">UTC</text>
 <text x="68.7" y="190.0" text-anchor="middle">00</text>

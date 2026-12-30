@@ -8,6 +8,8 @@
 <text x="44.0" y="26.0" text-anchor="end">2</text>
 <path fill="#12988a" fill-opacity="1" d="M782.7 172V26.0Q782.7 22.0 786.7 22.0H788.7Q792.7 22.0 792.7 26.0V172Z"/>
 <text x="787.7" y="16.0" text-anchor="middle">2</text>
+<path fill="#12988a" fill-opacity="0.45" d="M839.9 172V101.0Q839.9 97.0 843.9 97.0H845.9Q849.9 97.0 849.9 101.0V172Z"/>
+<text x="844.9" y="91.0" text-anchor="middle">1</text>
 <text x="144.9" y="190.0" text-anchor="middle">2026-11-11</text>
 <text x="244.9" y="190.0" text-anchor="middle">2026-11-18</text>
 <text x="344.9" y="190.0" text-anchor="middle">2026-11-25</text>
