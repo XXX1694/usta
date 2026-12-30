@@ -21,8 +21,11 @@ Choose, in order:
 2. **Owner.** One writer per piece of state. GPUI entities hold UI state; background work returns through channels / `cx.spawn`, never blocks the main thread.
 3. **Boundary.** Where input from disk, network, PTY, git or a device becomes typed values. Fail there with `thiserror` in libraries.
 4. **Crate.** Follow the workspace arrows toward `ade-core`. Only `ade-ui` may use `gpui-kit`. No new empty crate.
+5. **Sharing.** Concurrent actors get their own worktree, file or key first. Serialize shared writes only when one writer is a real invariant.
 
-When two designs fit, write both as type outlines (names and fields, no full bodies) and keep the one with less hidden state and fewer layers. Prefer redesigning as if the requirement had always been there over a compatibility shim an agent will copy.
+Redesign as if the requirement had always been there. Do not add a compatibility shim an agent will copy. Collapse one-caller wrappers and shrink mutable scope so a reader can answer "where does X come from?" quickly.
+
+When there is no precedent, build two or three small runnable prototypes (types plus a failing or passing test, or a driver sketch) and compare them. Settle open questions with that experiment, not a debate.
 
 ## Output
 

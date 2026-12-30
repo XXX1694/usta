@@ -13,8 +13,11 @@ One coherent behaviour per branch. Follow what is already there: naming, errors,
 2. If types or ownership are open, stop and use `design-usta` first.
 3. Add or extend a test that fails for the missing behaviour when a cheap local path exists (`crates/<crate>/tests/all/`, one binary per crate).
 4. Implement the smallest change that makes the test pass. No comments in Rust. No new dependency without `docs/DEPENDENCIES.md`.
-5. Update the feature map file in the same commit when what a person can do changes (`.claude/skills/verify-usta/references/features/`).
-6. Put user-visible strings in `crates/ade-words/words/*.toml` and call `say::…`.
+5. Prefer a small rerunnable script or test that does the work (`Build the Lever`) over hand-editing many call sites.
+6. For an internal API change: migrate every caller and delete the old path in the same wave. Drive to the target design; do not leave throwaway compatibility.
+7. Make retries safe: derive the next step from current state so a partial rerun converges.
+8. Update the feature map file in the same commit when what a person can do changes (`.claude/skills/verify-usta/references/features/`).
+9. Put user-visible strings in `crates/ade-words/words/*.toml` and call `say::…`.
 
 ## Constraints that stay true
 
