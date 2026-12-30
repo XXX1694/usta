@@ -3,14 +3,14 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_bridge::{BridgeError, Does, Health, Installer, Steps};
-use ade_core::{Project, ProjectId};
+use ade_core::{AgentKind, Project, ProjectId, TaskSession};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::{Cockpit, Trouble};
 use crate::format::home_path;
 
-const EXCLUDE: &str = ".git/info/exclude";
+const EXCLUDE: &str = "info/exclude";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Farewell {
@@ -25,6 +25,9 @@ pub struct Farewell {
     pub line: usize,
     pub line_goes: usize,
     pub projects: usize,
+    pub copies_unknown: usize,
+    pub points: usize,
+    pub sessions: usize,
     pub not_copies: Vec<PathBuf>,
 }
 
@@ -53,9 +56,7 @@ impl Farewell {
             .clone()
             .filter(|step| step.does == Does::Removes)
             .count();
-        let in_copies = of_a_copy
-            .filter(|step| step.does != Does::Removes)
-            .count();
+        let in_copies = of_a_copy.filter(|step| step.does != Does::Removes).count();
         let only_a_folder = gone == 0
             && own
                 .parent()
@@ -73,6 +74,9 @@ impl Farewell {
             line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
             line_goes: usize::from(line_goes),
             projects: steps.stands_for(projects),
+            copies_unknown: usize::from(steps.may_have_copies_nobody_finds() && !told.is_empty()),
+            points: usize::from(steps.keeps_earlier_states()),
+            sessions: 0,
             not_copies: steps.not_its_copies().to_vec(),
         }
     }
@@ -97,6 +101,9 @@ impl Farewell {
             said(self.unread, say::settings::stay_as_they_are),
             said(self.line_goes, say::settings::line_goes),
             said(self.line, say::settings::line_stays),
+            said(self.copies_unknown, say::settings::copies_unknown),
+            said(self.points, say::settings::points_stay),
+            said(self.sessions, say::settings::sessions_go_on),
             self.told_of_the_strangers(),
         ];
         let apart: Vec<String> = apart.into_iter().flatten().collect();
@@ -139,10 +146,15 @@ impl Farewell {
         let of_unread =
             (self.unread > 0 && !only_unread).then(|| say::settings::stay_as_they_are(self.unread));
         let of_the_line = (self.line > 0).then(|| say::projects::line_stays().to_owned());
+        let of_unknown =
+            (self.copies_unknown > 0).then(|| say::projects::copies_unknown().to_owned());
+        let of_the_points = (self.points > 0).then(|| say::projects::points_stay().to_owned());
         let more = of_the_copies
             .into_iter()
             .chain(of_unread)
             .chain(of_the_line)
+            .chain(of_unknown)
+            .chain(of_the_points)
             .chain(self.told_of_the_strangers());
         std::iter::once(settings.to_owned())
             .chain(more)
@@ -165,6 +177,9 @@ impl Sum for Farewell {
             line: sum.line + one.line,
             line_goes: sum.line_goes + one.line_goes,
             projects: sum.projects + one.projects,
+            copies_unknown: sum.copies_unknown + one.copies_unknown,
+            points: sum.points + one.points,
+            sessions: sum.sessions + one.sessions,
             not_copies: [sum.not_copies, one.not_copies].concat(),
         })
     }
@@ -197,10 +212,14 @@ impl Cockpit {
             return Task::ready(Farewell::default());
         };
         let roots = self.roots_but(None);
+        let sessions = self.claudes_at_work();
         cx.background_spawn(async move {
             let plans = installer.would_remove_all(&roots);
             let told = plans.into_iter().map(|plan| Farewell::of(plan, &roots));
-            told.sum()
+            Farewell {
+                sessions,
+                ..told.sum()
+            }
         })
     }
 
@@ -215,6 +234,17 @@ impl Cockpit {
         )
     }
 
+    fn claudes_at_work(&self) -> usize {
+        let sessions = self.state.sessions().iter();
+        let is_one = |session: &&Arc<TaskSession>| {
+            let is_known = session
+                .project_id
+                .is_some_and(|id| self.state.project(id).is_some());
+            is_known && session.agent == AgentKind::Claude && session.is_active()
+        };
+        sessions.filter(is_one).count()
+    }
+
     fn roots_but(&self, left: Option<&Path>) -> Vec<PathBuf> {
         let roots = self.state.projects().iter().map(|known| &known.root);
         let others = roots.filter(|root| left != Some(root.as_path()));
@@ -222,6 +252,14 @@ impl Cockpit {
     }
 
     pub fn look_at_the_traces(&mut self, cx: &mut Context<Self>) {
+        self.looks_at_the_traces(true, cx);
+    }
+
+    pub(super) fn sees_what_is_left_of_usta(&mut self, cx: &mut Context<Self>) {
+        self.looks_at_the_traces(false, cx);
+    }
+
+    fn looks_at_the_traces(&mut self, and_the_health: bool, cx: &mut Context<Self>) {
         let Some(installer) = self.hooks.clone() else {
             return;
         };
@@ -244,7 +282,9 @@ impl Cockpit {
             let seen = looked.await;
             this.update(cx, |this, cx| {
                 for (id, health, trace) in seen {
-                    this.health.insert(id, health);
+                    if and_the_health {
+                        this.health.insert(id, health);
+                    }
                     this.grounds.note_the_trace(id, trace);
                 }
                 cx.notify();

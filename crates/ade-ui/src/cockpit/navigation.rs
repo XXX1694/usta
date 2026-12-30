@@ -157,6 +157,7 @@ impl Cockpit {
             self.before_settings = self.view;
             self.view = CenterView::Settings;
             shelf::learn_the_fonts(cx);
+            self.sees_what_is_left_of_usta(cx);
             cx.notify();
         }
     }
