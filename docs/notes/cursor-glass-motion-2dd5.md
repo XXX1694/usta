@@ -25,3 +25,5 @@ B-47, first pass: give back height the strip took, then motion.
 - **Least window.** 678 = 640 + (52 − 8) − (52 − 46): strip replaces the old eight of edge above the islands, shorter heads return six.
 - **Panel leave.** The column is gone at once; a rimmed, opaque island (solid pane fill) shrinks over the middle on `Edge` at the open island's width, while the page glides. A beside chat still leaves as a solid sheet. Reduce motion drops or opens it in one frame.
 - **Motion.** Flat travellers only; no glow. Reduce motion leaves every new motion at its end place in one frame. Proof is a test per motion before any film.
+
+- Pill hover waits for come-in; home travel uses `home::HAIR`

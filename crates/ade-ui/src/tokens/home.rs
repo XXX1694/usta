@@ -31,6 +31,7 @@ pub const CAPSULE: Size = at(28.);
 pub const OVER_A_CAPSULE: Pixels = px(8.);
 pub const ISLAND: Size = at(118.);
 pub const ISLAND_GAP: Pixels = px(6.);
+pub const HAIR: Pixels = px(1.);
 pub const FOOT: Size = at(24.);
 pub const AROUND_A_LINE: Pixels = px(40.);
 pub const OVERVIEW_PAD: Pixels = px(17.);

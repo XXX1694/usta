@@ -55,7 +55,7 @@ impl Spot {
     }
 
     fn beside(self, to: Self) -> bool {
-        (self.left - to.left).abs() > px(1.)
+        (self.left - to.left).abs() > home::HAIR
     }
 }
 
