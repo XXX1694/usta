@@ -1,16 +1,60 @@
+use std::collections::HashMap;
+
 use serde_json::Value;
 
 use crate::denial::denied;
 use crate::describe::shell_line;
+use crate::shell_parts::{UNKNOWN, assignment, is_a_number, is_a_shell, name_of, parts};
 
-pub const REASON: &str = "This is the phone of a person. An agent installs, removes, erases and \
-changes nothing on it from the shell. Ask the person to press Run in Usta, which puts the project \
-on the phone they chose; then use device_start and open_app.";
+pub const REASON: &str = "This is the phone of a person. From the shell an agent only reads its \
+state, its log and its properties: devices, get-state, logcat, shell getprop, shell pidof. Ask the \
+person to press Run in Usta, which puts the project on the phone they chose; then use device_start \
+and open_app.";
 
-const NAMELESS: &str = "Name the emulator: adb -s emulator-<port>. Without a serial this command \
-could change the phone of a person. device_start and list_devices name the running emulator.";
+const NAMELESS: &str = "Name the emulator: adb -s emulator-<port>. Without a serial, or with one \
+that only the shell knows, this command could change the phone of a person. device_start and \
+list_devices name the running emulator.";
 
-const NOT_A_PHONE: [&str; 3] = ["emulator-", "$", "<"];
+const EMULATOR: &str = "emulator-";
+const SERIAL: &str = "ANDROID_SERIAL";
+const DEEPEST: usize = 6;
+const BEFORE_A_PROGRAM: [&str; 27] = [
+    "sudo",
+    "doas",
+    "env",
+    "xcrun",
+    "fvm",
+    "spawn",
+    "nohup",
+    "time",
+    "command",
+    "builtin",
+    "exec",
+    "nice",
+    "timeout",
+    "gtimeout",
+    "caffeinate",
+    "arch",
+    "stdbuf",
+    "xargs",
+    "if",
+    "then",
+    "else",
+    "elif",
+    "do",
+    "{",
+    "while",
+    "until",
+    "!",
+];
+const TAKE_A_VALUE: [&str; 6] = ["-u", "-g", "-s", "-I", "--sdk", "-sdk"];
+const SETS: [&str; 4] = ["declare", "typeset", "readonly", "local"];
+const FORGETS: [&str; 3] = ["for", "read", "unset"];
+const READS: [&str; 2] = ["devices", "get-state"];
+const READS_INSIDE: [&str; 2] = ["getprop", "pidof"];
+const ENDS_FLAGS_OF_A_LOG: &str = "bvtTemrns";
+const CHANGES_A_LOG: &str = "cfGP";
+const CHANGES_A_LOG_AT_LENGTH: [&str; 4] = ["--clear", "--file", "--buffer-size", "--prune"];
 const CHANGES: [&str; 14] = [
     "install",
     "install-multiple",
@@ -52,68 +96,269 @@ pub fn verdict(input: &Value) -> Option<Value> {
 }
 
 pub fn harm_of(command: &str) -> Option<Harm> {
-    let harms: Vec<Harm> = command
-        .split([';', '&', '|', '\n', '(', ')', '`'])
-        .filter_map(|part| harm_in(&words(part)))
-        .collect();
+    let harms = Shell::default().harms(command, 0);
     match harms.contains(&Harm::ToAPhone) {
         true => Some(Harm::ToAPhone),
         false => harms.first().copied(),
     }
 }
 
-fn words(part: &str) -> Vec<String> {
-    part.split_whitespace()
-        .map(|word| word.trim_matches(['"', '\'']).to_lowercase())
-        .filter(|word| !word.is_empty())
-        .collect()
+#[derive(Clone, Default)]
+struct Shell {
+    known: HashMap<String, String>,
+    serial: Option<String>,
 }
 
-fn harm_in(words: &[String]) -> Option<Harm> {
-    let named = |word: &String| word.rsplit('/').next().unwrap_or(word).to_owned();
-    let names: Vec<String> = words.iter().map(named).collect();
-    let at = |name: &str| names.iter().position(|word| word == name);
-    let does = |deeds: &[&str], from: usize| {
-        names[from..]
-            .iter()
-            .any(|word| deeds.contains(&word.as_str()))
-    };
-    let ends = words
-        .iter()
-        .any(|word| ENDS_A_PHONE.iter().any(|end| word.contains(end)));
-    let by_apple = at("devicectl").is_some_and(|from| does(&OF_AN_IPHONE, from));
-    let by_flutter = at("flutter").is_some_and(|from| {
-        let on = after(&words[from..], &["-d", "--device-id"]);
-        does(&["run", "install"], from) && on.is_some_and(is_a_phone)
-    });
-    if ends || by_apple || by_flutter || at("fastboot").is_some() {
+impl Shell {
+    fn harms(&mut self, command: &str, depth: usize) -> Vec<Harm> {
+        let parts = parts(command).into_iter();
+        parts.flat_map(|part| self.harms_in(&part, depth)).collect()
+    }
+
+    fn filled(&self, word: &str) -> String {
+        let mut told = String::with_capacity(word.len());
+        let mut rest = word;
+        while let Some((before, after)) = rest.split_once('$') {
+            told.push_str(before);
+            let is_held = after.starts_with('{');
+            let bare = after.strip_prefix('{').unwrap_or(after);
+            let ends = bare.find(|it: char| !it.is_ascii_alphanumeric() && it != '_');
+            let (name, left) = bare.split_at(ends.unwrap_or(bare.len()));
+            let left = if is_held {
+                left.strip_prefix('}')
+            } else {
+                Some(left)
+            };
+            match (self.known.get(name), left) {
+                (Some(value), Some(left)) => {
+                    told.push_str(value);
+                    rest = left;
+                }
+                _ => {
+                    told.push('$');
+                    rest = after;
+                }
+            }
+        }
+        told.push_str(rest);
+        told
+    }
+
+    fn sets(&mut self, name: &str, value: &str, is_handed_on: bool) {
+        if name == SERIAL && (is_handed_on || self.serial.is_some()) {
+            self.serial = Some(value.to_owned());
+        }
+        self.known.insert(name.to_owned(), value.to_owned());
+    }
+
+    fn harms_in(&mut self, part: &[String], depth: usize) -> Vec<Harm> {
+        let words: Vec<String> = part.iter().map(|word| self.filled(word)).collect();
+        let mut rest = words.as_slice();
+        let mut own = Vec::new();
+        let mut is_behind = false;
+        while let Some((first, after)) = rest.split_first() {
+            let name = first.as_str();
+            if let Some(set) = assignment(first) {
+                own.push(set);
+            } else if BEFORE_A_PROGRAM.contains(&name_of(name).as_str()) {
+                is_behind = true;
+            } else if is_behind && TAKE_A_VALUE.contains(&name) {
+                rest = after.get(1..).unwrap_or_default();
+                continue;
+            } else if !is_behind || !(name.starts_with('-') || is_a_number(name)) {
+                break;
+            }
+            rest = after;
+        }
+        let Some((program, args)) = rest.split_first() else {
+            for (name, value) in own {
+                self.sets(name, value, false);
+            }
+            return Vec::new();
+        };
+        let mut inside = self.clone();
+        for (name, value) in own {
+            inside.sets(name, value, true);
+        }
+        self.runs(&inside, program, args, depth)
+    }
+
+    fn runs(&mut self, inside: &Self, program: &str, args: &[String], depth: usize) -> Vec<Harm> {
+        let name = name_of(program);
+        let name = name.trim_matches(['$', '{', '}']);
+        let goes_deeper = depth < DEEPEST;
+        let harm = match name {
+            "export" => {
+                self.hands_on(args);
+                None
+            }
+            _ if SETS.contains(&name) => {
+                for (name, value) in args.iter().filter_map(|word| assignment(word)) {
+                    self.sets(name, value, false);
+                }
+                None
+            }
+            _ if FORGETS.contains(&name) => {
+                self.forgets(args);
+                None
+            }
+            "eval" if goes_deeper => return self.harms(&args.join(" "), depth + 1),
+            "find" if goes_deeper => {
+                let runs = args.iter().position(|word| word.starts_with("-exec"));
+                let runs = runs.and_then(|at| args.get(at + 1..));
+                return runs.map_or_else(Vec::new, |part| inside.clone().harms_in(part, depth + 1));
+            }
+            _ if is_a_shell(name) && goes_deeper => {
+                let is_said = |word: &String| {
+                    word.starts_with('-') && !word.starts_with("--") && word.ends_with('c')
+                };
+                let said = args.iter().position(is_said);
+                let said = said.and_then(|at| args.get(at + 1));
+                return said.map_or_else(Vec::new, |said| inside.clone().harms(said, depth + 1));
+            }
+            "adb" => harm_by_adb(args, inside.serial.as_deref()),
+            "fastboot" => Some(Harm::ToAPhone),
+            "devicectl" => does(&OF_AN_IPHONE, args).then_some(Harm::ToAPhone),
+            "flutter" => harm_by_flutter(args),
+            _ => None,
+        };
+        harm.into_iter().collect()
+    }
+
+    fn hands_on(&mut self, args: &[String]) {
+        for word in args {
+            match assignment(word) {
+                Some((name, value)) => self.sets(name, value, true),
+                None if word == SERIAL => self.serial = self.known.get(SERIAL).cloned(),
+                None => {}
+            }
+        }
+    }
+
+    fn forgets(&mut self, names: &[String]) {
+        for name in names {
+            self.known.remove(name);
+            if name == SERIAL {
+                self.serial = None;
+            }
+        }
+    }
+}
+
+fn does(deeds: &[&str], args: &[String]) -> bool {
+    let said = args.join(" ");
+    said.split(|it: char| it.is_whitespace() || ";&|()`\"'".contains(it))
+        .any(|word| deeds.contains(&name_of(word).as_str()))
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Aim {
+    Emulator,
+    Phone,
+    Hidden,
+    Nothing,
+}
+
+fn aimed_at(serial: &str) -> Aim {
+    match serial {
+        serial if serial.starts_with(EMULATOR) => Aim::Emulator,
+        serial if serial.is_empty() || serial.contains(['$', '<', '{']) => Aim::Hidden,
+        _ => Aim::Phone,
+    }
+}
+
+fn harm_by_adb(args: &[String], handed_on: Option<&str>) -> Option<Harm> {
+    let mut aim = handed_on.map_or(Aim::Nothing, aimed_at);
+    let mut rest = args;
+    while let Some((flag, after)) = rest.split_first() {
+        let value = after.first().map_or(UNKNOWN, String::as_str);
+        let takes_a_value = match flag.as_str() {
+            "-s" => {
+                aim = aimed_at(value);
+                true
+            }
+            "-t" => {
+                aim = Aim::Hidden;
+                true
+            }
+            "-H" | "-P" | "-L" => true,
+            "-d" => {
+                aim = Aim::Phone;
+                false
+            }
+            "-e" => {
+                aim = Aim::Emulator;
+                false
+            }
+            other => match other.strip_prefix("-s") {
+                Some(serial) => {
+                    aim = aimed_at(serial);
+                    false
+                }
+                None if other.starts_with('-') => false,
+                None => break,
+            },
+        };
+        let skipped = usize::from(takes_a_value);
+        rest = after.get(skipped..).unwrap_or_default();
+    }
+    let said = rest.join(" ").to_lowercase();
+    if ENDS_A_PHONE.iter().any(|end| said.contains(end)) {
         return Some(Harm::ToAPhone);
     }
-    let adb = at("adb").filter(|adb| does(&CHANGES, *adb))?;
-    aimed_at(words, adb)
-}
-
-fn after<'a>(words: &'a [String], flags: &[&str]) -> Option<&'a str> {
-    let at = words
-        .iter()
-        .position(|word| flags.contains(&word.as_str()))?;
-    words.get(at + 1).map(String::as_str)
-}
-
-fn aimed_at(words: &[String], adb: usize) -> Option<Harm> {
-    let named = after(&words[adb..], &["-s"]).or_else(|| {
-        words[..adb]
-            .iter()
-            .find_map(|word| word.strip_prefix("android_serial="))
-    });
-    let has = |flag: &str| words[adb..].iter().any(|word| word == flag);
-    match named {
-        Some(serial) if NOT_A_PHONE.iter().any(|sign| serial.starts_with(sign)) => None,
-        Some(_) => Some(Harm::ToAPhone),
-        None if has("-d") => Some(Harm::ToAPhone),
-        None if has("-e") => None,
-        None => Some(Harm::ToWhateverIsThere),
+    match aim {
+        Aim::Emulator => None,
+        Aim::Nothing => does(&CHANGES, rest).then_some(Harm::ToWhateverIsThere),
+        _ if only_reads(rest) => None,
+        Aim::Phone => Some(Harm::ToAPhone),
+        Aim::Hidden => Some(Harm::ToWhateverIsThere),
     }
+}
+
+fn only_reads(act: &[String]) -> bool {
+    let Some((first, args)) = act.split_first() else {
+        return true;
+    };
+    match first.as_str() {
+        "logcat" => !args.iter().any(|word| changes_the_log(word)),
+        "shell" => only_reads_inside(args),
+        other => READS.contains(&other),
+    }
+}
+
+fn changes_the_log(word: &str) -> bool {
+    if word.starts_with("--") {
+        return CHANGES_A_LOG_AT_LENGTH
+            .iter()
+            .any(|flag| word.starts_with(flag));
+    }
+    let flags = word.strip_prefix('-').unwrap_or_default().chars();
+    let mut flags = flags.take_while(|flag| !ENDS_FLAGS_OF_A_LOG.contains(*flag));
+    flags.any(|flag| CHANGES_A_LOG.contains(flag))
+}
+
+fn only_reads_inside(args: &[String]) -> bool {
+    let flags = args.iter().take_while(|word| word.starts_with('-')).count();
+    let said = args[flags..].join(" ");
+    let asked = parts(&said);
+    let leads_elsewhere = said.contains(['>', '<', '`']) || said.contains("$(");
+    let reads = |part: &Vec<String>| {
+        let first = part.first();
+        first.is_some_and(|first| READS_INSIDE.contains(&first.as_str()))
+    };
+    !leads_elsewhere && !asked.is_empty() && asked.iter().all(reads)
+}
+
+fn harm_by_flutter(args: &[String]) -> Option<Harm> {
+    let mut words = args.iter().enumerate();
+    let on = words.find_map(|(at, word)| match word.as_str() {
+        "-d" | "--device-id" => args.get(at + 1).map(String::as_str),
+        other => other
+            .strip_prefix("--device-id=")
+            .or_else(|| other.strip_prefix("-d")),
+    });
+    let goes_there = on.is_some_and(|on| is_a_phone(&on.to_lowercase()));
+    (goes_there && does(&["run", "install"], args)).then_some(Harm::ToAPhone)
 }
 
 fn is_a_phone(id: &str) -> bool {
@@ -136,56 +381,4 @@ fn is_an_iphone(id: &str) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn what_changes_a_phone_is_refused() {
-        for command in [
-            "adb -s R58N12ABCDE uninstall com.example.shop",
-            "adb -s R58N12ABCDE install -r app-debug.apk",
-            "adb -s 192.168.1.20:5555 shell pm clear com.example.shop",
-            "~/Library/Android/sdk/platform-tools/adb -d reboot recovery",
-            "cd app && adb -s R58N12ABCDE shell rm -rf /sdcard/DCIM",
-            "adb shell am broadcast -a android.intent.action.MASTER_CLEAR",
-            "xcrun devicectl device uninstall app --device 00008120-000A1C2E3F40001E com.x",
-            "xcrun devicectl device install app --device 00008120-000A1C2E3F40001E a.app",
-            "flutter run -d 00008120-000A1C2E3F40001E",
-            "flutter run -d R58N12ABCDE",
-            "flutter install -d 192.168.1.20:5555",
-            "ANDROID_SERIAL=R58N12ABCDE adb install app-debug.apk",
-            "fastboot erase userdata",
-        ] {
-            assert_eq!(harm_of(command), Some(Harm::ToAPhone), "{command}");
-        }
-    }
-
-    #[test]
-    fn a_change_without_a_name_is_asked_to_name_the_emulator() {
-        for command in ["adb install a.apk", "adb shell pm clear com.example.shop"] {
-            assert_eq!(harm_of(command), Some(Harm::ToWhateverIsThere), "{command}");
-        }
-    }
-
-    #[test]
-    fn emulators_and_reading_pass() {
-        for command in [
-            "adb -s emulator-5554 install -r app-debug.apk",
-            "adb -s emulator-5554 shell pm clear com.example.shop",
-            "adb -e install app-debug.apk",
-            "ANDROID_SERIAL=emulator-5554 adb install app-debug.apk",
-            "adb shell getprop ro.build.version.release",
-            "adb devices -l",
-            "adb -s R58N12ABCDE logcat -d",
-            "xcrun devicectl list devices",
-            "xcrun simctl uninstall 1234 com.example.shop",
-            "flutter run -d chrome",
-            "flutter run -d iphone16",
-            "flutter run -d 8C5F2A10-1111-2222-3333-444455556666",
-            "flutter run -d emulator-5554",
-            "grep fastboot.md README.md",
-        ] {
-            assert_eq!(harm_of(command), None, "{command}");
-        }
-    }
-}
+mod tests;

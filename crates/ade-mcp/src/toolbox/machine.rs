@@ -4,6 +4,7 @@ use std::thread;
 use std::time::Duration;
 
 use ade_board::{Limit, Patience};
+use ade_core::SessionId;
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::{Boots, Simctl};
 use ade_devices::live::Clock;
@@ -31,11 +32,23 @@ pub trait Machine: Send + Sync + 'static {
 
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError>;
 
+    fn list_for(&self, _whose: Option<SessionId>) -> Vec<Listed> {
+        self.list()
+    }
+
+    fn start_for(
+        &self,
+        _whose: Option<SessionId>,
+        device: &str,
+    ) -> Result<Box<dyn Device>, DeviceError> {
+        self.start(device)
+    }
+
     fn abandon(&self) {}
 
-    fn lets_in(&self, _phone: &str) {}
+    fn lets_in(&self, _session: SessionId, _phone: &str) {}
 
-    fn shuts_out(&self, _phone: &str) {}
+    fn shuts_out(&self, _session: SessionId, _phone: &str) {}
 
     fn rules(&self) -> Option<Rules> {
         None
@@ -59,6 +72,14 @@ pub struct ThisMac {
 
 impl Machine for ThisMac {
     fn list(&self) -> Vec<Listed> {
+        self.list_for(None)
+    }
+
+    fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.start_for(None, device)
+    }
+
+    fn list_for(&self, whose: Option<SessionId>) -> Vec<Listed> {
         let web = match web::locate() {
             Ok(_) => Listed::ready(WEB, "a headless browser page, opened with open_app"),
             Err(error) => Listed::missing(WEB, error.to_string()),
@@ -66,11 +87,15 @@ impl Machine for ThisMac {
         let mut listed = vec![web];
         listed.extend(emulators().unwrap_or_else(|error| missing(ANDROID, &error)));
         listed.extend(simulators().unwrap_or_else(|error| missing(IOS, &error)));
-        listed.extend(self.phones.list());
+        listed.extend(self.phones.list(whose));
         listed
     }
 
-    fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+    fn start_for(
+        &self,
+        whose: Option<SessionId>,
+        device: &str,
+    ) -> Result<Box<dyn Device>, DeviceError> {
         let device = device.trim();
         match device.split_once(':') {
             None if device.is_empty() || device == WEB => {
@@ -78,7 +103,7 @@ impl Machine for ThisMac {
             }
             Some((ANDROID, name)) => self
                 .phones
-                .android(device, name.trim())
+                .android(whose, device, name.trim())
                 .unwrap_or_else(|| self.emulator(name.trim())),
             Some((IOS, udid)) => self.simulator(udid.trim()).map_err(|error| {
                 let of_a_phone = self.phones.iphone(device);
@@ -94,12 +119,12 @@ impl Machine for ThisMac {
         self.loans.call_in();
     }
 
-    fn lets_in(&self, phone: &str) {
-        self.phones.lets_in(phone);
+    fn lets_in(&self, session: SessionId, phone: &str) {
+        self.phones.lets_in(session, phone);
     }
 
-    fn shuts_out(&self, phone: &str) {
-        self.phones.shuts_out(phone);
+    fn shuts_out(&self, session: SessionId, phone: &str) {
+        self.phones.shuts_out(session, phone);
     }
 }
 

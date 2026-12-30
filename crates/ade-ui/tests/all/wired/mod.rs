@@ -1,8 +1,9 @@
+use std::path::Path;
 use std::time::Duration;
 
-use ade_core::Surface;
+use ade_core::{AgentKind, Surface};
 use ade_devices::phones::{NoTool, Roll, Snag};
-use ade_ui::cockpit::RunState;
+use ade_ui::cockpit::{Choices, RunState};
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -104,19 +105,74 @@ fn run_goes_to_the_chosen_phone_and_the_keys_of_flutter_work(cx: &mut TestAppCon
     cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_RELOAD).is_none()));
 }
 
+fn saves(root: &Path, text: &str) {
+    written_in(root, "lib/main.dart", text);
+    let file = std::fs::File::options()
+        .write(true)
+        .open(root.join("lib/main.dart"))
+        .unwrap();
+    let now = file.metadata().unwrap().modified().unwrap();
+    file.set_modified(now + Duration::from_secs(5)).unwrap();
+}
+
+#[gpui_kit::test]
+fn a_command_that_has_nothing_to_do_with_the_phone_runs_without_it(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(FLUTTER, cx);
+    desk.chooses(Some((IPHONE, "Test phone")), cx);
+    let mut later = roll();
+    later.phones[4].snag = Some(Snag::Away);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.use_phones(later, cx));
+    desk.is_run_by("echo served", cx);
+    desk.runs(cx);
+    wait_until(cx, "the web server", |cx| {
+        desk.printed(cx).contains("served")
+    });
+    cx.update(|window, _| assert!(window.try_find(ids::PREVIEW_DEVICE_NOTE).is_none()));
+}
+
+#[gpui_kit::test]
+fn a_saved_file_reloads_the_app_in_every_session(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(FLUTTER, cx);
+    let root = desk.folder.path();
+    written_in(root, "lib/main.dart", "void main() {}");
+    let project = desk.project(cx);
+    let other = cx.update(|window, cx| {
+        desk.cockpit.update(cx, |cockpit, cx| {
+            cockpit.turn_reloads_on_save(desk.session, cx);
+            let choices = Choices::default().of(AgentKind::Shell);
+            cockpit.start_session(project, choices, window, cx).unwrap()
+        })
+    });
+    let both = [desk.session, other];
+    for session in both {
+        cx.update(|window, cx| {
+            desk.cockpit
+                .update(cx, |cockpit, cx| cockpit.run_dev(session, window, cx))
+        });
+        wait_until(cx, "flutter", |cx| {
+            desk.printed_in(session, cx).contains("still here")
+        });
+    }
+    for _ in 0..5 {
+        cx.executor().advance_clock(Duration::from_secs(2));
+        frame(cx);
+        std::thread::sleep(Duration::from_millis(50));
+    }
+    saves(root, "void main() { two(); }");
+    for session in both {
+        wait_until(cx, "a hot reload", |cx| {
+            cx.executor().advance_clock(Duration::from_secs(2));
+            frame(cx);
+            desk.printed_in(session, cx).contains("pressed r")
+        });
+    }
+}
+
 #[gpui_kit::test]
 fn a_saved_file_reloads_the_app_only_where_it_was_wanted(cx: &mut TestAppContext) {
     let (desk, cx) = desk(FLUTTER, cx);
     let root = desk.folder.path();
-    let saves = |text: &str| {
-        written_in(root, "lib/main.dart", text);
-        let file = std::fs::File::options()
-            .write(true)
-            .open(root.join("lib/main.dart"))
-            .unwrap();
-        let now = file.metadata().unwrap().modified().unwrap();
-        file.set_modified(now + Duration::from_secs(5)).unwrap();
-    };
     written_in(root, "lib/main.dart", "void main() {}");
     desk.runs(cx);
     wait_until(cx, "flutter", |cx| desk.printed(cx).contains("still here"));
@@ -124,7 +180,7 @@ fn a_saved_file_reloads_the_app_only_where_it_was_wanted(cx: &mut TestAppContext
         cx.executor().advance_clock(Duration::from_secs(2));
         frame(cx);
     };
-    saves("void main() { one(); }");
+    saves(root, "void main() { one(); }");
     for _ in 0..5 {
         later(cx);
     }
@@ -139,7 +195,7 @@ fn a_saved_file_reloads_the_app_only_where_it_was_wanted(cx: &mut TestAppContext
         std::thread::sleep(Duration::from_millis(50));
     }
     std::thread::sleep(Duration::from_millis(50));
-    saves("void main() { two(); }");
+    saves(root, "void main() { two(); }");
     wait_until(cx, "a hot reload", |cx| {
         later(cx);
         desk.printed(cx).contains("pressed r")

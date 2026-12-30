@@ -2,6 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
+use ade_core::SessionId;
 use ade_devices::{Before, Device, DeviceError};
 use serde::{Deserialize, Serialize};
 
@@ -153,8 +154,20 @@ impl Machine for Honest {
         self.machine.list()
     }
 
+    fn list_for(&self, whose: Option<SessionId>) -> Vec<Listed> {
+        self.machine.list_for(whose)
+    }
+
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
-        let mut started = self.machine.start(device)?;
+        self.start_for(None, device)
+    }
+
+    fn start_for(
+        &self,
+        whose: Option<SessionId>,
+        device: &str,
+    ) -> Result<Box<dyn Device>, DeviceError> {
+        let mut started = self.machine.start_for(whose, device)?;
         self.ledger.settle(started.as_mut());
         Ok(started)
     }
@@ -163,12 +176,12 @@ impl Machine for Honest {
         self.machine.abandon();
     }
 
-    fn lets_in(&self, phone: &str) {
-        self.machine.lets_in(phone);
+    fn lets_in(&self, session: SessionId, phone: &str) {
+        self.machine.lets_in(session, phone);
     }
 
-    fn shuts_out(&self, phone: &str) {
-        self.machine.shuts_out(phone);
+    fn shuts_out(&self, session: SessionId, phone: &str) {
+        self.machine.shuts_out(session, phone);
     }
 
     fn rules(&self) -> Option<Rules> {

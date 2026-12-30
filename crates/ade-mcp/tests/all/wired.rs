@@ -1,12 +1,12 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use ade_core::{EventBus, SessionId};
-use ade_devices::Program;
 use ade_devices::android::Sdk;
 use ade_devices::phones::Lookout;
-use ade_mcp::{Machine, ThisMac, Toolbox};
+use ade_devices::{Device, DeviceError, Program};
+use ade_mcp::{Listed, Machine, ThisMac, Toolbox};
 use serde_json::json;
 use tempfile::TempDir;
 
@@ -21,7 +21,9 @@ case "$*" in
   "devices -l") cat "$(dirname "$0")/listed" ;;
   *"pm path com.example.shop") echo package:/data/app/base.apk ;;
   *"dumpsys package com.example.shop") echo "pkgFlags=[ DEBUGGABLE HAS_CODE ]" ;;
-  *mFocusedApp) echo "mFocusedApp=ActivityRecord{1 u0 com.example.shop/.Main t1}" ;;
+  *mFocusedApp)
+    echo "mCurrentFocus=Window{2 u0 com.example.shop/com.example.shop.Main}"
+    echo "mFocusedApp=ActivityRecord{1 u0 com.example.shop/.Main t1}" ;;
   *"uiautomator dump /dev/tty") cat "$(dirname "$0")/dump" ;;
   *"screencap -p") exit 1 ;;
 esac
@@ -65,8 +67,17 @@ impl Bench {
     }
 
     fn asks(&self, tool: &str, arguments: serde_json::Value) -> Result<String, String> {
+        self.asks_as(self.session, tool, arguments)
+    }
+
+    fn asks_as(
+        &self,
+        session: SessionId,
+        tool: &str,
+        arguments: serde_json::Value,
+    ) -> Result<String, String> {
         let runtime = tokio::runtime::Runtime::new().unwrap();
-        let reply = runtime.block_on(self.toolbox.call(self.session, tool, arguments));
+        let reply = runtime.block_on(self.toolbox.call(session, tool, arguments));
         match reply.failed {
             true => Err(reply.text),
             false => Ok(reply.text),
@@ -132,8 +143,59 @@ fn an_agent_uses_a_phone_only_after_the_person_chose_it() {
     bench
         .asks("device_start", json!({ "device": PHONE }))
         .unwrap();
-    bench.toolbox.take_the_phone_back(PHONE);
+    bench.toolbox.take_the_phone_back(&[bench.session], PHONE);
     assert!(bench.toolbox.viewport(bench.session).screens().is_empty());
     let again = bench.asks("device_start", json!({ "device": PHONE }));
     assert!(again.is_err(), "the person took the phone back");
+}
+
+#[test]
+fn a_phone_chosen_in_one_session_stays_closed_to_the_others() {
+    let bench = Bench::open();
+    let other = SessionId::new();
+    bench.toolbox.lend_a_phone(bench.session, PHONE).unwrap();
+
+    let start = json!({ "device": PHONE });
+    let refused = bench.asks_as(other, "device_start", start.clone());
+    assert!(refused.unwrap_err().contains("choose it in Preview first"));
+    let listed = bench.asks_as(other, "list_devices", json!({})).unwrap();
+    let line = listed.lines().find(|line| line.starts_with(PHONE)).unwrap();
+    assert!(line.contains("(not available)"), "{line}");
+
+    bench.toolbox.lend_a_phone(other, PHONE).unwrap();
+    bench.toolbox.take_the_phone_back(&[bench.session], PHONE);
+    assert!(bench.asks("device_start", start.clone()).is_err());
+    bench.asks_as(other, "device_start", start).unwrap();
+}
+
+#[derive(Default)]
+struct NothingComes {
+    doors: Mutex<Vec<&'static str>>,
+}
+
+impl Machine for NothingComes {
+    fn list(&self) -> Vec<Listed> {
+        Vec::new()
+    }
+
+    fn start(&self, _: &str) -> Result<Box<dyn Device>, DeviceError> {
+        Err(DeviceError::Refused("the cable is out".to_owned()))
+    }
+
+    fn lets_in(&self, _: SessionId, _: &str) {
+        self.doors.lock().unwrap().push("open");
+    }
+
+    fn shuts_out(&self, _: SessionId, _: &str) {
+        self.doors.lock().unwrap().push("shut");
+    }
+}
+
+#[test]
+fn a_phone_that_did_not_come_is_not_left_open() {
+    let home = tempfile::tempdir().unwrap();
+    let machine = Arc::new(NothingComes::default());
+    let toolbox = Toolbox::on(EventBus::new(16), home.path(), Arc::clone(&machine) as _);
+    assert!(toolbox.lend_a_phone(SessionId::new(), PHONE).is_err());
+    assert_eq!(*machine.doors.lock().unwrap(), ["open", "shut"]);
 }

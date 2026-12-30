@@ -28,6 +28,19 @@ struct Kept {
     state: Mutex<State>,
     pages: Mutex<u64>,
     is_over: AtomicBool,
+    last: Mutex<Option<Arc<str>>>,
+}
+
+struct Followed {
+    process: String,
+    flow: Option<Flow>,
+    has_ended: Arc<AtomicBool>,
+}
+
+impl Followed {
+    fn goes_on(&self) -> bool {
+        self.flow.is_some() && !self.has_ended.load(Ordering::SeqCst)
+    }
 }
 
 fn locked<T>(lock: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -125,27 +138,44 @@ impl Follower {
         }
     }
 
-    fn follows(&self, process: &str) -> Option<Flow> {
+    fn follows(&self, process: String, goes_on: bool) -> Followed {
         let of = format!("--pid={process}");
-        let words = ["-s", &self.serial, "logcat", "-v", "time", &of];
-        let kept = Arc::clone(&self.kept);
+        let since = locked(&self.kept.last).clone().filter(|_| goes_on);
+        let mut words = vec!["-s", &self.serial, "logcat", "-v", "time", &of];
+        if let Some(since) = &since {
+            words.extend(["-T", since]);
+        }
+        let known = since.is_some().then(|| locked(&self.kept.book).entries());
+        let mut known = known.unwrap_or_default();
+        known.retain(|entry| Some(&entry.at) == since.as_ref());
+        let has_ended = Arc::<AtomicBool>::default();
+        let (kept, ends) = (Arc::clone(&self.kept), Arc::clone(&has_ended));
         let mut begun = Vec::new();
         let flow = self.adb.flows(&words, move |piece| {
-            if let Piece::Said(bytes) = piece {
-                let mut book = locked(&kept.book);
-                for part in bytes.split_inclusive(|byte| *byte == b'\n') {
-                    begun.extend_from_slice(part);
-                    if part.ends_with(b"\n") {
-                        book.logcat(&String::from_utf8_lossy(&begun));
-                        begun.clear();
+            let bytes = match piece {
+                Piece::Said(bytes) => bytes,
+                Piece::Ended(_) => return ends.store(true, Ordering::SeqCst),
+            };
+            let mut book = locked(&kept.book);
+            for part in bytes.split_inclusive(|byte| *byte == b'\n') {
+                begun.extend_from_slice(part);
+                if part.ends_with(b"\n") {
+                    let at = book.logcat_after(&String::from_utf8_lossy(&begun), &mut known);
+                    if at.is_some() {
+                        *locked(&kept.last) = at;
                     }
+                    begun.clear();
                 }
-                drop(book);
-                kept.turns();
             }
+            drop(book);
+            kept.turns();
         });
-        flow.map_err(|error| tracing::warn!(%error, "the log of a phone could not be read"))
-            .ok()
+        let flow = flow.map_err(|error| tracing::warn!(%error, "a phone gave no log"));
+        Followed {
+            process,
+            flow: flow.ok(),
+            has_ended,
+        }
     }
 
     fn rests(&self) {
@@ -156,7 +186,8 @@ impl Follower {
     }
 
     fn runs(self) {
-        let mut followed: Option<(String, Option<Flow>)> = None;
+        let mut followed: Option<Followed> = None;
+        let mut last = None;
         self.adds_the_crashes();
         while !self.kept.is_over() {
             match self.process() {
@@ -165,19 +196,20 @@ impl Follower {
                     self.kept.stands(State::Lost);
                 }
                 Ok(now) => {
-                    let was = followed.as_ref().map(|(process, _)| process.as_str());
-                    if was != now.as_deref() {
-                        if was.is_some() {
-                            self.adds_the_crashes();
-                        }
+                    let was = followed.as_ref().map(|followed| &followed.process);
+                    let is_the_same = was == now.as_ref();
+                    if !is_the_same && was.is_some() {
+                        self.adds_the_crashes();
+                    }
+                    if !is_the_same || followed.as_ref().is_some_and(|it| !it.goes_on()) {
                         followed = now.map(|process| {
-                            let flow = self.follows(&process);
-                            (process, flow)
+                            let goes_on = last.replace(process.clone()).as_ref() == Some(&process);
+                            self.follows(process, goes_on)
                         });
                     }
-                    self.kept.stands(match followed {
-                        Some(_) => State::Follows,
-                        None => State::Waits,
+                    self.kept.stands(match &followed {
+                        Some(followed) if followed.goes_on() => State::Follows,
+                        _ => State::Waits,
                     });
                 }
             }

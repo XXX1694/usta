@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
-use ade_core::{RunsOn, SessionId, Surface};
+use ade_core::{ProjectId, RunsOn, SessionId, Surface};
 use ade_devices::phones::{Lookout, Make, Phone, Roll};
 use ade_mcp::Listed;
 use ade_project as project;
@@ -196,7 +196,7 @@ impl Cockpit {
         let after = wanted.as_ref().map(|on| on.device.as_str());
         if let Some(before) = before.filter(|on| on.is_a_phone && Some(on.device.as_str()) != after)
         {
-            self.gives_back(&before.device, cx);
+            self.gives_back(project, &before.device, cx);
         }
         if let Some(on) = wanted {
             self.brings(session, &on, window, cx, |_, _, _| {});
@@ -204,14 +204,15 @@ impl Cockpit {
         cx.notify();
     }
 
-    fn gives_back(&self, phone: &str, cx: &Context<Self>) {
-        let is_wanted = layout_memory::read(cx)
-            .is_some_and(|kept| kept.runs_on.iter().any(|on| on.device == phone));
-        let Some(toolbox) = self.devices.toolbox.clone().filter(|_| !is_wanted) else {
+    fn gives_back(&self, project: ProjectId, phone: &str, cx: &Context<Self>) {
+        let Some(toolbox) = self.devices.toolbox.clone() else {
             return;
         };
+        let sessions = self.state.sessions().iter();
+        let sessions = sessions.filter(|session| session.project_id == Some(project));
+        let sessions: Vec<SessionId> = sessions.map(|session| session.id).collect();
         let phone = phone.to_owned();
-        cx.background_spawn(async move { toolbox.take_the_phone_back(&phone) })
+        cx.background_spawn(async move { toolbox.take_the_phone_back(&sessions, &phone) })
             .detach();
     }
 

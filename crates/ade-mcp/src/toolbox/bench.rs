@@ -228,14 +228,17 @@ impl Bench {
         if !self.reserve() {
             return Err(TOO_MANY.to_owned());
         }
-        let started = self.machine.start(id).map_err(|error| {
-            self.release();
-            error.to_string()
-        })?;
+        let started = self
+            .machine
+            .start_for(Some(self.session), id)
+            .map_err(|error| {
+                self.release();
+                error.to_string()
+            })?;
         let screen = Screen::start(id, started);
         if screen.platform != WEB {
             if self.names.of(id).is_none() {
-                self.names.learn(&self.machine.list());
+                self.names.learn(&self.machine.list_for(Some(self.session)));
             }
             if let Some(name) = self.names.of(id) {
                 screen.call_it(name);

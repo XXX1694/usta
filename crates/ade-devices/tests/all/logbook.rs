@@ -136,6 +136,32 @@ fn the_log_follows_the_process_of_the_app_and_no_other() {
 }
 
 #[test]
+fn a_log_that_ended_by_itself_is_taken_up_where_it_ended() {
+    const FIRST: &str = "12-30 15:24:32.123 I/flutter ( 4242): cart opened\n\
+        12-30 15:24:32.200 I/flutter ( 4242): cart paid\n";
+    const AGAIN: &str = "12-30 15:24:32.200 I/flutter ( 4242): cart paid\n\
+        12-30 15:24:32.200 I/flutter ( 4242): receipt printed\n";
+    const GOES_ON: &str = "-s R58N12ABCDE logcat -v time --pid=4242 -T <12-30 15:24:32.200>";
+    let stage = Stage::open();
+    let adb = stage
+        .fake("adb")
+        .on(PID, says("4242\n"))
+        .on(FOLLOW, says(FIRST))
+        .on(GOES_ON, says(AGAIN))
+        .build();
+    let sdk = Sdk::with(adb.program(), None);
+    let journal = Journal::of_an_app(&sdk, "R58N12ABCDE", APP).unwrap();
+    until("the rest of the log", || {
+        texts(&journal.entries()).contains(&"receipt printed")
+    });
+    let entries = journal.entries();
+    assert_eq!(
+        texts(&entries),
+        ["cart opened", "cart paid", "receipt printed"]
+    );
+}
+
+#[test]
 fn a_phone_that_left_says_so() {
     let stage = Stage::open();
     let gone = fails("adb: device 'R58N12ABCDE' not found");

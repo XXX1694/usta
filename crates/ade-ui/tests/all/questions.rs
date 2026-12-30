@@ -6,19 +6,20 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, TestAppContext, VisualTestContext};
 
+use crate::support::agent::{SENDS_NOW, at_once, speaks};
 use crate::support::failing::{Desk, Stage, headline, offers, presses, shows};
 use crate::support::mac::{passes, until};
 use crate::support::{agent_screen, frame, later, wait_until};
 
-const ASKS: &str = "Claude Code asks something in its terminal";
-const CHOICE: &str = "printf ' Do you want to proceed?\\n > 1. Yes\\n   2. No\\n\\n Esc to cancel - Tab to amend\\n'";
+pub const ASKS: &str = "Claude Code asks something in its terminal";
+pub const CHOICE: &str = "printf ' Do you want to proceed?\\n > 1. Yes\\n   2. No\\n\\n Esc to cancel - Tab to amend\\n'";
 const WRAPPED: &str = "printf ' > 1. Default\\n   2. Opus\\n\\n Enter to select - Up/Down to navigate - Esc to\\n cancel\\n'";
-const WIPED: &str = "printf '\\033[2J\\033[Hready\\n'";
+pub const WIPED: &str = "printf '\\033[2J\\033[Hready\\n'";
 const BEGINS: &str = r#"tell PreToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1"'"#;
 const NOTICE: &str = r#"tell Notification ',"message":"Claude needs your permission to use Bash","notification_type":"permission_prompt"'"#;
 const ENDS: &str = r#"tell PostToolUse ',"tool_name":"Bash","tool_input":{"command":"ls"},"tool_use_id":"toolu_1","tool_response":{"stdout":"src"}'"#;
 
-fn answers_in_the_terminal(desk: &Desk, text: &str, cx: &mut VisualTestContext) {
+pub fn answers_in_the_terminal(desk: &Desk, text: &str, cx: &mut VisualTestContext) {
     presses(ids::SESSION_NOTICE_MAIN, cx);
     cx.update(|window, cx| {
         assert!(desk.cockpit.read(cx).types_in_a_terminal(window, cx));
@@ -90,11 +91,13 @@ fn nothing_is_typed_into_a_question_only_the_terminal_shows(cx: &mut TestAppCont
 #[gpui_kit::test]
 fn an_answered_question_is_over_before_the_approved_command_ends(cx: &mut TestAppContext) {
     let stage = Stage::new(&format!(
-        "start; hear; prompt; {BEGINS}; {CHOICE}; {NOTICE}\nhear; {WIPED}; hear; rest\n"
+        "stty -ixon eol '^S'; start; hear; prompt; {BEGINS}; {CHOICE}; {NOTICE}\n\
+         hear; {WIPED}; hears_at_once; rest\n"
     ));
     let (desk, cx) = stage.opens(cx);
     let id = desk.begins(stage.folder.path(), cx);
     desk.is_ready(id, cx);
+    speaks(&desk.cockpit, SENDS_NOW, cx);
     desk.says("fix the total", cx);
     until(cx, "the question", |cx| headline(cx) == ASKS);
     passes(Duration::from_secs(10), cx);
@@ -106,15 +109,16 @@ fn an_answered_question_is_over_before_the_approved_command_ends(cx: &mut TestAp
         desk.session(id, cx).agent_status == AgentStatus::Working
     });
     assert!(!shows(ids::SESSION_NOTICE, cx));
+    let key = at_once(cx);
     cx.update(|window, cx| {
         window.click(ids::COMPOSER, cx);
         window.input("and the docs", cx);
-        window.press("cmd-enter", cx);
+        window.press(key, cx);
     });
     until(cx, "the message to go at once", |_| {
         stage.typed().len() == 3
     });
-    assert_eq!(stage.typed(), ["fix the total", "1", "and the docs"]);
+    assert_eq!(stage.typed(), ["fix the total", "1", "and the docs^X^S"]);
 }
 
 #[gpui_kit::test]

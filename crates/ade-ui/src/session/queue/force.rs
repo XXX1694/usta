@@ -12,6 +12,15 @@ use crate::session::SessionView;
 use crate::widgets::inline_icon;
 
 impl SessionView {
+    pub(in crate::session) fn is_being_asked(
+        &self,
+        session: SessionId,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.is_being_asked(session, cx))
+    }
+
     pub(super) fn forces(
         &mut self,
         session: SessionId,
@@ -34,7 +43,9 @@ impl SessionView {
                 }
                 sent
             }
-            AtOnce::StopsFirst => self.stops_and_sends(text, cx),
+            AtOnce::StopsFirst => {
+                !self.is_being_asked(session, cx) && self.stops_and_sends(text, cx)
+            }
         }
     }
 

@@ -68,6 +68,37 @@ impl Cockpit {
         }
     }
 
+    pub fn is_being_asked(&mut self, session: SessionId, cx: &mut Context<Self>) -> bool {
+        self.send_block_for(session, cx).is_some() || self.finds_a_choice(session, cx)
+    }
+
+    pub fn is_being_typed_to(&self, session: SessionId) -> bool {
+        self.links.typed.contains_key(&session)
+    }
+
+    fn begins_to_type(&mut self, session: SessionId) {
+        *self.links.typed.entry(session).or_default() += 1;
+    }
+
+    fn has_typed(&mut self, session: SessionId, cx: &mut Context<Self>) {
+        if let Some(open) = self.links.typed.get_mut(&session) {
+            *open -= 1;
+            if *open == 0 {
+                self.links.typed.remove(&session);
+                cx.notify();
+            }
+        }
+    }
+
+    fn has_typed_once_it_is_heard(&self, session: SessionId, cx: &Context<Self>) {
+        let pause = cx.background_executor().timer(waits::QUEUE_SETTLES);
+        cx.spawn(async move |this, cx| {
+            pause.await;
+            this.update(cx, |this, cx| this.has_typed(session, cx)).ok();
+        })
+        .detach();
+    }
+
     pub fn send_into_the_turn(
         &mut self,
         session: SessionId,
@@ -101,11 +132,13 @@ impl Cockpit {
         let text = text.to_owned();
         if self.may_show_a_menu(session) {
             view.update(cx, |view, cx| view.type_text(ESCAPE, cx));
+            self.begins_to_type(session);
             let pause = cx.background_executor().timer(waits::AGENT_MENU_CLOSES);
             cx.spawn(async move |this, cx| {
                 pause.await;
                 this.update(cx, |this, cx| {
-                    this.paste_if_free(session, view, text, submits, cx)
+                    this.paste_if_free(session, view, text, submits, cx);
+                    this.has_typed(session, cx);
                 })
                 .ok();
             })
@@ -162,6 +195,7 @@ impl Cockpit {
             true => format!("{text} "),
             false => text.clone(),
         };
+        self.begins_to_type(session);
         let clears = self.clears_what_was_given_back(session);
         view.update(cx, |view, cx| {
             if let Some(clears) = clears {
@@ -192,9 +226,22 @@ impl Cockpit {
         let is_free =
             self.send_block_for(session, cx).is_none() && !self.finds_a_choice(session, cx);
         if same_agent && is_free {
-            view.update(cx, |view, cx| view.type_text(submits.keys(), cx));
+            let still_works = self
+                .state
+                .session(session)
+                .is_some_and(|session| session.main_agent_works());
+            let keys = match still_works {
+                true => submits.keys(),
+                false => ENTER,
+            };
+            view.update(cx, |view, cx| view.type_text(keys, cx));
             self.expect_an_answer(session, text, cx);
+            match submits {
+                Submits::AtOnce if !still_works => self.has_typed_once_it_is_heard(session, cx),
+                _ => self.has_typed(session, cx),
+            }
         } else {
+            self.has_typed(session, cx);
             self.report(
                 Trouble::new(
                     format!("unsent-{session}"),

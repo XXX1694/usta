@@ -1,0 +1,2 @@
+  mCurrentFocus=Window{a41f9c2 u0 NotificationShade}
+  mFocusedApp=ActivityRecord{6b1d0c5 u0 com.example.shop/.MainActivity t12}

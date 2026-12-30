@@ -205,15 +205,17 @@ impl Toolbox {
     }
 
     pub fn lend_a_phone(&self, session: SessionId, phone: &str) -> Result<(), String> {
-        self.shared.machine.lets_in(phone);
+        let machine = &self.shared.machine;
+        machine.lets_in(session, phone);
         self.hand_over(session, phone)
+            .inspect_err(|_| machine.shuts_out(session, phone))
     }
 
-    pub fn take_the_phone_back(&self, phone: &str) {
-        self.shared.machine.shuts_out(phone);
-        let benches: Vec<Arc<Bench>> = self.shared.benches().values().cloned().collect();
-        for bench in benches {
-            if let Err(error) = bench.let_go(phone) {
+    pub fn take_the_phone_back(&self, sessions: &[SessionId], phone: &str) {
+        for session in sessions {
+            self.shared.machine.shuts_out(*session, phone);
+            let bench = self.shared.benches().get(session).cloned();
+            if let Some(Err(error)) = bench.map(|bench| bench.let_go(phone)) {
                 tracing::warn!(%error, "a phone was not let go");
             }
         }

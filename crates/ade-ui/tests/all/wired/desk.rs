@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use ade_core::{AgentKind, EventBus, Project, SessionId, Surface};
+use ade_core::{AgentKind, EventBus, Project, ProjectId, SessionId, Surface};
 use ade_devices::phones::{Make, Phone, Roll, Snag, Way};
 use ade_mcp::Toolbox;
 use ade_project::Run;
@@ -172,12 +172,36 @@ impl Desk {
     }
 
     pub fn printed(&self, cx: &mut VisualTestContext) -> String {
+        self.printed_in(self.session, cx)
+    }
+
+    pub fn printed_in(&self, session: SessionId, cx: &mut VisualTestContext) -> String {
         self.cockpit.read_with(cx, |cockpit, cx| {
             let terminals = cockpit.terminals().read(cx);
-            let tab = terminals.named(self.session, RUN_TAB);
+            let tab = terminals.named(session, RUN_TAB);
             let text = tab.and_then(|tab| tab.view.read(cx).whole_text());
             text.unwrap_or_default()
         })
+    }
+
+    pub fn project(&self, cx: &mut VisualTestContext) -> ProjectId {
+        self.cockpit.read_with(cx, |cockpit, _| {
+            let session = cockpit.state().session(self.session);
+            session.unwrap().project_id.unwrap()
+        })
+    }
+
+    pub fn is_run_by(&self, line: &str, cx: &mut VisualTestContext) {
+        let project = self.project(cx);
+        let run = Run {
+            dev: Some(line.to_owned()),
+            ..Run::default()
+        };
+        self.cockpit
+            .update(cx, |cockpit, cx| cockpit.save_run(project, run, cx));
+        wait_until(cx, "the other command", |cx| {
+            self.state(cx) == RunState::Idle(line.to_owned())
+        });
     }
 
     pub fn runs(&self, cx: &mut VisualTestContext) {

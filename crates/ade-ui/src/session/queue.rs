@@ -262,7 +262,8 @@ impl SessionView {
         if shown.main_agent_works() {
             self.queue.awaiting.remove(&session);
         }
-        if !takes_messages(shown) || self.queue.held.contains(&session) {
+        let is_busy = !takes_messages(shown) || cockpit.is_being_typed_to(session);
+        if is_busy || self.queue.held.contains(&session) {
             return false;
         }
         let now = motion::now(cx);

@@ -81,6 +81,32 @@ pub fn without_the_machine(text: &str, root: &Path) -> String {
     told
 }
 
+const INSIDE_A_PATH: [char; 6] = ['-', '_', '.', '~', '/', '$'];
+
+pub fn from_the_root(text: &str, root: &Path) -> String {
+    let root = root.to_string_lossy();
+    let root = root.trim_end_matches('/');
+    if !root.starts_with('/') {
+        return text.to_owned();
+    }
+    let inside = format!("{root}/");
+    let mut told = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = rest.find(&inside) {
+        let (before, after) = (&rest[..at], &rest[at + inside.len()..]);
+        told.push_str(before);
+        let goes_on = |last: char| last.is_alphanumeric() || INSIDE_A_PATH.contains(&last);
+        let names_something =
+            after.starts_with(|next: char| next.is_alphanumeric() || INSIDE_A_PATH.contains(&next));
+        if told.ends_with(goes_on) || !names_something {
+            told.push_str(&inside);
+        }
+        rest = after;
+    }
+    told.push_str(rest);
+    told
+}
+
 pub fn split_path(path: &str) -> (&str, &str) {
     match path.rfind('/') {
         Some(at) => path.split_at(at + 1),
@@ -176,6 +202,30 @@ mod tests {
         );
         assert_eq!(near("~/work/shop/a.rs:12 fails"), "shop/a.rs:12 fails");
         assert_eq!(near("cat /private/tmp/x/receipts/a.py"), "cat a.py");
+    }
+
+    #[test]
+    fn only_what_lies_in_the_project_is_told_from_its_root() {
+        let near = |text: &str| from_the_root(text, Path::new("/work/shop"));
+        for (text, told) in [
+            ("cat /work/shop/src/a.rs", "cat src/a.rs"),
+            ("FILE=/work/shop/.env", "FILE=.env"),
+            ("[a](/work/shop/a.md)", "[a](a.md)"),
+        ] {
+            assert_eq!(near(text), told);
+        }
+        for text in [
+            "cd /work/shop",
+            "ls /work/shop/",
+            "/work/shopping/a.rs",
+            "/home/work/shop/a.rs",
+            "file:///work/shop/a.rs",
+            "GET /api/v1/users",
+            "/etc/hosts and /usr/local/bin/node",
+        ] {
+            assert_eq!(near(text), text);
+        }
+        assert_eq!(from_the_root("/etc/hosts", Path::new("/")), "/etc/hosts");
     }
 
     #[test]

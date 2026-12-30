@@ -40,6 +40,7 @@ mod reset;
 mod rested;
 mod secret_guard;
 mod server;
+mod shell_parts;
 mod speaker;
 mod status;
 mod supervisor;

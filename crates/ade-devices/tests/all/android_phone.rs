@@ -11,9 +11,10 @@ use crate::support::{Fake, Script, Stage, Turn, fails, lines, prints, says};
 const PHONE: &str = "R58N12ABCDE";
 const APP: &str = "com.example.shop";
 const LOGIN: &str = include_str!("../fixtures/login_dump.xml");
+const SHADE: &str = include_str!("../fixtures/dumpsys_window_shade.txt");
 const SHOT: &str = "-s R58N12ABCDE exec-out screencap -p";
 const DUMP: &str = "-s R58N12ABCDE exec-out uiautomator dump /dev/tty";
-const FRONT: &str = "-s R58N12ABCDE shell <dumpsys window | grep mFocusedApp>";
+const FRONT: &str = "-s R58N12ABCDE shell <dumpsys window | grep -e mCurrentFocus -e mFocusedApp>";
 const PACKAGE: &str = "-s R58N12ABCDE shell dumpsys package com.example.shop";
 const PATH: &str = "-s R58N12ABCDE shell pm path com.example.shop";
 const OPENS: &str =
@@ -25,7 +26,8 @@ const FROM_THE_STORE: &str =
 
 fn in_front(app: &str) -> Turn {
     says(&format!(
-        "  mFocusedApp=ActivityRecord{{6b1d0c5 u0 {app}/.MainActivity t12}}\n"
+        "  mCurrentFocus=Window{{4f1a2 u0 {app}/{app}.MainActivity}}\n  \
+         mFocusedApp=ActivityRecord{{6b1d0c5 u0 {app}/.MainActivity t12}}\n"
     ))
 }
 
@@ -151,6 +153,20 @@ fn who_leaves_the_app_touches_nothing_until_it_is_open_again() {
         "The phone shows com.whatsapp, not com.example.shop. This is the phone of a person: go \
          back with open_app, or ask the person to do this step."
     );
+    assert!(!adb.calls().iter().any(|call| call.contains(" input ")));
+}
+
+#[test]
+fn the_open_shade_of_a_phone_is_touched_by_nobody_but_the_person() {
+    let stage = Stage::open();
+    let adb = a_phone_with_the_app(&stage).on(FRONT, says(SHADE)).build();
+    let mut device = attached(&adb);
+    device.open(APP).unwrap();
+
+    let error = device.tap(&Target::Point { x: 1, y: 2 }).unwrap_err();
+
+    let told = error.to_string();
+    assert!(told.contains("The phone shows NotificationShade"), "{told}");
     assert!(!adb.calls().iter().any(|call| call.contains(" input ")));
 }
 
