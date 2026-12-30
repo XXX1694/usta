@@ -309,6 +309,11 @@ fn the_line_stays_while_the_file_of_a_copy_cannot_be_read() {
     fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o000)).unwrap();
     let steps = installer.would_remove(&project).unwrap();
     assert!(steps.keeps_its_own_line_in_git(), "said before the leave");
+    assert_eq!(
+        steps.unread_copies(),
+        std::slice::from_ref(&copy),
+        "named before the leave"
+    );
     steps.are_done().unwrap();
     fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o644)).unwrap();
     assert_eq!(seen_by_git(&copy), "", "the file is still hidden from git");
@@ -376,11 +381,14 @@ fn a_leave_holds_the_git_folder_of_the_repository_while_another_one_comes() {
     let left: Vec<String> = tree(&copy).into_keys().collect();
     let was: Vec<String> = of_the_copy
         .into_keys()
-        .chain([".claude".to_owned()])
+        .chain([
+            ".claude".to_owned(),
+            ".claude/settings.local.json".to_owned(),
+        ])
         .collect();
     assert_eq!(
         left.len(),
         was.len(),
-        "only the folder made for the test stays: {left:?}"
+        "the unread empty settings stay without a record: {left:?}"
     );
 }

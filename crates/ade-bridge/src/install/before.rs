@@ -106,6 +106,10 @@ impl Shelf {
         }
     }
 
+    pub fn folder(&self) -> &Path {
+        &self.folder
+    }
+
     pub fn holds(&self, root: &Path) -> Option<Before> {
         let text = fs::read_to_string(self.place_of(root)).ok()?;
         let before: Before = serde_json::from_str(&text).ok()?;

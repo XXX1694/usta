@@ -57,6 +57,7 @@ pub struct Steps {
     line: Option<Deed>,
     pub(super) of_the_copies: Vec<Steps>,
     pub(super) not_its_copies: Vec<PathBuf>,
+    pub(super) unread_copies: Vec<PathBuf>,
     pub(super) first: Option<(Was, Option<Excluded>)>,
     pub(super) comes: Option<OfTheLine>,
     pub(super) goes: Option<OfTheLine>,
@@ -85,6 +86,7 @@ impl Steps {
             line: None,
             of_the_copies: Vec::new(),
             not_its_copies: Vec::new(),
+            unread_copies: Vec::new(),
             first: None,
             comes: None,
             goes: None,
@@ -113,12 +115,21 @@ impl Steps {
         let left = left.filter(|of_a_copy| !of_a_copy.told().is_empty());
         let (own, plain): (Vec<&Steps>, Vec<&Steps>) =
             left.partition(|of_a_copy| trees::is_one_of(&of_a_copy.root, projects));
+        let unread = self
+            .unread_copies
+            .iter()
+            .filter(|copy| trees::is_one_of(copy, projects))
+            .count();
         let changes_its_own = !self.deeds.is_empty() || self.line.is_some();
-        usize::from(changes_its_own || !plain.is_empty()) + own.len()
+        usize::from(changes_its_own || !plain.is_empty()) + own.len() + unread
     }
 
     pub fn not_its_copies(&self) -> &[PathBuf] {
         &self.not_its_copies
+    }
+
+    pub fn unread_copies(&self) -> &[PathBuf] {
+        &self.unread_copies
     }
 
     pub fn does_to(&self, path: &Path) -> Option<Does> {
@@ -195,9 +206,9 @@ impl Steps {
     }
 
     fn keeps_what_stands(&self) -> Result<(), BridgeError> {
-        let not_kept = |error: io::Error| BridgeError::Settings {
-            path: self.settings.clone(),
-            reason: format!("what stands there now could not be kept aside: {error}"),
+        let not_kept = |error: io::Error| BridgeError::NotKept {
+            path: self.shelf.folder().to_path_buf(),
+            reason: error.to_string(),
         };
         if let Some((settings, excluded)) = &self.first {
             let kept = self.shelf.keeps(&self.root, settings.clone(), *excluded);

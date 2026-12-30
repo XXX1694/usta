@@ -22,7 +22,7 @@ pub use back::{Back, came_back};
 pub use begins::BEGINS;
 pub use bundle::{IDENTITY, Info, plist_value};
 pub use fault::{Elsewhere, Fault};
-pub use fetch::{Going, Web, fetch, forget, is_whole};
+pub use fetch::{Going, Phase, Web, fetch, forget, is_whole};
 pub use finish::{Errand, FLAG, Opens, Patience, Plan, finish, finish_within};
 pub use hold::Hold;
 pub use offer::Offer;

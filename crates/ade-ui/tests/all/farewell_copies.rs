@@ -111,7 +111,7 @@ fn a_project_and_its_copy_that_is_a_project_too_are_asked_about_once(cx: &mut Te
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
          Usta writes its lines again when Claude Code is started there.\n\n\
          1 file goes: it held only Usta's lines.\n\
-         In the working copies 1 more file loses Usta's lines.\n\
+         In the working copies 1 more file goes: it held only Usta's lines.\n\
          In 1 project Usta's line leaves .git/info/exclude."
     );
     click(ids::QUESTION_ANSWER, cx);
@@ -199,6 +199,35 @@ fn a_project_that_goes_reaches_into_no_copy_that_is_a_project_of_its_own(cx: &mu
     assert_eq!(told(cx), [""; 0], "nobody tried to change the copy");
     assert!(!settings_file(&shop).exists(), "the project itself is left");
     assert_eq!(stand.health(other, cx), Some(Health::Installed));
+}
+
+#[gpui_kit::test]
+fn an_unread_copy_is_named_in_the_question(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let (shop, copy) = (stand.folder("shop"), stand.folder("copy-of-shop"));
+    fs::create_dir_all(shop.join(".git/info")).unwrap();
+    as_a_copy_of(&shop, &copy);
+    stand.add(&shop, cx);
+    let of_the_host = Installer::new(Forwarder::at(&stand.base.join("usta-data")));
+    of_the_host.install(&copy).unwrap();
+    let in_the_copy = settings_file(&copy);
+    fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o000)).unwrap();
+    settings_shown(&stand, cx);
+
+    click(ids::SETTINGS_LEAVE, cx);
+    let note = asked_with(cx);
+    fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert!(
+        note.contains("1 file cannot be changed and stays as it is."),
+        "{note}"
+    );
+    assert!(
+        note.contains("the line for this file stays in .git/info/exclude")
+            || note.contains("The line for it stays in .git/info/exclude")
+            || note.contains("line for this file stays"),
+        "{note}"
+    );
 }
 
 #[gpui_kit::test]
