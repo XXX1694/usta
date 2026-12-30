@@ -87,6 +87,10 @@ pub fn added(cx: &App) -> Hsla {
     cx.look().diff.added
 }
 
+pub fn crashed(cx: &App) -> Hsla {
+    cx.theme().danger.opacity(share::CRASHED)
+}
+
 pub fn removed(cx: &App) -> Hsla {
     cx.look().diff.removed
 }

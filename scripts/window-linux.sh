@@ -29,15 +29,15 @@ runs() {
 
 runs_long() {
   [ -s "$2" ] || return 0
-  failed=0
+  fell=0
   while IFS= read -r name; do
     echo "long $name"
     if ! (cd crates/ade-ui && timeout "$longest_share" "$root/$1" --exact "$name"); then
       echo "long failed: $name"
-      failed=1
+      fell=1
     fi
   done < "$2"
-  return "$failed"
+  return "$fell"
 }
 
 belongs_to_the_mac() {

@@ -8,8 +8,9 @@ use gpui_kit::{App, AppContext as _, Context, Task};
 use super::{Cockpit, RunState};
 use crate::layout_memory;
 use crate::terminals::RUN_TAB;
+use crate::tokens::waits;
 
-const LOOKS_EVERY: Duration = Duration::from_secs(1);
+const LOOKS_EVERY: Duration = waits::A_SAVE_IS_LOOKED_FOR;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Reload {

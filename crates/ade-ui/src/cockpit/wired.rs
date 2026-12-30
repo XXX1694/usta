@@ -11,9 +11,10 @@ use gpui_kit::{App, AppContext as _, Context, Task, Window};
 
 use self::workshop::Bench;
 use super::Cockpit;
+use crate::tokens::waits;
 use crate::{layout_memory, sight};
 
-const LOOKS_EVERY: Duration = Duration::from_secs(3);
+const LOOKS_EVERY: Duration = waits::PHONES_ARE_LOOKED_FOR;
 const LOOKS_AT_THE_MAC_EVERY: usize = 10;
 const ADB: &str = "adb";
 const ANDROID: &str = "android";

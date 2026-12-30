@@ -40,7 +40,7 @@ fn line_of(entry: &Entry, is_chosen: bool, cx: &App) -> Div {
         .font_family(theme.mono_font_family.clone())
         .type_note()
         .text_color(ink)
-        .when(entry.is_a_crash, |row| row.bg(theme.danger.opacity(0.08)))
+        .when(entry.is_a_crash, |row| row.bg(fill::crashed(cx)))
         .when(is_chosen, |row| row.bg(fill::selected(cx)))
         .child(div().w_full().child(told.clone()).test_text(told))
 }

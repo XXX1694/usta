@@ -172,7 +172,7 @@ impl Index {
         let at = -self.scroll.offset().y;
         let is_still_there = |chapter: &Chapter| {
             let stands = self.stands_at(*chapter);
-            stands.is_none_or(|stands| (stands.min(most) - at).abs() <= px(1.))
+            stands.is_none_or(|stands| (stands.min(most) - at).abs() <= isle::SAME_PLACE)
         };
         if let Some(opened) = self.opened.filter(is_still_there) {
             return Some(opened);

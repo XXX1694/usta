@@ -11,9 +11,10 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 
 use crate::cockpit::{Cockpit, RunState};
 use crate::terminals::RUN_TAB;
+use crate::tokens::waits;
 
-const ANSWERS_WITHIN: Duration = Duration::from_millis(2_500);
-const BEGINS_WITHIN: Duration = Duration::from_secs(20);
+const ANSWERS_WITHIN: Duration = waits::A_RUN_IS_ANSWERED;
+const BEGINS_WITHIN: Duration = waits::A_RUN_BEGINS;
 const SILENT: &str = "Usta did not answer in time. Try once more.";
 const NO_WINDOW: &str = "The Usta window is closed, the project cannot be run.";
 const ANOTHER_PHONE: &str = "The person runs this project on another device. Ask them to choose \
