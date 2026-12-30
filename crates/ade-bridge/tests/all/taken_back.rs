@@ -284,7 +284,7 @@ fn told(root: &Path, steps: &Steps) -> BTreeMap<String, &'static str> {
         let name = step.path.strip_prefix(root).unwrap().display().to_string();
         let how = match step.does {
             Does::Makes => "made",
-            Does::Changes | Does::GivesBack => "changed",
+            Does::Changes | Does::Trims | Does::GivesBack => "changed",
             Does::Removes => "removed",
         };
         (name, how)
@@ -365,8 +365,8 @@ fn a_file_is_said_to_come_back_only_when_it_comes_back_whole() {
         fs::read_to_string(Installer::settings_path(whole.path())).unwrap(),
         ON_ONE_LINE
     );
-    assert_eq!(does(&touched), Some(Does::Changes));
-    assert_eq!(does(&unknown), Some(Does::Changes));
+    assert_eq!(does(&touched), Some(Does::Trims));
+    assert_eq!(does(&unknown), Some(Does::Trims));
     assert_eq!(does(&made), Some(Does::Removes));
     assert_eq!(does(&made), None);
 }

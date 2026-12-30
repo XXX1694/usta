@@ -61,7 +61,6 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
          Usta writes its lines again when Claude Code is started there.\n\n\
          2 files go: they held only Usta's lines.\n\
-         1 file is written anew, in Usta's layout.\n\
          1 file cannot be changed and stays as it is.\n\
          In 1 project the line for this file stays in .git/info/exclude."
     );
@@ -69,9 +68,11 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
 
     assert_eq!(fs::read_to_string(&files[0]).unwrap(), THEIRS);
     assert!(!files[1].parent().unwrap().exists());
-    let anew = fs::read_to_string(&files[2]).unwrap();
-    assert!(anew.contains("sonnet") && !anew.contains("usta-hook"));
-    assert_ne!(anew, THEIRS.replace("opus", "sonnet"));
+    assert_eq!(
+        fs::read_to_string(&files[2]).unwrap(),
+        THEIRS.replace("opus", "sonnet"),
+        "what is not told as written anew keeps its layout"
+    );
     assert_eq!(fs::read_to_string(&files[3]).unwrap(), BROKEN);
     assert!(!files[4].exists());
     assert_eq!(fs::read_to_string(&exclude).unwrap(), FROM_AN_EARLIER_USTA);

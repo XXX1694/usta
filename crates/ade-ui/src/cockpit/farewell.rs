@@ -17,6 +17,7 @@ pub struct Farewell {
     pub back: usize,
     pub gone: usize,
     pub anew: usize,
+    pub trimmed: usize,
     pub in_copies: usize,
     pub gone_in_copies: usize,
     pub folders: usize,
@@ -40,19 +41,20 @@ impl Farewell {
         let is_of_a_copy = |path: &Path| path != own && path.file_name() == own.file_name();
         let of_a_copy = told.iter().filter(|step| is_of_a_copy(&step.path));
         let line_goes = told.iter().any(|step| step.path.ends_with(EXCLUDE));
-        let (back, gone, anew) = match steps.does_to(&own) {
-            Some(Does::GivesBack) => (1, 0, 0),
-            Some(Does::Removes) => (0, 1, 0),
-            Some(Does::Changes | Does::Makes) => (0, 0, 1),
-            None => (0, 0, 0),
+        let (back, gone, anew, trimmed) = match steps.does_to(&own) {
+            Some(Does::GivesBack) => (1, 0, 0, 0),
+            Some(Does::Removes) => (0, 1, 0, 0),
+            Some(Does::Changes | Does::Makes) => (0, 0, 1, 0),
+            Some(Does::Trims) => (0, 0, 0, 1),
+            None => (0, 0, 0, 0),
         };
-        let said_with_the_file = back + gone + anew > 0 && steps.keeps_the_line_in_git();
+        let said_with_the_file = back + gone + anew + trimmed > 0 && steps.keeps_the_line_in_git();
         let gone_in_copies = of_a_copy
             .clone()
             .filter(|step| step.does == Does::Removes)
             .count();
         let in_copies = of_a_copy
-            .filter(|step| matches!(step.does, Does::Changes | Does::Makes | Does::GivesBack))
+            .filter(|step| step.does != Does::Removes)
             .count();
         let only_a_folder = gone == 0
             && own
@@ -63,6 +65,7 @@ impl Farewell {
             back,
             gone,
             anew,
+            trimmed,
             in_copies,
             gone_in_copies,
             folders: usize::from(only_a_folder),
@@ -75,7 +78,7 @@ impl Farewell {
     }
 
     pub fn files(&self) -> usize {
-        self.back + self.gone + self.anew + self.in_copies + self.gone_in_copies
+        self.back + self.gone + self.anew + self.trimmed + self.in_copies + self.gone_in_copies
     }
 
     pub fn projects(&self) -> usize {
@@ -112,13 +115,14 @@ impl Farewell {
     }
 
     pub fn told_of_one(&self) -> String {
-        let only_unread = self.back + self.gone + self.anew == 0
+        let only_unread = self.back + self.gone + self.anew + self.trimmed == 0
             && self.in_copies + self.gone_in_copies == 0
             && self.unread == 1;
         let settings = match self {
             Self { back: 1, .. } => say::projects::settings_come_back(),
             Self { gone: 1, .. } => say::projects::settings_go(),
             Self { anew: 1, .. } => say::projects::settings_written_anew(),
+            Self { trimmed: 1, .. } => say::settings::leaves(),
             _ if only_unread => say::projects::settings_stay_as_they_are(),
             _ => say::projects::files_stay(),
         };
@@ -153,6 +157,7 @@ impl Sum for Farewell {
             back: sum.back + one.back,
             gone: sum.gone + one.gone,
             anew: sum.anew + one.anew,
+            trimmed: sum.trimmed + one.trimmed,
             in_copies: sum.in_copies + one.in_copies,
             gone_in_copies: sum.gone_in_copies + one.gone_in_copies,
             folders: sum.folders + one.folders,

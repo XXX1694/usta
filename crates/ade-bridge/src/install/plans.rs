@@ -6,6 +6,7 @@ use ade_project::safe::leads_outside;
 use serde_json::{Map, Value};
 
 use super::before::{Shelf, Was};
+use super::layout;
 use super::out_of_git::{self, Line};
 use super::steps::{Does, OfTheLine, Steps, Then};
 use super::trees::{self, Trees};
@@ -15,6 +16,7 @@ use crate::error::BridgeError;
 enum Left {
     Back(String),
     Gone,
+    Trimmed(String),
     Rest(String),
 }
 
@@ -27,9 +29,17 @@ impl Installer {
         let found = text_of(&path)?;
         let mut settings = parsed(&path, found.as_deref())?;
         let had_ours = self.holds_ours(&settings);
-        self.strip(&mut settings);
+        let stood = settings.clone();
+        let bare = self.trimmed(found.as_deref(), &mut settings);
         self.adds_its_groups(&path, &mut settings)?;
-        let text = pretty(&path, &settings)?;
+        let text = match (&found, bare) {
+            (Some(found), _) if stood == settings => found.clone(),
+            (_, Some(bare)) => match layout::with_ours(&bare, &self.groups(), &settings) {
+                Some(text) => text,
+                None => pretty(&path, &settings)?,
+            },
+            (_, None) => pretty(&path, &settings)?,
+        };
         let mut steps = Steps::at(root, &path, Shelf::of(&self.forwarder));
         let folder = path.parent().filter(|folder| !folder.exists());
         if found.as_deref() != Some(text.as_str()) {
@@ -137,10 +147,11 @@ impl Installer {
                 if is_a_link(&path) || leads_outside(root, &path) {
                     return Err(is_no_file_of_its_own(&path));
                 }
-                self.strip(&mut rest);
-                match self.leaves(&was, &path, &rest)? {
+                let trimmed = self.trimmed(Some(found), &mut rest);
+                match self.leaves(&was, &path, &rest, trimmed)? {
                     Left::Back(text) if &text == found => {}
                     Left::Back(text) => steps.puts(path.clone(), text, Does::GivesBack),
+                    Left::Trimmed(text) => steps.puts(path.clone(), text, Does::Trims),
                     Left::Rest(text) => steps.puts(path.clone(), text, Does::Changes),
                     Left::Gone => {
                         steps.takes(path.clone());
@@ -166,6 +177,7 @@ impl Installer {
         was: &Was,
         path: &Path,
         rest: &Map<String, Value>,
+        trimmed: Option<String>,
     ) -> Result<Left, BridgeError> {
         let stood = |text: &str| {
             let mut theirs = parsed(path, Some(text)).ok()?;
@@ -174,11 +186,18 @@ impl Installer {
         };
         Ok(match was {
             Was::Held(text) if stood(text).as_ref() == Some(rest) => Left::Back(text.clone()),
-            Was::Held(_) => Left::Rest(pretty(path, rest)?),
             Was::Absent { .. } if rest.is_empty() => Left::Gone,
-            Was::Unknown if rest.is_empty() => Left::Rest(pretty(path, rest)?),
-            Was::Unknown | Was::Absent { .. } => Left::Rest(pretty(path, rest)?),
+            Was::Held(_) | Was::Unknown | Was::Absent { .. } => match trimmed {
+                Some(text) => Left::Trimmed(text),
+                None => Left::Rest(pretty(path, rest)?),
+            },
         })
+    }
+
+    fn trimmed(&self, found: Option<&str>, settings: &mut Map<String, Value>) -> Option<String> {
+        let line_is_ours = self.has_our_line(settings);
+        self.strip(settings);
+        layout::without_ours(found?, line_is_ours, settings)
     }
 }
 

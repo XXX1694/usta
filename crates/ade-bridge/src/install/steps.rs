@@ -13,6 +13,7 @@ use crate::error::BridgeError;
 pub enum Does {
     Makes,
     Changes,
+    Trims,
     GivesBack,
     Removes,
 }
