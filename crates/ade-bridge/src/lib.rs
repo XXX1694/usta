@@ -28,6 +28,7 @@ mod paste;
 mod patch;
 mod patience;
 pub mod phone;
+mod phone_guard;
 mod place;
 mod private;
 mod proofs;

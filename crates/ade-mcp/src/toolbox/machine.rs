@@ -7,12 +7,14 @@ use ade_board::{Limit, Patience};
 use ade_devices::android::{Sdk, is_emulator};
 use ade_devices::ios::{Boots, Simctl};
 use ade_devices::live::Clock;
+use ade_devices::phones::Lookout;
 use ade_devices::web::{self, WebDevice};
 use ade_devices::{Device, DeviceError, Loans};
 
 use super::lent::Lent;
 pub use super::listed::Listed;
 use super::listed::spoken;
+use super::phones::Phones;
 
 pub const WEB: &str = "web";
 const ANDROID: &str = "android";
@@ -31,6 +33,10 @@ pub trait Machine: Send + Sync + 'static {
 
     fn abandon(&self) {}
 
+    fn lets_in(&self, _phone: &str) {}
+
+    fn shuts_out(&self, _phone: &str) {}
+
     fn rules(&self) -> Option<Rules> {
         None
     }
@@ -48,6 +54,7 @@ pub struct ThisMac {
     loans: Loans,
     one_boot: Arc<Mutex<()>>,
     boots: Boots,
+    phones: Phones,
 }
 
 impl Machine for ThisMac {
@@ -59,6 +66,7 @@ impl Machine for ThisMac {
         let mut listed = vec![web];
         listed.extend(emulators().unwrap_or_else(|error| missing(ANDROID, &error)));
         listed.extend(simulators().unwrap_or_else(|error| missing(IOS, &error)));
+        listed.extend(self.phones.list());
         listed
     }
 
@@ -68,8 +76,14 @@ impl Machine for ThisMac {
             None if device.is_empty() || device == WEB => {
                 Ok(Box::new(WebDevice::start_lending(&self.loans)?))
             }
-            Some((ANDROID, name)) => self.emulator(name.trim()),
-            Some((IOS, udid)) => self.simulator(udid.trim()),
+            Some((ANDROID, name)) => self
+                .phones
+                .android(device, name.trim())
+                .unwrap_or_else(|| self.emulator(name.trim())),
+            Some((IOS, udid)) => self.simulator(udid.trim()).map_err(|error| {
+                let of_a_phone = self.phones.iphone(device);
+                of_a_phone.unwrap_or(error)
+            }),
             _ => Err(DeviceError::Refused(format!(
                 "There is no device {device}. See list_devices."
             ))),
@@ -78,6 +92,14 @@ impl Machine for ThisMac {
 
     fn abandon(&self) {
         self.loans.call_in();
+    }
+
+    fn lets_in(&self, phone: &str) {
+        self.phones.lets_in(phone);
+    }
+
+    fn shuts_out(&self, phone: &str) {
+        self.phones.shuts_out(phone);
     }
 }
 
@@ -94,6 +116,14 @@ impl ThisMac {
             }
         });
         mac
+    }
+
+    #[must_use]
+    pub fn seeing_phones_by(self, lookout: Lookout) -> Self {
+        Self {
+            phones: Phones::seen_by(lookout),
+            ..self
+        }
     }
 
     pub fn lacking() -> Vec<Listed> {

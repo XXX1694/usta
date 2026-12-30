@@ -12,6 +12,7 @@ mod android_dump;
 mod android_ending;
 mod android_input;
 mod android_left;
+mod android_phone;
 mod android_reader;
 mod android_sdk;
 mod android_stream;

@@ -138,7 +138,8 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
             if feed.is_over() {
                 return;
             }
-            device.frame()
+            let taken = device.frame();
+            taken.map_err(|error| (device.why_lost(&error), error))
         };
         match taken {
             Ok(Some(frame)) => {
@@ -146,13 +147,13 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
                 show(frame, &mut last, feed, relief);
             }
             Ok(None) => failures = 0,
-            Err(error) => {
+            Err((why, error)) => {
                 failures += 1;
                 let is_relieved = relief.is_here();
                 if failures == PATIENCE && !*is_relieved {
                     tracing::warn!(%error, "the pictures of a device stopped");
                     feed.say(State::Lost {
-                        why: error.plainly().to_owned(),
+                        why: why.to_owned(),
                         retrying: true,
                     });
                 }

@@ -682,3 +682,78 @@ ru = "Прогон сюда не дошёл"
 [the_screen_gave_no_picture]
 en = "The screen gave no picture"
 ru = "Экран не дал снимка"
+
+[phone_over_the_cable]
+with = ["phone", "told"]
+en = "{phone}, a phone over the cable. {told}"
+ru = "{phone}, телефон на проводе. {told}"
+
+[phone_over_wifi]
+with = ["phone", "told"]
+en = "{phone}, a phone over Wi-Fi. {told}"
+ru = "{phone}, телефон по Wi-Fi. {told}"
+
+[phone_was_here]
+with = ["phone", "told"]
+en = "{phone}, a phone that was here before. {told}"
+ru = "{phone}, телефон, который был здесь раньше. {told}"
+
+[snag_allow_debugging]
+en = "Allow USB debugging on the phone."
+ru = "Разрешите отладку по USB на телефоне."
+
+[snag_offline]
+en = "The phone does not answer. Unlock it, or plug it in again."
+ru = "Телефон не отвечает. Разблокируйте его или подключите заново."
+
+[snag_no_permissions]
+en = "This computer may not open the phone over USB."
+ru = "Этому компьютеру нельзя открыть телефон по USB."
+
+[snag_not_started]
+en = "The phone has not started its system yet."
+ru = "Телефон ещё не запустил систему."
+
+[snag_trust]
+en = "Unlock the iPhone and press Trust."
+ru = "Разблокируйте iPhone и нажмите «Доверять»."
+
+[snag_developer_mode]
+en = "Turn on Developer Mode on the iPhone: Settings, Privacy & Security."
+ru = "Включите Режим разработчика на iPhone: Настройки, Конфиденциальность и безопасность."
+
+[snag_away]
+en = "The phone is not here. Plug it in with a cable."
+ru = "Телефона здесь нет. Подключите его кабелем."
+
+[snag_unlock]
+en = "Unlock the phone."
+ru = "Разблокируйте телефон."
+
+[phone_is_to_be_chosen]
+en = "The person has to choose it in Preview first."
+ru = "Сначала выберите его в Preview."
+
+[phone_shows_no_screen_yet]
+en = "The person runs the project on it with Run. Usta does not show its screen yet."
+ru = "Проект запускается на нём кнопкой Run. Экран Usta пока не показывает."
+
+[phone_was_chosen]
+en = "The person chose it. Start it with device_start and open the app of this project; installs, settings and other apps stay with the person."
+ru = "Вы его выбрали. Агент открывает на нём только приложение этого проекта."
+
+[phone_has_no_stream]
+en = "A phone has no live stream here"
+ru = "У телефона здесь нет живого потока"
+
+[phone_is_offline]
+en = "The phone does not answer. Unlock it and check the cable."
+ru = "Телефон не отвечает. Разблокируйте его и проверьте кабель."
+
+[phone_is_gone]
+en = "The phone is gone. Check the cable."
+ru = "Телефон пропал. Проверьте кабель."
+
+[phone_forbids_debugging]
+en = "The phone does not allow USB debugging any more."
+ru = "Телефон больше не разрешает отладку по USB."

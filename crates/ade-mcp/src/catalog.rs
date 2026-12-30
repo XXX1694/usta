@@ -116,7 +116,7 @@ fn listed() -> Vec<Entry> {
         ),
         entry(
             LIST_DEVICES,
-            "List what can be driven on this machine (web, Android emulators, iOS simulators) \
+            "List what can be driven on this machine (web, Android emulators, iOS simulators, phones) \
              and what is missing.",
             json!({}),
             &[],

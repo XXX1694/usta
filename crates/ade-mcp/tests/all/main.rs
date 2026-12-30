@@ -22,4 +22,5 @@ mod sweep;
 mod together;
 mod toolbox;
 mod unhurried;
+mod wired;
 mod words;

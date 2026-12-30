@@ -60,6 +60,7 @@ ade-bridge/src/status.rs
 ade-bridge/src/supervisor.rs
 ade-bridge/src/tools.rs
 ade-bridge/src/trouble.rs
+ade-bridge/src/phone_guard.rs
 ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
 ade-core/src/asked.rs

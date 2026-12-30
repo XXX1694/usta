@@ -6,12 +6,14 @@ mod device;
 mod door;
 mod dump;
 mod ending;
+mod fence;
 mod grpc;
 mod heart;
 mod input;
 mod keys;
 mod link;
 mod live;
+mod phone;
 mod reader;
 mod settings;
 
@@ -177,6 +179,10 @@ impl Sdk {
         let mut link = self.link(serial)?;
         link.reads_fast = self.reads_fast;
         Ok(AndroidDevice::over(link))
+    }
+
+    pub fn attach_a_phone(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
+        Link::to_a_phone(&self.adb, serial).map(AndroidDevice::over)
     }
 
     pub fn adb(&self) -> &Program {

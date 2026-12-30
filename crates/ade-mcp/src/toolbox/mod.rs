@@ -13,6 +13,7 @@ mod listed;
 mod looking;
 mod machine;
 mod naming;
+mod phones;
 mod picture;
 mod pointing;
 mod registry;
@@ -196,6 +197,21 @@ impl Toolbox {
             bench.send_away(&started);
         }
         Ok(())
+    }
+
+    pub fn lend_a_phone(&self, session: SessionId, phone: &str) -> Result<(), String> {
+        self.shared.machine.lets_in(phone);
+        self.hand_over(session, phone)
+    }
+
+    pub fn take_the_phone_back(&self, phone: &str) {
+        self.shared.machine.shuts_out(phone);
+        let benches: Vec<Arc<Bench>> = self.shared.benches().values().cloned().collect();
+        for bench in benches {
+            if let Err(error) = bench.let_go(phone) {
+                tracing::warn!(%error, "a phone was not let go");
+            }
+        }
     }
 
     pub fn close(&self, session: SessionId) {
