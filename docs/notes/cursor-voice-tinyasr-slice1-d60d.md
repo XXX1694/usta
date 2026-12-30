@@ -12,7 +12,7 @@
 - Живой микрофон и `--smoke` с диктовкой — только на Mac владельца.
 - Замер на Linux (только TinyASR + `en-ru-uk`): release-тест-бинарь `ade-voice` 3,0 МиБ; `libade_voice.rlib` 479 КиБ; `libtinyasr` ~4,4 МиБ; пик RSS при распознавании FLEURS ru ≈ 101 МиБ (`VmHWM` 103600 KiB). Полный `Usta.dmg` без пакетов — срез 5 / Mac.
 - `scripts/check.sh` на Linux: `fmt` ok; полный прогон падает на macOS-only коде (`ade-devices` chrome, `ade-files`/`ade-release` renamex) — то же семейство ошибок, что и на `origin/beta` после починки `disk::free_space` (на beta Linux clippy ещё падает на `useless_conversion` в `ade-core`). Точечно: clippy `ade-core`+`ade-voice`, тесты `ade-voice` / `ade-words voice::` / `ade-ui voice::`.
-- macOS CI: пуш того же коммита в `super/ci-voice-slice1` (временная ветка).
+- macOS CI: полный Mac suite через `super/release-ci-voice-slice1` (`touched.sh` на обычном `super/ci-*` ставит только Linux window); временные ветки удалить после зелёного.
 - Bugbot: после отпускания не стартует микрофон; cancel не даёт второй загрузке писать `.part`; `on_mouse_up_out`; sync готовность cpal; unpack через `.tmp`; TOO_MUCH чистит partial; `Door::forget` на BadPack; диктовка привязана к сессии; InfoPlist.strings en/ru/kk.
 - CI quick/window: короткий kk `voice::working`, `voice::mic` в aria, убран неиспользуемый `hold_to_talk`, `VOICE_TELLS` в motion, English-on-purpose в ade-voice без «слов» для outside.
 
