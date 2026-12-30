@@ -1,6 +1,4 @@
-use std::collections::BTreeSet;
-
-use ade_core::veil::without_keys;
+use ade_core::veil::{for_others, without_keys};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -9,11 +7,13 @@ use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, Global, Role,
-    ScrollHandle, SharedString, Subscription, TestSupportExt, Window, div,
+    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, Role, ScrollHandle,
+    SharedString, Subscription, TestSupportExt, Window, div,
 };
 
 use super::details::Group;
+use super::draft::{Draft, KINDS, Kind, Went};
+use super::form::{ISSUES, filled};
 use crate::folio::lines;
 use crate::motion::{Reveal, Toggles, entering};
 use crate::segmented::{Segment, segmented};
@@ -24,44 +24,9 @@ use crate::tokens::{Type, motion, press, radius, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids, page};
 
-pub(super) const ISSUES: &str = "https://github.com/XXX1694/usta/issues/new";
 const COPIED_KEY: &str = "about-copied";
 const RULE: &str = "\n\n---\n";
 const MOST_LINES: usize = 8;
-const KINDS: [Kind; 2] = [Kind::Problem, Kind::Idea];
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Kind {
-    #[default]
-    Problem,
-    Idea,
-}
-
-impl Kind {
-    fn word(self) -> &'static str {
-        match self {
-            Kind::Problem => say::about::problem(),
-            Kind::Idea => say::about::idea(),
-        }
-    }
-
-    fn asks(self) -> &'static str {
-        match self {
-            Kind::Problem => say::about::what_happened(),
-            Kind::Idea => say::about::what_should_it_do(),
-        }
-    }
-}
-
-#[derive(Clone, Default)]
-struct Draft {
-    kind: Kind,
-    words: String,
-    gone: BTreeSet<&'static str>,
-    is_posted: bool,
-}
-
-impl Global for Draft {}
 
 pub(super) struct Report {
     words: Entity<TextareaState>,
@@ -69,7 +34,7 @@ pub(super) struct Report {
     groups: Option<Vec<Group>>,
     folds: Toggles<&'static str>,
     scroll: ScrollHandle,
-    is_copied: bool,
+    went: Option<Went>,
     _heard: Subscription,
 }
 
@@ -110,7 +75,7 @@ impl Report {
         let heard = cx.subscribe(&words, |report, words, event: &InputEvent, cx| {
             if matches!(event, InputEvent::Change) {
                 report.draft.words = words.read(cx).value().to_string();
-                report.is_copied = false;
+                report.went = None;
                 report.draft.is_posted = false;
                 report.keeps(cx);
             }
@@ -121,7 +86,7 @@ impl Report {
             groups: None,
             folds: Toggles::default(),
             scroll: ScrollHandle::new(),
-            is_copied: false,
+            went: None,
             _heard: heard,
         }
     }
@@ -138,7 +103,7 @@ impl Report {
 
     fn turn_to(&mut self, kind: Kind, window: &mut Window, cx: &mut Context<Self>) {
         self.draft.kind = kind;
-        self.is_copied = false;
+        self.went = None;
         self.words.update(cx, |words, cx| {
             words.set_placeholder(kind.asks(), window, cx);
         });
@@ -152,7 +117,7 @@ impl Report {
     fn drop_group(&mut self, name: &'static str, cx: &mut Context<Self>) {
         self.draft.gone.insert(name);
         self.folds.turn(name, false, cx);
-        self.is_copied = false;
+        self.went = None;
         self.keeps(cx);
     }
 
@@ -160,8 +125,20 @@ impl Report {
         for name in std::mem::take(&mut self.draft.gone) {
             self.folds.turn(name, true, cx);
         }
-        self.is_copied = false;
+        self.went = None;
         self.keeps(cx);
+    }
+
+    fn own_words(&self) -> String {
+        for_others(self.draft.words.trim())
+    }
+
+    fn is_too_long(&self) -> bool {
+        self.groups.is_some() && self.form().is_none()
+    }
+
+    fn form(&self) -> Option<String> {
+        filled(&self.own_words(), &self.whole()?)
     }
 
     fn whole(&self) -> Option<String> {
@@ -171,25 +148,35 @@ impl Report {
             .iter()
             .filter(|group| self.goes(group));
         let told: Vec<&str> = groups.map(|group| group.told.as_str()).collect();
-        let (own, told) = (self.draft.words.trim(), told.join("\n"));
+        let (own, told) = (self.own_words(), told.join("\n"));
         Some(match own.is_empty() {
             true => told,
             false => format!("{own}{RULE}{told}"),
         })
     }
 
-    fn copies(&mut self, opens: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn opens(&mut self, cx: &mut Context<Self>) {
+        let Some(whole) = self.whole() else {
+            return;
+        };
+        let form = self.form();
+        self.went = Some(match form {
+            Some(_) => Went::Filled,
+            None => Went::Copied,
+        });
+        self.draft.is_posted = true;
+        self.keeps(cx);
+        if form.is_none() {
+            cx.write_to_clipboard(ClipboardItem::new_string(whole));
+        }
+        cx.open_url(form.as_deref().unwrap_or(ISSUES));
+    }
+
+    fn copies(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(whole) = self.whole() else {
             return;
         };
         cx.write_to_clipboard(ClipboardItem::new_string(whole));
-        if opens {
-            self.is_copied = true;
-            self.draft.is_posted = true;
-            self.keeps(cx);
-            cx.open_url(ISSUES);
-            return;
-        }
         let told = Toast::info(say::about::details_copied()).key(COPIED_KEY);
         toasts::push(told.stays(motion::LONG_LOOK), window, cx);
     }
@@ -296,17 +283,20 @@ impl Report {
         let is_ready = self.groups.is_some();
         let quiet = cx.theme().muted_foreground;
         let posts = Button::new(ids::REPORT_OPEN)
-            .label(say::about::copy_and_open_github())
+            .label(match self.is_too_long() {
+                true => say::about::copy_and_open_github(),
+                false => say::about::open_github(),
+            })
             .commit(!is_ready, cx)
-            .on_click(cx.listener(|report, _, window, cx| report.copies(true, window, cx)));
+            .on_click(cx.listener(|report, _, _, cx| report.opens(cx)));
         let copies = Button::new(ids::REPORT_COPY)
             .label(say::about::copy())
             .word(cx.theme().foreground, cx)
-            .on_click(cx.listener(|report, _, window, cx| report.copies(false, window, cx)));
+            .on_click(cx.listener(|report, _, window, cx| report.copies(window, cx)));
         let leaves = Button::new(ids::REPORT_CANCEL)
-            .label(match self.is_copied {
-                true => say::common::close(),
-                false => say::common::cancel(),
+            .label(match self.went {
+                Some(_) => say::common::close(),
+                None => say::common::cancel(),
             })
             .word(quiet, cx)
             .on_click(|_, window, cx| window.close_dialog(cx));
@@ -320,14 +310,18 @@ impl Report {
     }
 
     fn after(&self, cx: &Context<Self>) -> AnyElement {
-        if !self.is_copied {
-            return page::hint(say::about::sends_nothing(), cx).into_any_element();
-        }
+        let Some(went) = self.went else {
+            let told = match self.is_too_long() {
+                true => say::about::too_long_to_fill_in(),
+                false => say::about::sends_nothing(),
+            };
+            return page::hint(told, cx).into_any_element();
+        };
         let told = v_flex()
             .id(ids::REPORT_COPIED)
             .role(Role::Status)
-            .aria_label(say::about::copied_paste_it())
-            .child(page::hint(say::about::copied_paste_it(), cx))
+            .aria_label(went.told())
+            .child(page::hint(went.told(), cx))
             .child(page::hint(say::about::open_it_yourself(ISSUES), cx))
             .test_support();
         entering(told, ids::REPORT_COPIED.into(), cx)
@@ -352,7 +346,7 @@ impl Render for Report {
                 &self.words,
                 self.draft.kind.asks(),
             ))
-            .child(page::hint(say::about::own_words_go_as_they_are(), cx))
+            .child(page::hint(say::about::own_words_go_without_keys(), cx))
             .children(warned);
         v_flex()
             .id(ids::REPORT)

@@ -949,7 +949,8 @@ Code: `ade-ui/src/about`, `ade-ui/src/settings/usta.rs`
 | Sub-feature | Since | Test |
 | - | - | - |
 | `about-versions` | 0.3.0 | `ade-ui/tests/all/about.rs::the_details_name_versions_and_states_and_nothing_of_the_person` |
-| `report-write` | 0.7.0 | `ade-ui/tests/all/report.rs::nothing_leaves_before_the_button_and_the_page_gets_no_text` |
+| `report-write` | 0.7.0 | `ade-ui/tests/all/report.rs::nothing_leaves_before_the_button_and_the_form_gets_what_was_seen` |
+| `report-too-long` | 0.13.0 | `ade-ui/tests/all/report.rs::a_text_too_long_for_the_form_is_copied` |
 | `report-leave-out` | 0.7.0 | `ade-ui/tests/all/report.rs::a_line_that_was_taken_out_does_not_go` |
 
 ## history-and-log

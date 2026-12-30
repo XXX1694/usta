@@ -4,6 +4,7 @@
 - A comment on a line of a file with a space in its path points Claude at that file and that line.
 - The morning summary can be copied: `Copy summary` beside `Mark all as seen`, or `Copy the morning summary` in the palette, also after everything was seen. It is a short text by project with the links of the pull requests, without keys and home folders.
 - What is new: after an update over several versions the window says how many more changes there are and unfolds all of them.
+- `Report a Problem…` opens the form of a new issue on GitHub with title and text already filled in. A text too long for that is copied as before. Usta posts nothing by itself, and your own words go without keys and home folders.
 
 ## Progress
 
@@ -18,3 +19,7 @@
 - **New Kazakh phrases for a reader (Б-12):** `home.copy_summary`, `home.summary_copied`, `home.no_summary`, `commands.copy_the_morning`, `commands.copy_the_morning_also`.
 - **Б-57, the whole list of What is new.** `told::between` gives everything that came since, the window shows three and `news/rest.rs` unfolds the rest in at most 176 px, so the window still fits into 640 px of height. No version has more than three pieces (a test holds it), so an update by one version looks as before. `news::an_update_over_many_versions_tells_three_and_opens_the_rest` walks it in three languages. The list knows the pieces of `told.rs`, not the changelog; 0.12.0 has no piece there, so an update from 0.11 to 0.12 still opens no window.
 - **New Kazakh phrase for a reader (Б-12):** `news.more`.
+- **Б-52, a filled in form.** `about/form.rs` makes the address: the title is the first line of the person's words (72 letters, cut between words), the body is what the window shows. The address is held under 7,500 bytes, because GitHub refuses one a little above 8,000; a Cyrillic letter takes six, so about a thousand letters fit. What does not fit goes the old way: copied, the empty form opens, and the button and the line under it say so before the press. When it fits the clipboard is not touched.
+- The text of the address reaches GitHub when the page opens, before the person posts. So the words of the person, which went as written until now, go through `veil::for_others`; the window says so. `report::the_form_holds_no_key_and_no_home`.
+- **New or changed Kazakh phrases for a reader (Б-12):** `about.own_words_go_without_keys`, `about.looks_like_a_key`, `about.open_github`, `about.sends_nothing`, `about.too_long_to_fill_in`, `about.filled_in`; one line of `README.kk.md`.
+- Not walked: the page of GitHub itself, signed in and signed out.

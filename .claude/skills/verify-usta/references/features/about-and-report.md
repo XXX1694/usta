@@ -1,11 +1,12 @@
 # About and problems
 
-The versions of everything, and a report in the words of the person with exactly the text that goes with it. Usta sends nothing itself.
+The versions of everything, and a report in the words of the person with exactly the text that goes with it. Usta posts nothing itself.
 
 ## Sub-features
 
 - `about-versions`: versions of Usta, macOS and Claude Code to copy.
-- `report-write`: a problem or an idea; the person copies and posts it.
+- `report-write`: a problem or an idea; the form of a new issue opens in the browser with title and text filled in, the person posts it.
+- `report-too-long`: a text that does not fit into an address is copied, and the empty form opens.
 - `report-leave-out`: any group of lines can be left out.
 
 ## How to get to it (user POV)
@@ -27,4 +28,5 @@ Steps:
 
 ## Gotchas
 
-- The words of the person go as written. A key in them is noticed, not removed.
+- The words of the person go without keys (`•••`) and home folders (`~`); a key in them is noticed under the field.
+- The address holds the text, so GitHub gets it when the page opens. That is why nothing is opened before the button.
