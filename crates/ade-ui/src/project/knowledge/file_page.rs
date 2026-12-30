@@ -16,6 +16,7 @@ use crate::format::home_path;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, press, radius, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 
 pub(super) fn page_of(
@@ -66,6 +67,7 @@ pub(super) fn page_of(
                 .readonly(is_kept)
                 .type_code(),
         )
+        .spoken(Spot::text(ids::KNOWLEDGE_TEXT, &page.text), cx)
         .test_support();
     let said = page.said.as_ref().map(|said| {
         let (said, ink) = match said {

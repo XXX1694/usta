@@ -1,5 +1,5 @@
 # scene home
 key cmd-,
 wait 800
-scroll id:settings-scroll 0 -1800
+click id:settings-to-usage
 wait 800

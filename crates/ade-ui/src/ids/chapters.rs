@@ -1,0 +1,29 @@
+pub const SETTINGS_INDEX: &str = "settings-index";
+pub const SETTINGS_SEARCH: &str = "settings-search";
+pub const SETTINGS_NOTHING: &str = "settings-nothing";
+
+pub const SETTINGS_NEW_SESSIONS_CHAPTER: &str = "settings-new-sessions-chapter";
+pub const SETTINGS_CLAUDE_CODE_CHAPTER: &str = "settings-claude-code-chapter";
+pub const SETTINGS_CONNECTIONS_CHAPTER: &str = "settings-connections-chapter";
+pub const SETTINGS_LOCAL_MODEL_CHAPTER: &str = "settings-local-model-chapter";
+pub const SETTINGS_LOOK_CHAPTER: &str = "settings-look-chapter";
+pub const SETTINGS_EDITOR_CHAPTER: &str = "settings-editor-chapter";
+pub const SETTINGS_TERMINAL_CHAPTER: &str = "settings-terminal-chapter";
+pub const SETTINGS_SYSTEM_CHAPTER: &str = "settings-system-chapter";
+pub const SETTINGS_PROJECTS_CHAPTER: &str = "settings-projects-chapter";
+pub const SETTINGS_USAGE_CHAPTER: &str = "settings-usage-chapter";
+pub const SETTINGS_USTA_CHAPTER: &str = "settings-usta-chapter";
+pub const SETTINGS_SHORTCUTS_CHAPTER: &str = "settings-shortcuts-chapter";
+
+pub const SETTINGS_TO_NEW_SESSIONS: &str = "settings-to-new-sessions";
+pub const SETTINGS_TO_CLAUDE_CODE: &str = "settings-to-claude-code";
+pub const SETTINGS_TO_CONNECTIONS: &str = "settings-to-connections";
+pub const SETTINGS_TO_LOCAL_MODEL: &str = "settings-to-local-model";
+pub const SETTINGS_TO_LOOK: &str = "settings-to-look";
+pub const SETTINGS_TO_EDITOR: &str = "settings-to-editor";
+pub const SETTINGS_TO_TERMINAL: &str = "settings-to-terminal";
+pub const SETTINGS_TO_SYSTEM: &str = "settings-to-system";
+pub const SETTINGS_TO_PROJECTS: &str = "settings-to-projects";
+pub const SETTINGS_TO_USAGE: &str = "settings-to-usage";
+pub const SETTINGS_TO_USTA: &str = "settings-to-usta";
+pub const SETTINGS_TO_SHORTCUTS: &str = "settings-to-shortcuts";

@@ -15,6 +15,7 @@ use super::lines::row;
 use super::{Hunt, MOST_PLACES, Switch};
 use crate::theme::layout;
 use crate::tokens::{Type, hunt as token, size, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -35,6 +36,7 @@ fn field(
     state: &Entity<InputState>,
     hint: &'static str,
     (edge, quiet): (Hsla, Hsla),
+    cx: &App,
 ) -> AnyElement {
     h_flex()
         .id(id)
@@ -51,7 +53,13 @@ fn field(
                 .text_color(quiet)
                 .child(hint),
         )
-        .child(Input::new(state).appearance(false).small().aria_label(hint))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Input::new(state).appearance(false).small().aria_label(hint)),
+        )
+        .spoken_in_a_line(Spot::line(id, state).sought(), cx)
         .test_support()
         .into_any_element()
 }
@@ -110,6 +118,7 @@ fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
             &hunt.words,
             say::code::find_in_the_project(),
             edge,
+            cx,
         ))
         .child(switch(
             hunt,
@@ -146,6 +155,7 @@ fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
             &hunt.instead,
             say::code::put_instead(),
             edge,
+            cx,
         ))
     });
     let third = hunt.is_narrowed.then(|| {
@@ -156,12 +166,14 @@ fn head(hunt: &Hunt, cx: &Context<CodePage>) -> Div {
                 &hunt.only_in,
                 say::code::only_in(),
                 edge,
+                cx,
             ))
             .child(field(
                 ids::HUNT_EXCEPT,
                 &hunt.except,
                 say::code::except(),
                 edge,
+                cx,
             ))
     });
     v_flex()

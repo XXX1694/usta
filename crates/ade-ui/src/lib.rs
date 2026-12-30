@@ -125,6 +125,7 @@ pub mod triage;
 mod trouble;
 pub(crate) mod turning;
 pub mod variants;
+pub mod voice;
 mod widgets;
 mod words;
 pub mod workline;

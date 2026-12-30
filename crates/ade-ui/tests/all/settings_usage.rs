@@ -155,10 +155,9 @@ fn the_version_leads_to_its_chapter_under_a_long_usage(cx: &mut TestAppContext) 
         (chapter.top() - page.top()).abs() <= px(1.),
         "{chapter:?} in {page:?}"
     );
-    let name = bounds(cx, ids::PAGE_RUNNING_HEAD).expect("the head says what page this is");
-    let island = bounds(cx, ids::ISLAND_CENTRE).unwrap();
-    assert!(
-        name.top() >= island.top() && name.bottom() <= island.top() + px(46.),
-        "it runs along the top of the island: {name:?} in {island:?}"
-    );
+    let is_chosen = cx.update(|window, _| {
+        let way = window.find(ids::SETTINGS_TO_USTA);
+        way.selected()
+    });
+    assert_eq!(is_chosen, Some(true), "the list says where the page stands");
 }

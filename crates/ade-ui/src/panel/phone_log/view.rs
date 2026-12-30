@@ -180,7 +180,9 @@ impl Render for PhoneLog {
         if !self.is_open {
             return place.child(row).into_any_element();
         }
-        let find = blank(ids::PHONE_LOG_FIND, &self.sought).named(say::wired::find_in_the_log());
+        let find = blank(ids::PHONE_LOG_FIND, &self.sought)
+            .named(say::wired::find_in_the_log())
+            .sought();
         let head = h_flex()
             .flex_none()
             .w_full()

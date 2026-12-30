@@ -5,13 +5,14 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, IntoElement, PathPromptOptions, SharedString, Stateful, Window};
+use gpui_kit::{App, IntoElement, PathPromptOptions, SharedString, Window};
 
+use super::line::Line;
 use crate::choice::{Hang, Options, choice};
 use crate::look::own::{Own, file_of};
 use crate::look::shelf::{self, Shelf, why};
 use crate::look::{self, ActiveLook as _};
-use crate::page::{self, Aside};
+use crate::page::Aside;
 use crate::toasts::{self, Toast};
 use crate::tokens::{press, space};
 use crate::words::Words as _;
@@ -91,12 +92,12 @@ fn setting_of(
     known: Vec<Known>,
     place: Place,
     cx: &App,
-) -> Stateful<Div> {
+) -> Line {
     let aside = Aside {
         regret: note_of(chosen.0, cx).map(SharedString::from),
         told: None,
     };
-    page::setting(title, aside, list(id, chosen, known, place, cx), cx)
+    Line::setting(title, aside, list(id, chosen, known, place, cx), cx)
 }
 
 fn was_not(title: &'static str, message: String, window: &mut Window, cx: &mut App) {
@@ -193,7 +194,7 @@ fn files(cx: &App) -> impl IntoElement + use<> {
         })
 }
 
-pub(super) fn rows(wished: &LookChoice, cx: &App) -> Vec<Stateful<Div>> {
+pub(super) fn rows(wished: &LookChoice, cx: &App) -> Vec<Line> {
     let mut rows = Vec::new();
     if wished.follows_system {
         let day = look::wanted(wished, false);
@@ -224,7 +225,7 @@ pub(super) fn rows(wished: &LookChoice, cx: &App) -> Vec<Stateful<Div>> {
             cx,
         ));
     }
-    rows.push(page::setting(
+    rows.push(Line::setting(
         say::themes::themes_of_your_own,
         Aside::told(say::themes::a_theme_is_a_file()),
         files(cx),

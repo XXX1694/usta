@@ -2,7 +2,7 @@
 # only 1440x900-en 880x640-ru
 key cmd-,
 wait 900
-scroll id:settings-scroll 0 -2600 pixel
+click id:settings-to-shortcuts
 wait 600
 click id:keys-search
 type side

@@ -13,10 +13,13 @@ use gpui_kit::{
     relative,
 };
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::named_in_words;
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
-use crate::page::{self, Leaf};
+use crate::page;
 use crate::segmented::{Segment, segmented};
 use crate::status::name_of;
 use crate::tokens::usage::{BAR, MOST_ROWS};
@@ -299,12 +302,7 @@ pub(super) fn is_counted(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mu
     !matches!(kept(cockpit, window, cx).read(cx).read, Read::Counting)
 }
 
-pub(super) fn usage(
-    leaf: Leaf,
-    cockpit: &Entity<Cockpit>,
-    window: &mut Window,
-    cx: &mut App,
-) -> Div {
+pub(super) fn usage(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Isle {
     let state = kept(cockpit, window, cx);
     let (days, read) = {
         let usage = state.read(cx);
@@ -354,5 +352,12 @@ pub(super) fn usage(
                 .child(body)
                 .test_support(),
         );
-    page::chapter(leaf, say::usage::usage(), body, cx)
+    let said = named_in_words(&[
+        say::usage::usage,
+        say::usage::projects,
+        say::usage::models,
+        say::usage::sessions,
+        say::usage::estimate,
+    ]);
+    Isle::whole(Chapter::Usage, said, body)
 }

@@ -1,15 +1,17 @@
 use ade_core::Prefs;
 use ade_small::{Door, Model, SmallError};
 use ade_words as say;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, Task, Window};
+use gpui_kit::{App, Entity, Task, Window};
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::Line;
 use super::switch;
 use crate::choice::{Hang, Options, choice};
 use crate::ids;
 use crate::local_model::away_from_the_window;
-use crate::page::{self, Aside, Leaf};
+use crate::page::Aside;
 use crate::prefs;
 
 const ADDRESS: &str = "OLLAMA_HOST";
@@ -63,9 +65,9 @@ impl Finder {
     }
 }
 
-pub(super) fn small(leaf: Leaf, chosen: &Prefs, window: &mut Window, cx: &mut App) -> Div {
+pub(super) fn small(chosen: &Prefs, window: &mut Window, cx: &mut App) -> Isle {
     let local = &chosen.local_model;
-    let mut rows = vec![page::setting(
+    let mut rows = vec![Line::setting(
         say::settings::small_jobs,
         Aside {
             regret: Some(say::settings::small_jobs_what().into()),
@@ -83,7 +85,7 @@ pub(super) fn small(leaf: Leaf, chosen: &Prefs, window: &mut Window, cx: &mut Ap
         let finder: Entity<Finder> = window.use_keyed_state(FOUND, cx, |_, _| Finder::default());
         finder.update(cx, |finder, cx| finder.look(local.port, cx));
         let found = finder.read(cx).found.clone();
-        let quiet = |said: String, cx: &App| page::quiet_row(ids::SETTINGS_SMALL_TOLD, said, cx);
+        let quiet = |said: String, cx: &App| Line::quiet(ids::SETTINGS_SMALL_TOLD, said, cx);
         match found {
             Found::Looking => {
                 rows.push(quiet(say::settings::looking_for_ollama().to_owned(), cx));
@@ -93,17 +95,17 @@ pub(super) fn small(leaf: Leaf, chosen: &Prefs, window: &mut Window, cx: &mut Ap
             Found::Models(models) => rows.extend(offered(models, &local.name, cx)),
         }
     }
-    page::section(leaf, say::settings::local_model(), rows, cx).text_color(cx.theme().foreground)
+    Isle::of(Chapter::LocalModel, rows)
 }
 
-fn offered(models: Vec<Model>, chosen: &str, cx: &App) -> Vec<gpui_kit::Stateful<Div>> {
+fn offered(models: Vec<Model>, chosen: &str, cx: &App) -> Vec<Line> {
     let (away, here): (Vec<Model>, Vec<Model>) =
         models.into_iter().partition(|model| model.leaves_this_mac);
     let names: Vec<String> = here.into_iter().map(|model| model.name).collect();
     let mut rows = Vec::new();
     if names.is_empty() {
         let nothing = say::settings::no_local_models();
-        rows.push(page::quiet_row(ids::SETTINGS_SMALL_TOLD, nothing, cx));
+        rows.push(Line::quiet(ids::SETTINGS_SMALL_TOLD, nothing, cx));
     } else {
         let current = names.iter().position(|name| name == chosen);
         let all: Vec<Option<usize>> = (0..names.len()).map(Some).collect();
@@ -124,7 +126,7 @@ fn offered(models: Vec<Model>, chosen: &str, cx: &App) -> Vec<gpui_kit::Stateful
             },
             cx,
         );
-        rows.push(page::setting(
+        rows.push(Line::setting(
             say::settings::local_model,
             Aside::default(),
             picks,
@@ -134,7 +136,7 @@ fn offered(models: Vec<Model>, chosen: &str, cx: &App) -> Vec<gpui_kit::Stateful
     if !away.is_empty() {
         let names: Vec<String> = away.into_iter().map(|model| model.name).collect();
         let told = say::settings::goes_to_a_cloud(names.join(", "));
-        rows.push(page::quiet_row("settings-small-away", told, cx));
+        rows.push(Line::quiet("settings-small-away", told, cx));
     }
     rows
 }

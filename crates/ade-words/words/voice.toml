@@ -15,6 +15,10 @@ ru = "Скачиваю голосовой пакет… {percent}%"
 en = "Cancel download"
 ru = "Отменить скачивание"
 
+[download_stopped]
+en = "Download stopped"
+ru = "Скачивание остановлено"
+
 [no_network]
 en = "No network to download the voice pack"
 ru = "Нет сети, чтобы скачать голосовой пакет"
@@ -29,7 +33,7 @@ ru = "Разрешите микрофон в настройках системы
 
 [unavailable]
 en = "Voice input needs a microphone on this Mac"
-ru = "Голосовой ввод нужен микрофон на этом Mac"
+ru = "Для голосового ввода нужен микрофон на этом Mac"
 
 [damaged]
 en = "The voice pack is damaged; try again"
@@ -44,5 +48,5 @@ en = "Voice input"
 ru = "Голосовой ввод"
 
 [mic_also]
-en = "Hold F4 or the microphone to dictate into the message"
-ru = "Удерживайте F4 или микрофон, чтобы надиктовать сообщение"
+en = "Hold F4 or the microphone and speak"
+ru = "Удерживайте F4 или микрофон и говорите"

@@ -45,6 +45,7 @@ pub const HOME_COMMAND: &str = "home-command";
 pub const HOME_COMMAND_SEND: &str = "home-command-send";
 pub const PALETTE_SCRIM: &str = "palette-scrim";
 pub const PALETTE_TELL: &str = "palette-tell";
+pub const PALETTE_VOICE: &str = "palette-voice";
 
 pub fn home_lane(name: &'static str) -> ElementId {
     scoped("home-lane", name.to_owned())

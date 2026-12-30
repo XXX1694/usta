@@ -1,5 +1,5 @@
 # scene home
 key cmd-,
 wait 800
-scroll id:settings-scroll 0 -500
+click id:settings-to-local-model
 wait 800

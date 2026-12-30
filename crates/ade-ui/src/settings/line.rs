@@ -1,0 +1,76 @@
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Div, ElementId, SharedString, Stateful};
+
+use crate::page::{self, Aside};
+
+pub(crate) struct Line {
+    said: String,
+    drawn: Stateful<Div>,
+}
+
+impl Line {
+    pub(crate) fn told(said: impl Into<String>, drawn: Stateful<Div>) -> Self {
+        Self {
+            said: said.into().to_lowercase(),
+            drawn,
+        }
+    }
+
+    pub(super) fn quiet(id: impl Into<ElementId>, text: impl Into<SharedString>, cx: &App) -> Self {
+        let text = text.into();
+        Self::told(text.to_string(), page::quiet_row(id, text, cx))
+    }
+
+    pub(super) fn setting(
+        title: fn() -> &'static str,
+        aside: Aside,
+        control: impl IntoElement,
+        cx: &App,
+    ) -> Self {
+        let asides = [aside.regret.as_deref(), aside.told.as_deref()];
+        let said = [Some(title())].into_iter().chain(asides).flatten();
+        let said = said.collect::<Vec<_>>().join("\n");
+        Self::told(said, page::setting(title, aside, control, cx))
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(super) struct Sought(Vec<String>);
+
+impl Sought {
+    pub(super) fn of(typed: &str) -> Self {
+        let words = typed.split_whitespace();
+        Self(words.map(str::to_lowercase).collect())
+    }
+
+    pub(super) fn fits(&self, said: &str) -> bool {
+        self.0.iter().all(|word| said.contains(word.as_str()))
+    }
+
+    pub(super) fn spelled(&self) -> String {
+        self.0.join(" ")
+    }
+
+    pub(super) fn lines(&self, lines: Vec<Line>) -> Vec<Stateful<Div>> {
+        let kept = lines.into_iter().filter(|line| self.fits(&line.said));
+        kept.map(|line| line.drawn).collect()
+    }
+}
+
+pub(super) fn named_in_words(names: &[fn() -> &'static str]) -> String {
+    let all: Vec<&str> = names.iter().map(|name| name()).collect();
+    all.join("\n").to_lowercase()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Sought;
+
+    #[test]
+    fn every_word_is_looked_for_whatever_its_order_and_its_case() {
+        let sought = Sought::of("  Макет ТЕМА ");
+        assert!(sought.fits("тема\nмакет дня"));
+        assert!(!sought.fits("тема"));
+        assert!(Sought::of("   ").fits(""));
+    }
+}

@@ -276,7 +276,7 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/spoken.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -295,6 +295,18 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/
 | `box-goal` | 0.1.0 | `ade-ui/tests/all/composer_commands.rs::a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped` |
 | `box-clear` | 0.1.0 | `ade-ui/tests/all/composer_targets.rs::clear_goes_to_the_session_whose_dialog_was_open` |
 | `box-voice` | 0.12.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive` |
+
+## voice
+
+Code: `ade-ui/src/voice`, `ade-ui/src/session/spoken.rs`, `ade-ui/src/folio.rs`, `ade-voice`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `voice-forms` | 0.13.0 | `ade-ui/tests/all/voice.rs::the_task_of_the_queue_is_dictated_and_not_sent` |
+| `voice-searches` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_search_hears_words_without_the_end_of_a_sentence` |
+| `voice-code` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_word_is_found_in_the_project_by_voice` |
+| `voice-why` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_reason_is_told_beside_the_field_and_goes_by_itself` |
+| `voice-stays` | 0.13.0 | `ade-ui/tests/all/voice.rs::words_come_to_the_chat_they_were_said_in` |
 
 ## chat
 
@@ -872,6 +884,8 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `set-chapters` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::every_chapter_is_an_island_of_its_own_with_a_way_to_it` |
+| `set-search` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::the_keyboard_alone_finds_a_setting_and_goes_into_its_chapter` |
 | `set-new-sessions` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_new_session_starts_with_what_was_chosen_in_settings` |
 | `set-claude` | 0.2.0 | `ade-ui/tests/all/keys.rs::settings_change_at_once_and_are_kept_in_their_file` |
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |

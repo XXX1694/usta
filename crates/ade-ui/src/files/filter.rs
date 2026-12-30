@@ -15,6 +15,7 @@ use super::found::filtered;
 use super::model::Row;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
+use crate::voice::joined;
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -72,6 +73,11 @@ impl Filter {
 impl Files {
     pub fn types(&mut self, letters: &str, cx: &mut Context<Self>) {
         self.filter.typed.push_str(letters);
+        self.filters(cx);
+    }
+
+    pub(super) fn hears(&mut self, words: &str, cx: &mut Context<Self>) {
+        self.filter.typed = joined(&self.filter.typed, words);
         self.filters(cx);
     }
 

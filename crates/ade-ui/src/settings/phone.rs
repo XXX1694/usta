@@ -1,13 +1,14 @@
 use ade_core::{PhoneAsks, Prefs};
 use ade_words as say;
-use gpui_kit::{App, Div, Stateful};
+use gpui_kit::App;
 
+use super::line::Line;
 use super::switch;
 use crate::closed::Part;
 use crate::ids;
-use crate::page::{self, Aside};
+use crate::page::Aside;
 
-pub(super) fn rows(chosen: &Prefs, cx: &App) -> Vec<Stateful<Div>> {
+pub(super) fn rows(chosen: &Prefs, cx: &App) -> Vec<Line> {
     if !Part::Phone.is_open() {
         return Vec::new();
     }
@@ -34,7 +35,7 @@ pub(super) fn rows(chosen: &Prefs, cx: &App) -> Vec<Stateful<Div>> {
         told: None,
     };
     vec![
-        page::setting(say::phone::night, what_goes, night, cx),
-        page::setting(say::phone::questions, told, asks, cx),
+        Line::setting(say::phone::night, what_goes, night, cx),
+        Line::setting(say::phone::questions, told, asks, cx),
     ]
 }

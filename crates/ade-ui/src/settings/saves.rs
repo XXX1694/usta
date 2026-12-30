@@ -4,12 +4,13 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, Div, Stateful};
+use gpui_kit::{Anchor, App};
 
+use super::line::Line;
 use crate::choice::menu_of;
 use crate::editor::page::leaving;
 use crate::ids;
-use crate::page::{self, Aside};
+use crate::page::Aside;
 use crate::tokens::press;
 use crate::words::Words as _;
 
@@ -34,7 +35,7 @@ fn formed(cx: &App) -> Vec<Tongue> {
         .collect()
 }
 
-pub(super) fn on_save(cx: &App) -> Stateful<Div> {
+pub(super) fn on_save(cx: &App) -> Line {
     let formed = formed(cx);
     let told = match formed.as_slice() {
         [] => say::settings::in_no_language().to_owned(),
@@ -64,5 +65,5 @@ pub(super) fn on_save(cx: &App) -> Stateful<Div> {
             })
         },
     );
-    page::setting(say::settings::format_on_save, Aside::default(), menu, cx)
+    Line::setting(say::settings::format_on_save, Aside::default(), menu, cx)
 }

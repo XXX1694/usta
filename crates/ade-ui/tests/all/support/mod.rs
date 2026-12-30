@@ -3,6 +3,7 @@ pub mod answers;
 pub mod board;
 pub mod closing;
 pub mod device;
+pub mod ears;
 pub mod failing;
 pub mod fields;
 pub mod forge;

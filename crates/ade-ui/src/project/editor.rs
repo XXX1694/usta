@@ -16,6 +16,7 @@ use crate::folio::blank;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, leaf as paper, press, radius, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 
 impl ProjectView {
@@ -278,5 +279,6 @@ fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoEleme
                 .aria_label(say::project::instructions())
                 .appearance(false),
         )
+        .spoken(Spot::text(ids::KIT_BODY, &view.forms.kit.body), cx)
         .test_support()
 }

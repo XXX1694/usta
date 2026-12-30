@@ -34,6 +34,7 @@ use crate::commits::Chronicle;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::now;
+use crate::voice::{Spoken as _, Spot};
 
 pub struct Files {
     cockpit: Entity<Cockpit>,
@@ -259,6 +260,11 @@ impl Files {
         let list = uniform_list(ids::FILES_LIST, count, build)
             .track_scroll(&self.scroll)
             .size_full();
+        let files = cx.weak_entity();
+        let spot = Spot::own(ids::FILES, move |heard, _, cx| {
+            files.update(cx, |files, cx| files.hears(heard, cx)).ok();
+        });
+        let spot = spot.sought();
         div()
             .id(ids::FILES)
             .relative()
@@ -280,6 +286,7 @@ impl Files {
                 _ => list.into_any_element(),
             }))
             .children(self.told_line(cx))
+            .spoken(spot, cx)
             .test_support()
             .into_any_element()
     }
