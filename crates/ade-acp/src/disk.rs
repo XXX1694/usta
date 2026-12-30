@@ -76,15 +76,17 @@ impl Life {
             let deed = changed(&path, before.as_deref(), &write.content);
             let place = leads_to(&write.path, &folder).await;
             let place = place.unwrap_or_else(|| write.path.clone());
-            let mut decision = GRANTED;
-            if !was_granted {
-                let there = place.to_string_lossy();
-                let shown = changed(&there, before.as_deref(), &write.content);
-                question.call = shown.call(&name);
-                question.is_known = is_plain_in(&write.path, &folder).await
-                    || is_in_one_of(&granted, &write.path).await;
-                decision = question.decides().await;
-            }
+            let there = place.to_string_lossy();
+            let shown = changed(&there, before.as_deref(), &write.content);
+            question.call = shown.call(&name);
+            let decision = match was_granted {
+                true => question.after_a_yes().await,
+                false => {
+                    question.is_known = is_plain_in(&write.path, &folder).await
+                        || is_in_one_of(&granted, &write.path).await;
+                    question.decides().await
+                }
+            };
             let answer = match &decision {
                 Decision::Yes { .. } => write.is_done().await,
                 other => Err(other.refusal()),

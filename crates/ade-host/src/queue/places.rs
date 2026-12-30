@@ -3,13 +3,12 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
-    Cause, PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep, QueuedTask,
-    SessionId, TaskAfter, TaskPlace, TaskSession, began_its_copy,
+    Cause, MOST_COPIES, PlanSeen, PlanWindow, ProjectId, QueueReason, QueueRules, QueueStep,
+    QueuedTask, SessionId, TaskAfter, TaskPlace, TaskSession, began_its_copy,
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
 const MOST_ASKED: usize = 6;
-const MOST_COPIES: usize = 12;
 const LEAST_SPACE: u64 = 15 * 1024 * 1024 * 1024;
 const TOO_LATE: TimeDelta = TimeDelta::hours(4);
 const KNOWN_FOR: TimeDelta = TimeDelta::minutes(30);
@@ -136,7 +135,7 @@ impl Ground<'_> {
                 is_busy.then_some(QueueReason::FolderBusy)
             }
             TaskPlace::NewCopy => {
-                let is_full = copies.unwrap_or_default() >= MOST_COPIES;
+                let is_full = copies.unwrap_or_default() >= usize::from(MOST_COPIES);
                 let is_tight = self.free_space.is_some_and(|free| free < LEAST_SPACE);
                 (is_full || is_tight).then_some(QueueReason::NoSpace)
             }

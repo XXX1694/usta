@@ -1,9 +1,9 @@
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::time::Duration;
 
-use ade_bridge::{Health, Installer};
+use ade_bridge::{BridgeError, Health, Installer};
 use ade_core::{
-    Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed,
+    Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, enclosed, time,
 };
 use ade_project::{Ground, has_its_own_status_line};
 use ade_words::{self as say, Told};
@@ -32,11 +32,13 @@ struct Hooks {
     has_its_own_line: bool,
     ground: Option<Ground>,
     failed: Option<String>,
+    leaves_a_trace: bool,
 }
 
 impl Hooks {
-    fn rest(health: Health, root: &Path) -> Self {
+    fn rest(health: Health, installer: &Installer, root: &Path) -> Self {
         Self {
+            leaves_a_trace: installer.would_take_something(root),
             health,
             has_its_own_line: has_its_own_status_line(root, SCRIPT_NAME),
             ground: None,
@@ -47,7 +49,9 @@ impl Hooks {
 
 impl Cockpit {
     pub fn use_hooks(&mut self, installer: Installer, cx: &mut Context<Self>) {
-        let lent = installer.clone();
+        let (lent, sweeps) = (installer.clone(), installer.clone());
+        let swept = async move { sweeps.forgets_folders_long_gone(time::now().into()) };
+        cx.background_spawn(swept).detach();
         self.terminals
             .update(cx, |terminals, _| terminals.lend_the_hooks(lent));
         self.hooks = Some(installer);
@@ -99,13 +103,17 @@ impl Cockpit {
         let job = cx.background_spawn(async move {
             let found = installer.health(&root);
             if !install && found != Health::Outdated {
-                return Hooks::rest(found, &root);
+                return Hooks::rest(found, &installer, &root);
             }
             let failed = installer.install(&root).err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
-                error.to_string()
+                match error {
+                    BridgeError::Held { .. } => say::cockpit::changes_it_elsewhere().to_owned(),
+                    other => other.to_string(),
+                }
             });
             Hooks {
+                leaves_a_trace: installer.would_take_something(&root),
                 health: installer.health(&root),
                 has_its_own_line: has_its_own_status_line(&root, SCRIPT_NAME),
                 ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
@@ -126,6 +134,7 @@ impl Cockpit {
         }
         self.health.insert(project, hooks.health);
         self.grounds.note_the_line(project, hooks.has_its_own_line);
+        self.grounds.note_the_trace(project, hooks.leaves_a_trace);
         self.terminals.update(cx, |terminals, _| {
             terminals.note_the_status_line(project, hooks.has_its_own_line);
         });
@@ -134,6 +143,14 @@ impl Cockpit {
             self.hooks_failed(project);
             match hooks.ground {
                 Some(ground) => self.learn_ground(project, Some(ground), cx),
+                None if hooks.health == Health::Installed => self.report(
+                    Trouble::new(
+                        format!("hooks-{project}"),
+                        say::cockpit::ustas_lines_stay_in(),
+                        said,
+                    ),
+                    cx,
+                ),
                 None => self.report(
                     Trouble::new(
                         format!("hooks-{project}"),
@@ -145,24 +162,6 @@ impl Cockpit {
             }
         }
         cx.notify();
-    }
-
-    pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
-        let Some(installer) = self.hooks.clone() else {
-            return;
-        };
-        let job = cx.background_spawn(async move {
-            installer.remove(&root).err().map(|error| {
-                tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                Trouble::new(format!("hooks-{}", root.display()), say::cockpit::ustas_lines_stay_in(), say::cockpit::they_do_nothing_without())
-            })
-        });
-        cx.spawn(async move |this, cx| {
-            if let Some(failed) = job.await {
-                this.update(cx, |this, cx| this.report(failed, cx)).ok();
-            }
-        })
-        .detach();
     }
 
     pub fn send_prompt(&mut self, text: &str, cx: &mut Context<Self>) -> bool {

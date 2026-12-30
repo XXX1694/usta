@@ -2,13 +2,18 @@ mod before;
 mod out_of_git;
 mod plans;
 mod steps;
+mod trees;
 
 use std::path::{Path, PathBuf};
+use std::time::SystemTime;
 
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
+use self::before::{Alone, Shelf, Was};
+use self::steps::OfTheLine;
 pub use self::steps::{Does, Step, Steps};
+use self::trees::Trees;
 use crate::error::BridgeError;
 use crate::forwarder::{Forwarder, SCRIPT_NAME, ask_timeout_seconds};
 
@@ -79,11 +84,48 @@ impl Installer {
     }
 
     pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_install(root)?.are_done()
+        let _alone = Alone::at(&trees::door_of(root))?;
+        self.would_install(root)?.does()
     }
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
-        self.would_remove(root)?.are_done()
+        self.remove_but(root, &[])
+    }
+
+    pub fn remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<(), BridgeError> {
+        let _alone = Alone::at(&trees::door_of(root))?;
+        self.would_remove_but(root, kept)?.does()
+    }
+
+    pub fn forgets_folders_long_gone(&self, now: SystemTime) -> usize {
+        Shelf::of(&self.forwarder).forgets_the_gone(now)
+    }
+
+    pub fn would_take_something(&self, root: &Path) -> bool {
+        let steps = self.would_remove(root);
+        steps.is_ok_and(|steps| !steps.told().is_empty())
+    }
+
+    pub fn hides_its_settings(&self, root: &Path) -> Result<(), BridgeError> {
+        let _alone = Alone::at(&trees::door_of(root))?;
+        let Some(trees) = Trees::of(root) else {
+            return Ok(());
+        };
+        let path = Self::settings_path(root);
+        let mut steps = Steps::at(root, &path, Shelf::of(&self.forwarder));
+        let Some(excluded) = out_of_git::keeps_out(root, &trees, &mut steps) else {
+            return Ok(());
+        };
+        let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
+        if noted_at.is_none() {
+            let stood = steps
+                .shelf
+                .holds(root)
+                .map_or(Was::Unknown, |old| old.settings);
+            steps.first = Some((stood, Some(excluded)));
+        }
+        steps.comes = Some(OfTheLine { excluded, noted_at });
+        steps.does()
     }
 
     fn adds_its_groups(

@@ -70,6 +70,10 @@ impl QueueReason {
         )
     }
 
+    pub(super) fn came_before_the_copy(&self) -> bool {
+        self.is_of_the_preparation() && !matches!(self, QueueReason::Setup(_))
+    }
+
     pub fn may_be_given(&self, step: QueueStep) -> bool {
         use QueueReason as Why;
         match step {

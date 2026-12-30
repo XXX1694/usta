@@ -16,7 +16,7 @@ use crate::words::Words as _;
 
 const NOTHING: &str = "nothing-to-take-out";
 
-fn leaving_question(farewell: Farewell) -> Question {
+fn leaving_question(farewell: &Farewell) -> Question {
     Question {
         title: say::settings::take_out_of_projects(farewell.projects()).into(),
         note: farewell.told().into(),
@@ -26,15 +26,13 @@ fn leaving_question(farewell: Farewell) -> Question {
 }
 
 fn ask_to_leave(cockpit: Entity<Cockpit>, farewell: Farewell, window: &mut Window, cx: &mut App) {
-    let leaves =
-        move |cx: &mut App| cockpit.update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
     if farewell.projects() == 0 {
         let nothing = Toast::info(say::settings::nothing_to_take_out()).key(NOTHING);
         toasts::push(nothing, window, cx);
-        return leaves(cx);
+        return cockpit.update(cx, |cockpit, cx| cockpit.look_at_the_traces(cx));
     }
-    ask(leaving_question(farewell), window, cx, move |_, cx| {
-        leaves(cx)
+    ask(leaving_question(&farewell), window, cx, move |_, cx| {
+        cockpit.update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
     });
 }
 
@@ -44,7 +42,7 @@ pub(super) fn projects(
     window: &mut Window,
     cx: &mut App,
 ) -> Div {
-    let count = cockpit.read(cx).projects_with_hooks();
+    let count = cockpit.read(cx).projects_to_leave();
     let target = cockpit.clone();
     let leave = Button::new(ids::SETTINGS_LEAVE)
         .label(if count == 0 {

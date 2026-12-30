@@ -4,8 +4,8 @@ use std::sync::Arc;
 
 use ade_bridge::{Health, Installer};
 use ade_core::{
-    BusEvent, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask, RunWhy,
-    SendWhy, SessionId, Store, TaskPlace, TaskSession, began_its_copy, keep_their_copies,
+    BusEvent, MOST_COPIES, ProjectId, QueueNews, QueueReason, QueueStep, QueueTaskId, QueuedTask,
+    RunWhy, SendWhy, SessionId, Store, TaskPlace, TaskSession, began_its_copy, keep_their_copies,
 };
 use ade_git::{CommitId, GitError, Holders, Ports};
 use ade_project::Approvals;
@@ -18,8 +18,6 @@ use super::drive::{Drive, said};
 use crate::bases::OwnBases;
 use crate::copies::{Named, Yard};
 use crate::wire::Outfit;
-
-const COPIES: u8 = 12;
 
 pub(crate) struct Ready {
     root: PathBuf,
@@ -162,7 +160,7 @@ impl Drive {
         Some(Yard {
             root: self.roots.get(&project)?.clone(),
             home: self.outfit.as_ref()?.worktrees.clone(),
-            limit: COPIES,
+            limit: MOST_COPIES,
             hooks: Some(self.grounds.hooks.clone()),
             ports: Some(ports),
             bases: Some(self.bases_of(project)),

@@ -188,3 +188,26 @@ async fn a_yes_to_one_text_of_a_file_is_none_to_another() {
     rig.rests().await;
     assert_eq!(std::fs::read_to_string(&config).unwrap(), shown);
 }
+
+#[tokio::test]
+async fn a_change_the_person_just_allowed_still_asks_the_guard_before_it_is_written() {
+    const STOPPED: &str = "the reserve is kept";
+    let mut rig = Rig::like_gemini().await;
+    let cart = rig.folder.join("cart.rs");
+    let before = std::fs::read_to_string(&cart).unwrap();
+    let change = said(&[json!({ "edits": "cart.rs", "becomes": "fn sum() {}\n" })]);
+    let talk = rig.talks("gemini");
+    talk.says(change.clone());
+    let card = rig.card().await;
+    rig.is_stopped_because(STOPPED);
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    assert_eq!(std::fs::read_to_string(&cart).unwrap(), before);
+    let notes = std::fs::read_to_string(&rig.notes).unwrap();
+    assert!(notes.contains(STOPPED), "the agent is not told why");
+    talk.says(change);
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    assert_eq!(std::fs::read_to_string(&cart).unwrap(), "fn sum() {}\n");
+}

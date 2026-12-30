@@ -200,31 +200,68 @@ fn a_file_wiped_and_written_again_is_still_taken_back_whole() {
     assert_eq!(tree(project.path()), theirs);
 }
 
-#[test]
-fn the_line_in_git_stays_while_a_copy_of_the_project_still_needs_it() {
-    let home = tempfile::tempdir().unwrap();
-    let copy = project_with(&[(".git", "gitdir: elsewhere\n")]);
-    let project = project_with(&[(EXCLUDE, "# mine\n")]);
-    let linked = project.path().join(".git/worktrees/slot-1");
+pub fn with_a_copy(project: &Path, copy: &Path) {
+    let linked = project.join(".git/worktrees/slot-1");
     fs::create_dir_all(&linked).unwrap();
-    let its_git = format!("{}\n", copy.path().join(".git").display());
+    let its_git = format!("{}\n", copy.join(".git").display());
     fs::write(linked.join("gitdir"), its_git).unwrap();
+    let back = format!("gitdir: {}\n", linked.display());
+    fs::write(copy.join(".git"), back).unwrap();
+}
+
+#[test]
+fn a_leave_takes_usta_out_of_the_copies_of_the_project_and_then_its_line() {
+    let home = tempfile::tempdir().unwrap();
+    let copy = project_with(&[]);
+    let project = project_with(&[(EXCLUDE, "# mine\n")]);
+    with_a_copy(project.path(), copy.path());
+    let (before, of_the_copy) = (tree(project.path()), tree(copy.path()));
+    let installer = installer(home.path());
+    installer.install(project.path()).unwrap();
+    installer.install(copy.path()).unwrap();
+
+    let steps = installer.would_remove(project.path()).unwrap();
+    let told: Vec<_> = steps.told().into_iter().map(|step| step.path).collect();
+    let in_the_copy = Installer::settings_path(copy.path());
+    assert!(
+        told.contains(&in_the_copy),
+        "the copy is told too: {told:?}"
+    );
+    assert!(!steps.keeps_the_line_in_git());
+    steps.are_done().unwrap();
+    assert_eq!(tree(copy.path()), of_the_copy, "the copy is as it was");
+    assert_eq!(tree(project.path()), before, "and so is the project");
+    assert_eq!(installer.would_remove(project.path()).unwrap().told(), []);
+}
+
+#[test]
+fn the_line_in_git_stays_while_a_copy_keeps_a_settings_file_of_the_person() {
+    let home = tempfile::tempdir().unwrap();
+    let theirs = "{ \"model\": \"opus\" }";
+    let copy = project_with(&[(SETTINGS, theirs)]);
+    let project = project_with(&[(EXCLUDE, "# mine\n")]);
+    with_a_copy(project.path(), copy.path());
     let installer = installer(home.path());
     installer.install(project.path()).unwrap();
     installer.install(copy.path()).unwrap();
     let exclude = project.path().join(EXCLUDE);
+    let in_the_copy = Installer::settings_path(copy.path());
 
-    installer.remove(project.path()).unwrap();
+    let steps = installer.would_remove(project.path()).unwrap();
+    assert!(steps.keeps_its_own_line_in_git(), "said before the leave");
+    steps.are_done().unwrap();
+    assert_eq!(fs::read_to_string(&in_the_copy).unwrap(), theirs);
     assert_eq!(
         fs::read_to_string(&exclude).unwrap(),
         "# mine\n.claude/settings.local.json\n",
-        "the copy would show its settings to git"
+        "the copy would show the file of the person to git"
     );
     assert!(!Installer::settings_path(project.path()).exists());
 
-    installer.remove(copy.path()).unwrap();
-    installer.install(project.path()).unwrap();
-    installer.remove(project.path()).unwrap();
+    fs::remove_file(&in_the_copy).unwrap();
+    let steps = installer.would_remove(project.path()).unwrap();
+    assert_eq!(steps.told().len(), 1, "only the line is left to take");
+    steps.are_done().unwrap();
     assert_eq!(fs::read_to_string(&exclude).unwrap(), "# mine\n");
 }
 

@@ -9,6 +9,7 @@ use gix::status::index_worktree::iter::Summary;
 use gix::status::tree_index::TrackRenames;
 use gix::status::{Item, UntrackedFiles};
 
+use crate::elsewhere::Elsewhere;
 use crate::error::GitError;
 use crate::repo;
 
@@ -38,18 +39,6 @@ impl FileStatus {
 
     pub fn is_untracked(&self) -> bool {
         self.staged.is_none() && self.unstaged == Some(ChangeKind::Untracked)
-    }
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub struct Elsewhere {
-    pub stash: Option<String>,
-    pub head_went: Option<String>,
-}
-
-impl Elsewhere {
-    pub fn took_nothing_since(&self, seen: &Self) -> bool {
-        self.head_went.is_some() && self == seen
     }
 }
 
@@ -90,6 +79,16 @@ pub fn has_commits(path: &Path) -> bool {
     repo::found(path).is_ok_and(|repo| repo.head().is_ok_and(|head| head.id().is_some()))
 }
 
+pub fn look<Files>(
+    root: &Path,
+    files: impl FnOnce(&Path) -> Result<Files, GitError>,
+) -> Result<(Snapshot, Files), GitError> {
+    let mut seen = snapshot(root)?;
+    let files = files(root)?;
+    seen.elsewhere = Elsewhere::after_the_files(root, &seen.elsewhere);
+    Ok((seen, files))
+}
+
 pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
     let repo = repo::open(root)?;
     let head = repo.head()?.id().map(|id| id.detach());
@@ -99,7 +98,7 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
         branch: repo::branch(&repo)?,
         head: head.map(|id| id.to_hex_with_len(7).to_string()),
         committed_at: head.and_then(|id| committed_at(&repo, id)),
-        elsewhere: elsewhere(&repo),
+        elsewhere: Elsewhere::of(&repo),
         ahead: tracking.as_ref().map_or(0, |found| found.ahead),
         behind: tracking.as_ref().map_or(0, |found| found.behind),
         upstream: tracking.map(|found| found.upstream),
@@ -110,23 +109,6 @@ pub fn snapshot(root: &Path) -> Result<Snapshot, GitError> {
 fn committed_at(repo: &gix::Repository, id: gix::ObjectId) -> Option<i64> {
     let commit = repo.find_commit(id).ok()?;
     Some(commit.time().ok()?.seconds)
-}
-
-fn elsewhere(repo: &gix::Repository) -> Elsewhere {
-    let stash = repo.try_find_reference("refs/stash").ok().flatten();
-    Elsewhere {
-        stash: stash.and_then(|stash| Some(stash.try_id()?.to_string())),
-        head_went: last_way_of_head(repo),
-    }
-}
-
-fn last_way_of_head(repo: &gix::Repository) -> Option<String> {
-    let head = repo.head().ok()?;
-    let mut log = head.log_iter();
-    let mut lines = log.rev().ok()??.filter_map(Result::ok);
-    let went = lines.find(|line| line.previous_oid != line.new_oid)?;
-    let at = went.signature.time.seconds;
-    Some(format!("{} {} {at}", went.previous_oid, went.new_oid))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]

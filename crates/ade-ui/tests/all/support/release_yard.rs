@@ -4,6 +4,7 @@ use std::process::{Command, Output};
 
 use tempfile::TempDir;
 
+use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
@@ -20,7 +21,19 @@ const SCRIPTS: [&str; 8] = [
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
 "release list") cat "$0.tags" ;;
-"release view") cat "$0.draft" 2>/dev/null || exit 1 ;;
+"release view")
+  case "$3" in
+  usage)
+    [ -f "$0.usage" ] || exit 1
+    case "$*" in *"--json assets"*) echo '{"assets":[]}'; exit 0 ;; esac
+    cat "$0.usage"
+    ;;
+  *) cat "$0.draft" 2>/dev/null || exit 1 ;;
+  esac
+  ;;
+"release upload")
+  case "$3" in usage) echo "uploaded $4" >> "$0.usage.uploaded" ;; esac
+  ;;
 "run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *"--workflow person"*) cat "$0.walked" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
 "run view") case "$*" in *"sort | join"*) cat "$0.passed" 2>/dev/null ;; *"check / "*) cat "$0.parts" 2>/dev/null ;; *"person / "*) cat "$0.walk" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
 "run download") touch "$7/Usta.dmg" ;;
@@ -68,6 +81,12 @@ impl Yard {
         for name in ["publish.sh", "green.sh", "walked.sh"] {
             fs::copy(from.join(name), yard.path("scripts").join(name)).unwrap();
         }
+        fs::create_dir_all(yard.path("scripts/usage")).unwrap();
+        fs::copy(
+            from.join("usage/version.sh"),
+            yard.path("scripts/usage/version.sh"),
+        )
+        .unwrap();
         let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
         fs::write(yard.path("Cargo.toml"), manifest).unwrap();
         fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();
@@ -92,15 +111,7 @@ impl Yard {
     }
 
     pub fn git(&self, args: &[&str]) {
-        let mut git = Command::new("/usr/bin/git");
-        let git = git.current_dir(self.room.path());
-        let git = git.args([
-            "-c",
-            "user.name=Usta",
-            "-c",
-            "user.email=usta@example.invalid",
-        ]);
-        assert!(git.args(args).status().unwrap().success(), "{args:?}");
+        git(self.room.path(), args);
     }
 
     pub fn commit(&self, message: &str) {
@@ -138,6 +149,13 @@ impl Yard {
     pub fn asked_of_github(&self) -> String {
         fs::read_to_string(self.path("bin/gh.asked")).unwrap_or_default()
     }
+
+    pub fn with_check_lint_stands(&self) {
+        script(&self.path("scripts/no-comments.sh"), "exit 0");
+        script(&self.path("scripts/crate-arrows.sh"), "exit 0");
+        let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/only-on-the-mac.txt");
+        fs::copy(from, self.path("scripts/only-on-the-mac.txt")).unwrap();
+    }
 }
 
 pub fn a_yard_with_a_tag() -> Yard {
@@ -150,15 +168,12 @@ pub fn a_yard_with_a_tag() -> Yard {
 }
 
 fn reports(yard: &Yard, folder: &str, result: &str) {
-    let mut asked = Command::new("/usr/bin/git");
-    let asked = asked.current_dir(yard.room.path());
-    let head = asked.args(["rev-parse", "HEAD"]).output().unwrap().stdout;
-    let head = String::from_utf8(head).unwrap();
-    let report = yard.path(&format!("target/{folder}/{}.txt", head.trim()));
+    let head = git(yard.room.path(), &["rev-parse", "HEAD"]);
+    let report = yard.path(&format!("target/{folder}/{head}.txt"));
     fs::create_dir_all(report.parent().unwrap()).unwrap();
     fs::write(
         report,
-        format!("commit         {head}result         {result}\n"),
+        format!("commit         {head}\nresult         {result}\n"),
     )
     .unwrap();
 }

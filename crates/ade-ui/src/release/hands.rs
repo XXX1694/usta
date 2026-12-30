@@ -2,7 +2,7 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_release::{Errand, Fault, Going, Offer, Place, Plan, Signer, Staged, Web};
+use ade_release::{Errand, Fault, Going, Offer, Phase, Place, Plan, Signer, Staged, Web};
 
 use super::network;
 use crate::demo;
@@ -73,12 +73,14 @@ impl Grounds {
         let (room, signer) = (self.room.as_path(), &self.signer);
         if way != Way::Itself {
             let image = ade_release::fetch(&self.web, offer, room, going)?;
+            going.shows(Phase::Image);
             ade_release::examine(&image, offer, signer, room)?;
             return Ok(Brought::Image(image));
         }
         let place = Place::of(&self.program)?;
         let image = ade_release::fetch(&self.web, offer, room, going)?;
         let staged = ade_release::stage(&image, offer, &place, signer, room, going)?;
+        going.shows(Phase::Trial);
         staged.begins()?;
         Ok(Brought::Staged(staged))
     }

@@ -44,10 +44,20 @@ impl Web {
 
 type Allows = dyn Fn() -> bool + Send + Sync;
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[repr(u8)]
+pub enum Phase {
+    Hash = 1,
+    Image = 2,
+    Copy = 3,
+    Trial = 4,
+}
+
 #[derive(Default)]
 pub struct Going {
     percent: AtomicU8,
     is_checking: AtomicBool,
+    phase: AtomicU8,
     is_cancelled: AtomicBool,
     allows: Option<Box<Allows>>,
 }
@@ -57,6 +67,7 @@ impl fmt::Debug for Going {
         let mut told = to.debug_struct("Going");
         told.field("percent", &self.percent());
         told.field("is_checking", &self.is_checking());
+        told.field("phase", &self.phase());
         told.finish_non_exhaustive()
     }
 }
@@ -84,6 +95,21 @@ impl Going {
         self.is_checking.load(Ordering::Relaxed)
     }
 
+    pub fn phase(&self) -> Option<Phase> {
+        match self.phase.load(Ordering::Relaxed) {
+            phase if phase == Phase::Hash as u8 => Some(Phase::Hash),
+            phase if phase == Phase::Image as u8 => Some(Phase::Image),
+            phase if phase == Phase::Copy as u8 => Some(Phase::Copy),
+            phase if phase == Phase::Trial as u8 => Some(Phase::Trial),
+            _ => None,
+        }
+    }
+
+    pub fn shows(&self, phase: Phase) {
+        self.is_checking.store(true, Ordering::Relaxed);
+        self.phase.store(phase as u8, Ordering::Relaxed);
+    }
+
     pub fn cancel(&self) {
         self.is_cancelled.store(true, Ordering::Relaxed);
     }
@@ -106,7 +132,7 @@ impl Going {
     }
 
     fn checks(&self) {
-        self.is_checking.store(true, Ordering::Relaxed);
+        self.shows(Phase::Hash);
     }
 }
 

@@ -1,5 +1,5 @@
 "NSAppleEventsUsageDescription" = "A program you run in Usta wants to control another app.";
-"NSMicrophoneUsageDescription" = "A program you run in Usta wants to use the microphone.";
+"NSMicrophoneUsageDescription" = "Usta listens when you hold the voice key, and a program you run may use the microphone.";
 "NSCameraUsageDescription" = "A program you run in Usta wants to use the camera.";
 "NSDesktopFolderUsageDescription" = "Your project, or a program you run in Usta, needs files on the Desktop.";
 "NSDocumentsFolderUsageDescription" = "Your project, or a program you run in Usta, needs files in Documents.";

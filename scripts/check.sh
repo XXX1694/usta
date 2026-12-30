@@ -101,6 +101,8 @@ if [ "$share" = compile ]; then
 fi
 if [ "$share" = all ] || [ "$share" = lint ]; then
   step fmt cargo fmt --all -- --check
+  step no-comments ./scripts/no-comments.sh
+  step crate-arrows ./scripts/crate-arrows.sh
   step clippy cargo clippy --workspace --all-targets --keep-going -- -D warnings
   step clippy-driver cargo clippy -p ade-ui --all-targets --keep-going --features driver -- -D warnings
 fi

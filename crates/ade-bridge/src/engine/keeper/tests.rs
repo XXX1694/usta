@@ -330,3 +330,23 @@ async fn nothing_goes_back_under_a_call_that_was_let_through() {
     let news = folder.news_of(&goes_back).await;
     assert!(matches!(news, CheckpointNews::WentBack(_)), "{news:?}");
 }
+
+#[tokio::test(start_paused = true)]
+async fn a_going_back_whose_task_fell_lets_the_folder_go() {
+    let folder = Folder::with_a_file();
+    let (mut goes_back, neighbour) = (folder.session("One"), folder.session("Two"));
+    let point = folder.point_of(&goes_back);
+    let _falls = folder.bus.listen(|event| {
+        let is_back = matches!(event, BusEvent::Trace(row)
+            if matches!(row.payload, TracePayload::WentBack { .. }));
+        assert!(!is_back, "a test drops the task that brings the files back");
+    });
+
+    let way = folder.goes_back(&mut goes_back, &point);
+    let fell = goes_back.hands.last.take().unwrap().await;
+
+    assert!(fell.is_err_and(|fell| fell.is_panic()), "it did not fall");
+    assert_eq!(folder.text(), "one\n");
+    assert!(!way.is_open(), "a way back that fell still counts as going");
+    assert!(folder.writes_if_it_may(&neighbour, WAS_HERE).await);
+}

@@ -228,7 +228,10 @@ fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     );
     let asked = yard.asked_of_github();
     assert!(asked.contains("run download 22 --name Usta"), "{asked}");
-    let made = asked.lines().last().unwrap();
+    let made = asked
+        .lines()
+        .find(|line| line.starts_with("release create v0.5.0-beta.28 "))
+        .unwrap_or(asked.lines().last().unwrap());
     assert!(made.starts_with("release create v0.5.0-beta.28 "), "{made}");
 }
 
@@ -237,6 +240,7 @@ fn a_part_of_the_check_has_a_report_of_its_own() {
     let yard = Yard::with(&[]);
     let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/check.sh");
     fs::copy(from, yard.path("scripts/check.sh")).unwrap();
+    yard.with_check_lint_stands();
     yard.git(&["add", "-A"]);
     yard.commit("the real check");
     let cargo = r#"echo "$*" >> "$0.asked"

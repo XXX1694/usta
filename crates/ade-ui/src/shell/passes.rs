@@ -24,10 +24,15 @@ impl Shell {
     pub(super) fn lets_go_of_a_key(
         &mut self,
         event: &KeyUpEvent,
-        _: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.triage
             .update(cx, |triage, _| triage.a_key_is_let_go(event));
+        if event.keystroke.key == "f4" {
+            self.session.update(cx, |session, cx| {
+                session.voice_key_up(event, window, cx);
+            });
+        }
     }
 }

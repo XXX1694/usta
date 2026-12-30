@@ -50,3 +50,14 @@ impl CockpitState {
         }
     }
 }
+
+#[cfg(test)]
+impl CockpitState {
+    pub(crate) fn after(events: impl IntoIterator<Item = BusEvent>) -> Self {
+        let mut state = Self::default();
+        for event in events {
+            state.apply(&event, &mut Vec::new());
+        }
+        state
+    }
+}

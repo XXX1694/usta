@@ -3,6 +3,7 @@ pub mod phone;
 pub mod slow_disk;
 pub mod team;
 
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -111,9 +112,15 @@ pub fn report(id: &str) -> Value {
 }
 
 pub fn macos_has_looked_at(script: &Path) {
-    let mut first = Command::new(script);
-    let looked = first.env_remove("USTA_SESSION").stdin(Stdio::null());
-    assert!(looked.status().unwrap().success());
+    let ran = loop {
+        let mut first = Command::new(script);
+        let looked = first.env_remove("USTA_SESSION").stdin(Stdio::null());
+        match looked.status() {
+            Err(busy) if busy.kind() == ErrorKind::ExecutableFileBusy => std::thread::yield_now(),
+            ran => break ran,
+        }
+    };
+    assert!(ran.unwrap().success());
 }
 
 pub fn pending_card(event: &BusEvent) -> Option<String> {
