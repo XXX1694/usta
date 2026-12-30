@@ -67,6 +67,8 @@ Code: `ade-ui/src/command_palette`, `ade-ui/src/shortcuts/command.rs`, `ade-core
 | Sub-feature | Since | Test |
 | - | - | - |
 | `palette-open` | 0.1.0 | `ade-ui/tests/all/palette.rs::the_search_row_opens_the_palette_and_what_is_first_is_what_enter_opens` |
+| `palette-grows` | 0.13.0 | `ade-ui/tests/all/palette_comes.rs::on_home_the_pointer_lets_the_palette_grow_out_of_the_island` |
+| `palette-tell` | 0.13.0 | `ade-ui/tests/all/command_island.rs::the_send_of_the_island_and_the_words_of_the_palette_lead_to_a_new_session` |
 | `palette-commands` | 0.1.0 | `ade-ui/tests/all/keys.rs::the_palette_lists_sessions_projects_and_every_command` |
 | `palette-steps` | 0.5.1 | `ade-ui/tests/all/palette.rs::only_the_steps_that_are_possible_now_are_offered` |
 | `palette-files` | 0.8.0 | `ade-ui/tests/all/finder.rs::a_few_letters_and_enter_open_a_file` |
@@ -110,6 +112,7 @@ Code: `ade-ui/src/home`, `ade-ui/src/cockpit/state`, `ade-core/src/rested.rs`
 | `home-sentence` | 0.6.0 | `ade-ui/src/home/stand.rs::one_sentence_says_how_things_stand` |
 | `home-lanes` | 0.13.0 | `ade-ui/tests/all/home_islands.rs::every_session_is_an_island_of_its_own_in_the_lane_of_its_state` |
 | `home-overview` | 0.13.0 | `ade-ui/tests/all/home_overview.rs::the_overview_says_what_the_sessions_of_home_stand_at` |
+| `home-command` | 0.13.0 | `ade-ui/tests/all/command_island.rs::the_command_island_lies_under_the_lanes_as_one_flat_sheet_of_chrome` |
 | `home-answer` | 0.4.0 | `ade-ui/src/home/tests/allow.rs::a_number_answers_a_question_that_has_stood_and_only_once` |
 | `home-grant` | 0.6.1 | `ade-ui/src/home/wants.rs::only_a_whole_command_that_can_be_undone_is_granted_on_home` |
 | `home-rows` | 0.6.0 | `ade-ui/src/home/tests/stands.rs::a_row_of_who_works_tells_the_step_and_what_is_left` |
@@ -219,6 +222,7 @@ Code: `ade-ui/src/session/beside.rs`, `ade-ui/src/session/pair.rs`, `ade-ui/src/
 | `two-active` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::enter_and_stop_reach_only_the_active_agent` |
 | `two-close` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::a_column_closes_with_its_session_and_the_other_stays` |
 | `two-restart` | 0.6.2 | `ade-ui/tests/all/two_sessions.rs::two_sessions_are_there_again_after_a_restart` |
+| `two-sheet` | 0.13.0 | `ade-ui/tests/all/chat_sheets.rs::two_chats_are_one_sheet_with_a_seam` |
 
 ## other-agents
 
@@ -263,10 +267,11 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `box-island` | 0.13.0 | `ade-ui/tests/all/composer_island.rs::the_composer_is_an_island_of_its_own_as_wide_as_the_chat` |
 | `box-send` | 0.1.0 | `ade-ui/tests/all/shelf.rs::a_message_goes_with_its_files_and_the_shelf_is_empty_again` |
 | `box-queue` | 0.2.0 | `ade-ui/tests/all/composer_keys.rs::a_message_written_while_the_agent_works_waits_in_the_queue` |
 | `box-draft` | 0.2.0 | `ade-ui/tests/all/unsent.rs::a_draft_and_the_queue_come_back_with_their_session` |
@@ -331,6 +336,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
 | `card-final` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::what_cannot_be_undone_is_said_and_the_keyboard_stands_on_deny` |
 | `card-question` | 0.1.0 | `ade-ui/tests/all/cards_keys.rs::arrows_walk_the_options_and_tab_leaves_them_as_one_stop` |
+| `card-below` | 0.13.0 | `ade-ui/tests/all/question_below.rs::an_open_question_stands_on_the_place_of_the_composer` |
 | `card-plan` | 0.6.1 | `ade-ui/tests/all/cards_plan.rs::notes_go_with_the_reply_as_one_text` |
 | `card-helper` | 0.2.0 | `ade-ui/tests/all/cards_told.rs::a_card_says_which_subagent_asks_at_every_width` |
 | `card-meant` | 0.5.1 | `ade-ui/tests/all/cards_meant.rs::a_request_that_has_just_come_is_not_allowed_by_a_click_on_its_way` |

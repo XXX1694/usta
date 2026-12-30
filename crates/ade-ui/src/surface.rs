@@ -131,22 +131,56 @@ pub trait Foot: Styled + Sized {
 
 impl<T: Styled> Foot for T {}
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Seam {
+    Left,
+    Right,
+}
+
 pub fn rimmed(material: Material, inside: impl IntoElement, cx: &App) -> Div {
+    rimmed_at(material, None, inside, cx)
+}
+
+pub fn rimmed_at(
+    material: Material,
+    seam: Option<Seam>,
+    inside: impl IntoElement,
+    cx: &App,
+) -> Div {
     let glass = &cx.look().glass;
-    let rim = div()
-        .absolute()
-        .inset_0()
-        .border_1()
-        .border_color(glass.hair)
-        .rounded(radius::PANE);
-    div()
+    let rim = div().absolute().inset_0().border_color(glass.hair);
+    let sheet = div()
         .relative()
         .size_full()
         .overflow_hidden()
-        .bg(glass.of(material))
+        .bg(glass.of(material));
+    let (rim, sheet) = match seam {
+        None => (
+            rim.border_1().rounded(radius::PANE),
+            sheet.rounded(radius::PANE),
+        ),
+        Some(Seam::Right) => (
+            rim.border_y_1().border_l_1().rounded_l(radius::PANE),
+            sheet.rounded_l(radius::PANE),
+        ),
+        Some(Seam::Left) => (
+            rim.border_y_1().border_r_1().rounded_r(radius::PANE),
+            sheet.rounded_r(radius::PANE),
+        ),
+    };
+    sheet.child(inside).child(rim)
+}
+
+pub fn beneath_a_field(id: impl Into<ElementId>, lit: Option<Hsla>, cx: &App) -> Stateful<Div> {
+    let glass = &cx.look().glass;
+    div()
+        .id(id.into())
+        .absolute()
+        .inset_0()
         .rounded(radius::PANE)
-        .child(inside)
-        .child(rim)
+        .bg(glass.chrome)
+        .border_1()
+        .border_color(lit.unwrap_or(glass.hair))
 }
 
 pub trait Card: Styled + Sized {
@@ -284,6 +318,18 @@ mod tests {
                         let fill = fill.and_then(|fill| fill.as_solid());
                         assert_eq!(fill, Some(glass.of(material)), "{material:?}");
                     }
+                }
+                for seam in [Some(Seam::Left), Some(Seam::Right)] {
+                    let mut chat = rimmed_at(Material::Pane, seam, div(), cx);
+                    assert!(chat.style().box_shadow.is_none(), "{seam:?}");
+                }
+                for lit in [None, Some(glass.hair)] {
+                    let mut field = beneath_a_field("field", lit, cx);
+                    let style = field.style();
+                    assert!(style.box_shadow.is_none(), "a field casts no shadow");
+                    let fill = style.background.clone().and_then(|fill| fill.color());
+                    let fill = fill.and_then(|fill| fill.as_solid());
+                    assert_eq!(fill, Some(glass.chrome), "a field lies on chrome");
                 }
                 for lined in [false, true] {
                     let mut waits = beneath_what_waits("waits", radius::XL, lined, cx);

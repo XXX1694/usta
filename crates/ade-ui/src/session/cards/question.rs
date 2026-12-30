@@ -15,9 +15,10 @@ use gpui_kit::{
 
 use super::super::SessionView;
 use super::super::entry;
+use super::super::island::Part;
 use super::super::sheet::Sheet;
 use super::rest::not_yet;
-use super::{beside, moved, slip, title_line};
+use super::{Stands, below, beside, moved, slip, title_line};
 use crate::emblem::emblem;
 use crate::fill;
 use crate::focus::Keyboard as _;
@@ -33,6 +34,7 @@ pub(in super::super) fn question(
     view: &SessionView,
     event: &Arc<TraceEvent>,
     sheet: Sheet,
+    stands: Stands,
     cx: &Context<SessionView>,
 ) -> AnyElement {
     let TracePayload::Question {
@@ -135,7 +137,12 @@ pub(in super::super) fn question(
                 this.send_picks(id, Some(click), window, cx);
             }))
     });
-    let card = slip(!sent, cx)
+    let is_below = stands == Stands::Below;
+    let frame = match stands {
+        Stands::InTheFeed => slip(!sent, cx),
+        Stands::Below => below(),
+    };
+    let card = frame
         .id(ids::question_card(id))
         .role(Role::Group)
         .aria_label(question.to_string())
@@ -177,6 +184,7 @@ pub(in super::super) fn question(
                                     this.answer(id, Some(click), window, cx);
                                 }
                             }))
+                            .children(is_below.then(|| view.sight_of(id, Part::Answer(index))))
                             .test_support()
                             .track_focus(&focus.clone().tab_stop(stop && !sent))
                     },
@@ -187,10 +195,12 @@ pub(in super::super) fn question(
         })
         .child(
             h_flex()
+                .relative()
                 .w_full()
                 .ml(-press::PAD)
                 .children(reply)
-                .child(skip),
+                .child(skip)
+                .children(is_below.then(|| view.sight_of(id, Part::Acts))),
         )
         .on_key_down(cx.listener(move |this, event, window, cx| {
             this.question_key(id, event, window, cx);
@@ -241,6 +251,7 @@ pub(crate) fn option(
     });
     let theme = cx.theme();
     h_flex()
+        .relative()
         .w_full()
         .items_start()
         .py(space::S2)

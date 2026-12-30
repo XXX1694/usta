@@ -41,6 +41,10 @@ pub const HOME_CHECKS: &str = "home-checks";
 pub const HOME_SPEND: &str = "home-spend";
 pub const HOME_QUEUED: &str = "home-queued";
 pub const HOME_TOP: &str = "home-top";
+pub const HOME_COMMAND: &str = "home-command";
+pub const HOME_COMMAND_SEND: &str = "home-command-send";
+pub const PALETTE_SCRIM: &str = "palette-scrim";
+pub const PALETTE_TELL: &str = "palette-tell";
 
 pub fn home_lane(name: &'static str) -> ElementId {
     scoped("home-lane", name.to_owned())

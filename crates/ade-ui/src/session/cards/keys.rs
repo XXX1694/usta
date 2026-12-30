@@ -2,6 +2,7 @@ use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, U
 use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
 
 use super::super::SessionView;
+use super::super::island::Part;
 
 fn numbered(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()?.checked_sub(1)
@@ -51,10 +52,13 @@ impl SessionView {
     ) {
         self.hold(item, window, cx);
         if let Some(first) = self.first_stop(item.key()) {
-            if row + 1 < self.list.item_count() {
+            let is_in_the_feed = !self.stands_below(item.key());
+            if is_in_the_feed && row + 1 < self.list.item_count() {
                 self.goes_elsewhere();
             }
-            self.list.scroll_to_reveal_item(row);
+            if is_in_the_feed {
+                self.list.scroll_to_reveal_item(row);
+            }
             window.focus(&first, cx);
             cx.notify();
         }
@@ -119,6 +123,9 @@ impl SessionView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.takes_a_letter_back(card, event, window, cx) {
+            return cx.stop_propagation();
+        }
         let Some(options) = self.cards.options(card) else {
             return;
         };
@@ -145,6 +152,7 @@ impl SessionView {
             if event.is_held {
                 return;
             }
+            self.bring_into_sight(Part::Answer(option));
             if many {
                 return self.pick(card, option, None, cx);
             }

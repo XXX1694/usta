@@ -62,6 +62,14 @@ smoke() {
 
 tests_ran() { awk '/^test result:/ {ran += $4 + $6} END {print ran + 0; exit !ran}' "$log"; }
 
+run_tests() {
+  if [ -n "${USTA_TEST_JOBS:-}" ] && [ "$USTA_TEST_JOBS" -gt 1 ] 2>/dev/null && [ -x ./scripts/run-tests.sh ]; then
+    ./scripts/run-tests.sh "$@"
+  else
+    cargo test "$@"
+  fi
+}
+
 tests() {
   case "$share" in
     crates)
@@ -70,15 +78,15 @@ tests() {
       else
         set -- --workspace --exclude ade-ui "$@"
       fi
-      cargo test "$@"
+      run_tests "$@"
       ;;
-    window) cargo test -p ade-ui --features driver "$@" ;;
-    *) cargo test --workspace --features ade-ui/driver "$@" ;;
+    window) run_tests -p ade-ui --features driver "$@" ;;
+    *) run_tests --workspace --features ade-ui/driver "$@" ;;
   esac
 }
 
 sharp() {
-  told="$(tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
+  told="$(USTA_TEST_JOBS=1 tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
   code=$?
   echo "$told"
   [ "$code" -eq 0 ] && { [ "$share" = window ] || [ -n "${USTA_CRATES:-}" ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }

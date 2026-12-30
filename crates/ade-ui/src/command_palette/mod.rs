@@ -6,6 +6,7 @@ mod foot;
 mod found;
 mod found_face;
 mod given;
+mod grown;
 mod here;
 mod in_text;
 mod item;
@@ -23,27 +24,25 @@ use std::sync::Arc;
 use ade_files::tree::create_file;
 use ade_words as say;
 use gpui_kit::base::IndexPath;
-use gpui_kit::base::actions::Confirm;
 use gpui_kit::component::command::{Command, CommandGroup, CommandState};
-use gpui_kit::component::dialog::DialogEntrance;
-use gpui_kit::component::{ActiveTheme, Sizable, WindowExt as _};
+use gpui_kit::component::{Sizable, WindowExt as _};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyWindowHandle, App, Context, Entity, SharedString, Task, TestSupportExt, Window, div,
-};
+use gpui_kit::{AnyWindowHandle, App, Context, Entity, SharedString, Task, Window, div};
 
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::editor::page::past::takes_the_past;
+use crate::home::command;
+use crate::look::ActiveLook as _;
 use crate::session::back;
-use crate::text_size::within;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::radius;
-use crate::{files, ids, shortcuts};
+use crate::{files, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
 pub(crate) use given::{Places, open_past, open_places};
+use grown::Comes;
 use item::item;
 pub use rank::Sought;
 pub use rows::{Earlier, Kind, Row, Section, Target, found, sections};
@@ -63,6 +62,8 @@ struct Palette {
     finder: Option<Finder>,
     window: AnyWindowHandle,
     words: String,
+    is_said: bool,
+    comes: Comes,
     _reading: Task<()>,
 }
 
@@ -72,52 +73,11 @@ pub(crate) fn open_asking(
     window: &mut Window,
     cx: &mut App,
 ) {
-    open_with(cockpit, words, window, cx);
+    grown::open_with(cockpit, words, window, cx);
 }
 
 pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
-    open_with(cockpit, String::new(), window, cx);
-}
-
-fn comes_as(window: &Window) -> DialogEntrance {
-    match window.last_input_was_keyboard() {
-        true => DialogEntrance::None,
-        false => DialogEntrance::FadeSlide,
-    }
-}
-
-fn open_with(
-    cockpit: &Entity<Cockpit>,
-    words: String,
-    window: &mut Window,
-    cx: &mut App,
-) -> Option<Entity<Palette>> {
-    if window.has_active_dialog(cx) {
-        return None;
-    }
-    let palette = cx.new(|cx| Palette::new(cockpit.clone(), words, window, cx));
-    let state = palette.read(cx).state.clone();
-    let opened = palette.clone();
-    window.open_dialog(cx, move |dialog, window, _| {
-        let heeds = palette.clone();
-        dialog
-            .entrance(comes_as(window))
-            .w(within(layout::PALETTE_WIDTH, window))
-            .rounded(radius::LG)
-            .close_button(false)
-            .p_0()
-            .child(
-                div()
-                    .id(ids::PALETTE)
-                    .capture_action(move |_: &Confirm, _, cx| {
-                        heeds.update(cx, |palette, _| palette.heeds_the_enter());
-                    })
-                    .child(palette.clone())
-                    .test_support(),
-            )
-    });
-    state.update(cx, |state, cx| state.focus(window, cx));
-    Some(opened)
+    grown::open_with(cockpit, String::new(), window, cx);
 }
 
 impl Palette {
@@ -159,8 +119,11 @@ impl Palette {
             finder,
             window: window.window_handle(),
             words: String::new(),
+            is_said: false,
+            comes: Comes::at_once(),
             _reading: reading,
         };
+        cx.on_release(|_, cx| command::grows(false, cx)).detach();
         palette.reads_the_files(cx);
         match words.is_empty() {
             true => palette.seek(cx),
@@ -195,6 +158,7 @@ impl Palette {
             false => Earlier::Last,
         };
         let is_said = asked.sign == Sign::Everything && asked.spot.is_none();
+        self.is_said = is_said && !self.words.is_empty();
         self.seek_in_the_talks(if is_said { &asked.words } else { "" }, cx);
         match self.finder {
             Some(_) => self.finds(asked, cx),
@@ -347,8 +311,8 @@ impl Render for Palette {
             .filterable(false)
             .bordered(false)
             .large()
-            .rounded(radius::LG - layout::HAIRLINE)
-            .bg(cx.theme().popover)
+            .rounded(radius::PANE - layout::HAIRLINE)
+            .bg(cx.look().glass.overlay)
             .max_h(layout::PALETTE_HEIGHT)
             .empty(move |state, _, cx| match is_asked {
                 true => div().into_any_element(),
@@ -369,13 +333,16 @@ impl Render for Palette {
         let told = told.or_else(|| named.map(SharedString::from));
         let told = told.or_else(|| self.talks.note().map(SharedString::from));
         let is_at_rest = of_the_finder.is_some_and(|finder| finder.is_at_rest());
-        let list = match told {
-            Some(told) => list.footer(move |_, _, cx| foot::note(told.clone(), cx)),
-            None if is_at_rest => {
+        let tells = self.is_said.then(|| cx.weak_entity());
+        let list = match (told, tells) {
+            (None, None) if is_at_rest => {
                 let state = self.state.clone();
                 list.footer(move |_, _, cx| foot::signs(&state, cx))
             }
-            None => list,
+            (None, None) => list,
+            (told, tells) => {
+                list.footer(move |_, _, cx| foot::foot(told.clone(), tells.clone(), cx))
+            }
         };
         let lit = of_the_finder.map(|_| &self.meant);
         self.shown.iter().fold(list, |list, section| {

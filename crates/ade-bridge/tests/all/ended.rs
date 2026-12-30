@@ -2,7 +2,7 @@
 
 use std::time::Duration;
 
-use ade_core::{AgentStatus, BusEvent, GateStatus, ProjectId, TaskSession};
+use ade_core::{AgentStatus, BusEvent, Cause, Effort, GateStatus, ProjectId, TaskSession, Trouble};
 use ade_project::{Approvals, Check, Gates};
 use serde_json::{Value, json};
 use tokio::net::TcpStream;
@@ -180,4 +180,81 @@ async fn an_old_copy_of_a_running_session_changes_nothing() {
     let after = told(&mut rig, "PreToolUse", support::bash("toolu_ls", "ls")).await;
     assert_eq!(after.agent_status, AgentStatus::Working);
     assert_eq!(after.title, now.title);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_begun_anew_lives_though_its_end_was_learned_late() {
+    let mut rig = rig().await;
+    let last = told(&mut rig, "SessionEnd", json!({ "reason": "other" })).await;
+
+    let mut ended = last.clone();
+    ended.agent_status = AgentStatus::Failed;
+    ended.trouble = Some(Trouble::new(Cause::ConversationGone));
+    ended.updated_at -= Duration::from_millis(2);
+    let mut anew = ended.clone();
+    anew.agent_status = AgentStatus::Idle;
+    anew.trouble = None;
+    anew.updated_at += Duration::from_millis(1);
+    rig.bus.publish_session(ended);
+    rig.bus.publish_session(anew);
+
+    let begun = told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    assert_eq!(begun.agent_status, AgentStatus::Idle);
+    assert_eq!(begun.trouble, None);
+    assert!(begun.heard_at > last.heard_at);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_the_bridge_said_of_an_end_does_not_end_the_session_begun_anew() {
+    let mut rig = rig().await;
+    let last = told(&mut rig, "SessionEnd", json!({ "reason": "other" })).await;
+
+    let mut ended = last.clone();
+    ended.agent_status = AgentStatus::Failed;
+    ended.trouble = Some(Trouble::new(Cause::ConversationGone));
+    ended.updated_at -= Duration::from_millis(1);
+    let mut anew = ended.clone();
+    anew.agent_status = AgentStatus::Idle;
+    anew.trouble = None;
+    anew.updated_at += Duration::from_secs(5);
+    rig.bus.publish_session(ended);
+    rig.bus.publish_session(anew);
+    rig.quiet().await;
+
+    let begun = told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    assert_eq!(begun.agent_status, AgentStatus::Idle);
+    assert_eq!(begun.trouble, None);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_change_of_the_window_in_the_same_millisecond_keeps_what_the_bridge_heard() {
+    let mut rig = rig().await;
+    let begun = told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+    assert!(begun.heard_at.is_some());
+
+    let mut changed = begun.clone();
+    changed.heard_at = None;
+    changed.effort = Some(Effort::Max);
+    rig.bus.publish_session(changed);
+    rig.quiet().await;
+
+    let after = rig.latest_session();
+    assert_eq!(after.heard_at, begun.heard_at);
+    assert_eq!(after.effort, Some(Effort::Max));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_older_copy_of_the_window_is_answered_with_how_the_session_stands() {
+    let mut rig = rig().await;
+    let begun = told(&mut rig, "SessionStart", json!({ "source": "startup" })).await;
+
+    let mut old = begun.clone();
+    old.heard_at = None;
+    old.updated_at -= Duration::from_millis(1);
+    rig.bus.publish_session(old);
+    rig.quiet().await;
+
+    let after = rig.latest_session();
+    assert_eq!(after.heard_at, begun.heard_at);
+    assert!(after.updated_at > begun.updated_at);
 }
