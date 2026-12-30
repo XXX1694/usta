@@ -7,6 +7,7 @@ use crate::support::{feed, open_session, project, session};
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
 use ade_ui::ids;
 use ade_ui::look::ActiveLook as _;
+use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Pixels, TestAppContext, px};
 
@@ -148,5 +149,51 @@ fn the_menu_of_the_rest_lists_them_all_with_their_signs_and_says_who_waits(
     assert!(
         (mark.h - waits.h).abs() < 0.05,
         "the amber dot of a question: {mark:?}"
+    );
+}
+
+#[gpui_kit::test]
+fn the_menu_of_the_rest_shows_a_cross_when_checks_fell_as_the_pill_does(
+    cx: &mut TestAppContext,
+) {
+    let mut desk = desk(40, cx);
+    desk.wide(880., 684.);
+    let open = desk.sessions[0].id;
+    open_session(&desk.shell, desk.cx, open);
+    let failed: Vec<BusEvent> = desk
+        .sessions
+        .iter()
+        .skip(1)
+        .map(|session| {
+            let mut failed = session.clone();
+            failed.agent_status = AgentStatus::GateFailed;
+            failed.touch();
+            BusEvent::Session(Arc::new(failed))
+        })
+        .collect();
+    feed(&desk.shell, desk.cx, failed);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    assert!(desk.sees(ids::STRIP_MORE));
+    let hidden: Vec<SessionId> = desk
+        .listed()
+        .into_iter()
+        .filter(|id| *id != open && !desk.sees(ids::pill(*id)))
+        .collect();
+    let fell = *hidden.first().expect("a fallen session stays in +N");
+    desk.click(ids::STRIP_MORE);
+    assert!(desk.sees(MENU));
+    assert!(
+        desk.sees(ids::pill_fell_in_more(fell)),
+        "the menu uses the same cross as a pill"
+    );
+    assert!(!desk.sees(ids::pill_waits_in_more(fell)));
+    let danger = desk.cx.update(|_, cx| cx.theme().danger);
+    let cross = desk.of(ids::pill_fell_in_more(fell));
+    let at = gpui_kit::point(cross.center().x, cross.center().y);
+    let mark = ground_on_top(desk.cx, at).and_then(|ground| ground.as_solid());
+    let mark = mark.expect("the cross is painted");
+    assert!(
+        (mark.h - danger.h).abs() < 0.05,
+        "the same red as a pill: {mark:?}"
     );
 }

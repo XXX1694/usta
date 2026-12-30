@@ -49,6 +49,32 @@ impl Pill {
     }
 }
 
+fn state_mark(id: SessionId, sign: Sign, in_more: bool, cx: &App) -> Option<AnyElement> {
+    let theme = cx.theme();
+    let slot = || h_flex().flex_none().w(measure::MARK).justify_center();
+    match sign {
+        Sign::Failed => {
+            let fell = Icon::new(IconName::X)
+                .size(measure::MARK)
+                .text_color(theme.danger);
+            let mark = match in_more {
+                true => slot().id(ids::pill_fell_in_more(id)).child(fell),
+                false => slot().id(ids::pill_fell(id)).child(fell),
+            };
+            Some(mark.test_support().into_any_element())
+        }
+        sign if sign.needs_me() => {
+            let waits = dot(fill::waiting(cx));
+            let mark = match in_more {
+                true => slot().id(ids::pill_waits_in_more(id)).child(waits),
+                false => slot().id(ids::pill_waits(id)).child(waits),
+            };
+            Some(mark.test_support().into_any_element())
+        }
+        _ => None,
+    }
+}
+
 fn sizes() -> Sizes {
     Sizes {
         bare: measure::PILL_PAD * 2. + size::ICON,
@@ -189,20 +215,7 @@ impl Strip {
                 .child(name.clone())
                 .test_text(name)
         });
-        let slot = || h_flex().flex_none().w(measure::MARK).justify_center();
-        let waits = match pill.line.sign {
-            Sign::Failed => {
-                let fell = Icon::new(IconName::X)
-                    .size(measure::MARK)
-                    .text_color(theme.danger);
-                Some(slot().id(ids::pill_fell(id)).child(fell).test_support())
-            }
-            sign if sign.needs_me() => {
-                let waits = dot(fill::waiting(cx));
-                Some(slot().id(ids::pill_waits(id)).child(waits).test_support())
-            }
-            _ => None,
-        };
+        let waits = state_mark(id, pill.line.sign, false, cx);
         let words = h_flex()
             .id(ids::pill_words(id))
             .size_full()
@@ -282,7 +295,11 @@ impl Strip {
                             .gap(measure::PILL_GAP)
                             .child(own(id, HIDDEN))
                             .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                            .child(signal::sign(agent, sign, false, cx))
+                            .children(state_mark(id, sign, true, cx))
+                            .children(
+                                (!sign.needs_me())
+                                    .then(|| signal::sign(agent, sign, false, cx)),
+                            )
                             .test_support()
                     });
                     menu.item(row.accessibility_label(spoken(session, line)).on_click(

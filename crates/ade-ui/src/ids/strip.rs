@@ -35,8 +35,16 @@ pub fn pill_fell(id: SessionId) -> ElementId {
     scoped("pill-fell", id.to_string())
 }
 
+pub fn pill_fell_in_more(id: SessionId) -> ElementId {
+    scoped("pill-fell-in-more", id.to_string())
+}
+
 pub fn pill_waits(id: SessionId) -> ElementId {
     scoped("pill-waits", id.to_string())
+}
+
+pub fn pill_waits_in_more(id: SessionId) -> ElementId {
+    scoped("pill-waits-in-more", id.to_string())
 }
 
 pub fn pill_words(id: SessionId) -> ElementId {
