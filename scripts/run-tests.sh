@@ -10,6 +10,11 @@ case "$jobs" in
   '' | *[!0-9]* | 0) jobs=1 ;;
 esac
 
+command -v jq >/dev/null 2>&1 || {
+  echo "run-tests: jq is required" >&2
+  exit 1
+}
+
 room="$(mktemp -d "${TMPDIR:-/tmp}/usta-tests.XXXXXX")"
 trap 'rm -rf "$room"' EXIT
 : > "$room/cargo"

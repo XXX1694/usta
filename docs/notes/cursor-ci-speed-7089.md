@@ -10,7 +10,7 @@
 - Cache of the Mac jobs was already a hit. The waste was that only `beta` saved it, so a branch that changed `Cargo.lock` rebuilt every later push, and the Linux `quick` job stored a 3.4 GB `target` that crowded the 10 GB cache.
 - Working branches `super/ci-*` already skip the Mac window. Agents that named the temporary branch `super/release-ci-*` asked for the full Mac run of a release branch, about 70 Mac minutes a push.
 - After this branch: crate test binaries run with `USTA_TEST_JOBS` (2 on the Mac, 3 on Linux); Mac caches save on `super/**` as well as `beta`; `quick` caches only the registry; a change of the check itself still takes the full Mac run; a Mac crate is tested when it or a crate it depends on changes.
-- Proof is the `super/ci-speed` runs of this branch, cold cache then warm cache, plus a docs-only push that starts no check.
+- Proof is the `super/ci-speed` runs of this branch, cold cache then warm cache, plus a docs-only push that starts no check. Pushing a SHA that GitHub already saw on another branch does not start Actions; the temporary branch needs its own commit.
 
 ## Design
 
