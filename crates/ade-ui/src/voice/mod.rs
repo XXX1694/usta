@@ -12,7 +12,7 @@ use gpui_kit::{App, ElementId, Entity, Global, Subscription, Task, WeakEntity, W
 
 pub(crate) use face::{Spoken, is_the_key, key_down, mic, said_at, strip};
 pub use speech::Speech;
-pub(crate) use spot::{Spot, joined};
+pub(crate) use spot::{Spot, Stays, joined, while_it_is};
 
 use crate::cockpit::Cockpit;
 
@@ -24,6 +24,7 @@ pub struct Voice {
     cockpit: WeakEntity<Cockpit>,
     speech: Option<Arc<dyn Speech>>,
     spot: Option<Spot>,
+    next: Option<Spot>,
     phase: Phase,
     held: bool,
     wave: u64,
@@ -82,6 +83,7 @@ impl Voice {
             cockpit,
             speech: None,
             spot: None,
+            next: None,
             phase: Phase::Idle,
             held: false,
             wave: 0,

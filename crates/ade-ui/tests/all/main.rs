@@ -346,6 +346,7 @@ mod variants;
 mod variants_copies;
 mod variants_form;
 mod voice;
+mod voice_places;
 mod waiting_light;
 mod way_in;
 mod why;

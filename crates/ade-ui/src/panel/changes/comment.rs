@@ -93,6 +93,8 @@ pub(super) fn comment_box(
         .gap(space::S2)
         .children(change_button(panel, cx))
         .child(cancel);
+    let field = blank(ids::COMMENT_INPUT, &panel.review.comment);
+    let field = field.staying(panel.the_comment_stays(cx));
     v_flex()
         .id(ids::COMMENT_BOX)
         .w_full()
@@ -115,7 +117,7 @@ pub(super) fn comment_box(
                     this.cancel_comment(cx);
                     this.back_to_the_line(window, cx);
                 }))
-                .child(blank(ids::COMMENT_INPUT, &panel.review.comment)),
+                .child(field),
         )
         .child(parted(send, Some(beside.into_any_element())))
         .test_support()

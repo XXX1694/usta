@@ -43,6 +43,9 @@ impl Voice {
     }
 
     fn says_why(&mut self, reason: Reason, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(next) = self.next.take() {
+            self.spot = Some(next);
+        }
         self.turns(Phase::Reason(reason), window, cx);
     }
 
@@ -67,7 +70,11 @@ impl Voice {
             }
         }));
         match self.phase {
-            Phase::Listening | Phase::Working => return,
+            Phase::Listening => return,
+            Phase::Working => {
+                self.next = Some(spot);
+                return;
+            }
             Phase::Downloading if self.going.as_ref().is_none_or(|it| !it.is_cancelled()) => {
                 self.spot = Some(spot);
                 cx.notify();
@@ -88,7 +95,8 @@ impl Voice {
 
     fn goes_on(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.turns(Phase::Idle, window, cx);
-        if let Some(spot) = self.spot.clone().filter(|_| self.held) {
+        let spot = self.next.take().or_else(|| self.spot.clone());
+        if let Some(spot) = spot.filter(|_| self.held) {
             self.down(spot, window, cx);
         }
     }
@@ -123,6 +131,7 @@ impl Voice {
 
     pub(super) fn up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.held = false;
+        self.next = None;
         self.leaves = None;
         if self.phase != Phase::Listening {
             return;

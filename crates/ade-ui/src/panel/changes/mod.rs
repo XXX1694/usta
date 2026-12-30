@@ -6,6 +6,7 @@ mod blind;
 mod came;
 mod columns;
 mod comment;
+mod dictated;
 mod drafting;
 mod drafts;
 mod enter;

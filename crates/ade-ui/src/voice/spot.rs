@@ -9,6 +9,7 @@ use crate::ids;
 const ENDS_A_SENTENCE: [char; 5] = ['.', ',', '!', '?', '…'];
 
 type Puts = Rc<dyn Fn(&str, &mut Window, &mut App)>;
+pub(crate) type Stays = Rc<dyn Fn(&str, &mut App) -> bool>;
 
 #[derive(Clone)]
 enum Goes {
@@ -21,6 +22,7 @@ enum Goes {
 pub(crate) struct Spot {
     place: ElementId,
     goes: Goes,
+    stays: Option<Stays>,
     is_sought: bool,
     is_the_composer: bool,
 }
@@ -42,6 +44,10 @@ impl Part {
             Part::Cancel => ids::COMPOSER_VOICE_CANCEL,
         }
     }
+}
+
+pub(crate) fn while_it_is(is_here: impl Fn(&App) -> bool + 'static) -> Stays {
+    Rc::new(move |_, cx| is_here(cx))
 }
 
 pub(crate) fn joined(before: &str, heard: &str) -> String {
@@ -74,6 +80,7 @@ impl Spot {
         Self {
             place: place.into(),
             goes,
+            stays: None,
             is_sought: false,
             is_the_composer: false,
         }
@@ -110,6 +117,11 @@ impl Spot {
         self
     }
 
+    pub(crate) fn staying(mut self, stays: Stays) -> Self {
+        self.stays = Some(stays);
+        self
+    }
+
     pub(super) fn place(&self) -> &ElementId {
         &self.place
     }
@@ -132,6 +144,10 @@ impl Spot {
             false => heard,
         };
         if heard.is_empty() {
+            return;
+        }
+        if self.stays.as_ref().is_some_and(|stays| !stays(heard, cx)) {
+            tracing::debug!("the field belongs to something else now");
             return;
         }
         let gone = match &self.goes {

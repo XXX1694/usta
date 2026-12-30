@@ -260,9 +260,14 @@ impl Files {
         let list = uniform_list(ids::FILES_LIST, count, build)
             .track_scroll(&self.scroll)
             .size_full();
-        let files = cx.weak_entity();
+        let (files, root) = (cx.weak_entity(), self.root().to_owned());
         let spot = Spot::own(ids::FILES, move |heard, _, cx| {
-            files.update(cx, |files, cx| files.hears(heard, cx)).ok();
+            let hears = |files: &mut Self, cx: &mut Context<Self>| {
+                if files.root() == root {
+                    files.hears(heard, cx);
+                }
+            };
+            files.update(cx, hears).ok();
         });
         let spot = spot.sought();
         div()

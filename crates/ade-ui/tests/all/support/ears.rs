@@ -3,7 +3,9 @@ use std::sync::Mutex;
 
 use ade_ui::voice::{self, Speech};
 use ade_voice::{FetchFail, Going, HearFail, Hearing, Pack, SayFail};
-use gpui_kit::{ElementId, KeyDownEvent, KeyUpEvent, Keystroke, VisualTestContext};
+use gpui_kit::{
+    App, ElementId, KeyDownEvent, KeyUpEvent, Keystroke, PlatformInput, VisualTestContext, Window,
+};
 
 use super::wakeups::pass;
 
@@ -81,4 +83,18 @@ pub fn lets_go(cx: &mut VisualTestContext) {
 
 pub fn part(place: impl Into<ElementId>, part: &'static str) -> ElementId {
     ade_ui::ids::voice_part(&place.into(), part)
+}
+
+pub fn holds_now(window: &mut Window, cx: &mut App) {
+    let pressed = KeyDownEvent {
+        keystroke: Keystroke::parse(KEY).unwrap(),
+        is_held: false,
+        prefer_character_input: false,
+    };
+    window.dispatch_event(PlatformInput::KeyDown(pressed), cx);
+}
+
+pub fn lets_go_now(window: &mut Window, cx: &mut App) {
+    let keystroke = Keystroke::parse(KEY).unwrap();
+    window.dispatch_event(PlatformInput::KeyUp(KeyUpEvent { keystroke }), cx);
 }

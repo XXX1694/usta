@@ -29,6 +29,8 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
         .aria_label(say::panel::commit_message())
         .appearance(false)
         .type_body();
+    let spot = Spot::text(ids::CHANGES_MESSAGE, &panel.review.message);
+    let spot = spot.staying(panel.the_message_stays(cx));
     div()
         .id(ids::CHANGES_MESSAGE)
         .flex_1()
@@ -47,7 +49,7 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
             cx.notify();
         }))
         .child(div().ml(-size::FIELD_INSET).child(field))
-        .spoken(Spot::text(ids::CHANGES_MESSAGE, &panel.review.message), cx)
+        .spoken(spot, cx)
         .test_support()
 }
 

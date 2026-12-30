@@ -9,8 +9,8 @@ use gpui_kit::component::input::{Escape, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, ClipboardItem, Context, Div, Entity, Focusable as _, ScrollHandle, SharedString,
-    Subscription, TestSupportExt, Window, div,
+    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, ScrollHandle,
+    SharedString, Subscription, TestSupportExt, Window, div,
 };
 
 use super::SessionView;
@@ -24,6 +24,7 @@ use crate::motion::{now, progress, risen};
 use crate::theme::layout;
 use crate::tokens::{Type, motion, press, radius, size, space, width};
 use crate::tongue;
+use crate::voice::while_it_is;
 use crate::widgets::plain;
 use crate::words::Words as _;
 
@@ -265,6 +266,11 @@ impl SessionView {
                 .children(all)
                 .test_support()
         });
+        let (view, asks) = (cx.weak_entity(), self.side_sheet.open);
+        let same_talk = while_it_is(move |cx| {
+            let is_same = |view: &Self, _: &App| view.side_sheet.open == asks;
+            view.read_with(cx, is_same).unwrap_or(false)
+        });
         let written = h_flex()
             .w_full()
             .pl(space::S4)
@@ -272,10 +278,11 @@ impl SessionView {
             .py(space::S2)
             .gap(space::S2)
             .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .child(blank(ids::SIDE_FIELD, &field).named(say::side_talk::hint())),
+                div().flex_1().min_w_0().child(
+                    blank(ids::SIDE_FIELD, &field)
+                        .named(say::side_talk::hint())
+                        .staying(same_talk),
+                ),
             )
             .child(self.side_buttons(asked.last(), cx));
         let told = told.map(|told| {
