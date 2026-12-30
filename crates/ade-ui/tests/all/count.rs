@@ -341,7 +341,10 @@ fn a_version_that_did_not_come_through_is_not_asked_again(cx: &mut TestAppContex
     github.goes_away(true);
     minutes(1, cx);
     assert_eq!(github.asked(), [Mark::Day], "day fails first");
-    assert!(github.versions().is_empty(), "version waits for the day marks");
+    assert!(
+        github.versions().is_empty(),
+        "version waits for the day marks"
+    );
     minutes(1, cx);
     assert_eq!(github.versions(), ["0.12.0-beta.39"]);
     assert_eq!(kept(cx).version.as_deref(), Some("0.12.0-beta.39"));
