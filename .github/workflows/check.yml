@@ -292,7 +292,7 @@ jobs:
         env:
           USTA_CRATES: ${{ needs.what.outputs.crates }}
           USTA_WARM: ${{ needs.what.outputs.warm }}
-          USTA_TEST_JOBS: 2
+          USTA_TEST_JOBS: ${{ matrix.of.part == 'crates' && '2' || '1' }}
           RUN: ${{ matrix.of.run }}
         run: |
           for part in $RUN; do ./scripts/check.sh "$part"; done

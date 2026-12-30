@@ -86,7 +86,7 @@ tests() {
 }
 
 sharp() {
-  told="$(tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
+  told="$(USTA_TEST_JOBS=1 tests --test all --no-fail-fast -- --ignored --test-threads=1 sharp_ 2>&1)"
   code=$?
   echo "$told"
   [ "$code" -eq 0 ] && { [ "$share" = window ] || [ -n "${USTA_CRATES:-}" ] || echo "$told" | grep -q 'sharp_.* \.\.\. ok$'; }
