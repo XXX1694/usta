@@ -1,9 +1,13 @@
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use ade_bridge::readiness::ClaudeCode;
-use ade_core::{AgentStatus, EventBus, QuestionAnswer, SessionId, TracePayload, UserReply};
+use ade_core::{
+    AgentStatus, EventBus, QuestionAnswer, QueueStep, SessionId, TracePayload, UserReply,
+};
 use ade_ui::cockpit::{CenterView, Cockpit, GitAction, PanelTab};
 use ade_ui::{Shell, demo, ids, stage};
+use ade_words::demo as words;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
@@ -12,6 +16,7 @@ use crate::support::keys::{bind, press};
 use crate::support::{frame, open_on};
 
 const A_STEP: Duration = Duration::from_millis(500);
+const A_MINUTE: Duration = Duration::from_secs(60);
 const LONGEST: usize = 100;
 
 struct Set<'a> {
@@ -224,6 +229,57 @@ fn the_demo_waits_for_the_two_things_a_person_decides(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_overview_the_phone_and_the_night_are_seen_in_a_minute_nobody_touches(
+    cx: &mut TestAppContext,
+) {
+    let mut set = begin(cx);
+    let began = set.cx.executor().now();
+    set.until("the overview", |set| set.told() == words::you_see_all());
+    assert_eq!(set.place().0, CenterView::Home);
+    let projects = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let sessions = cockpit.state().sessions().iter();
+        let of = sessions.filter(|session| session.is_active());
+        let of: BTreeSet<_> = of.map(|session| session.project_id).collect();
+        of.len()
+    });
+    assert!(projects > 2, "the agents of {projects} projects");
+
+    set.until("the phone", |set| set.place().1 == PanelTab::Preview);
+    assert_eq!(set.place().0, CenterView::Session);
+
+    set.until("the evening", |set| {
+        set.told() == words::they_work_at_night()
+    });
+    assert_eq!(set.place().0, CenterView::Home);
+    let night = set.cockpit.read_with(set.cx, |cockpit, _| {
+        let tasks = cockpit.state().queue().tasks().iter();
+        tasks.map(|task| (task.id, task.step)).collect::<Vec<_>>()
+    });
+    assert_eq!(night.len(), 3);
+    for (id, step) in &night {
+        assert_eq!(*step, QueueStep::Waiting);
+        assert!(set.sees(ids::queue_task(*id)), "it stands in the queue");
+    }
+
+    set.until("the morning", |set| {
+        set.told() == words::you_read_the_morning()
+    });
+    let is_a_night = set.cockpit.read_with(set.cx, |cockpit, _| {
+        cockpit
+            .absence()
+            .is_some_and(|absence| absence.is_a_night())
+    });
+    assert!(is_a_night, "at any hour the demo is watched");
+    for (id, _) in &night {
+        assert!(set.sees(ids::queue_over(*id)), "its end is told");
+    }
+
+    set.until("the question", |set| set.status() == AgentStatus::NeedsYou);
+    let took = set.cx.executor().now() - began;
+    assert!(took < A_MINUTE, "{took:?} and nobody touched it");
+}
+
+#[gpui_kit::test]
 fn a_person_who_went_elsewhere_is_not_carried_away(cx: &mut TestAppContext) {
     let mut set = begin(cx);
     set.starts();
@@ -233,6 +289,8 @@ fn a_person_who_went_elsewhere_is_not_carried_away(cx: &mut TestAppContext) {
         set.told() == ade_words::demo::they_check()
     });
     assert_eq!(set.place().0, CenterView::Settings);
+    set.until("the question", |set| set.status() == AgentStatus::NeedsYou);
+    assert_eq!(set.place().0, CenterView::Settings, "through every act");
 }
 
 #[gpui_kit::test]

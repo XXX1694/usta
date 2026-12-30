@@ -45,7 +45,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 ## First minutes
 
 - [first-start](first-start.md): From an empty Mac to the first answer.
-- [demo](demo.md): `See a demo` opens a second window with invented projects and tells one minute of work: a task, two helpers, a phone, a question, green tests, a commit.
+- [demo](demo.md): `See a demo` opens a second window with invented projects and tells one minute of work: a task, two helpers, all projects on Home, a live phone, the night queue and its morning, a question, green tests, a commit.
 
 ## The window
 

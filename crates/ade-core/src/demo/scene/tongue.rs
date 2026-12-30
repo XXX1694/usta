@@ -2,7 +2,7 @@ use ade_words::{Tongue, demo, said_in};
 
 type Phrase = fn() -> &'static str;
 
-const MINUTE: [Phrase; 35] = [
+const MINUTE: [Phrase; 38] = [
     demo::minute_task,
     demo::minute_face_id_on_the_screen,
     demo::minute_step_port,
@@ -38,6 +38,9 @@ const MINUTE: [Phrase; 35] = [
     demo::minute_replays,
     demo::minute_remembers_the_currency,
     demo::minute_widget_refreshes,
+    demo::minute_night_refunds,
+    demo::minute_night_invoices,
+    demo::minute_night_swims,
 ];
 
 pub(super) fn in_the_tongue(english: &str) -> &str {

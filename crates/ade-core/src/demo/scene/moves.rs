@@ -197,7 +197,7 @@ impl Teller {
                 self.session.goes_back_to(Line::recalled(*activity), now);
                 self.session.asks_for_nothing();
             }
-            Move::Calls(..) | Move::Shows(_) | Move::Tells(_) | Move::Rests => {}
+            Move::Calls(..) | Move::Shows(_) | Move::Tells(_) | Move::Queues(_) | Move::Rests => {}
             Move::Puts {
                 question,
                 options,

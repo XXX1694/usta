@@ -136,7 +136,10 @@ fn the_minute_tells_its_acts_in_their_order() {
         seen.tells,
         [
             Telling::Works,
+            Telling::Oversees,
             Telling::Checks,
+            Telling::Sleeps,
+            Telling::Wakes,
             Telling::Calls,
             Telling::Ready,
             Telling::Over
@@ -144,7 +147,15 @@ fn the_minute_tells_its_acts_in_their_order() {
     );
     assert_eq!(
         seen.shows,
-        [Shows::Phone, Shows::Home, Shows::Chat, Shows::Changes]
+        [
+            Shows::Home,
+            Shows::Phone,
+            Shows::Home,
+            Shows::Home,
+            Shows::Home,
+            Shows::Chat,
+            Shows::Changes
+        ]
     );
     let (least, most) = (Duration::from_secs(30), Duration::from_secs(45));
     assert!(

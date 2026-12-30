@@ -99,7 +99,9 @@ impl Stage {
         let Some(star) = minute.star else {
             return;
         };
-        let is_followed = minute.left_at == Some(Stand::of(self.cockpit.read(cx)));
+        let stands = Stand::of(self.cockpit.read(cx));
+        let is_with_the_star = stands.0 == CenterView::Session && stands.1 == Some(star);
+        let is_followed = is_with_the_star || minute.left_at == Some(stands);
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.holds_commits_of(star, place != Shows::Changes);
             if !is_followed {
@@ -113,7 +115,9 @@ impl Stage {
             }
             cockpit.open_session(star, cx);
         });
-        minute.left_at = Some(Stand::of(self.cockpit.read(cx)));
+        if is_followed {
+            minute.left_at = Some(Stand::of(self.cockpit.read(cx)));
+        }
     }
 
     pub(super) fn commits(&mut self, session: SessionId, message: &str, cx: &mut Context<Self>) {
