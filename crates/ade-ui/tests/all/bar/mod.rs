@@ -9,8 +9,8 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, PlanUsage, TaskSession, time};
 use ade_git::{ChangeKind, FileDiff, Snapshot};
-use ade_ui::cockpit::{CenterView, Cockpit, GitView};
 use ade_ui::Shell;
+use ade_ui::cockpit::{CenterView, Cockpit, GitView};
 use chrono::TimeDelta;
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;

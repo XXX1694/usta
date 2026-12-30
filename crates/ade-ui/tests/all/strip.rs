@@ -318,9 +318,7 @@ fn the_strip_at_rest_asks_for_no_frames_and_a_working_agent_does_not_wake_it(
 }
 
 #[gpui_kit::test]
-fn from_eleven_eighty_four_who_needs_you_shows_its_keys_and_an_amber_dot(
-    cx: &mut TestAppContext,
-) {
+fn from_eleven_eighty_four_who_needs_you_shows_its_keys_and_an_amber_dot(cx: &mut TestAppContext) {
     let mut desk = desk(3, cx);
     let (open, asks, also) = (
         desk.sessions[0].clone(),
@@ -341,8 +339,8 @@ fn from_eleven_eighty_four_who_needs_you_shows_its_keys_and_an_amber_dot(
     let mut found = None;
     for step in 8..(f32::from(waiting.size.width) as i32) {
         let at = gpui_kit::point(waiting.right() - px(step as f32), waiting.center().y);
-        if let Some(mark) = crate::support::pointer::ground_on_top(desk.cx, at)
-            .and_then(|ground| ground.as_solid())
+        if let Some(mark) =
+            crate::support::pointer::ground_on_top(desk.cx, at).and_then(|ground| ground.as_solid())
             && (mark.h - waits.h).abs() < 0.05
         {
             found = Some(mark);
@@ -364,14 +362,14 @@ fn from_eleven_eighty_four_who_needs_you_shows_its_keys_and_an_amber_dot(
 }
 
 #[gpui_kit::test]
-fn a_pill_is_selected_when_open_and_projects_are_expanded_when_listed(
-    cx: &mut TestAppContext,
-) {
+fn a_pill_is_selected_when_open_and_projects_are_expanded_when_listed(cx: &mut TestAppContext) {
     let desk = desk(2, cx);
     let first = desk.sessions[0].id;
     open_session(&desk.shell, desk.cx, first);
     pass(UNTIL_IT_STANDS, desk.cx);
-    let selected = desk.cx.update(|window, _| window.find(ids::pill(first)).selected());
+    let selected = desk
+        .cx
+        .update(|window, _| window.find(ids::pill(first)).selected());
     assert_eq!(selected, Some(true));
     let other = desk.sessions[1].id;
     let other_selected = desk
@@ -399,7 +397,9 @@ fn a_focused_pill_keeps_the_keyboard_and_is_a_button(cx: &mut TestAppContext) {
     press(desk.cx, "shift-tab");
     press(desk.cx, "shift-tab");
     assert!(has_focus(desk.cx, ids::pill(first)));
-    let role = desk.cx.update(|window, _| window.find(ids::pill(first)).role());
+    let role = desk
+        .cx
+        .update(|window, _| window.find(ids::pill(first)).role());
     assert_eq!(
         role,
         Some(gpui_kit::Role::Button),

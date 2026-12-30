@@ -158,4 +158,3 @@ fn files_and_commits_are_named_for_keeping() {
     assert_eq!(PanelTab::Commits.kept().as_deref(), Some("commits"));
     assert_eq!(PanelTab::from_kept("commits"), Some(PanelTab::Commits));
 }
-

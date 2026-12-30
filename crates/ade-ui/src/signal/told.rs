@@ -159,11 +159,11 @@ impl Told {
             .gap(space::S3)
             .tabular()
             .text_color(quiet)
-            .children(self.pinned.clone().map(|pinned| {
-                div()
-                    .child(pinned.clone())
-                    .test_text(pinned)
-            }))
+            .children(
+                self.pinned
+                    .clone()
+                    .map(|pinned| div().child(pinned.clone()).test_text(pinned)),
+            )
             .children(self.place.clone())
             .children(self.figures.clone());
         let note = self.note.clone();

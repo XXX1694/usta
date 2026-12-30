@@ -1,7 +1,7 @@
 use ade_ui::cockpit::{CenterView, PanelTab};
 use ade_ui::ids;
-use gpui_kit::test::TestWindowExt;
 use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
 
 use super::desk;
 use crate::support::keys::{has_focus, press};

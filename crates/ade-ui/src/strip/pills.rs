@@ -297,8 +297,7 @@ impl Strip {
                             .child(div().flex_1().min_w_0().truncate().child(name.clone()))
                             .children(state_mark(id, sign, true, cx))
                             .children(
-                                (!sign.needs_me())
-                                    .then(|| signal::sign(agent, sign, false, cx)),
+                                (!sign.needs_me()).then(|| signal::sign(agent, sign, false, cx)),
                             )
                             .test_support()
                     });
