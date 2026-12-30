@@ -274,6 +274,42 @@ ru = "Предлагает"
 en = "Offered"
 ru = "Предложил"
 
+[install_asked]
+en = "Install"
+ru = "Поставить"
+
+[install_running]
+en = "Installing"
+ru = "Ставит"
+
+[install_done]
+en = "Installed"
+ru = "Поставил"
+
+[change_asked]
+en = "Change"
+ru = "Изменить"
+
+[change_running]
+en = "Changing"
+ru = "Меняет"
+
+[change_done]
+en = "Changed"
+ru = "Изменил"
+
+[record_asked]
+en = "Record"
+ru = "Записать"
+
+[record_running]
+en = "Recording"
+ru = "Записывает"
+
+[record_done]
+en = "Recorded"
+ru = "Записал"
+
 [how_it_goes]
 en = "how it goes"
 ru = "как идут дела"
@@ -353,6 +389,34 @@ ru = "картинку"
 [a_rule]
 en = "a rule"
 ru = "правило"
+
+[the_log_of_a_phone]
+en = "the log of the app on a phone"
+ru = "журнал приложения на телефоне"
+
+[the_app_on_a_phone]
+en = "the app on a phone"
+ru = "приложение на телефоне"
+
+[the_app_onto_a_phone]
+en = "the app on a phone"
+ru = "приложение на телефон"
+
+[a_link_on_a_phone]
+en = "a link on a phone"
+ru = "ссылку на телефоне"
+
+[a_file_from_a_phone]
+en = "a file from a phone"
+ru = "файл с телефона"
+
+[a_file_onto_a_phone]
+en = "a file on a phone"
+ru = "файл на телефоне"
+
+[the_screen_of_a_phone]
+en = "the screen of a phone"
+ru = "экран телефона"
 
 [it_itself]
 en = "it"

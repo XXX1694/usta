@@ -258,6 +258,9 @@ pub fn wants(tool: &str, input: &Value, replaces: bool, place: Place<'_>) -> Wis
 }
 
 pub fn guard_of(tool: &str, input: &Value, place: Place<'_>) -> Option<Guard> {
+    if let Some(guard) = guard::on_a_phone(tool, input) {
+        return Some(guard);
+    }
     if !guard::is_on() {
         return None;
     }

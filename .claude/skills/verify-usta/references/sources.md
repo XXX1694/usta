@@ -370,6 +370,7 @@ Code: `ade-core/src/guard`, `ade-bridge/src/guards.rs`, `ade-bridge/src/secret_g
 | `guard-secret-hidden` | 0.6.2 | `ade-bridge/tests/all/hushed.rs::what_a_command_prints_of_a_private_file_is_never_told` |
 | `guard-lead` | 0.2.0 | `ade-bridge/tests/all/orchestrator.rs::the_main_agent_of_an_orchestrating_session_may_not_write_code` |
 | `guard-windows` | 0.2.0 | `ade-bridge/tests/all/attention.rs::a_device_window_from_the_shell_is_refused_and_other_commands_pass` |
+| `guard-phone` | 0.13.0 | `ade-bridge/tests/all/phone_card.rs::a_deed_on_a_phone_is_asked_about_before_it_runs_and_looking_is_not` |
 | `guard-stays` | 0.8.0 | `ade-ui/tests/all/wiped_hooks.rs::an_agent_begun_after_the_file_was_wiped_is_guarded` |
 | `guard-frozen` | 0.2.0 | `ade-bridge/tests/all/stalled.rs::an_usta_that_hangs_refuses_every_call_for_a_minute_and_then_costs_nothing` |
 | `guard-off` | 0.7.0 | `ade-ui/tests/all/keys.rs::the_guard_is_turned_off_and_on_again_in_settings` |
@@ -779,6 +780,8 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
 | `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
 | `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
+| `live-agent-phone` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::every_deed_on_a_phone_waits_for_the_card_and_goes_once` |
+| `live-phone-extras` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::a_link_and_a_file_of_the_own_app_need_no_card_and_reach_no_other_app` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |

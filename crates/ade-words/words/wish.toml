@@ -56,6 +56,14 @@ ru = "Это изменит сервер, а не этот Mac."
 en = "People may see this at once."
 ru = "Это сразу могут увидеть люди."
 
+[changes_the_phone]
+en = "This changes your phone. Nothing else on it is touched."
+ru = "Это изменит ваш телефон. Остальное на нём не тронут."
+
+[shows_the_phone]
+en = "The film shows everything on the screen, messages that come in too."
+ru = "В записи будет всё, что на экране, и пришедшие сообщения тоже."
+
 [changes_the_mac]
 en = "This changes the whole Mac, not only the project."
 ru = "Это изменит весь Mac, а не только проект."
@@ -684,6 +692,62 @@ ru = "стереть диск"
 [now_erase_disk]
 en = "Erasing a disk"
 ru = "Стирает диск"
+
+[to_install_on_a_phone]
+en = "install this app on your phone"
+ru = "поставить это приложение на ваш телефон"
+
+[now_install_on_a_phone]
+en = "Installing the app on the phone"
+ru = "Ставит приложение на телефон"
+
+[to_run_on_a_phone]
+en = "run the project on your phone"
+ru = "запустить проект на вашем телефоне"
+
+[now_run_on_a_phone]
+en = "Running the project on the phone"
+ru = "Запускает проект на телефоне"
+
+[to_remove_from_a_phone]
+en = "remove this app from your phone"
+ru = "удалить это приложение с вашего телефона"
+
+[now_remove_from_a_phone]
+en = "Removing the app from the phone"
+ru = "Удаляет приложение с телефона"
+
+[to_clear_on_a_phone]
+en = "erase the data of this app on your phone"
+ru = "стереть данные этого приложения на вашем телефоне"
+
+[now_clear_on_a_phone]
+en = "Erasing the data of the app"
+ru = "Стирает данные приложения"
+
+[to_change_permission_on_a_phone]
+en = "change what this app may do on your phone"
+ru = "изменить разрешения этого приложения на вашем телефоне"
+
+[now_change_permission_on_a_phone]
+en = "Changing a permission of the app"
+ru = "Меняет разрешение приложения"
+
+[to_put_file_on_a_phone]
+en = "put a file into this app on your phone"
+ru = "положить файл в это приложение на вашем телефоне"
+
+[now_put_file_on_a_phone]
+en = "Putting a file on the phone"
+ru = "Кладёт файл на телефон"
+
+[to_film_a_phone]
+en = "record the screen of your phone"
+ru = "записать экран вашего телефона"
+
+[now_film_a_phone]
+en = "Recording the screen of the phone"
+ru = "Записывает экран телефона"
 
 [to_edit_file]
 with = ["file"]

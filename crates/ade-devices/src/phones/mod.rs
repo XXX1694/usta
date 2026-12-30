@@ -1,4 +1,5 @@
 mod adb;
+mod by_cable;
 mod devicectl;
 
 use std::time::Duration;
@@ -10,6 +11,7 @@ use crate::error::DeviceError;
 
 pub(crate) use adb::is_a_serial;
 pub use adb::parse_adb_phones;
+pub(crate) use by_cable::IphoneByCable;
 pub use devicectl::parse_iphones;
 
 const XCRUN: &str = "xcrun";
@@ -143,6 +145,10 @@ impl Lookout {
 
     pub fn sdk(&self) -> Option<&Sdk> {
         self.sdk.as_ref()
+    }
+
+    pub fn xcrun(&self) -> Option<&Program> {
+        self.xcrun.as_ref()
     }
 
     pub fn look(&self, makes: &[Make]) -> Roll {

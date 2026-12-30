@@ -40,7 +40,7 @@
 - **The line of work.** Under the head of a chat every request is a dot, and its shape says what came of it: edited, checks passed, checks failed, committed. Point at a dot to read the request, click to go there, lead along the line to walk through the whole talk.
 - **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Press a line, and you see the message it came from. A failed check is mended by Claude when you ask. Agents that work side by side get a worktree each and, if you like, a database of its own. Text that is not saved goes into the commit, a conflict says which lines a choice drops, and what was merged comes into the folder of the project with one press.
 - **Code.** The files of a project open beside the chat: tabs, search and replace, hints from the language servers you already have, Vim keys if you like. You see what the agent writes as it writes it, and a merge conflict is settled right there.
-- **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits. Point at an element, and it goes into your message.
+- **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits. Point at an element, and it goes into your message. A real phone, on a cable or in the same Wi-Fi, runs the project too: an Android phone shows its screen and takes touches, an iPhone gives its log.
 - **Services.** The Docker services of a project and the logs of your servers stand beside the app. One press puts an error into the message for Claude.
 - **Knowledge.** Everything Claude reads before your first word: rules, memory, skills. You see which rules quarrel and mend them right there. A message of yours becomes a rule with one press.
 - **Checks.** Your own commands run after every turn, only those you approved.
@@ -68,7 +68,7 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 - A Mac with Apple Silicon and macOS 13 or newer.
 - [Claude Code](https://claude.com/claude-code) with your own account. The demo runs without it.
-- For parts you may not need: Google Chrome for web pages, Xcode for iPhone simulators, the Android SDK for emulators, `gh` or `glab` for pull requests, Docker for services, a language server for hints in the code. Usta says what is missing.
+- For parts you may not need: Google Chrome for web pages, Xcode for iPhones and their simulators, the Android SDK for Android phones and emulators, `gh` or `glab` for pull requests, Docker for services, a language server for hints in the code. Usta says what is missing.
 
 ## What leaves your Mac
 
@@ -87,7 +87,7 @@ Your sessions are kept in a file on this Mac. Adding a project writes lines into
 
 - Codex runs in a terminal tab, it has no chat here. Gemini CLI has one.
 - Nobody has tried Usta with a phone in the hand or with a real sign-in to Gemini yet. If something is wrong there, [tell us](https://github.com/XXX1694/usta/issues).
-- Live phones were proven with one iPhone simulator (iOS 26.4) and one Android emulator (API 35). Real phones do not work in Preview.
+- Live phones were proven with one iPhone simulator (iOS 26.4) and one Android emulator (API 35). Real phones were tried only against pretended tools so far, never with one in the hand. The screen of a real Android phone comes as a row of screenshots, not as a live stream. A real iPhone runs the project and gives its log and its crashes, and shows no picture and takes no touches here yet. An agent uses only a phone you chose, only the app of this project, and changes something on it only after your yes.
 - The live picture of a simulator uses private parts of Xcode, and a new Xcode can break it. Usta then says so and shows a slower picture.
 
 ## Build

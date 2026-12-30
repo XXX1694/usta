@@ -1,15 +1,17 @@
 use std::time::Duration;
 
+use ade_core::guard::ON_A_PHONE;
 use ade_core::{PREFS_FILE, PhoneAsks, Prefs, SessionId};
 
 use super::{Looked, Shared};
 use crate::event::{HookEvent, HookKind};
 use crate::guards::commits_a_secret;
 use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
-use crate::private::{plays_what_a_file_says, types_into_a_field};
+use crate::private::{needs_its_plan_told, types_into_a_field};
 
 const LONGEST_PLAN: Duration = Duration::from_secs(3);
 const NO_PLAN: &str = "Usta could not read the steps of this scenario";
+const NO_ERRAND: &str = "Usta could not read what exactly this would do on the phone";
 
 pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent) -> Looked {
     Looked {
@@ -76,10 +78,14 @@ async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Opti
     else {
         return None;
     };
-    let tool = plays_what_a_file_says(tool_name)?.to_owned();
+    let tool = needs_its_plan_told(tool_name)?.to_owned();
     let tools = shared.tools.clone()?;
     let arguments = tool_input.clone();
+    let unread = match ON_A_PHONE.contains(&tool.as_str()) {
+        true => NO_ERRAND,
+        false => NO_PLAN,
+    };
     let look = move || tools.plan_of(session, &tool, &arguments);
     let plan = within(LONGEST_PLAN, look).await;
-    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
+    Some(plan.flatten().unwrap_or_else(|| unread.to_owned()))
 }

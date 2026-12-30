@@ -12,6 +12,7 @@ A guard looks at every command before it runs, in every mode, also in Auto. What
 - `guard-secret-hidden`: values of private files are hidden in the chat, the history and the data of Usta.
 - `guard-lead`: the lead of a team may not write code itself.
 - `guard-windows`: no agent opens the window of a simulator or an emulator.
+- `guard-phone`: an agent only reads a phone from the shell, and while one is plugged in a bare `flutter run`, `gradlew installDebug` or `adb` has to name its device. Erasing or resetting a phone is refused. This holds with `guard-off` too.
 - `guard-stays`: outlives a cleanup of the project, and a time without it is told.
 - `guard-frozen`: a frozen Usta refuses calls instead of letting them pass.
 - `guard-off`: one switch turns the asking off.

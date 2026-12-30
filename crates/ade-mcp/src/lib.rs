@@ -1,3 +1,4 @@
+pub mod cable;
 pub mod catalog;
 pub mod drawing;
 pub mod gatekeeper;
@@ -12,6 +13,6 @@ pub use proxy::{Forward, OverBridge, Proxy, ProxyError, serve_stdio};
 pub use register::{HOME_FLAG, PROXY_FLAG, SESSION_FLAG, registration};
 pub use reply::{Picture, Reply};
 pub use toolbox::{
-    Act, BoardView, Deed, DemoMachine, Lineup, Listed, Machine, News, Rulebook, Rules, SCENARIO,
-    ScreenView, ThisMac, Toolbox, Viewport,
+    Act, AtHand, BoardView, Deed, DemoMachine, Lineup, Listed, Machine, News, Rulebook, Rules,
+    SCENARIO, ScreenView, ThisMac, Toolbox, Viewport, Workshop,
 };

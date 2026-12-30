@@ -9,6 +9,8 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 - `live-by-cable`: phones on a cable or in the same Wi-Fi stand under `By cable` with their state and what to do; a chosen Android phone shows its screen as screenshots and takes touches.
 - `live-choose`: `id:preview-device` chooses a simulator, an emulator or a phone; the choice is kept for the project. An agent may use a chosen phone only in the session where it was chosen or run. A command that has nothing to do with the device runs without it.
 - `live-log`: the log of the app on a phone under the screen, by level and by a word, crashes stand out, the chosen lines go to the agent.
+- `live-agent-phone`: on a phone the person chose, an agent runs the project, installs a build, reads the log of its app, removes it or erases its data. Everything but reading comes to the person as a card that names the phone, the app and the file or the command.
+- `live-phone-extras`: on a phone, over the cable or Wi-Fi, an agent opens a deep link in the app of the project and copies a file out of its folder; with a yes on a card it puts a file in, changes a permission (Android) and records the screen (Android).
 - `live-web`: a page in a Chrome of Usta.
 - `live-requests`: the requests of a backend.
 - `live-touch`: touches, two fingers, the wheel, typing and the buttons of the device.
@@ -42,6 +44,6 @@ Steps:
 
 - The phone of the demo is drawn, no device runs. It proves the window and nothing about Xcode.
 - Proven live with one simulator (iOS 26.4) and one emulator (API 35). Real phones were tried only against pretended `adb` and `devicectl`, never against a phone.
-- An iPhone shows no screen and takes no touches here, only Run, its log and its crashes. An agent uses an Android phone only after the person chose it, only in a debug build, and changes nothing on it.
+- A real Android phone shows a row of screenshots, not a live stream. An iPhone shows no screen and takes no touches here, only Run, its log and its crashes. An agent uses a phone only after the person chose it, only the debug app of this project, and changes something on it only after a yes on a card.
 - The picture of the simulator uses private parts of Xcode; a new Xcode may bring the slower one.
 - Never open the window of a simulator or an emulator.

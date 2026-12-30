@@ -1,0 +1,61 @@
+use std::path::PathBuf;
+use std::time::Duration;
+
+use ade_core::{Program, ProgramError, find_program};
+
+use super::{EMULATOR, Plug};
+
+const LOOKS_FOR: Duration = Duration::from_secs(4);
+const SDK: [&str; 2] = ["ANDROID_HOME", "ANDROID_SDK_ROOT"];
+const USUAL_SDK: &str = "Library/Android/sdk";
+const TOOLS: &str = "platform-tools";
+const ON_THE_WIRE: [&str; 3] = ["-p", "IOUSB", "-w0"];
+const OF_APPLE: [&str; 2] = ["iPhone", "iPad"];
+const HEADER: &str = "List of devices";
+
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Sockets {
+    pub(super) adb: Option<Program>,
+    pub(super) ioreg: Option<Program>,
+}
+
+fn at_home(folder: &str) -> Option<PathBuf> {
+    std::env::home_dir().map(|home| home.join(folder))
+}
+
+fn lists_a_phone(listed: &str) -> bool {
+    let lines = listed.lines().map(str::trim);
+    lines
+        .filter(|line| !(line.is_empty() || line.starts_with(HEADER) || line.starts_with('*')))
+        .any(|line| !line.starts_with(EMULATOR))
+}
+
+impl Sockets {
+    pub(crate) fn of_this_mac() -> Self {
+        let named = SDK.into_iter().filter_map(std::env::var_os);
+        let named = named.map(PathBuf::from).chain(at_home(USUAL_SDK));
+        let places: Vec<PathBuf> = named.map(|root| root.join(TOOLS)).collect();
+        let system = [PathBuf::from("/usr/sbin")];
+        Self {
+            adb: find_program("adb", &places).map(Program::at),
+            ioreg: find_program("ioreg", &system).map(Program::at),
+        }
+    }
+
+    fn sees(program: Option<&Program>, args: &[&str], has_one: impl Fn(&str) -> bool) -> bool {
+        match program.map(|program| program.text(args, LOOKS_FOR)) {
+            Some(Ok(said)) => has_one(&said),
+            Some(Err(ProgramError::TimedOut(_))) => true,
+            Some(Err(_)) | None => false,
+        }
+    }
+
+    pub(super) fn hold(&self, plug: Plug) -> bool {
+        let has_an_android = || Self::sees(self.adb.as_ref(), &["devices"], lists_a_phone);
+        let has_an_iphone = || {
+            let is_one = |said: &str| OF_APPLE.iter().any(|name| said.contains(name));
+            Self::sees(self.ioreg.as_ref(), &ON_THE_WIRE, is_one)
+        };
+        has_an_android() || (plug == Plug::Any && has_an_iphone())
+    }
+}

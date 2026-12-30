@@ -80,6 +80,15 @@ fn shown_in(said: &str) -> Option<&str> {
     window.or_else(|| package_in_front(said))
 }
 
+pub(super) fn is_for_developers(link: &Link, package: &str) -> Result<(), DeviceError> {
+    let said = link.shell(&["dumpsys", "package", package], QUICK)?;
+    let mut flags = said.lines().filter(|line| line.contains(ITS_FLAGS));
+    match flags.any(|line| line.contains(FOR_DEVELOPERS)) {
+        true => Ok(()),
+        false => Err(is_somebody_elses(package)),
+    }
+}
+
 impl Fence {
     pub(super) fn may_open<'a>(
         &self,
@@ -88,16 +97,8 @@ impl Fence {
     ) -> Result<&'a str, DeviceError> {
         let package =
             input::package_of(target).ok_or_else(|| DeviceError::Refused(ONLY_APPS.to_owned()))?;
-        let said = link.shell(&["dumpsys", "package", package], QUICK)?;
-        let is_for_developers = said
-            .lines()
-            .filter(|line| line.contains(ITS_FLAGS))
-            .any(|line| line.contains(FOR_DEVELOPERS));
-        if is_for_developers {
-            Ok(package)
-        } else {
-            Err(is_somebody_elses(package))
-        }
+        is_for_developers(link, package)?;
+        Ok(package)
     }
 
     pub(super) fn is_around(&mut self, package: &str) {

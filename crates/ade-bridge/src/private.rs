@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 
+use ade_core::guard::ON_A_PHONE;
 use serde_json::Value;
 
 pub(crate) const OUR_TOOLS: &str = "mcp__usta__";
@@ -26,8 +27,9 @@ pub(crate) fn is_private(tool: &str) -> bool {
     private_field(tool).is_some()
 }
 
-pub(crate) fn plays_what_a_file_says(tool: &str) -> Option<&str> {
-    tool.strip_prefix(OUR_TOOLS).filter(|tool| *tool == RUNS)
+pub(crate) fn needs_its_plan_told(tool: &str) -> Option<&str> {
+    tool.strip_prefix(OUR_TOOLS)
+        .filter(|tool| *tool == RUNS || ON_A_PHONE.contains(tool))
 }
 
 pub(crate) fn types_into_a_field(tool: &str) -> bool {

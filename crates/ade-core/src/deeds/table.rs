@@ -34,6 +34,9 @@ enum Verb {
     Watch,
     WriteTo,
     Offer,
+    Install,
+    Change,
+    Record,
 }
 
 impl Verb {
@@ -62,6 +65,9 @@ impl Verb {
             (Self::Watch, Tense::Asked) => say::deeds::watch_asked(),
             (Self::WriteTo, Tense::Asked) => say::deeds::write_to_asked(),
             (Self::Offer, Tense::Asked) => say::deeds::offer_asked(),
+            (Self::Install, Tense::Asked) => say::deeds::install_asked(),
+            (Self::Change, Tense::Asked) => say::deeds::change_asked(),
+            (Self::Record, Tense::Asked) => say::deeds::record_asked(),
             (Self::Start, Tense::Running) => say::deeds::start_running(),
             (Self::Stop, Tense::Running) => say::deeds::stop_running(),
             (Self::Open, Tense::Running) => say::deeds::open_running(),
@@ -85,6 +91,9 @@ impl Verb {
             (Self::Watch, Tense::Running) => say::deeds::watch_running(),
             (Self::WriteTo, Tense::Running) => say::deeds::write_to_running(),
             (Self::Offer, Tense::Running) => say::deeds::offer_running(),
+            (Self::Install, Tense::Running) => say::deeds::install_running(),
+            (Self::Change, Tense::Running) => say::deeds::change_running(),
+            (Self::Record, Tense::Running) => say::deeds::record_running(),
             (Self::Start, Tense::Done) => say::deeds::start_done(),
             (Self::Stop, Tense::Done) => say::deeds::stop_done(),
             (Self::Open, Tense::Done) => say::deeds::open_done(),
@@ -108,6 +117,9 @@ impl Verb {
             (Self::Watch, Tense::Done) => say::deeds::watch_done(),
             (Self::WriteTo, Tense::Done) => say::deeds::write_to_done(),
             (Self::Offer, Tense::Done) => say::deeds::offer_done(),
+            (Self::Install, Tense::Done) => say::deeds::install_done(),
+            (Self::Change, Tense::Done) => say::deeds::change_done(),
+            (Self::Record, Tense::Done) => say::deeds::record_done(),
         }
     }
 
@@ -136,7 +148,7 @@ const fn deed(
     }
 }
 
-pub const OURS: [Deed; 25] = [
+pub const OURS: [Deed; 33] = [
     deed(("report_progress", ""), Verb::Tell, say::deeds::how_it_goes),
     deed(("list_devices", ""), Verb::LookFor, say::deeds::devices),
     deed(
@@ -206,6 +218,46 @@ pub const OURS: [Deed; 25] = [
         say::deeds::the_result,
     ),
     deed(("scenario_stop", ""), Verb::Stop, say::deeds::the_scenario),
+    deed(
+        ("device_logs", "device_logs"),
+        Verb::Read,
+        say::deeds::the_log_of_a_phone,
+    ),
+    deed(
+        ("device_install", "device_install"),
+        Verb::Install,
+        say::deeds::the_app_onto_a_phone,
+    ),
+    deed(
+        ("device_run", "device_run"),
+        Verb::Start,
+        say::deeds::the_app_on_a_phone,
+    ),
+    deed(
+        ("device_app", "device_app"),
+        Verb::Change,
+        say::deeds::the_app_on_a_phone,
+    ),
+    deed(
+        ("device_link", "device_link"),
+        Verb::Open,
+        say::deeds::a_link_on_a_phone,
+    ),
+    deed(
+        ("device_get", "device_get"),
+        Verb::Save,
+        say::deeds::a_file_from_a_phone,
+    ),
+    deed(
+        ("device_put", "device_put"),
+        Verb::Save,
+        say::deeds::a_file_onto_a_phone,
+    ),
+    deed(
+        ("device_record", "device_record"),
+        Verb::Record,
+        say::deeds::the_screen_of_a_phone,
+    ),
     deed(("draw_diagram", ""), Verb::Draw, say::deeds::a_diagram),
     deed(("draw_chart", ""), Verb::Draw, say::deeds::a_chart),
     deed(("draw_picture", ""), Verb::Draw, say::deeds::a_picture),

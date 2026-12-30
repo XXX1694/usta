@@ -120,7 +120,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## Screens and services
 
-- [preview](preview.md): The iPhone simulator, the Android emulator, a web page or the requests of a backend stand live in the panel.
+- [preview](preview.md): The iPhone simulator, the Android emulator, a real phone, a web page or the requests of a backend stand in the panel.
 - [point-at-element](point-at-element.md): The person points at an element of a live screen, and it stands in the message as a small picture with its name.
 - [device-board](device-board.md): What an agent did once and what passed becomes a file and is repeated without a model, on several devices at once, in light and dark, with large text or in another language.
 - [before-and-after](before-and-after.md): When an agent has played a saved scenario, the end of its turn says how many screens look different, and a curtain shows the two pictures.
