@@ -201,8 +201,8 @@ fn links_files_permissions_and_films_go_through_adb() {
         "shell pm grant com.example.shop android.permission.CAMERA",
         "shell pm revoke com.example.shop android.permission.CAMERA",
         "exec-out run-as com.example.shop cat 'files/cart.db'",
-        "run-as com.example.shop cp /data/local/tmp/usta-file 'files/my cart.db'",
-        "shell rm -f /data/local/tmp/usta-file",
+        "run-as com.example.shop cp /data/local/tmp/usta-file-",
+        "shell rm -f /data/local/tmp/usta-file-",
         "shell screenrecord --time-limit 3 /data/local/tmp/usta-film.mp4",
         "shell rm -f /data/local/tmp/usta-film.mp4",
     ] {

@@ -72,7 +72,7 @@ fn a_call_waits_only_while_its_own_question_is_open() {
     turn.push(other.clone());
     assert_eq!(state(&turn, &first), CallState::Running);
 
-    let card = asks(&mut turn, "Github: add comment", &input("one").to_string());
+    let card = asks(&mut turn, "GitHub: add comment", &input("one").to_string());
     turn.push(card.clone());
     assert_eq!(state(&turn, &first), CallState::Waits);
     assert_eq!(state(&turn, &other), CallState::Running);

@@ -1,6 +1,7 @@
-use std::fs;
 use std::path::Path;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::Duration;
+use std::{fs, process};
 
 use super::link::Link;
 use super::{QUICK, SLOW, fence, input};
@@ -14,6 +15,13 @@ const ON_THE_WAY: &str = "/data/local/tmp/usta-file";
 const FILMED: &str = "/data/local/tmp/usta-film.mp4";
 const SLACK: Duration = Duration::from_secs(20);
 const VIEW: &str = "android.intent.action.VIEW";
+
+static BROUGHT: AtomicU64 = AtomicU64::new(0);
+
+fn a_place_on_the_way() -> String {
+    let no = BROUGHT.fetch_add(1, Ordering::Relaxed);
+    format!("{ON_THE_WAY}-{}-{no}", process::id())
+}
 
 #[derive(Clone, Debug)]
 pub(crate) struct AndroidByCable {
@@ -108,10 +116,11 @@ impl AndroidByCable {
     pub(crate) fn puts(&self, app: &str, file: &Path, inside: &str) -> Result<(), DeviceError> {
         let app = self.is_ours(app)?;
         let (file, inside) = (file.to_string_lossy(), input::quoted(inside));
-        self.link.text(&["push", &file, ON_THE_WAY], SLOW)?;
-        let copies = ["run-as", app, "cp", ON_THE_WAY, &inside];
+        let on_the_way = a_place_on_the_way();
+        self.link.text(&["push", &file, &on_the_way], SLOW)?;
+        let copies = ["run-as", app, "cp", &on_the_way, &inside];
         let copied = self.link.shell(&copies, SLOW);
-        let tidied = self.link.shell(&["rm", "-f", ON_THE_WAY], QUICK);
+        let tidied = self.link.shell(&["rm", "-f", &on_the_way], QUICK);
         copied.and(tidied).map(drop)
     }
 
