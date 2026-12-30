@@ -147,11 +147,12 @@ fn adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported(cx: &mut T
         assert_eq!(projects[0].root, folder.path().canonicalize().unwrap());
     });
 
-    let again = folder.path().to_path_buf();
-    let added = cx.update(|window, cx| projects::add(&cockpit, again, window, cx));
-    cx.run_until_parked();
-    drop(added);
-    assert_eq!(names(&cockpit, cx).len(), 1);
+    for again in [folder.path().to_path_buf(), folder.path().join("")] {
+        let added = cx.update(|window, cx| projects::add(&cockpit, again, window, cx));
+        cx.run_until_parked();
+        drop(added);
+        assert_eq!(names(&cockpit, cx).len(), 1);
+    }
 
     let missing = folder.path().join("nowhere");
     let added = cx.update(|window, cx| projects::add(&cockpit, missing, window, cx));
