@@ -230,7 +230,7 @@ impl Flow<'_> {
         going
             .into_iter()
             .map(|(item, going)| {
-                window.request_animation_frame();
+                motion::ask_frame(window, cx);
                 let at = going.at(now);
                 let row = self.drawn(&item, window, cx);
                 div()

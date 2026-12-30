@@ -212,6 +212,7 @@ fn walks(part: usize, cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn no_control_of_any_scene_is_without_a_name(cx: &mut TestAppContext) {
+    cx.update(|cx| cx.set_reduce_motion(true));
     let mut all: Vec<String> = Vec::new();
     for scene in Scene::ALL {
         every_place(scene, cx, |place, cx| {

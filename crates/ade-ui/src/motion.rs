@@ -32,6 +32,20 @@ pub fn now(cx: &App) -> Instant {
     cx.background_executor().now()
 }
 
+pub fn ask_frame(window: &Window, cx: &App) {
+    thread_local! {
+        static LAST: std::cell::Cell<Option<Instant>> = const { std::cell::Cell::new(None) };
+    }
+    let at = now(cx);
+    LAST.with(|last| {
+        if last.get() == Some(at) {
+            return;
+        }
+        last.set(Some(at));
+        window.request_animation_frame();
+    });
+}
+
 pub fn progress(
     on: bool,
     since: Option<Instant>,
