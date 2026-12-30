@@ -8,6 +8,7 @@ pub use hear::{HearFail, Hearing};
 pub use pack::{Kind, Pack, PackFail, TINYASR_GIT, WEIGHTS_REV};
 pub use say::{SayFail, words_of};
 
+use std::fs;
 use std::path::{Path, PathBuf};
 
 use ade_core::disk;
@@ -64,6 +65,14 @@ impl Door {
 
     pub fn hear(&self) -> Result<Hearing, HearFail> {
         Hearing::open()
+    }
+
+    pub fn forget(&self, pack: Pack) {
+        let folder = pack.folder(&self.folder);
+        let _ = fs::remove_file(pack.mark(&self.folder));
+        let _ = fs::remove_file(pack.asr(&self.folder));
+        let _ = fs::remove_file(pack.vad(&self.folder));
+        let _ = fs::remove_dir_all(&folder);
     }
 }
 

@@ -194,7 +194,10 @@ fn download(
     let here = length(into);
     match code {
         Some(0) if here == part.bytes => Ok(()),
-        Some(TOO_MUCH) => Err(FetchFail::Damaged),
+        Some(TOO_MUCH) => {
+            fs::remove_file(into).ok();
+            Err(FetchFail::Damaged)
+        }
         Some(WRITE_ERROR) => Err(FetchFail::NoRights {
             folder: into.parent().unwrap_or(into).to_owned(),
             detail: "write failed".into(),
@@ -264,27 +267,42 @@ fn asked(
 }
 
 fn unpack(gz: &Path, into: &Path, folder: &Path) -> Result<(), FetchFail> {
+    let staging = into.with_extension("tmp");
     let file = File::open(gz).map_err(|error| FetchFail::NoRights {
         folder: folder.to_owned(),
         detail: error.to_string(),
     })?;
     let mut decoder = GzDecoder::new(file);
-    let mut out = File::create(into).map_err(|error| FetchFail::NoRights {
-        folder: folder.to_owned(),
-        detail: error.to_string(),
-    })?;
-    let mut piece = vec![0; PIECE];
-    loop {
-        let read = decoder.read(&mut piece).map_err(|_| FetchFail::Damaged)?;
-        if read == 0 {
-            break;
+    let written = (|| {
+        let mut out = File::create(&staging).map_err(|error| FetchFail::NoRights {
+            folder: folder.to_owned(),
+            detail: error.to_string(),
+        })?;
+        let mut piece = vec![0; PIECE];
+        loop {
+            let read = decoder.read(&mut piece).map_err(|_| FetchFail::Damaged)?;
+            if read == 0 {
+                break;
+            }
+            out.write_all(&piece[..read])
+                .map_err(|error| FetchFail::NoRights {
+                    folder: folder.to_owned(),
+                    detail: error.to_string(),
+                })?;
         }
-        out.write_all(&piece[..read])
-            .map_err(|error| FetchFail::NoRights {
-                folder: folder.to_owned(),
-                detail: error.to_string(),
-            })?;
+        Ok(())
+    })();
+    if written.is_err() {
+        fs::remove_file(&staging).ok();
+        return written;
     }
+    fs::rename(&staging, into).map_err(|error| {
+        fs::remove_file(&staging).ok();
+        FetchFail::NoRights {
+            folder: folder.to_owned(),
+            detail: error.to_string(),
+        }
+    })?;
     Ok(())
 }
 

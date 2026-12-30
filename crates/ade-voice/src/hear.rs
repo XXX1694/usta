@@ -83,20 +83,23 @@ fn open_mic() -> Result<Hearing, HearFail> {
 
     let host = cpal::default_host();
     let device = host.default_input_device().ok_or(HearFail::NoDevice)?;
-    let config = device
+    let supported = device
         .default_input_config()
         .map_err(|_| HearFail::NoPermission)?;
-    let sample_rate = config.sample_rate().0;
-    let channels = config.channels() as usize;
+    let sample_rate = supported.sample_rate();
+    let channels = supported.channels() as usize;
+    let format = supported.sample_format();
+    let stream_config = supported.config();
     let (tx, rx) = mpsc::channel::<Vec<f32>>();
     let (stop_tx, stop_rx) = mpsc::channel::<()>();
+    let (ready_tx, ready_rx) = mpsc::channel::<Result<(), HearFail>>();
     let worker = std::thread::Builder::new()
         .name("usta-voice".into())
         .spawn(move || {
             let err_tx = tx.clone();
-            let stream = match config.sample_format() {
+            let stream = match format {
                 cpal::SampleFormat::F32 => device.build_input_stream(
-                    &config.into(),
+                    stream_config,
                     move |data: &[f32], _| {
                         let _ = tx.send(to_mono(data, channels, sample_rate));
                     },
@@ -106,7 +109,7 @@ fn open_mic() -> Result<Hearing, HearFail> {
                     None,
                 ),
                 cpal::SampleFormat::I16 => device.build_input_stream(
-                    &config.into(),
+                    stream_config,
                     move |data: &[i16], _| {
                         let f: Vec<f32> = data.iter().map(|s| *s as f32 / 32768.0).collect();
                         let _ = tx.send(to_mono(&f, channels, sample_rate));
@@ -116,24 +119,45 @@ fn open_mic() -> Result<Hearing, HearFail> {
                     },
                     None,
                 ),
-                _ => return,
+                _ => {
+                    let _ = ready_tx.send(Err(HearFail::Unavailable));
+                    return;
+                }
             };
-            let Ok(stream) = stream else {
-                return;
+            let stream = match stream {
+                Ok(stream) => stream,
+                Err(_) => {
+                    let _ = ready_tx.send(Err(HearFail::NoPermission));
+                    return;
+                }
             };
             if stream.play().is_err() {
+                let _ = ready_tx.send(Err(HearFail::Unavailable));
                 return;
             }
+            let _ = ready_tx.send(Ok(()));
             let _ = stop_rx.recv();
             drop(stream);
         })
         .map_err(|_| HearFail::Unavailable)?;
-    Ok(Hearing {
-        samples: rx,
-        stop: Some(stop_tx),
-        worker: Some(worker),
-        kept: Vec::new(),
-    })
+    match ready_rx.recv() {
+        Ok(Ok(())) => Ok(Hearing {
+            samples: rx,
+            stop: Some(stop_tx),
+            worker: Some(worker),
+            kept: Vec::new(),
+        }),
+        Ok(Err(fail)) => {
+            let _ = stop_tx.send(());
+            let _ = worker.join();
+            Err(fail)
+        }
+        Err(_) => {
+            let _ = stop_tx.send(());
+            let _ = worker.join();
+            Err(HearFail::Unavailable)
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]

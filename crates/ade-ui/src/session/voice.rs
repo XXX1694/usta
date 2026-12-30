@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::SessionId;
 use ade_voice::{Door, FetchFail, Going, HearFail, Hearing, Pack, SayFail};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -22,6 +23,8 @@ const TELLS_EVERY: Duration = Duration::from_millis(100);
 #[derive(Default)]
 pub(super) struct Voice {
     phase: Phase,
+    held: bool,
+    for_session: Option<SessionId>,
     door: Option<Door>,
     going: Option<Arc<Going>>,
     hearing: Option<Hearing>,
@@ -93,6 +96,10 @@ impl SessionView {
                 cx.listener(|view, _, window, cx| view.voice_down(window, cx)),
             )
             .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|view, _, window, cx| view.voice_up(window, cx)),
+            )
+            .on_mouse_up_out(
                 MouseButton::Left,
                 cx.listener(|view, _, window, cx| view.voice_up(window, cx)),
             )
@@ -176,18 +183,26 @@ impl SessionView {
     }
 
     fn voice_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.voice.held = true;
         if matches!(
             self.voice.phase,
             Phase::Listening | Phase::Working | Phase::Downloading
-        ) {
+        ) || self.voice.work.is_some()
+        {
             return;
         }
+        let Some(session) = self.shown else {
+            self.voice.phase = Phase::Reason(Reason::Unavailable);
+            cx.notify();
+            return;
+        };
         let Some(door) = self.voice_door(cx).cloned() else {
             self.voice.phase = Phase::Reason(Reason::Unavailable);
             cx.notify();
             return;
         };
         let pack = voice_pack();
+        self.voice.for_session = Some(session);
         if !door.has(pack) {
             self.voice_download(door, pack, window, cx);
             return;
@@ -205,6 +220,7 @@ impl SessionView {
     }
 
     fn voice_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.voice.held = false;
         if !matches!(self.voice.phase, Phase::Listening) {
             return;
         }
@@ -215,6 +231,11 @@ impl SessionView {
         };
         let Some(door) = self.voice.door.clone() else {
             self.voice.phase = Phase::Reason(Reason::Unavailable);
+            cx.notify();
+            return;
+        };
+        let Some(session) = self.voice.for_session else {
+            self.voice.phase = Phase::Idle;
             cx.notify();
             return;
         };
@@ -229,14 +250,21 @@ impl SessionView {
         self.voice.work = Some(cx.spawn_in(window, async move |this, cx| {
             let (text, _) = pcm.await;
             this.update_in(cx, |view, window, cx| {
+                view.voice.work = None;
                 match text {
                     Ok(words) if !words.trim().is_empty() => {
-                        view.voice_insert(words, window, cx);
+                        view.voice_insert(session, words, window, cx);
                         view.voice.phase = Phase::Idle;
                     }
                     Ok(_) => view.voice.phase = Phase::Idle,
                     Err(SayFail::NoPack) => {
                         view.voice.phase = Phase::Reason(Reason::Unavailable);
+                    }
+                    Err(SayFail::BadPack) => {
+                        if let Some(door) = &view.voice.door {
+                            door.forget(pack);
+                        }
+                        view.voice.phase = Phase::Reason(Reason::Damaged);
                     }
                     Err(_) => view.voice.phase = Phase::Reason(Reason::Failed),
                 }
@@ -280,11 +308,13 @@ impl SessionView {
             this.update_in(cx, |view, window, cx| {
                 view.voice.tells = None;
                 view.voice.going = None;
+                view.voice.work = None;
                 match result {
-                    Ok(()) => {
+                    Ok(()) if view.voice.held => {
                         view.voice.phase = Phase::Idle;
                         view.voice_down(window, cx);
                     }
+                    Ok(()) => view.voice.phase = Phase::Idle,
                     Err(FetchFail::Cancelled) => {
                         view.voice.phase = Phase::Reason(Reason::Cancelled);
                     }
@@ -306,20 +336,34 @@ impl SessionView {
         if let Some(going) = &self.voice.going {
             going.cancel();
         }
-        self.voice.phase = Phase::Reason(Reason::Cancelled);
+        self.voice.held = false;
         cx.notify();
     }
 
-    fn voice_insert(&mut self, heard: String, window: &mut Window, cx: &mut Context<Self>) {
-        let current = self.composer.read(cx).value().to_string();
-        let next = if current.is_empty() {
-            heard
-        } else if current.ends_with(|c: char| c.is_whitespace()) {
-            format!("{current}{heard}")
-        } else {
-            format!("{current} {heard}")
+    fn voice_insert(
+        &mut self,
+        session: SessionId,
+        heard: String,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let next = |current: String| {
+            if current.is_empty() {
+                heard.clone()
+            } else if current.ends_with(|c: char| c.is_whitespace()) {
+                format!("{current}{heard}")
+            } else {
+                format!("{current} {heard}")
+            }
         };
-        self.write_words(next, window, cx);
+        if self.shown == Some(session) {
+            let current = self.composer.read(cx).value().to_string();
+            self.write_words(next(current), window, cx);
+        } else {
+            let (text, goal) = self.drafts.of(session);
+            self.drafts.put(session, next(text), goal);
+        }
+        self.keep_unsent(session, cx);
     }
 
     fn voice_door(&mut self, cx: &App) -> Option<&Door> {

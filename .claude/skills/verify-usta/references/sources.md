@@ -278,7 +278,7 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/voice.rs`, `ade-ui/s
 | `box-choices` | 0.7.0 | `ade-ui/tests/all/composer_keys.rs::keys_open_the_effort_switch_the_model_and_the_mode` |
 | `box-goal` | 0.1.0 | `ade-ui/tests/all/composer_commands.rs::a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped` |
 | `box-clear` | 0.1.0 | `ade-ui/tests/all/composer_targets.rs::clear_goes_to_the_session_whose_dialog_was_open` |
-| `box-voice` | 0.12.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive`; `ade-voice` say/fetch tests |
+| `box-voice` | 0.12.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive` |
 
 ## chat
 
