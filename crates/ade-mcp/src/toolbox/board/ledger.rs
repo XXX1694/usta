@@ -163,6 +163,14 @@ impl Machine for Honest {
         self.machine.abandon();
     }
 
+    fn lets_in(&self, phone: &str) {
+        self.machine.lets_in(phone);
+    }
+
+    fn shuts_out(&self, phone: &str) {
+        self.machine.shuts_out(phone);
+    }
+
     fn rules(&self) -> Option<Rules> {
         self.machine.rules()
     }

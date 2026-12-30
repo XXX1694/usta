@@ -5,14 +5,14 @@ use std::time::Duration;
 use ade_core::{SessionId, Surface, TaskSession, TraceEvent, TracePayload};
 use ade_services::Act;
 use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, FontWeight, TestSupportExt, Window, div, px};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
+use super::board_button::{has_room_for_the_board, several_devices};
 use super::run_control::{RunControl, strip_control};
-use super::{Panel, live, pointing, runtime, verification};
+use super::{Panel, live, pointing, reloads, runtime, verification, wired};
 use crate::agent_look::{Sign, sign_of};
 use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
@@ -20,12 +20,9 @@ use crate::format::is_web_address;
 use crate::ids;
 use crate::kept::kept;
 use crate::segmented::{Segment, segmented};
-use crate::shortcuts::ShowBoard;
-use crate::team::measure::width_of;
-use crate::theme::layout;
 use crate::tips::{self, Tip};
-use crate::tokens::{Type, face, press, size, space, width};
-use crate::widgets::{Idle as _, empty_state, inline_icon};
+use crate::tokens::{Type, press, size, space, width};
+use crate::widgets::{Idle as _, empty_state};
 use crate::words::Words as _;
 
 pub(super) struct Stage {
@@ -190,9 +187,12 @@ pub(super) fn preview(
     let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
     let point = pointing::button(panel, session.id, active, cx);
-    let is_named = has_room_for_the_board(panel, session, point.is_some(), window, cx);
+    let device = wired::chooser(panel, session.id, cx);
+    let signs = usize::from(point.is_some()) + usize::from(device.is_some());
+    let is_named = has_room_for_the_board(panel, session, (point.is_some(), signs), window, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
-    let strip = (surfaces.is_some() || control.is_some() || board.is_some()).then(|| {
+    let has_a_strip = surfaces.is_some() || control.is_some() || board.is_some();
+    let strip = (has_a_strip || device.is_some()).then(|| {
         h_flex()
             .flex_none()
             .h(size::SUBBAR)
@@ -208,6 +208,7 @@ pub(super) fn preview(
                     .gap(space::S1)
                     .children(point)
                     .children(board)
+                    .children(device)
                     .children(control),
             )
     });
@@ -215,7 +216,10 @@ pub(super) fn preview(
         .size_full()
         .children(strip)
         .children(left_a_port(panel, session.id, cx))
+        .children(reloads::reloads(panel, session.id, cx))
+        .children(wired::note(panel, session.id, cx))
         .child(div().flex_1().min_h_0().child(stage.body))
+        .children(wired::below(panel, session.id, active, cx))
         .children(
             tips::line(Tip::TouchTheScreen, &panel.cockpit, cx)
                 .map(|tip| div().flex_none().px(space::S5).child(tip)),
@@ -277,47 +281,6 @@ fn steps_on(active: Surface, tabs: &[Surface], steps: &[Arc<TraceEvent>]) -> Vec
             || place(step).is_none_or(|surface| surface == active || !tabs.contains(&surface))
     };
     steps.iter().filter(is_here).cloned().collect()
-}
-
-fn has_room_for_the_board(
-    panel: &Panel,
-    session: &TaskSession,
-    can_point: bool,
-    window: &Window,
-    cx: &App,
-) -> bool {
-    let cockpit = panel.cockpit.read(cx);
-    let surfaces = cockpit.surfaces_of(session);
-    let services = cockpit.has_services(session);
-    let services = services.then(say::services::services);
-    let count = surfaces.len() + usize::from(services.is_some());
-    let words = surfaces.iter().map(|surface| surface.label());
-    let words = words.chain(services).chain([say::panel::device_board()]);
-    let words = words.chain(can_point.then(say::point::point));
-    let words = words.map(|word| {
-        let size = face::META.px();
-        width_of(word, size, FontWeight::MEDIUM, window, cx)
-    });
-    let between = space::S6 * count as f32;
-    let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
-    let buttons = button * if can_point { 2. } else { 1. };
-    let wide = panel.width(window, cx);
-    let room = wide - space::S5 * 2. - between - buttons;
-    let is_wide = wide >= layout::PANEL_WIDTH;
-    is_wide && px(words.sum()) <= room
-}
-
-fn several_devices(panel: &Panel, is_named: bool, cx: &App) -> Button {
-    let cockpit = panel.cockpit.clone();
-    Button::new(ids::PREVIEW_BOARD)
-        .icon(inline_icon(IconName::Columns3))
-        .when(is_named, |button| button.label(say::panel::device_board()))
-        .accessibility_label(say::panel::device_board())
-        .tooltip_with_action(say::panel::device_board(), &ShowBoard, None)
-        .word(cx.theme().muted_foreground, cx)
-        .on_click(move |_, _, cx| {
-            cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));
-        })
 }
 
 fn signs(

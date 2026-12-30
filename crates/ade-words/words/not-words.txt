@@ -60,6 +60,7 @@ ade-bridge/src/status.rs
 ade-bridge/src/supervisor.rs
 ade-bridge/src/tools.rs
 ade-bridge/src/trouble.rs
+ade-bridge/src/phone_guard.rs
 ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
 ade-core/src/asked.rs
@@ -94,9 +95,11 @@ ade-devices/src/demo
 ade-devices/src/device.rs
 ade-devices/src/error.rs
 ade-devices/src/ios/
+ade-devices/src/logbook/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
+ade-devices/src/phones/
 ade-devices/src/private.rs
 ade-devices/src/sketch/
 ade-devices/src/setting.rs
@@ -155,6 +158,9 @@ ade-project/src/knowledge/clash/
 ade-project/src/knowledge/new_rule.rs
 ade-project/src/knowledge/places.rs
 ade-project/src/node.rs
+ade-project/src/on_device
+ade-project/src/on_device.rs
+ade-project/src/signing.rs
 ade-project/src/suggest.rs
 ade-release/src
 ade-services/src/act.rs
@@ -197,6 +203,7 @@ ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
 ade-ui/src/panel/services/add.rs
+ade-ui/src/panel/phone_log/give.rs
 ade-ui/src/panel/services/give.rs
 ade-ui/src/smoke.rs
 ade-ui/src/stage

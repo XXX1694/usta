@@ -28,6 +28,14 @@ pub struct Beside {
     pub is_right: bool,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct RunsOn {
+    pub project: ProjectId,
+    pub device: String,
+    pub name: String,
+    pub is_a_phone: bool,
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Layout {
@@ -85,6 +93,10 @@ pub struct Layout {
     pub pinned: Vec<SessionId>,
     #[serde(deserialize_with = "each_readable")]
     pub folded: Vec<String>,
+    #[serde(deserialize_with = "each_readable")]
+    pub runs_on: Vec<RunsOn>,
+    #[serde(deserialize_with = "each_readable")]
+    pub reloads_on_save: Vec<ProjectId>,
 }
 
 fn readable<'de, D, T>(source: D) -> Result<T, D::Error>

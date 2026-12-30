@@ -26,6 +26,7 @@ mod exits;
 mod farewell;
 mod files;
 mod first_tasks;
+mod flutter;
 mod forge;
 mod frame;
 mod gateways;
@@ -53,6 +54,7 @@ mod own_words;
 mod pages;
 mod pair;
 mod phone;
+mod phone_log;
 mod pointed;
 mod ports;
 mod proofs;
@@ -98,6 +100,7 @@ mod whereabouts;
 mod whole;
 mod why;
 mod wiped;
+mod wired;
 mod worklines;
 mod worn;
 
@@ -128,6 +131,7 @@ pub use docker::{AsksDocker, FindsDocker, FindsLsof};
 pub use farewell::Farewell;
 pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
+pub use flutter::Reload;
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, SeenIssue, TakenIssue};
 pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
@@ -143,6 +147,7 @@ pub use navigation::{Chapter, PanelTab};
 pub use of_request::{OfRequest, Read};
 pub use pages::Back;
 pub use pair::Half;
+pub use phone_log::LogSource;
 pub(crate) use queue_acts::why_refused;
 pub use queued::Queued;
 pub use readiness::Watching;
@@ -257,6 +262,8 @@ pub struct Cockpit {
     reasons_need_no_git: bool,
     services: services::Services,
     lacks: lacks::Lacks,
+    wired: wired::Wired,
+    reloads: flutter::Reloads,
     devices: devices::Devices,
     desk: Entity<Desk>,
     person: Option<Person>,
@@ -359,6 +366,8 @@ impl Cockpit {
             reasons_need_no_git: false,
             services,
             lacks: lacks::Lacks::default(),
+            wired: wired::Wired::default(),
+            reloads: flutter::Reloads::default(),
             devices: devices::Devices::default(),
             desk,
             person: None,
@@ -387,14 +396,5 @@ impl Cockpit {
                 setups,
             ],
         }
-    }
-
-    pub fn use_demo_ground(&mut self, ground: Option<DemoGround>) {
-        self.demo_ground = ground;
-    }
-
-    pub fn use_person(&mut self, person: Option<Person>) {
-        self.person = person;
-        self.lends_the_rulebook();
     }
 }

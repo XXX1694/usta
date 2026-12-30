@@ -101,7 +101,7 @@ pub use ids::{
     TerminalId, VariantGroupId, WindowId,
 };
 pub use lack::{Lack, Remedy};
-pub use layout::{Beside, LAYOUT_FILE, Layout, WindowPlace};
+pub use layout::{Beside, LAYOUT_FILE, Layout, RunsOn, WindowPlace};
 pub use letter::{Delivery, Letter};
 pub use line_of_work::{GO_ON, LineOfWork, MOST_REQUESTS, Request};
 pub use listens::Listens;

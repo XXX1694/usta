@@ -5,6 +5,7 @@ use ade_core::SessionId;
 use ade_project::{Ended, why_it_ended};
 use gpui_kit::assets::IconName;
 
+use super::signing::about_signing;
 use super::{Fault, Mend};
 
 pub(super) const NODE: &str = "https://nodejs.org/en/download";
@@ -112,6 +113,7 @@ pub(crate) fn about_an_ended_app(
             .mended_by(Mend::Ask(session, words))
             .or_by(again)
         }
+        Ended::NotSigned(why) => about_signing(session, why),
         Ended::Unknown => Fault::new(
             "app-ended",
             IconName::PowerOff,

@@ -62,6 +62,21 @@ impl Avd {
     }
 }
 
+pub(super) fn of_a_phone(panel: Option<(i32, i32)>, density: Option<f32>, display: &str) -> Avd {
+    let frame = Frame {
+        corner: corner_in(display).unwrap_or_default(),
+        ..Frame::default()
+    };
+    let density = density.filter(|density| *density > 0.0);
+    Avd {
+        panel,
+        shape: panel
+            .zip(density)
+            .map(|(panel, density)| shaped(panel, density, frame)),
+        ..Avd::default()
+    }
+}
+
 fn facts_in(text: &str) -> HashMap<&str, &str> {
     text.lines()
         .filter_map(|line| line.split_once('='))

@@ -1,11 +1,14 @@
 mod apart;
+mod board_button;
 pub(crate) mod changes;
 mod live;
 pub(crate) mod new_tab;
 mod of_request;
 mod outputs;
+pub(crate) mod phone_log;
 mod pointing;
 mod preview;
+mod reloads;
 mod run_control;
 mod runtime;
 pub(crate) mod services;
@@ -13,6 +16,7 @@ mod terminal;
 mod trees;
 mod turn;
 mod verification;
+mod wired;
 
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
@@ -25,6 +29,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EntityId, Subscription, TestSupportExt, Window, div};
 
 use self::outputs::{FileView, Outputs};
+pub use self::phone_log::PhoneLog;
 pub use self::services::ServicesView;
 pub use self::trees::Trees;
 use self::turn::Coming;
@@ -52,6 +57,7 @@ pub struct Panel {
     turned: turn::Turned,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
+    phone_log: Entity<PhoneLog>,
     trees: Trees,
     _subscriptions: [Subscription; 8],
 }
@@ -66,6 +72,7 @@ impl Panel {
     ) -> Self {
         let team = cx.new(|cx| TeamView::new(cockpit.clone(), session.clone(), cx));
         let services = cx.new(|cx| ServicesView::new(cockpit.clone(), session.clone(), cx));
+        let phone_log = cx.new(|cx| PhoneLog::new(cockpit.clone(), window, cx));
         let observer = cx.observe_in(&cockpit, window, |this, _, window, cx| {
             this.keep_drafts_per_session(window, cx);
             this.name_the_commit(window, cx);
@@ -74,6 +81,7 @@ impl Panel {
             this.follow_the_checks(cx);
             this.follow_device(window, cx);
             this.follow_the_services(cx);
+            this.follow_the_log(cx);
             this.trees.are_looked_at(&this.cockpit, cx);
             cx.notify();
         });
@@ -118,6 +126,7 @@ impl Panel {
             turned: turn::Turned::default(),
             team,
             services,
+            phone_log,
             trees,
             _subscriptions: [
                 observer, chat, changes, docks, wanted, turned, commits, files,
@@ -161,6 +170,7 @@ impl Panel {
             .filter(|_| surface == Some(Surface::Web));
         self.cockpit.update(cx, |cockpit, cx| {
             cockpit.look_while_shown(surface, cx);
+            cockpit.look_for_phones(shown, cx);
             cockpit.knock_while_shown(page, cx);
         });
     }
@@ -170,6 +180,18 @@ impl Panel {
         let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
         self.cockpit
             .update(cx, |cockpit, cx| cockpit.look_for_services(shown, cx));
+    }
+
+    fn follow_the_log(&self, cx: &mut Context<Self>) {
+        let view = self.cockpit.read(cx);
+        let shown = view.panel_tab() == PanelTab::Preview && view.panel_shown();
+        let session = view.panel_session().filter(|_| shown);
+        let source = session.and_then(|session| {
+            let source = view.log_source(session, view.active_surface(), cx);
+            Some((session, source?))
+        });
+        self.phone_log
+            .update(cx, |log, cx| log.is_about(source, cx));
     }
 
     pub fn has_viewed(&self, session: SessionId, path: &str) -> bool {
@@ -203,6 +225,10 @@ impl Panel {
 
     pub fn services(&self) -> &Entity<ServicesView> {
         &self.services
+    }
+
+    pub fn phone_log(&self) -> &Entity<PhoneLog> {
+        &self.phone_log
     }
 
     pub fn trees(&self) -> &Trees {

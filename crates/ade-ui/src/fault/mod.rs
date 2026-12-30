@@ -7,6 +7,7 @@ mod phrase;
 mod project;
 mod report;
 mod server;
+mod signing;
 mod stage;
 mod storage;
 mod trusting;

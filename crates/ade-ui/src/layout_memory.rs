@@ -51,6 +51,10 @@ pub fn current(cx: &App) -> Layout {
         .map_or_else(Layout::default, |kept| kept.current.clone())
 }
 
+pub fn read(cx: &App) -> Option<&Layout> {
+    cx.try_global::<AppLayout>().map(|kept| &kept.current)
+}
+
 pub fn change(cx: &mut App, edit: impl FnOnce(&mut Layout)) {
     let kept = cx.default_global::<AppLayout>();
     let mut wanted = kept.current.clone();

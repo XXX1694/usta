@@ -6,12 +6,14 @@ mod device;
 mod door;
 mod dump;
 mod ending;
+mod fence;
 mod grpc;
 mod heart;
 mod input;
 mod keys;
 mod link;
 mod live;
+mod phone;
 mod reader;
 mod settings;
 
@@ -27,6 +29,7 @@ use ade_core::{Program, find_program};
 
 use crate::error::DeviceError;
 use crate::loans::Loans;
+use crate::phones::{Phone, parse_adb_phones};
 
 pub use device::AndroidDevice;
 pub use dump::parse_dump;
@@ -126,6 +129,10 @@ impl Sdk {
         Ok(listed.lines().filter_map(running_emulator).collect())
     }
 
+    pub fn phones(&self) -> Result<Vec<Phone>, DeviceError> {
+        Ok(parse_adb_phones(&self.adb.text(&["devices", "-l"], QUICK)?))
+    }
+
     pub fn avds(&self) -> Result<Vec<String>, DeviceError> {
         let listed = self.emulator()?.text(&["-list-avds"], QUICK)?;
         Ok(listed
@@ -172,6 +179,14 @@ impl Sdk {
         let mut link = self.link(serial)?;
         link.reads_fast = self.reads_fast;
         Ok(AndroidDevice::over(link))
+    }
+
+    pub fn attach_a_phone(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
+        Link::to_a_phone(&self.adb, serial).map(AndroidDevice::over)
+    }
+
+    pub fn adb(&self) -> &Program {
+        &self.adb
     }
 
     fn started(&self) -> MutexGuard<'_, HashMap<String, Started>> {

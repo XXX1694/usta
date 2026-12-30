@@ -1,0 +1,11 @@
+--------- beginning of main
+12-30 15:24:32.123 V/ActivityThread( 4242): Loading (cached) shop
+12-30 15:24:32.200 I/flutter ( 4242): Observatory listening
+12-30 15:24:33.001 W/Net (cart)( 4242): Slow answer: 1200 ms
+12-30 15:24:33.100 E/flutter ( 4242): Cart is empty
+--------- beginning of crash
+12-30 15:24:34.500 E/AndroidRuntime( 4242): FATAL EXCEPTION: main
+12-30 15:24:34.500 E/AndroidRuntime( 4242): Process: com.example.shop, PID: 4242
+12-30 15:24:34.500 E/AndroidRuntime( 4242): java.lang.NullPointerException: cart
+12-30 15:24:34.500 E/AndroidRuntime( 4242): 	at com.example.shop.Cart.pay(Cart.kt:31)
+12-30 15:24:34.600 I/Process ( 4242): Sending signal. PID: 4242 SIG: 9

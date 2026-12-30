@@ -9,6 +9,9 @@ One press starts the project with the command Usta knows, and Preview opens at t
 - `run-approve`: a command that came with the project waits for a yes.
 - `run-ports`: every worktree has its own port and page.
 - `run-why-ended`: says why the app ended: a taken port, a missing package.
+- `run-on-a-device`: Run goes to the device chosen in Preview: `flutter run -d`, `gradlew installDebug` and a start by adb, or `xcodebuild` and `devicectl`.
+- `run-reload`: `Hot reload` and `Hot restart` stand under the strip while `flutter run` goes; a reload on save is off until it is chosen in the menu of the device.
+- `run-signing`: a build that Xcode did not sign, a locked iPhone or a developer it does not trust is said in plain words with the next step.
 - `run-setup`: the setup command of a fresh copy.
 
 ## How to get to it (user POV)
