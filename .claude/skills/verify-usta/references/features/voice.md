@@ -8,7 +8,7 @@ Hold F4 in any field of plain text, speak, let go: the words stand in it, recogn
 - `voice-searches`: the command palette, the search of the settings, of the shortcuts, of a chat, of issues and of the phone's log hear F4 too; the full stop at the end of what was said is left out there.
 - `voice-code`: the search in a file and in the project, the filter of Files and the name of a file hear F4.
 - `voice-why`: without a microphone, without permission, without a network the reason stands under the field for eight seconds, and the field takes letters all the while.
-- `voice-stays`: what was said belongs to the field it was said in, also when another session was opened meanwhile.
+- `voice-stays`: what was said belongs to the field it was said in, also when another session was opened meanwhile. A commit message, a comment and the text of an agent keep to the session, the line and the agent they were said for; F4 held in the next field while the last words are recognized speaks there.
 
 ## How to get to it (user POV)
 

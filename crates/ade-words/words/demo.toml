@@ -173,3 +173,27 @@ ru = "Выбор валюты запоминается"
 [minute_widget_refreshes]
 en = "Widget timeline refreshes after a workout sync"
 ru = "Виджет обновляется после тренировки"
+
+[you_see_all]
+en = "Every project and every agent on one page."
+ru = "Все проекты и все агенты на одной странице."
+
+[they_work_at_night]
+en = "Tasks in the queue run while you sleep."
+ru = "Задачи из очереди идут, пока вы спите."
+
+[you_read_the_morning]
+en = "In the morning you see how each one went."
+ru = "Утром видно, чем кончилась каждая."
+
+[minute_night_refunds]
+en = "Keys for refunds, so none is paid twice"
+ru = "Ключи для возвратов, чтобы не платить дважды"
+
+[minute_night_invoices]
+en = "Move the invoices to the new table"
+ru = "Перевести счета на новую таблицу"
+
+[minute_night_swims]
+en = "Count swims in metres everywhere"
+ru = "Считать заплывы в метрах везде"

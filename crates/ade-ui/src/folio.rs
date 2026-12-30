@@ -9,7 +9,7 @@ use gpui_kit::{
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
-use crate::voice::{self, Spoken as _, Spot};
+use crate::voice::{self, Spoken as _, Spot, Stays};
 
 pub use crate::tokens::folio as measure;
 
@@ -34,6 +34,7 @@ pub struct Blank {
     code: bool,
     sought: bool,
     secret: bool,
+    stays: Option<Stays>,
 }
 
 pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
@@ -44,6 +45,7 @@ pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
         code: false,
         sought: false,
         secret: false,
+        stays: None,
     }
 }
 
@@ -60,6 +62,11 @@ impl Blank {
 
     pub fn secret(mut self) -> Self {
         self.secret = true;
+        self
+    }
+
+    pub(crate) fn staying(mut self, stays: Stays) -> Self {
+        self.stays = Some(stays);
         self
     }
 
@@ -85,6 +92,10 @@ impl RenderOnce for Blank {
             true => spot.sought(),
             false => spot,
         });
+        let spot = match (spot, self.stays) {
+            (Some(spot), Some(stays)) => Some(spot.staying(stays)),
+            (spot, _) => spot,
+        };
         let input = Input::new(&self.state)
             .appearance(false)
             .px_0()

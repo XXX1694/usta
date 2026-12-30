@@ -13,8 +13,8 @@ use crate::turning::Deed;
 
 #[derive(Default)]
 pub(super) struct Draft {
-    message: String,
-    comment: Option<(Target, String)>,
+    pub(super) message: String,
+    pub(super) comment: Option<(Target, String)>,
 }
 
 impl Draft {

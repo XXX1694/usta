@@ -1,6 +1,9 @@
 use std::time::Duration;
 
-use super::beat::{Call, Cue, Move, Role, Shows, Telling, Who};
+use chrono::{DateTime, Utc};
+
+use super::beat::{Call, Cue, Move, Night, Role, Shows, Telling, Who};
+use super::minute_night;
 use super::teller::Teller;
 use crate::bus::BusEvent;
 use crate::fact::Line;
@@ -19,6 +22,7 @@ pub struct Played {
     pub called: Vec<Called>,
     pub shows: Option<Shows>,
     pub tells: Option<Telling>,
+    pub left_at: Option<DateTime<Utc>>,
 }
 
 pub struct Called {
@@ -90,6 +94,7 @@ impl Player {
         let lead = self.lead;
         let teller = self.teller(lead)?;
         let mut called = Vec::new();
+        let (mut night, mut left_at) = (Vec::new(), None);
         let (mut shows, mut tells, mut rests) = (None, None, false);
         for step in cue.moves {
             teller.make(step);
@@ -103,17 +108,25 @@ impl Player {
                 }
                 Move::Shows(place) => shows = Some(*place),
                 Move::Tells(telling) => tells = Some(*telling),
+                Move::Queues(Night::Falls) => night.extend(minute_night::falls(teller.now)),
+                Move::Queues(Night::IsOver) => {
+                    let (left, events) = minute_night::is_over(teller.now);
+                    left_at = Some(left);
+                    night.extend(events);
+                }
                 Move::Rests => rests = true,
                 _ => {}
             }
         }
-        let events = teller.take_events();
+        let mut events = teller.take_events();
+        events.extend(night);
         self.rests = rests;
         Some(Played {
             events,
             called,
             shows,
             tells,
+            left_at,
         })
     }
 

@@ -3,6 +3,7 @@ use uuid::Uuid;
 
 use super::beat::{Role, project_id, session_id};
 use super::cast::{ATLAS, HARBOR, LEDGER, PULSE, TIDE_CLI};
+use super::tongue::in_the_tongue;
 use super::{others, rested, sign_in, splits};
 use crate::bus::BusEvent;
 use crate::ids::{QueueTaskId, RoutineId};
@@ -28,15 +29,15 @@ pub(super) const AFTER_THE_NIGHT: [&Role; 7] = [
     &others::COMPLETIONS,
 ];
 
-struct Task {
-    project: usize,
-    text: &'static str,
-    step: QueueStep,
-    session: Option<&'static Role>,
+pub(super) struct Task {
+    pub(super) project: usize,
+    pub(super) text: &'static str,
+    pub(super) step: QueueStep,
+    pub(super) session: Option<&'static Role>,
 }
 
 impl Task {
-    const fn waits(project: usize, text: &'static str) -> Self {
+    pub(super) const fn waits(project: usize, text: &'static str) -> Self {
         Self {
             project,
             text,
@@ -45,7 +46,7 @@ impl Task {
         }
     }
 
-    const fn of(session: &'static Role, step: QueueStep) -> Self {
+    pub(super) const fn of(session: &'static Role, step: QueueStep) -> Self {
         Self {
             project: session.project,
             text: session.title,
@@ -134,12 +135,12 @@ fn id(position: usize) -> QueueTaskId {
     QueueTaskId::from_uuid(Uuid::from_u128(number))
 }
 
-fn queued(tasks: &[Task], put_at: DateTime<Utc>) -> Vec<QueuedTask> {
+pub(super) fn queued(tasks: &[Task], put_at: DateTime<Utc>) -> Vec<QueuedTask> {
     (0u32..)
         .zip(tasks)
         .map(|(position, task)| {
             let project = u32::try_from(task.project).unwrap_or(0);
-            let draft = QueueDraft::new(project_id(project), task.text);
+            let draft = QueueDraft::new(project_id(project), in_the_tongue(task.text));
             let mut queued = QueuedTask::new(draft, position, put_at);
             queued.id = id(position as usize);
             queued.step = task.step;
@@ -150,7 +151,7 @@ fn queued(tasks: &[Task], put_at: DateTime<Utc>) -> Vec<QueuedTask> {
         .collect()
 }
 
-fn told(tasks: Vec<QueuedTask>) -> impl Iterator<Item = BusEvent> {
+pub(super) fn told(tasks: Vec<QueuedTask>) -> impl Iterator<Item = BusEvent> {
     let rules = BusEvent::QueueState(QueueRules::default().into());
     let tasks = tasks.into_iter();
     std::iter::once(rules).chain(tasks.map(|task| BusEvent::QueueTask(task.into())))
@@ -180,17 +181,17 @@ const WORKS_SINCE: u32 = 470;
 const ASKED: (u32, u32) = (250, 274);
 const SKIPPED: u32 = 249;
 
-struct Over {
-    outcome: Outcome,
-    reason: Option<QueueReason>,
-    resets: u32,
-    notices: &'static [&'static str],
-    runs: &'static [(u32, u32)],
-    dollars: f64,
-    changed: u32,
+pub(super) struct Over {
+    pub(super) outcome: Outcome,
+    pub(super) reason: Option<QueueReason>,
+    pub(super) resets: u32,
+    pub(super) notices: &'static [&'static str],
+    pub(super) runs: &'static [(u32, u32)],
+    pub(super) dollars: f64,
+    pub(super) changed: u32,
 }
 
-const PLAIN: Over = Over {
+pub(super) const PLAIN: Over = Over {
     outcome: Outcome::NotProven,
     reason: None,
     resets: 0,
@@ -290,6 +291,35 @@ fn proof(task: &QueuedTask, over: &Over, ended: DateTime<Utc>) -> Option<Proof> 
     Some(proof)
 }
 
+pub(super) fn ends(task: &mut QueuedTask, over: &Over, began: DateTime<Utc>) -> BusEvent {
+    let stretches = over.stretches(began);
+    let skipped = began + TimeDelta::minutes(i64::from(SKIPPED));
+    let at = stretches.last().map_or(skipped, |run| run.ended_at);
+    task.started_at = stretches.first().map(|run| run.began_at);
+    task.reason.clone_from(&over.reason);
+    task.resets = over.resets;
+    (task.ended_at, task.changed_at) = (Some(at), at);
+    let private = over.notices.iter().map(|name| (*name).to_owned());
+    let private: Vec<String> = private.collect();
+    let notices = [Notice::PrivateFiles(private)].into_iter();
+    let notices = notices.filter(|_| !over.notices.is_empty());
+    let morning = Morning {
+        task: task.id,
+        outcome: over.outcome,
+        reason: over.reason.clone(),
+        proof: proof(task, over, at),
+        notices: notices.collect(),
+        cost: Cost {
+            seconds: u64::from(over.minutes() * MINUTE),
+            dollars: (over.dollars > 0.).then_some(over.dollars),
+            ..Cost::default()
+        },
+        stretches,
+        made_at: at,
+    };
+    BusEvent::QueueMorning(morning.into())
+}
+
 pub(super) fn morning(now: DateTime<Utc>) -> Vec<BusEvent> {
     let began = now - TimeDelta::seconds(i64::from(NIGHT));
     let mut tasks = queued(&MORNING, began + TimeDelta::minutes(2));
@@ -297,33 +327,7 @@ pub(super) fn morning(now: DateTime<Utc>) -> Vec<BusEvent> {
     let after = |minutes: u32| began + TimeDelta::minutes(i64::from(minutes));
     tasks[6].started_at = Some(after(WORKS_SINCE));
     (tasks[7].started_at, tasks[7].changed_at) = (Some(after(ASKED.0)), after(ASKED.1));
-    let mut mornings = Vec::new();
-    for (task, over) in tasks.iter_mut().zip(how_they_ended()) {
-        let stretches = over.stretches(began);
-        let at = stretches.last().map_or(after(SKIPPED), |run| run.ended_at);
-        task.started_at = stretches.first().map(|run| run.began_at);
-        task.reason.clone_from(&over.reason);
-        task.resets = over.resets;
-        (task.ended_at, task.changed_at) = (Some(at), at);
-        let private = over.notices.iter().map(|name| (*name).to_owned());
-        let private: Vec<String> = private.collect();
-        let notices = [Notice::PrivateFiles(private)].into_iter();
-        let notices = notices.filter(|_| !over.notices.is_empty());
-        let morning = Morning {
-            task: task.id,
-            outcome: over.outcome,
-            reason: over.reason.clone(),
-            proof: proof(task, &over, at),
-            notices: notices.collect(),
-            cost: Cost {
-                seconds: u64::from(over.minutes() * MINUTE),
-                dollars: (over.dollars > 0.).then_some(over.dollars),
-                ..Cost::default()
-            },
-            stretches,
-            made_at: at,
-        };
-        mornings.push(BusEvent::QueueMorning(morning.into()));
-    }
+    let over = tasks.iter_mut().zip(how_they_ended());
+    let mornings: Vec<BusEvent> = over.map(|(task, over)| ends(task, &over, began)).collect();
     told(tasks).chain(mornings).collect()
 }

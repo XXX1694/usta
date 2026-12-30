@@ -31,7 +31,7 @@ Preconditions:
 
 Steps:
 
-- **Answer.** In the scene `minute`, after `key enter` and `wait 27000`, `key 1` answers the question on Home (`scripts/shots/minute-5-changes.txt`). The card folds and the story goes on.
+- **Answer.** In the scene `minute`, after `key enter` and `wait 34000`, `key 1` answers the question on Home (`scripts/shots/minute-5-changes.txt`). The card folds and the story goes on.
 - **Open.** `click id:home-card-00000001-0000-4000-8000-000000000000`. The chat of that session opens.
 - **Commits that are only here.** Play `scripts/shots/pr-only-here.txt`. A quiet line names the project and the number.
 

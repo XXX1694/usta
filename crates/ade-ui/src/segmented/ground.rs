@@ -3,16 +3,15 @@ use std::panic::Location;
 use std::rc::Rc;
 use std::time::Instant;
 
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Element, ElementId, Entity, GlobalElementId, InspectorElementId, LayoutId, Pixels,
     Position, Style, Window, canvas, fill, point, px, relative, size,
 };
 
+use crate::fill as color;
 use crate::motion::{now, opened};
-use crate::theme::layout;
-use crate::tokens::space;
+use crate::tokens::radius;
 
 type Place = Rc<Cell<Option<Bounds<Pixels>>>>;
 
@@ -54,28 +53,25 @@ impl Glide {
 #[derive(Clone, Default)]
 pub(super) struct Marked(Place);
 
-pub(super) struct Underline {
+pub(super) struct Ground {
     id: ElementId,
     chosen: usize,
     marked: Marked,
 }
 
 impl Marked {
-    pub(super) fn word(&self, pad: Pixels) -> impl IntoElement + use<> {
+    pub(super) fn place(&self) -> impl IntoElement + use<> {
         let place = Rc::clone(&self.0);
         canvas(
             move |bounds, _, _| place.set(Some(bounds)),
             |_, (), _, _| (),
         )
         .absolute()
-        .left(pad)
-        .right(pad)
-        .bottom(space::S0_5)
-        .h(layout::HAIRLINE)
+        .inset_0()
     }
 
-    pub(super) fn underline(self, id: ElementId, chosen: usize) -> Underline {
-        Underline {
+    pub(super) fn ground(self, id: ElementId, chosen: usize) -> Ground {
+        Ground {
             id,
             chosen,
             marked: self,
@@ -83,9 +79,9 @@ impl Marked {
     }
 }
 
-impl Element for Underline {
+impl Element for Ground {
     type RequestLayoutState = Entity<Option<Glide>>;
-    type PrepaintState = Option<Bounds<Pixels>>;
+    type PrepaintState = ();
 
     fn id(&self) -> Option<ElementId> {
         None
@@ -117,15 +113,29 @@ impl Element for Underline {
         &mut self,
         _: Option<&GlobalElementId>,
         _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        _: &mut Self::RequestLayoutState,
+        _: &mut Window,
+        _: &mut App,
+    ) {
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
         bounds: Bounds<Pixels>,
         state: &mut Self::RequestLayoutState,
+        _: &mut (),
         window: &mut Window,
         cx: &mut App,
-    ) -> Option<Bounds<Pixels>> {
-        let word = self.marked.0.get()?;
+    ) {
+        let Some(tab) = self.marked.0.get() else {
+            return;
+        };
         let to = Reach {
-            left: word.left() - bounds.left(),
-            width: word.size.width,
+            left: tab.left() - bounds.left(),
+            width: tab.size.width,
         };
         let (chosen, now, still) = (self.chosen, now(cx), cx.reduce_motion());
         let (shown, moves) = state.update(cx, |glide, _| {
@@ -141,23 +151,10 @@ impl Element for Underline {
         if moves {
             window.request_animation_frame();
         }
-        let corner = point(bounds.left() + shown.left, word.top());
-        Some(Bounds::new(corner, size(shown.width, word.size.height)))
-    }
-
-    fn paint(
-        &mut self,
-        _: Option<&GlobalElementId>,
-        _: Option<&InspectorElementId>,
-        _: Bounds<Pixels>,
-        _: &mut Self::RequestLayoutState,
-        line: &mut Option<Bounds<Pixels>>,
-        window: &mut Window,
-        cx: &mut App,
-    ) {
-        if let Some(line) = line {
-            window.paint_quad(fill(*line, cx.theme().foreground));
-        }
+        let corner = point(bounds.left() + shown.left, tab.top());
+        let plate = Bounds::new(corner, size(shown.width, tab.size.height));
+        let plate = fill(plate, color::hover(cx)).corner_radii(radius::MD);
+        window.paint_quad(plate);
     }
 }
 
@@ -175,7 +172,7 @@ mod tests {
     }
 
     #[test]
-    fn the_line_glides_to_another_word_and_follows_its_own_at_once() {
+    fn the_plate_glides_to_another_word_and_follows_its_own_at_once() {
         let start = Instant::now();
         let after = |millis| start + Duration::from_millis(millis);
         let mut glide = Glide {
