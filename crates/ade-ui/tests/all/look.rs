@@ -101,7 +101,10 @@ fn one_strip_stands_at_the_top_and_the_heads_of_the_islands_share_a_line_under_i
         }
         let lights = match window.is_fullscreen() {
             true => px(12.),
+            #[cfg(target_os = "macos")]
             false => px(86.),
+            #[cfg(not(target_os = "macos"))]
+            false => px(12.),
         };
         let first = window.find(ids::STRIP_HOME).bounds();
         assert!(

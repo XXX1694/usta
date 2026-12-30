@@ -60,9 +60,7 @@ fn a_new_window_takes_up_what_the_last_one_left(cx: &mut TestAppContext) {
     let harbor = project("harbor_app");
     let running = session(&harbor, "Biometric unlock", AgentStatus::Working);
     let left = Layout {
-        sidebar_width: Some(330.),
         panel_width: Some(9_000.),
-        sidebar_hidden: true,
         panel_hidden: true,
         pinned: vec![running.id],
         folded: vec!["active".to_owned()],

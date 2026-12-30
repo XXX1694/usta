@@ -13,7 +13,10 @@ use gpui_kit::{Bounds, ElementId, Entity, Pixels, TestAppContext, VisualTestCont
 
 pub const HEAD: f32 = 52.;
 pub const EDGE: f32 = 8.;
+#[cfg(target_os = "macos")]
 const LIGHTS: f32 = 86.;
+#[cfg(not(target_os = "macos"))]
+const LIGHTS: f32 = 12.;
 const WITHOUT_LIGHTS: f32 = 12.;
 
 pub fn room_of_the_lights(cx: &mut VisualTestContext) -> Pixels {
