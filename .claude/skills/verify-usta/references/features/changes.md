@@ -8,7 +8,7 @@ The panel shows what differs from the last commit, whoever changed it: files, li
 - `changes-list`: begins with the list of files, a click leads to the file.
 - `changes-viewed`: `Viewed` folds a file until it changes again.
 - `changes-side`: one column or side by side.
-- `changes-comment`: a comment on a line goes into the message box.
+- `changes-comment`: a comment on a line goes into the message box. The file and the line stand there as a mention; a path with a space stands in quotes, `@"release notes.md#L3"`.
 - `changes-edit`: changes a line where it is read.
 - `changes-stage`: stages a file or takes it out.
 - `changes-revert`: takes one change or one file back, with an undo.

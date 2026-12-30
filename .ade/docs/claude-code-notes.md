@@ -162,3 +162,16 @@ What the harness relies on is in `docs/HARNESS.md`, Facts about Claude Code. Bes
 - **Sending a finished subagent back to its work** with `SendMessage` needs its transcript. With `--no-session-persistence` it failed for two of two that were waited for (`run_in_background: false`) and for one of three that ran in the background: "No transcript found for agent ID". In an ordinary session transcripts are kept.
 - **A command in the background** (`run_in_background` of Bash) finishes its tool call at once; `tool_response.backgroundTaskId` tells it from one that has really ended.
 - **A worktree inside a trusted repository** is trusted: a session started in one asked nothing.
+
+## Mentions of a file in a message (2026-12-30, 2.1.358, `claude -p` against a local stand-in for the API)
+
+What the CLI put into the first request beside the words. "Read" means that a call of the Read tool and its result were already in it.
+
+| Written | In the request |
+| - | - |
+| `@src/lib.rs#L12 …` | read, `offset` 12, `limit` 1 |
+| `@"my docs/release notes.md#L12" …` | read, `offset` 12, `limit` 1: the lines stand inside the quotes |
+| `@"my docs/release notes.md":12 …` | read whole, the line is lost |
+| `@"my docs/release notes.md:12" …` | nothing |
+| `@src/lib.rs:12 …` | nothing, the agent sees the words only |
+| `"my docs/release notes.md":12 …` | nothing |
