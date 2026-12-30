@@ -9,8 +9,8 @@ use gix::status::index_worktree::iter::Summary;
 use gix::status::tree_index::TrackRenames;
 use gix::status::{Item, UntrackedFiles};
 
-use crate::error::GitError;
 use crate::elsewhere::Elsewhere;
+use crate::error::GitError;
 use crate::repo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]

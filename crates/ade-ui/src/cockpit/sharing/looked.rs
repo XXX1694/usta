@@ -141,7 +141,10 @@ mod tests {
         assert!(edit.went_nowhere(&at_rest), "it was thrown away");
         let stashed = beside(Some("c"), Some("a b 10"));
         let with_stash = looked(&[], &[], &stashed, &none, false);
-        assert!(!edit.went_nowhere(&with_stash), "a stash was made meanwhile");
+        assert!(
+            !edit.went_nowhere(&with_stash),
+            "a stash was made meanwhile"
+        );
         let travelled = beside(None, Some("d a 20"));
         let after_travel = looked(&[], &[], &travelled, &none, false);
         assert!(!edit.went_nowhere(&after_travel), "HEAD was somewhere else");

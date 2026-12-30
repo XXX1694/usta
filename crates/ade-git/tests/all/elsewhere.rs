@@ -143,8 +143,7 @@ fn a_look_while_the_stash_is_young_does_not_say_where_the_edit_went() {
     time::hold(at(made_at));
     let (unsteady, ()) = look(&repo.root, |_| Ok(())).unwrap();
     assert_eq!(
-        unsteady.elsewhere.head_went,
-        None,
+        unsteady.elsewhere.head_went, None,
         "a stash made a moment ago may still be mid-flight"
     );
     assert!(!unsteady.elsewhere.took_nothing_since(&seen.elsewhere));

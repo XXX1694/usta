@@ -9,8 +9,8 @@ mod credential;
 mod diff;
 mod discard;
 mod edits;
-mod error;
 mod elsewhere;
+mod error;
 mod foresight;
 mod halfway;
 mod hidden;
@@ -70,6 +70,7 @@ pub use credential::asks_gh_who_you_are;
 pub use diff::{FileDiff, Stamp, changes};
 pub use discard::{Left, Stopped, discard_every, discard_file};
 pub use edits::{CameAlong, bring_edits};
+pub use elsewhere::Elsewhere;
 pub use error::{GitError, NotReady};
 pub use halfway::{Halfway, under_way};
 pub use history::{
@@ -117,7 +118,6 @@ pub use since::{
     Landed, commits_since, is_in_the_history, newer_there, paths_since, stands_at, subjects_since,
 };
 pub use snag::{Snag, snag, untrusted_folder};
-pub use elsewhere::Elsewhere;
 pub use snapshot::{
     ChangeKind, FileStatus, Snapshot, Tip, ahead_of, default_branch, free_branch, has_commits,
     is_repository, look, snapshot, tip,

@@ -165,7 +165,11 @@ fn a_new_file_renamed_by_hand_is_not_taken_for_undone(cx: &mut TestAppContext) {
 
     let moved = seen.root.join("notes/latte.md");
     std::fs::rename(seen.root.join(NOTES), &moved).unwrap();
-    assert_eq!(seen.holds_loose_work(), Some(true), "git still shows the edit");
+    assert_eq!(
+        seen.holds_loose_work(),
+        Some(true),
+        "git still shows the edit"
+    );
     seen.of.diff = DiffStat::default();
     seen.of.touch();
     let told = BusEvent::Session(Arc::new(seen.of.clone()));
