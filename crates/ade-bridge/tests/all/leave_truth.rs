@@ -99,7 +99,11 @@ fn an_unread_copy_that_is_also_a_project_is_planned_once() {
     let plans = installer.would_remove_all(&roots);
     fs::set_permissions(&in_the_copy, fs::Permissions::from_mode(0o644)).unwrap();
 
-    assert_eq!(plans.len(), 1, "the copy is covered by the project plan");
+    assert_eq!(
+        plans.len(),
+        1,
+        "an unread copy that is also a project is covered once"
+    );
     let steps = plans[0].as_ref().unwrap();
     assert_eq!(steps.unread_copies(), std::slice::from_ref(&copy));
     assert_eq!(
