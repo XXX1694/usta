@@ -86,3 +86,37 @@ fn a_damaged_file_is_refused() {
     assert!(!door.has(Pack::EnRuUk));
     let _ = fs::remove_dir_all(yard.path().join("voice"));
 }
+
+#[test]
+fn a_finished_partial_is_not_stuck_offline() {
+    let yard = Yard::new();
+    let pack = Pack::EnRuUk;
+    let asr = pack.parts()[0];
+    let folder = yard.path().join("voice").join(pack.id());
+    fs::create_dir_all(&folder).unwrap();
+    let part = folder.join(asr.gz_name()).with_extension("part");
+    {
+        let file = fs::File::create(&part).unwrap();
+        file.set_len(asr.bytes).unwrap();
+    }
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let _server = thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let mut stream = stream;
+            let mut buf = [0u8; 1024];
+            let _ = std::io::Read::read(&mut stream, &mut buf);
+            let head = "HTTP/1.1 416 Range Not Satisfiable\r\nContent-Length: 0\r\nConnection: close\r\n\r\n";
+            let _ = std::io::Write::write_all(&mut stream, head.as_bytes());
+        }
+    });
+    let mut web = Web::at(format!("http://{addr}/"), "rev");
+    web.speaks = "=http";
+    let door = Door::with_web(yard.path(), web);
+    let going = Going::default();
+    let fail = door.ensure(pack, &going).unwrap_err();
+    assert!(
+        matches!(fail, FetchFail::Damaged),
+        "finished partial must not look offline: {fail}"
+    );
+}

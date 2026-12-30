@@ -19,6 +19,8 @@
 - Bugbot: открытие микрофона в background; cancel сразу показывает отказ, повторный hold после cancel поднимает запись когда загрузка дозакрылась.
 
 - Merged origin/beta (#51/#79): took beta `disk::free_space`/`space()`; voice slice kept.
+- Merged origin/beta (#82/#83).
+- Bugbot: early release still recognizes; hold waves drop stale mic opens off the UI thread; Fn+F4 allowed; window leave / shell F4 key-up ends hold; resume after Working; continuous resample; stream errors surface a reason; finished `.part` + 416 is not Offline.
 
 ## Design
 

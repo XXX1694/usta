@@ -2,186 +2,14 @@ use std::sync::Arc;
 
 use ade_core::SessionId;
 use ade_voice::{Door, FetchFail, Going, HearFail, Hearing, Pack, SayFail};
-use ade_words as say;
-use gpui_kit::assets::IconName;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex};
-use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Context, KeyDownEvent, KeyUpEvent, MouseButton, SharedString, Stateful, Task,
-    Window, div,
-};
+use gpui_kit::{App, AppContext as _, Context, Window};
 
-use super::SessionView;
-use crate::ids;
+use super::super::SessionView;
+use super::{Phase, Reason};
 use crate::tokens::motion::VOICE_TELLS;
-use crate::tokens::{Type, space};
-use crate::words::Words as _;
-
-#[derive(Default)]
-pub(super) struct Voice {
-    phase: Phase,
-    held: bool,
-    for_session: Option<SessionId>,
-    door: Option<Door>,
-    going: Option<Arc<Going>>,
-    hearing: Option<Hearing>,
-    work: Option<Task<()>>,
-    tells: Option<Task<()>>,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
-enum Phase {
-    #[default]
-    Idle,
-    Downloading,
-    Listening,
-    Working,
-    Reason(Reason),
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Reason {
-    NoNetwork,
-    NoMicrophone,
-    NoPermission,
-    Unavailable,
-    Damaged,
-    Failed,
-    Cancelled,
-}
-
-impl Reason {
-    fn words(self) -> &'static str {
-        match self {
-            Reason::NoNetwork => say::voice::no_network(),
-            Reason::NoMicrophone => say::voice::no_microphone(),
-            Reason::NoPermission => say::voice::no_permission(),
-            Reason::Unavailable => say::voice::unavailable(),
-            Reason::Damaged => say::voice::damaged(),
-            Reason::Failed => say::voice::failed(),
-            Reason::Cancelled => say::voice::cancel_download(),
-        }
-    }
-}
 
 impl SessionView {
-    pub(super) fn voice_control(&self, cx: &Context<Self>) -> AnyElement {
-        let listening = matches!(self.voice.phase, Phase::Listening | Phase::Working);
-        let tip = match &self.voice.phase {
-            Phase::Reason(reason) => reason.words().into(),
-            Phase::Downloading => say::voice::downloading(
-                self.voice
-                    .going
-                    .as_ref()
-                    .map(|going| going.percent())
-                    .unwrap_or(0),
-            ),
-            Phase::Listening => say::voice::listening().into(),
-            Phase::Working => say::voice::working().into(),
-            Phase::Idle => say::voice::mic_also().into(),
-        };
-        let ink = if listening {
-            cx.theme().ring
-        } else {
-            cx.theme().muted_foreground
-        };
-        div()
-            .id(ids::COMPOSER_MIC)
-            .flex_none()
-            .aria_label(say::voice::mic())
-            .on_mouse_down(
-                MouseButton::Left,
-                cx.listener(|view, _, window, cx| view.voice_down(window, cx)),
-            )
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|view, _, window, cx| view.voice_up(window, cx)),
-            )
-            .on_mouse_up_out(
-                MouseButton::Left,
-                cx.listener(|view, _, window, cx| view.voice_up(window, cx)),
-            )
-            .child(
-                Button::new(ids::COMPOSER_MIC_MARK)
-                    .icon(IconName::Mic)
-                    .word(ink, cx)
-                    .tooltip(tip),
-            )
-            .into_any_element()
-    }
-
-    pub(super) fn voice_strip(&self, cx: &Context<Self>) -> Option<Stateful<gpui_kit::Div>> {
-        let (words, cancel) = match &self.voice.phase {
-            Phase::Idle => return None,
-            Phase::Downloading => {
-                let percent = self
-                    .voice
-                    .going
-                    .as_ref()
-                    .map(|going| going.percent())
-                    .unwrap_or(0);
-                (
-                    say::voice::downloading(percent),
-                    Some(say::voice::cancel_download()),
-                )
-            }
-            Phase::Listening => (say::voice::listening().into(), None),
-            Phase::Working => (say::voice::working().into(), None),
-            Phase::Reason(reason) => (reason.words().into(), None),
-        };
-        Some(
-            h_flex()
-                .id(ids::COMPOSER_VOICE)
-                .w_full()
-                .gap(space::S2)
-                .px(space::S1)
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .type_meta()
-                        .text_color(cx.theme().muted_foreground)
-                        .child(SharedString::from(words)),
-                )
-                .when_some(cancel, |row, cancel| {
-                    row.child(
-                        Button::new(ids::COMPOSER_VOICE_CANCEL)
-                            .label(cancel)
-                            .word(cx.theme().muted_foreground, cx)
-                            .on_click(cx.listener(|view, _, _, cx| view.voice_cancel(cx))),
-                    )
-                }),
-        )
-    }
-
-    pub(super) fn voice_key_down(
-        &mut self,
-        event: &KeyDownEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.keystroke.key == "f4" && !event.keystroke.modifiers.modified() {
-            if !event.is_held {
-                self.voice_down(window, cx);
-            }
-            cx.stop_propagation();
-        }
-    }
-
-    pub(super) fn voice_key_up(
-        &mut self,
-        event: &KeyUpEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        if event.keystroke.key == "f4" {
-            self.voice_up(window, cx);
-        }
-    }
-
-    fn voice_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(super) fn voice_down(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.voice.held = true;
         let downloading = matches!(self.voice.phase, Phase::Downloading)
             && self
@@ -189,11 +17,11 @@ impl SessionView {
                 .going
                 .as_ref()
                 .is_none_or(|going| !going.is_cancelled());
-        if matches!(self.voice.phase, Phase::Listening | Phase::Working)
-            || downloading
-            || self.voice.work.is_some()
-        {
+        if downloading || matches!(self.voice.phase, Phase::Listening | Phase::Working) {
             return;
+        }
+        if matches!(self.voice.phase, Phase::Opening) {
+            self.voice.wave = self.voice.wave.wrapping_add(1);
         }
         let Some(session) = self.shown else {
             self.voice.phase = Phase::Reason(Reason::Unavailable);
@@ -211,25 +39,103 @@ impl SessionView {
             self.voice_download(door, pack, window, cx);
             return;
         }
-        self.voice.phase = Phase::Listening;
+        self.voice_open(door, window, cx);
+    }
+
+    fn voice_open(&mut self, door: Door, window: &mut Window, cx: &mut Context<Self>) {
+        self.voice.wave = self.voice.wave.wrapping_add(1);
+        let wave = self.voice.wave;
+        self.voice.phase = Phase::Opening;
         cx.notify();
         let open = cx.background_spawn(async move { door.hear() });
         self.voice.work = Some(cx.spawn_in(window, async move |this, cx| {
             let result = open.await;
-            this.update_in(cx, |view, _, cx| {
-                view.voice.work = None;
-                if !view.voice.held {
-                    if matches!(view.voice.phase, Phase::Listening) {
-                        view.voice.phase = Phase::Idle;
+            this.update_in(cx, |view, window, cx| {
+                if view.voice.wave != wave {
+                    if let Ok(hearing) = result {
+                        cx.background_spawn(async move {
+                            drop(hearing);
+                        })
+                        .detach();
                     }
-                    cx.notify();
                     return;
                 }
+                view.voice.work = None;
                 match result {
-                    Ok(hearing) => {
+                    Ok(hearing) if view.voice.held => {
                         view.voice.hearing = Some(hearing);
                         view.voice.phase = Phase::Listening;
+                        cx.notify();
                     }
+                    Ok(hearing) => view.voice_recognize(hearing, window, cx),
+                    Err(HearFail::NoDevice) => {
+                        view.voice.phase = Phase::Reason(Reason::NoMicrophone);
+                        cx.notify();
+                    }
+                    Err(HearFail::NoPermission) => {
+                        view.voice.phase = Phase::Reason(Reason::NoPermission);
+                        cx.notify();
+                    }
+                    Err(HearFail::Unavailable) => {
+                        view.voice.phase = Phase::Reason(Reason::Unavailable);
+                        cx.notify();
+                    }
+                }
+            })
+            .ok();
+        }));
+    }
+
+    pub(super) fn voice_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.voice.held = false;
+        if matches!(self.voice.phase, Phase::Opening) {
+            return;
+        }
+        if !matches!(self.voice.phase, Phase::Listening) {
+            return;
+        }
+        let Some(hearing) = self.voice.hearing.take() else {
+            self.voice.phase = Phase::Idle;
+            cx.notify();
+            return;
+        };
+        self.voice_recognize(hearing, window, cx);
+    }
+
+    fn voice_recognize(&mut self, hearing: Hearing, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(door) = self.voice.door.clone() else {
+            cx.background_spawn(async move {
+                drop(hearing);
+            })
+            .detach();
+            self.voice.phase = Phase::Reason(Reason::Unavailable);
+            cx.notify();
+            return;
+        };
+        let Some(session) = self.voice.for_session else {
+            cx.background_spawn(async move {
+                drop(hearing);
+            })
+            .detach();
+            self.voice.phase = Phase::Idle;
+            cx.notify();
+            return;
+        };
+        let pack = voice_pack();
+        let lang = ade_voice::lang_for(ade_words::tongue().code());
+        self.voice.phase = Phase::Working;
+        cx.notify();
+        let heard = cx.background_spawn(async move {
+            match hearing.take() {
+                Err(fail) => Err(fail),
+                Ok(pcm) => Ok(door.recognize(pack, lang, &pcm)),
+            }
+        });
+        self.voice.work = Some(cx.spawn_in(window, async move |this, cx| {
+            let heard = heard.await;
+            this.update_in(cx, |view, window, cx| {
+                view.voice.work = None;
+                match heard {
                     Err(HearFail::NoDevice) => {
                         view.voice.phase = Phase::Reason(Reason::NoMicrophone);
                     }
@@ -239,63 +145,27 @@ impl SessionView {
                     Err(HearFail::Unavailable) => {
                         view.voice.phase = Phase::Reason(Reason::Unavailable);
                     }
-                }
-                cx.notify();
-            })
-            .ok();
-        }));
-    }
-
-    fn voice_up(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.voice.held = false;
-        if !matches!(self.voice.phase, Phase::Listening) {
-            return;
-        }
-        let Some(hearing) = self.voice.hearing.take() else {
-            self.voice.phase = Phase::Idle;
-            cx.notify();
-            return;
-        };
-        let Some(door) = self.voice.door.clone() else {
-            self.voice.phase = Phase::Reason(Reason::Unavailable);
-            cx.notify();
-            return;
-        };
-        let Some(session) = self.voice.for_session else {
-            self.voice.phase = Phase::Idle;
-            cx.notify();
-            return;
-        };
-        let pack = voice_pack();
-        let lang = ade_voice::lang_for(ade_words::tongue().code());
-        self.voice.phase = Phase::Working;
-        cx.notify();
-        let pcm = cx.background_spawn(async move {
-            let pcm = hearing.take();
-            (door.recognize(pack, lang, &pcm), pcm.len())
-        });
-        self.voice.work = Some(cx.spawn_in(window, async move |this, cx| {
-            let (text, _) = pcm.await;
-            this.update_in(cx, |view, window, cx| {
-                view.voice.work = None;
-                match text {
-                    Ok(words) if !words.trim().is_empty() => {
+                    Ok(Ok(words)) if !words.trim().is_empty() => {
                         view.voice_insert(session, words, window, cx);
                         view.voice.phase = Phase::Idle;
                     }
-                    Ok(_) => view.voice.phase = Phase::Idle,
-                    Err(SayFail::NoPack) => {
+                    Ok(Ok(_)) => view.voice.phase = Phase::Idle,
+                    Ok(Err(SayFail::NoPack)) => {
                         view.voice.phase = Phase::Reason(Reason::Unavailable);
                     }
-                    Err(SayFail::BadPack) => {
+                    Ok(Err(SayFail::BadPack)) => {
                         if let Some(door) = &view.voice.door {
                             door.forget(pack);
                         }
                         view.voice.phase = Phase::Reason(Reason::Damaged);
                     }
-                    Err(_) => view.voice.phase = Phase::Reason(Reason::Failed),
+                    Ok(Err(_)) => view.voice.phase = Phase::Reason(Reason::Failed),
                 }
-                cx.notify();
+                if view.voice.held && matches!(view.voice.phase, Phase::Idle) {
+                    view.voice_down(window, cx);
+                } else {
+                    cx.notify();
+                }
             })
             .ok();
         }));
@@ -363,7 +233,7 @@ impl SessionView {
         }));
     }
 
-    fn voice_cancel(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn voice_cancel(&mut self, cx: &mut Context<Self>) {
         if let Some(going) = &self.voice.going {
             going.cancel();
         }

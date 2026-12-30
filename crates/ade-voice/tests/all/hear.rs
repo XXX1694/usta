@@ -27,6 +27,6 @@ fn without_a_microphone_hearing_fails_with_a_reason() {
 fn recorded_pcm_can_stand_in_for_the_microphone() {
     let pcm = vec![0.1_f32; 1600];
     let hearing = Hearing::from_pcm(pcm.clone());
-    let taken = hearing.take();
+    let taken = hearing.take().unwrap();
     assert_eq!(taken, pcm);
 }

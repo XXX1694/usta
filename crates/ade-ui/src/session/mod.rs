@@ -250,7 +250,12 @@ impl SessionView {
                     this.effort_slid(event, cx);
                 }),
                 cx.observe(&composer, |_, _, cx| cx.notify()),
-                cx.observe_window_activation(window, |_, _, cx| cx.notify()),
+                cx.observe_window_activation(window, |this, window, cx| {
+                    if !window.is_window_active() {
+                        this.voice_window_left(window, cx);
+                    }
+                    cx.notify();
+                }),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),

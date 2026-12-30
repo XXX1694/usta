@@ -194,6 +194,7 @@ fn download(
     let here = length(into);
     match code {
         Some(0) if here == part.bytes => Ok(()),
+        Some(HTTP_ERROR | CANNOT_GO_ON) if here == part.bytes => Ok(()),
         Some(TOO_MUCH) => {
             fs::remove_file(into).ok();
             Err(FetchFail::Damaged)
