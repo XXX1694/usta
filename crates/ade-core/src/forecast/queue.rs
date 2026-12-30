@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::iter::repeat;
 
 use super::{Forecast, Ground, Prices, Sum, WHOLE};
 use crate::ids::QueueTaskId;
@@ -35,7 +36,8 @@ impl OfTheQueue {
             windows.iter().filter_map(comes_to).any(|to| to > line)
         };
         let (mut sum, mut left_out) = (Sum::default(), Vec::new());
-        for (no, task) in (1..).zip(ahead) {
+        let numbers = (1..=u8::MAX).chain(repeat(u8::MAX));
+        for (no, task) in numbers.zip(ahead) {
             sum.adds(
                 no,
                 task.model,

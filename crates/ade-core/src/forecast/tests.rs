@@ -240,6 +240,13 @@ fn the_tasks_behind_the_reserve_are_named_in_their_order() {
 }
 
 #[test]
+fn a_queue_of_hundreds_is_told_too() {
+    let told = Told::as_in_the_contract();
+    let (ids, queue) = told.for_the_queue(&[0.; 300]);
+    assert_eq!(queue.left_out.last(), ids.last());
+}
+
+#[test]
 fn with_little_known_nobody_is_named() {
     let mut told = Told::as_in_the_contract();
     told.seen = vec![seen(PlanWindow::FiveHour, 79, told.now)];
