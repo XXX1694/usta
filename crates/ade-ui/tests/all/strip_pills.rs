@@ -239,14 +239,19 @@ fn a_working_pill_runs_its_sign_until_motion_is_reduced(cx: &mut TestAppContext)
     open_session(&desk.shell, desk.cx, works);
     pass(UNTIL_IT_STANDS, desk.cx);
     let_the_toolkit_rest(desk.cx);
-    let strip = desk
+    let mark = desk
         .shell
-        .read_with(desk.cx, |shell, _| shell.strip().clone());
+        .read_with(desk.cx, |shell, cx| {
+            shell
+                .strip()
+                .read_with(cx, |strip, _| strip.running_of(works))
+        })
+        .expect("a working pill holds its running mark");
     let woken = Rc::new(Cell::new(0));
     let heard = woken.clone();
     let _watching = desk
         .cx
-        .update(|_, cx| cx.observe(&strip, move |_, _| heard.set(heard.get() + 1)));
+        .update(|_, cx| cx.observe(&mark, move |_, _| heard.set(heard.get() + 1)));
     let asked: usize = (0..40).map(|_| nudge(desk.cx)).sum();
     assert!(
         woken.get() > 0,

@@ -3,14 +3,15 @@ mod lay;
 mod pills;
 
 use std::cell::Cell;
+use std::collections::HashMap;
 use std::rc::Rc;
 
 use ade_core::SessionId;
 use gpui_kit::component::h_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FocusHandle, Pixels, Subscription, TestSupportExt, Window, canvas,
-    div,
+    AnyElement, App, Context, Entity, FocusHandle, Pixels, Subscription, TestSupportExt, Window,
+    canvas, div,
 };
 
 use crate::cockpit::Cockpit;
@@ -20,6 +21,7 @@ use crate::kept::still;
 use crate::motion::Plate;
 use crate::names::Names;
 use crate::panel::Trees;
+use crate::signal::Running;
 use crate::tokens::{island, size};
 use crate::{ids, release};
 
@@ -31,6 +33,7 @@ pub struct Strip {
     walk: Walk<SessionId>,
     stops: [FocusHandle; 8],
     room: Rc<Cell<Option<Pixels>>>,
+    running: HashMap<SessionId, Entity<Running>>,
     _subscriptions: [Subscription; 2],
 }
 
@@ -66,8 +69,25 @@ impl Strip {
             walk: Walk::new(cx),
             stops: [(); 8].map(|()| cx.focus_handle().tab_stop(true)),
             room: Rc::default(),
+            running: HashMap::new(),
             _subscriptions: subscriptions,
         }
+    }
+
+    pub(super) fn running_sign(
+        &mut self,
+        session: SessionId,
+        place: &'static str,
+        cx: &mut App,
+    ) -> Entity<Running> {
+        self.running
+            .entry(session)
+            .or_insert_with(|| Running::hold(session, place, cx))
+            .clone()
+    }
+
+    pub fn running_of(&self, session: SessionId) -> Option<Entity<Running>> {
+        self.running.get(&session).cloned()
     }
 
     fn stop(&self, door: Door) -> &FocusHandle {

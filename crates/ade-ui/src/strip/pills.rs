@@ -22,7 +22,7 @@ use crate::focus::Keyboard as _;
 use crate::motion::{self, Spread};
 use crate::names::Script;
 use crate::sidebar::CarriedSession;
-use crate::signal::{self, Sign, Told, own, own_running, spoken};
+use crate::signal::{self, Sign, Told, own, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, strip as measure};
@@ -196,7 +196,7 @@ impl Strip {
         Some(plate.into_any_element())
     }
 
-    fn pill(&self, pill: &Pill, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+    fn pill(&mut self, pill: &Pill, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let id = pill.session.id;
         let view = self.cockpit.read(cx);
         let chosen = is_chosen(view, id);
@@ -217,8 +217,11 @@ impl Strip {
         });
         let waits = state_mark(id, pill.line.sign, false, cx);
         let sign = match matches!(pill.line.sign, Sign::Works(_)) {
-            true => own_running(id, PLACE, cx),
-            false => own(id, PLACE),
+            true => self.running_sign(id, PLACE, cx).into_any_element(),
+            false => {
+                self.running.remove(&id);
+                own(id, PLACE)
+            }
         };
         let words = h_flex()
             .id(ids::pill_words(id))
