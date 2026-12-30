@@ -4,7 +4,7 @@
 
 ## Progress
 
-- Б-43 is done on both ways and left the backlog. Whoever releases: the line of `docs/PROGRESS.md` that says "What is left of that race stands in the backlog as Б-43" is over, and `docs/backlog/README.md`, "Где мы", has work again that is done and not released.
+- Б-43 is done on both ways and left the backlog. Whoever releases: the line of `docs/PROGRESS.md` that says "What is left of that race stands in the backlog as Б-43" is over, and the open backlog issues again hold work that is done and not released.
 - **The two losses, shown first.** Both tests hold the lock of the points of the folder, as another program would, so the way back stands between its look at the neighbours and its first write; no test waits for a time.
   - The gap between the two hooks, through the real bridge: `engine::keeper::calls::tests::a_neighbour_between_its_two_hooks_writes_only_after_the_files_are_back`. The neighbour sends the hook that is answered, the files begin to go back, only then comes the hook that tells, and the neighbour asks for a `Write`.
   - Advice, not a bar: `engine::keeper::tests::what_a_neighbour_writes_against_the_warning_waits_until_the_files_are_back`. The neighbour is told `…Change no file now…` and asks to write all the same.

@@ -6,7 +6,7 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 - Phases and acceptance criteria: `docs/ROADMAP.md`
 - Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction
 - Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
-- **Backlog**: `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open this file first, before the roadmap, the journals or old branches: it says what is left, in what order, and what to do with each request about it
+- **Backlog**: GitHub Issues, https://github.com/XXX1694/usta/issues, rules in `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open the issues first, before the roadmap, the journals or old branches: they hold what is left. Read and close issues; do not keep item lists in markdown. Titles keep `Б-<n>`. A finished item is closed, with a human line in `CHANGELOG.md`. Owner-only checks carry `backlog:owner`.
 - What Usta can do and how a person gets there: `.claude/skills/verify-usta/references/features/README.md`. A change of what a person can do changes its file there in the same commit
 - Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
 - Verified dependency versions: `docs/DEPENDENCIES.md`

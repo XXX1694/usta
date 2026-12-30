@@ -44,7 +44,7 @@ Status values: `Not started`, `In progress`, `Done`, `Partial`.
 
 ## Current focus
 
-One release at a time instead of many small ones (the owner, 2026-12-26). 0.12.0 carries the look the owner chose on 2026-12-28, flat islands of glass with a colour for every session, the motion that goes with it, and what the third walk of a stranger and the list of debts asked for; what is decided and not out yet is `docs/backlog`. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
+One release at a time instead of many small ones (the owner, 2026-12-26). 0.12.0 carries the look the owner chose on 2026-12-28, flat islands of glass with a colour for every session, the motion that goes with it, and what the third walk of a stranger and the list of debts asked for; what is decided and not out yet is the open GitHub Issues of the backlog. What each holds is in `.ade/runtime/super-plan/GENERAL.md`, the measure of every part in `PROMPT.md` beside it (both local). Where they and `docs/ROADMAP.md` differ, they are the newer ones.
 
 The map of everything a person can meet is `docs/SCENARIOS.md`: 207 rows, none open, 18 not checked with the reason (a second Mac, a real server, permissions of macOS). What is known and not repaired stands in Known issues.
 
@@ -2719,7 +2719,7 @@ It changes the silhouette of the window and brings a second tone: the field of t
 *Measured*
 
 - At rest a glass window asks for no frames: `islands::a_glass_window_at_rest_asks_for_no_frames` (120 ticks, 0 frames), and `perf idle::a_glass_window_asks_for_no_more_frames_than_an_opaque_one` beside the opaque one. Numbers of the run are in the pull request.
-- **Not measured: the cost of the blur in the window server**, in frames and in energy. It needs a real window in front of a moving desktop, and an agent opens none. It is Б-42 of the backlog (`docs/backlog/measure.md`), with the way to measure it by hand and what follows from the numbers.
+- **Not measured: the cost of the blur in the window server**, in frames and in energy. It needs a real window in front of a moving desktop, and an agent opens none. It is Б-42 of the backlog (issue #130), with the way to measure it by hand and what follows from the numbers.
 
 *Known*
 
@@ -2958,7 +2958,7 @@ Where a state changed with no motion though the eye follows it:
 
 **Install and update: what is told is what is done** (`super/install-update`)
 
-Б-38, the first night. The item was two lines, so the work began with a map of what install and update do against what a person is told. What is closed is closed with a test seen red; what is left stands in `docs/backlog/next.md`.
+Б-38, the first night. The item was two lines, so the work began with a map of what install and update do against what a person is told. What is closed is closed with a test seen red; what is left stands in issue #122 (Б-38).
 
 *How it is built*
 
