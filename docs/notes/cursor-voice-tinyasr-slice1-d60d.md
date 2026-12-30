@@ -15,6 +15,7 @@
 - macOS CI: полный Mac suite через `super/release-ci-voice-slice1` (`touched.sh` на обычном `super/ci-*` ставит только Linux window); временные ветки удалить после зелёного.
 - Bugbot: после отпускания не стартует микрофон; cancel не даёт второй загрузке писать `.part`; `on_mouse_up_out`; sync готовность cpal; unpack через `.tmp`; TOO_MUCH чистит partial; `Door::forget` на BadPack; диктовка привязана к сессии; InfoPlist.strings en/ru/kk.
 - CI quick/window: короткий kk `voice::working`, `voice::mic` в aria, убран неиспользуемый `hold_to_talk`, `VOICE_TELLS` в motion, English-on-purpose в ade-voice без «слов» для outside.
+- compile (for-the-mac): импорты `HearFail`/`Hearing` в UI-тесте только под `cfg(not(macos))`, иначе unused на aarch64-apple-darwin.
 
 ## Design
 

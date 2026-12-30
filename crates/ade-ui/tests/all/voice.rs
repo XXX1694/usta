@@ -1,7 +1,6 @@
 use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, TaskSession};
-use ade_voice::{HearFail, Hearing};
 use gpui_kit::TestAppContext;
 
 use crate::support::agent::{write, written};
@@ -26,6 +25,7 @@ fn without_a_microphone_the_composer_stays_alive(cx: &mut TestAppContext) {
     assert_eq!(written(&shell, cx), "still here");
     #[cfg(not(target_os = "macos"))]
     {
+        use ade_voice::{HearFail, Hearing};
         let fail = Hearing::open().unwrap_err();
         assert_eq!(fail, HearFail::Unavailable);
         assert!(!fail.to_string().is_empty());
