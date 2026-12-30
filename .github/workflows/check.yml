@@ -57,9 +57,8 @@ jobs:
           path: |
             ~/.cargo/registry
             ~/.cargo/git
-            target
-          key: quick-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
-          restore-keys: quick-${{ runner.os }}-
+          key: quick2-${{ runner.os }}-${{ hashFiles('Cargo.lock') }}
+          restore-keys: quick2-${{ runner.os }}-
 
       - name: The form of the code
         run: |
@@ -101,6 +100,7 @@ jobs:
       - name: The crates that do not need a Mac
         env:
           USTA_CRATES: ${{ needs.what.outputs.linux }}
+          USTA_TEST_JOBS: 3
         run: ./scripts/check.sh crates
 
       - name: Report
@@ -274,10 +274,10 @@ jobs:
             ~/.cargo/registry
             ~/.cargo/git
             target
-          key: check-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          key: check2-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
           restore-keys: |
-            check-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
-            check-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check2-${{ matrix.of.part }}-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check2-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
 
       - name: Metal compiler
         run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
@@ -292,6 +292,7 @@ jobs:
         env:
           USTA_CRATES: ${{ needs.what.outputs.crates }}
           USTA_WARM: ${{ needs.what.outputs.warm }}
+          USTA_TEST_JOBS: 2
           RUN: ${{ matrix.of.run }}
         run: |
           for part in $RUN; do ./scripts/check.sh "$part"; done
@@ -314,13 +315,13 @@ jobs:
           if-no-files-found: ignore
 
       - name: Leave only what others wrote
-        if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || startsWith(github.ref, 'refs/heads/super/'))
         run: |
           cargo clean --workspace
           rm -rf target/check
 
       - uses: actions/cache/save@v6
-        if: github.ref == 'refs/heads/beta' && steps.cache.outputs.cache-hit != 'true'
+        if: steps.cache.outputs.cache-hit != 'true' && (github.ref == 'refs/heads/beta' || startsWith(github.ref, 'refs/heads/super/'))
         with:
           path: |
             ~/.cargo/registry
