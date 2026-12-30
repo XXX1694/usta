@@ -21,6 +21,7 @@ members = [
     "crates/ade-terminal",
     "crates/ade-ui",
     "crates/ade-vim",
+    "crates/ade-voice",
     "crates/ade-words",
 ]
 
@@ -51,8 +52,11 @@ ade-services = { path = "crates/ade-services" }
 ade-small = { path = "crates/ade-small" }
 ade-terminal = { path = "crates/ade-terminal" }
 ade-vim = { path = "crates/ade-vim" }
+ade-voice = { path = "crates/ade-voice" }
 ade-words = { path = "crates/ade-words" }
 alacritty_terminal = { version = "0.26.0", default-features = false }
+cpal = "0.18.2"
+flate2 = "1.1.11"
 anyhow = "1.0.105"
 axum = { version = "0.8.9", default-features = false, features = ["http1", "tokio"] }
 base64 = "0.23.1"
@@ -107,6 +111,7 @@ sha2 = "0.11.3"
 similar = { version = "3.3.0", features = ["inline"] }
 tempfile = "3.27.0"
 thiserror = "2.0.21"
+tinyasr = { git = "https://github.com/dkaraush/tinyasr", rev = "c2e03f26442ab2e4b9e14c3919a85eede2f86d84" }
 tokio = { version = "1.54.2", features = ["macros", "rt-multi-thread", "sync", "time"] }
 toml = "1.2.3"
 tracing = "0.1.45"

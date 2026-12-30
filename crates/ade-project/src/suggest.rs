@@ -76,9 +76,9 @@ pub fn suggest(root: &Path) -> Result<Suggestion, ProjectError> {
             Some(place) => format!("cd {} && {line}", quote(place)),
             None => line,
         };
-        setups.extend(part.setup.map(&there));
+        setups.extend(part.setup.map(there));
         if suggestion.run.dev.is_none() {
-            suggestion.run.dev = part.dev.map(&there);
+            suggestion.run.dev = part.dev.map(there);
             suggestion.run.preview = part.preview;
         }
         for (name, line) in part.checks {

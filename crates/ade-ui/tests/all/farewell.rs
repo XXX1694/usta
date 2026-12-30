@@ -253,7 +253,7 @@ fn usta_leaves_the_copies_of_a_project_too_and_then_its_line(cx: &mut TestAppCon
     assert_eq!(
         cx.foreground_executor().block_test(looked).told_of_one(),
         "The files on disk stay, only .claude/settings.local.json goes: \
-         it held nothing but Usta's lines. Its working copies lose Usta's lines too."
+         it held nothing but Usta's lines. In its working copies the files that held only Usta's lines go too."
     );
     settings_shown(&stand, cx);
 
@@ -263,7 +263,7 @@ fn usta_leaves_the_copies_of_a_project_too_and_then_its_line(cx: &mut TestAppCon
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
          Usta writes its lines again when Claude Code is started there.\n\n\
          1 file goes: it held only Usta's lines.\n\
-         In the working copies 1 more file loses Usta's lines.\n\
+         In the working copies 1 more file goes: it held only Usta's lines.\n\
          In 1 project Usta's line leaves .git/info/exclude."
     );
     click(ids::QUESTION_ANSWER, cx);

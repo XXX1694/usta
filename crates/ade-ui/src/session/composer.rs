@@ -96,6 +96,7 @@ pub(super) fn composer(
             true => controls.plus_of_the_guest(cx),
             false => controls.plus(picks_mode, cx),
         }))
+        .child(view.voice_control(cx))
         .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
         .children(controls.choices_of_the_guest(cx))
         .when(picks_mode, |row| {
@@ -157,7 +158,11 @@ pub(super) fn composer(
         Stands::Aside | Stands::Under => shell(edge),
     };
     let frame = composer_keys::bound(frame.id(ids::COMPOSER), cx)
-        .capture_key_up(cx.listener(SessionView::enter_let_go))
+        .on_key_down(cx.listener(SessionView::voice_key_down))
+        .capture_key_up(cx.listener(|view, event, window, cx| {
+            view.voice_key_up(event, window, cx);
+            view.enter_let_go(event, window, cx);
+        }))
         .on_mouse_down(
             MouseButton::Left,
             cx.listener(SessionView::leans_into_the_box),
@@ -216,6 +221,7 @@ pub(super) fn composer(
         .relative()
         .w_full()
         .children(slash_list::list(view, cx))
+        .children(view.voice_strip(cx))
         .child(frame);
     (field.into_any_element(), lit)
 }
