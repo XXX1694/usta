@@ -70,23 +70,25 @@ impl Counted {
     pub(super) fn of(cockpit: &Entity<Cockpit>, why: Why, cx: &App) -> Self {
         let view = cockpit.read(cx);
         let terminals = view.terminals().read(cx);
+        let queue = view.state().queue();
         let is_the_mac = why != Why::Asked;
         let has_its_agent =
             |id: SessionId| view.has_a_guest(id) || terminals.running_agent(id, cx).is_some();
         let is_at_work = |session: &TaskSession| match session.agent_status {
             AgentStatus::Working => true,
             AgentStatus::NeedsYou => is_the_mac,
-            _ => false,
+            _ => queue.has_at_work(session.id),
         };
         let left_a_command =
             |session: &TaskSession| session.commands_left_running > 0 && has_its_agent(session.id);
+        let is_there = |id: SessionId| {
+            let is_seen = terminals.running_in(id, cx) > 0;
+            is_seen || view.has_a_guest(id) || queue.has_at_work(id)
+        };
         let counts = |is_meant: &dyn Fn(&TaskSession) -> bool| {
             let sessions = view.state().sessions().iter();
             sessions
-                .filter(|session| {
-                    let runs = terminals.running_in(session.id, cx) > 0;
-                    (runs || view.has_a_guest(session.id)) && is_meant(session)
-                })
+                .filter(|session| is_there(session.id) && is_meant(session))
                 .count()
         };
         let resting = counts(&|session| {
@@ -100,7 +102,11 @@ impl Counted {
             let would_be_stopped = is_at_work(session) || left_a_command(session);
             view.has_a_guest(session.id) && would_be_stopped
         });
-        let seen = terminals.running(cx).saturating_sub(resting) + guests;
+        let unopened = counts(&|session| {
+            let is_unopened = terminals.running_in(session.id, cx) == 0;
+            is_unopened && queue.has_at_work(session.id) && is_at_work(session)
+        });
+        let seen = terminals.running(cx).saturating_sub(resting) + guests + unopened;
         let unseen = apart::living_unseen(cockpit, cx).unwrap_or(0);
         Self {
             working: counts(&is_at_work),
