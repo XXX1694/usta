@@ -4,10 +4,10 @@ Anyone may look, without an account. · Смотреть может каждый
 
 | | Today · Сегодня | This week · Эта неделя | This month · Этот месяц |
 |:--|--:|--:|--:|
-| People counted · Посчитанные | **2** | **1** | **3** |
-| New counted · Новые посчитанные | 1 | 1 | 3 |
+| People counted · Посчитанные | **0** | **1** | **3** |
+| New counted · Новые посчитанные | 0 | 1 | 3 |
 
-2026-12-30, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-30, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
+2026-12-31, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-31, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
 
 These people numbers are only what the open counter received. They are not an estimate of everyone who opened Usta: whoever never saw the notice, switched the counter off, or runs a build that is not a signed release is missing. Downloads below are a separate signal. · Числа людей здесь только то, что получил открытый счётчик. Это не оценка всех, кто открыл Usta: кто не видел строку о счётчике, выключил его или держит не подписанный выпуск, здесь отсутствует. Скачивания ниже — отдельный сигнал.
 
