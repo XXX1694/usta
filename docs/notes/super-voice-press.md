@@ -26,6 +26,7 @@
 - A pack that turns out to be damaged is taken away, so that the next dictation downloads it again.
 - After the review of the pull request: who leaves the window while the microphone is still opening is not listened to either (two seconds are left for the question of macOS, which takes the window too); a second press during the first download calls it off, so that no microphone opens later by itself; Esc ends a dictation also while a language is on its way; a cursor put right before the dictated words stays there.
 - Left as they are after the review: Esc outside the field keeps its own meaning there (⌘D ends a dictation from anywhere); when a dictation fails, the next field shows the reason instead of beginning, because the microphone would most likely fail there too. A second press during the first download has no test of its own, Esc on the same way has.
+- A test of `ade-mcp` (`each_screen_streams_only_while_it_is_watched`) fell once on Linux: a phone publishes its picture a moment before it says that it is live, and the test looked in between. It waits for the word now.
 - **Not proven:** a live microphone, the question of macOS for it, F4 and ⌘D on a real keyboard. The code for macOS was only compiled. Undo takes the dictated words back step by step, not at once.
 
 ## Design

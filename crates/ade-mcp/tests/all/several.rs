@@ -119,8 +119,13 @@ async fn each_screen_streams_only_while_it_is_watched() {
     assert!(first_pictures.borrow().is_some());
     assert!(second.live().pictures().borrow().is_none());
 
-    let status = first.live().status();
-    assert_eq!(status.borrow().state, State::Live);
+    let mut status = first.live().status();
+    let within = Duration::from_secs(5);
+    let is_live = status.wait_for(|status| status.state == State::Live);
+    assert!(matches!(
+        tokio::time::timeout(within, is_live).await,
+        Ok(Ok(_))
+    ));
     assert!(status.borrow().source.not_the_best.is_some());
     toolbox.close(session);
     assert!(!first.open());
