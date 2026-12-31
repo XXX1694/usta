@@ -49,7 +49,7 @@ case "$part" in
     esac
     ;;
   frames) exec python3 "$root/scripts/measure/frames.py" "$kept" ;;
-  window) exec python3 "$root/scripts/measure/window.py" "$kept" ;;
+  window) shift; exec python3 "$root/scripts/measure/window.py" "$kept" "$@" ;;
   voice) exec python3 "$root/scripts/measure/voice.py" "$kept" ;;
   all)
     said=0

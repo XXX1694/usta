@@ -19,7 +19,7 @@ env:
 jobs:
   built:
     name: built-${{ matrix.of }}
-    if: ${{ !endsWith(github.ref, 'window') }}
+    if: ${{ !endsWith(github.ref, '-window') }}
     runs-on: macos-26
     timeout-minutes: 90
     strategy:
@@ -103,4 +103,30 @@ jobs:
           path: |
             target/measure/*.md
             target/measure/*.log
+          if-no-files-found: ignore
+
+  window:
+    if: ${{ !endsWith(github.ref, '-frames') }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: The published image in a real window
+        run: ./scripts/measure.sh window
+
+      - name: Report
+        if: always()
+        run: cat target/measure/*.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: window
+          path: |
+            target/measure/*.md
+            target/measure/*.log
+            target/measure/*.png
           if-no-files-found: ignore
