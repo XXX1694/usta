@@ -45,9 +45,9 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-54 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
+57 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
 
-54 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
+57 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
