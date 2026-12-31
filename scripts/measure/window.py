@@ -159,7 +159,16 @@ class Stage:
                 self.process.kill()
                 self.process.wait()
 
+    def lets_the_host_end(self):
+        for pid in found("-f", self.room):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(pid, signal.SIGTERM)
+        end = time.monotonic() + 15
+        while found("-f", self.room) and time.monotonic() < end:
+            time.sleep(0.2)
+
     def puts_a_task_ahead(self):
+        self.lets_the_host_end()
         now = int(time.time() * 1000)
         with contextlib.closing(sqlite3.connect(self.data)) as store, store:
             (project,) = store.execute("SELECT id FROM projects").fetchone()
