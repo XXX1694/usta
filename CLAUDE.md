@@ -67,7 +67,7 @@ The dev profile keeps no debug information and no incremental state, so a full r
 | `ade-services` | Services and databases of a project: containers, ports, logs, compose files, and what is dangerous to do. No window |
 | `ade-files` | Files of the code editor, without GPUI: open and save without spoiling them, earlier versions, unsaved text, the race with the agent |
 | `ade-vim` | Vim as a machine of keys: takes a key and a text, answers with an edit, a cursor and a wish. No window, no files |
-| `ade-voice` | Hold-to-talk recording and on-device recognition (TinyASR); language packs downloaded on demand into the data folder |
+| `ade-voice` | Dictation: the microphone, on-device recognition while one speaks and the language that is heard (TinyASR); language packs downloaded on demand into the data folder |
 | `ade-small` | Small jobs for a model of Ollama on this Mac: the client, the three jobs, their limits |
 | `ade-bench` | Tasks with a hidden check that measure the harness; not part of the app |
 

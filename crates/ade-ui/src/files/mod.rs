@@ -34,7 +34,7 @@ use crate::commits::Chronicle;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::now;
-use crate::voice::{Spoken as _, Spot};
+use crate::voice::{Page, Spoken as _, Spot};
 
 pub struct Files {
     cockpit: Entity<Cockpit>,
@@ -260,16 +260,21 @@ impl Files {
         let list = uniform_list(ids::FILES_LIST, count, build)
             .track_scroll(&self.scroll)
             .size_full();
-        let (files, root) = (cx.weak_entity(), self.root().to_owned());
-        let spot = Spot::own(ids::FILES, move |heard, _, cx| {
-            let hears = |files: &mut Self, cx: &mut Context<Self>| {
-                if files.root() == root {
-                    files.hears(heard, cx);
-                }
-            };
-            files.update(cx, hears).ok();
-        });
-        let spot = spot.sought();
+        let (reads, swaps, root) = (cx.weak_entity(), cx.weak_entity(), self.root().to_owned());
+        let page = Page::new(
+            move |cx| {
+                let typed = reads.read_with(cx, |files, _| {
+                    (files.root() == root).then(|| files.typed().to_owned())
+                });
+                typed.ok().flatten()
+            },
+            move |range, words, _, cx| {
+                swaps
+                    .update(cx, |files, cx| files.swaps(range, words, cx))
+                    .ok();
+            },
+        );
+        let spot = Spot::of(ids::FILES, page).sought();
         div()
             .id(ids::FILES)
             .relative()

@@ -94,7 +94,12 @@ pub(super) fn comment_box(
         .children(change_button(panel, cx))
         .child(cancel);
     let field = blank(ids::COMMENT_INPUT, &panel.review.comment);
-    let field = field.staying(panel.the_comment_stays(cx));
+    let field = match &panel.review.target {
+        Some(target) => field
+            .written_on(panel.page_of_the_comment(target, cx))
+            .staying(panel.the_comment_stays(target, cx)),
+        None => field,
+    };
     v_flex()
         .id(ids::COMMENT_BOX)
         .w_full()

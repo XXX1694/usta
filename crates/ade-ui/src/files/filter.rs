@@ -1,4 +1,5 @@
 use std::mem;
+use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -15,7 +16,6 @@ use super::found::filtered;
 use super::model::Row;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
-use crate::voice::joined;
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -76,9 +76,16 @@ impl Files {
         self.filters(cx);
     }
 
-    pub(super) fn hears(&mut self, words: &str, cx: &mut Context<Self>) {
-        self.filter.typed = joined(&self.filter.typed, words);
-        self.filters(cx);
+    pub(super) fn typed(&self) -> &str {
+        &self.filter.typed
+    }
+
+    pub(super) fn swaps(&mut self, range: Range<usize>, words: &str, cx: &mut Context<Self>) {
+        self.filter.typed.replace_range(range, words);
+        match self.filter.is_on() {
+            true => self.filters(cx),
+            false => self.stops_filtering(cx),
+        }
     }
 
     pub(super) fn takes_a_letter_back(&mut self, cx: &mut Context<Self>) {

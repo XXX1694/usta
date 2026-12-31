@@ -303,6 +303,9 @@ Code: `ade-ui/src/voice`, `ade-ui/src/session/spoken.rs`, `ade-ui/src/folio.rs`,
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `voice-press` | 0.13.1 | `ade-ui/tests/all/voice_press.rs::a_key_that_is_kept_down_does_not_stop_what_it_began` |
+| `voice-live` | 0.13.1 | `ade-ui/tests/all/voice_press.rs::the_words_change_in_the_field_while_the_person_speaks` |
+| `voice-language` | 0.13.1 | `ade-voice/tests/all/follow.rs::the_language_is_heard_whatever_the_window_speaks` |
 | `voice-forms` | 0.13.0 | `ade-ui/tests/all/voice.rs::the_task_of_the_queue_is_dictated_and_not_sent` |
 | `voice-searches` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_search_hears_words_without_the_end_of_a_sentence` |
 | `voice-code` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_word_is_found_in_the_project_by_voice` |

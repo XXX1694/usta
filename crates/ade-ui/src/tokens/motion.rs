@@ -64,3 +64,4 @@ pub fn lit(at: f32) -> f32 {
 
 pub const PROOF_WAIT: Duration = Duration::from_secs(3);
 pub const VOICE_TELLS: Duration = Duration::from_millis(100);
+pub const VOICE_LOOKS: Duration = Duration::from_millis(80);

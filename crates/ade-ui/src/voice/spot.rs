@@ -1,3 +1,4 @@
+use std::ops::Range;
 use std::rc::Rc;
 
 use ade_core::SessionId;
@@ -8,20 +9,24 @@ use crate::ids;
 
 const ENDS_A_SENTENCE: [char; 5] = ['.', ',', '!', '?', '…'];
 
-type Puts = Rc<dyn Fn(&str, &mut Window, &mut App)>;
-pub(crate) type Stays = Rc<dyn Fn(&str, &mut App) -> bool>;
+type Reads = Rc<dyn Fn(&App) -> Option<String>>;
+type Stands = Rc<dyn Fn(&App) -> Range<usize>>;
+type Swaps = Rc<dyn Fn(Range<usize>, &str, &mut Window, &mut App)>;
+type Focuses = Rc<dyn Fn(&mut Window, &mut App)>;
+pub(crate) type Stays = Rc<dyn Fn(&App) -> bool>;
 
 #[derive(Clone)]
-enum Goes {
-    Line(WeakEntity<InputState>),
-    Text(WeakEntity<TextareaState>),
-    Own(Puts),
+pub(crate) struct Page {
+    reads: Reads,
+    stands: Option<Stands>,
+    swaps: Swaps,
+    focuses: Option<Focuses>,
 }
 
 #[derive(Clone)]
 pub(crate) struct Spot {
     place: ElementId,
-    goes: Goes,
+    page: Page,
     stays: Option<Stays>,
     is_sought: bool,
     is_the_composer: bool,
@@ -47,39 +52,103 @@ impl Part {
 }
 
 pub(crate) fn while_it_is(is_here: impl Fn(&App) -> bool + 'static) -> Stays {
-    Rc::new(move |_, cx| is_here(cx))
+    Rc::new(is_here)
 }
 
-pub(crate) fn joined(before: &str, heard: &str) -> String {
-    let is_apart = before.is_empty() || before.ends_with(char::is_whitespace);
-    match is_apart {
-        true => format!("{before}{heard}"),
-        false => format!("{before} {heard}"),
+macro_rules! page_of_a_field {
+    ($name:ident, $field:ty) => {
+        pub(crate) fn $name(field: &Entity<$field>) -> Page {
+            let field = field.downgrade();
+            let (stood, swapped, focused) = (field.clone(), field.clone(), field.clone());
+            Page {
+                reads: Rc::new(move |cx| text_of(&field, cx, |it| (it.is_editable(), it.value()))),
+                stands: Some(Rc::new(move |cx| {
+                    let stands = stood.read_with(cx, |field, _| field.selected_range());
+                    stands.unwrap_or_default()
+                })),
+                swaps: Rc::new(move |range, words, window, cx| {
+                    let swaps = swapped.update(cx, |field, cx| {
+                        let stood = field.selected_range();
+                        field.set_selected_range(range.clone(), cx);
+                        field.replace(words.to_owned(), window, cx);
+                        if let Some(back) = goes_back(&stood, &range, words.len()) {
+                            field.set_selected_range(back, cx);
+                        }
+                    });
+                    swaps.ok();
+                }),
+                focuses: Some(Rc::new(move |window, cx| {
+                    focused.update(cx, |field, cx| field.focus(window, cx)).ok();
+                })),
+            }
+        }
+    };
+}
+
+page_of_a_field!(page_of_a_line, InputState);
+page_of_a_field!(page_of_a_text, TextareaState);
+
+fn text_of<T: 'static>(
+    field: &WeakEntity<T>,
+    cx: &App,
+    reads: impl Fn(&T) -> (bool, SharedString),
+) -> Option<String> {
+    let (is_free, text) = field.read_with(cx, |field, _| reads(field)).ok()?;
+    is_free.then(|| text.to_string())
+}
+
+fn goes_back(stood: &Range<usize>, words: &Range<usize>, now: usize) -> Option<Range<usize>> {
+    let is_at_the_start = !words.is_empty() && stood.end == words.start;
+    if stood.end < words.start || is_at_the_start {
+        return Some(stood.clone());
+    }
+    let is_after = stood.start > words.end;
+    let moved = |at: usize| at - words.len() + now;
+    is_after.then(|| moved(stood.start)..moved(stood.end))
+}
+
+impl Page {
+    pub(crate) fn new(
+        reads: impl Fn(&App) -> Option<String> + 'static,
+        swaps: impl Fn(Range<usize>, &str, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        Self {
+            reads: Rc::new(reads),
+            stands: None,
+            swaps: Rc::new(swaps),
+            focuses: None,
+        }
+    }
+
+    pub(crate) fn unless(self, elsewhere: impl Fn(&App) -> bool + 'static, kept: Page) -> Self {
+        let elsewhere = Rc::new(elsewhere);
+        let (reads, stands, swaps) = (elsewhere.clone(), elsewhere.clone(), elsewhere);
+        let (here, there) = (self.clone(), kept);
+        let (stands_here, swaps_here) = (self.clone(), self.clone());
+        let swaps_there = there.clone();
+        Self {
+            reads: Rc::new(move |cx| match reads(cx) {
+                true => (there.reads)(cx),
+                false => (here.reads)(cx),
+            }),
+            stands: Some(Rc::new(move |cx| match (stands(cx), &stands_here.stands) {
+                (false, Some(stands)) => stands(cx),
+                _ => usize::MAX..usize::MAX,
+            })),
+            swaps: Rc::new(move |range, words, window, cx| match swaps(cx) {
+                true => (swaps_there.swaps)(range, words, window, cx),
+                false => (swaps_here.swaps)(range, words, window, cx),
+            }),
+            focuses: self.focuses,
+        }
     }
 }
 
-fn at_the_cursor(value: &str, stands: std::ops::Range<usize>, heard: &str) -> String {
-    let before = value.get(..stands.start).unwrap_or(value);
-    let after = value.get(stands.end..).unwrap_or_default();
-    let is_apart = before.is_empty() || before.ends_with(char::is_whitespace);
-    let first = if is_apart { "" } else { " " };
-    let last = if after.starts_with(char::is_alphanumeric) {
-        " "
-    } else {
-        ""
-    };
-    format!("{first}{heard}{last}")
-}
-
-fn without_the_end_of_a_sentence(heard: &str) -> &str {
-    heard.trim_end_matches(ENDS_A_SENTENCE).trim_end()
-}
-
 impl Spot {
-    fn of(place: impl Into<ElementId>, goes: Goes) -> Self {
+    pub(crate) fn of(place: impl Into<ElementId>, page: Page) -> Self {
         Self {
             place: place.into(),
-            goes,
+            page,
             stays: None,
             is_sought: false,
             is_the_composer: false,
@@ -87,28 +156,18 @@ impl Spot {
     }
 
     pub(crate) fn line(place: impl Into<ElementId>, state: &Entity<InputState>) -> Self {
-        Self::of(place, Goes::Line(state.downgrade()))
+        Self::of(place, page_of_a_line(state))
     }
 
     pub(crate) fn text(place: impl Into<ElementId>, state: &Entity<TextareaState>) -> Self {
-        Self::of(place, Goes::Text(state.downgrade()))
+        Self::of(place, page_of_a_text(state))
     }
 
-    pub(crate) fn own(
-        place: impl Into<ElementId>,
-        puts: impl Fn(&str, &mut Window, &mut App) + 'static,
-    ) -> Self {
-        Self::of(place, Goes::Own(Rc::new(puts)))
-    }
-
-    pub(crate) fn of_a_session(
-        session: SessionId,
-        puts: impl Fn(&str, &mut Window, &mut App) + 'static,
-    ) -> Self {
+    pub(crate) fn of_a_session(session: SessionId, page: Page) -> Self {
         let place = SharedString::from(format!("{}-{session}", ids::COMPOSER));
         Self {
             is_the_composer: true,
-            ..Self::own(place, puts)
+            ..Self::of(place, page)
         }
     }
 
@@ -137,43 +196,36 @@ impl Spot {
         }
     }
 
-    pub(super) fn takes(&self, heard: &str, window: &mut Window, cx: &mut App) {
-        let heard = heard.trim();
-        let heard = match self.is_sought {
-            true => without_the_end_of_a_sentence(heard),
-            false => heard,
-        };
-        if heard.is_empty() {
-            return;
-        }
-        if self.stays.as_ref().is_some_and(|stays| !stays(heard, cx)) {
-            tracing::debug!("the field belongs to something else now");
-            return;
-        }
-        let gone = match &self.goes {
-            Goes::Own(puts) => {
-                puts(heard, window, cx);
-                Ok(())
-            }
-            Goes::Line(state) => state.update(cx, |state, cx| {
-                if !state.is_editable() {
-                    return;
-                }
-                let words = at_the_cursor(&state.value(), state.selected_range(), heard);
-                state.replace(words, window, cx);
-            }),
-            Goes::Text(state) => state.update(cx, |state, cx| {
-                if !state.is_editable() {
-                    return;
-                }
-                let words = at_the_cursor(&state.value(), state.selected_range(), heard);
-                state.replace(words, window, cx);
-            }),
-        };
-        if gone.is_err() {
-            tracing::debug!("the field was closed before its words came");
+    pub(super) fn reads(&self, cx: &App) -> Option<String> {
+        let is_here = self.stays.as_ref().is_none_or(|stays| stays(cx));
+        is_here.then(|| (self.page.reads)(cx)).flatten()
+    }
+
+    pub(super) fn stands(&self, text: &str, cx: &App) -> Range<usize> {
+        let stands = self.page.stands.as_ref().map(|stands| stands(cx));
+        stands.unwrap_or(text.len()..text.len())
+    }
+
+    pub(super) fn swaps(&self, at: Range<usize>, words: &str, window: &mut Window, cx: &mut App) {
+        (self.page.swaps)(at, words, window, cx);
+    }
+
+    pub(super) fn focuses(&self, window: &mut Window, cx: &mut App) {
+        if let Some(focuses) = &self.page.focuses {
+            focuses(window, cx);
         }
     }
+
+    pub(super) fn as_it_wants<'h>(&self, heard: &'h str) -> &'h str {
+        match self.is_sought {
+            true => without_the_end_of_a_sentence(heard.trim()),
+            false => heard.trim(),
+        }
+    }
+}
+
+fn without_the_end_of_a_sentence(heard: &str) -> &str {
+    heard.trim_end_matches(ENDS_A_SENTENCE).trim_end()
 }
 
 #[cfg(test)]
@@ -181,18 +233,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn what_is_heard_stands_apart_from_the_words_beside_it() {
-        assert_eq!(at_the_cursor("", 0..0, "привет"), "привет");
-        assert_eq!(at_the_cursor("add ", 4..4, "coupons"), "coupons");
-        assert_eq!(at_the_cursor("add", 3..3, "coupons"), " coupons");
-        assert_eq!(at_the_cursor("add now", 4..4, "coupons"), "coupons ");
-        assert_eq!(at_the_cursor("add, now", 3..3, "it"), " it");
-        assert_eq!(joined("one", "two"), "one two");
-    }
-
-    #[test]
     fn a_search_hears_no_end_of_a_sentence() {
         assert_eq!(without_the_end_of_a_sentence("Настройки."), "Настройки");
         assert_eq!(without_the_end_of_a_sentence("cart.rs"), "cart.rs");
+    }
+
+    #[test]
+    fn a_cursor_elsewhere_stays_where_the_person_put_it() {
+        assert_eq!(goes_back(&(2..2), &(4..8), 9), Some(2..2));
+        assert_eq!(goes_back(&(12..13), &(4..8), 9), Some(17..18));
+        assert_eq!(goes_back(&(4..4), &(4..8), 9), Some(4..4));
+        assert_eq!(goes_back(&(8..8), &(4..8), 9), None);
+        assert_eq!(goes_back(&(4..4), &(4..4), 9), None);
     }
 }

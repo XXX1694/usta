@@ -5,7 +5,6 @@ use crate::cockpit::Cockpit;
 use crate::panel::Panel;
 use crate::session::SessionView;
 use crate::triage::Triage;
-use crate::voice;
 
 impl Shell {
     pub fn triage(&self) -> &Entity<Triage> {
@@ -25,13 +24,10 @@ impl Shell {
     pub(super) fn lets_go_of_a_key(
         &mut self,
         event: &KeyUpEvent,
-        window: &mut Window,
+        _: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.triage
             .update(cx, |triage, _| triage.a_key_is_let_go(event));
-        if voice::is_the_key(&event.keystroke) {
-            voice::ends(window, cx);
-        }
     }
 }

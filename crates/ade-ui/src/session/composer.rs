@@ -17,6 +17,7 @@ use super::{choices, composer_keys, goal, guests, message_acts, notice, shelf, s
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
 use crate::motion::entering;
+use crate::shortcuts::Dictate;
 use crate::status::agent_with_model;
 use crate::theme::layout;
 use crate::tokens::{Type, press, size, space, width};
@@ -163,10 +164,8 @@ pub(super) fn composer(
     };
     let frame = composer_keys::bound(frame.id(ids::COMPOSER), cx)
         .on_key_down(cx.listener(SessionView::voice_key_down))
+        .on_action(cx.listener(|view, _: &Dictate, window, cx| view.dictates(window, cx)))
         .capture_key_up(cx.listener(|view, event: &KeyUpEvent, window, cx| {
-            if voice::is_the_key(&event.keystroke) {
-                voice::ends(window, cx);
-            }
             view.enter_let_go(event, window, cx);
         }))
         .on_mouse_down(

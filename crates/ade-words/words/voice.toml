@@ -1,15 +1,41 @@
+[opening]
+en = "Turning the microphone on…"
+ru = "Включаю микрофон…"
+
 [listening]
 en = "Listening…"
 ru = "Слушаю…"
 
+[listening_in]
+with = ["language"]
+en = "Listening, {language}…"
+ru = "Слушаю, {language}…"
+
+[english]
+en = "English"
+ru = "английский"
+
+[russian]
+en = "Russian"
+ru = "русский"
+
+[kazakh]
+en = "Kazakh"
+ru = "казахский"
+
 [working]
-en = "Turning speech into text…"
-ru = "Превращаю речь в текст…"
+en = "Finishing…"
+ru = "Дописываю…"
 
 [downloading]
 with = ["percent"]
 en = "Downloading the voice pack… {percent}%"
 ru = "Скачиваю голосовой пакет… {percent}%"
+
+[downloading_a_language]
+with = ["language", "percent"]
+en = "Downloading the voice pack, {language}… {percent}%"
+ru = "Скачиваю голосовой пакет, {language}… {percent}%"
 
 [cancel_download]
 en = "Cancel download"
@@ -43,10 +69,18 @@ ru = "Голосовой пакет повреждён; попробуйте е�
 en = "Could not hear that"
 ru = "Не удалось разобрать"
 
-[mic]
-en = "Voice input"
-ru = "Голосовой ввод"
+[heard_nothing]
+en = "Heard nothing. Check which microphone the Mac uses."
+ru = "Ничего не услышал. Проверьте, какой микрофон выбран на Mac."
 
-[mic_also]
-en = "Hold F4 or the microphone and speak"
-ru = "Удерживайте F4 или микрофон и говорите"
+[dictate]
+en = "Dictate"
+ru = "Диктовать"
+
+[dictate_also]
+en = "voice microphone speak dictation"
+ru = "голос микрофон говорить диктовка"
+
+[finish]
+en = "Finish dictation"
+ru = "Закончить диктовку"

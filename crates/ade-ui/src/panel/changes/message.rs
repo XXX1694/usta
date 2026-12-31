@@ -29,8 +29,7 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
         .aria_label(say::panel::commit_message())
         .appearance(false)
         .type_body();
-    let spot = Spot::text(ids::CHANGES_MESSAGE, &panel.review.message);
-    let spot = spot.staying(panel.the_message_stays(cx));
+    let spot = Spot::of(ids::CHANGES_MESSAGE, panel.page_of_the_message(cx));
     div()
         .id(ids::CHANGES_MESSAGE)
         .flex_1()

@@ -9,7 +9,7 @@ use gpui_kit::{
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
-use crate::voice::{self, Spoken as _, Spot, Stays};
+use crate::voice::{self, Page, Spoken as _, Spot, Stays, page_of_a_line};
 
 pub use crate::tokens::folio as measure;
 
@@ -35,6 +35,7 @@ pub struct Blank {
     sought: bool,
     secret: bool,
     stays: Option<Stays>,
+    page: Option<Page>,
 }
 
 pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
@@ -46,6 +47,7 @@ pub fn blank(id: impl Into<ElementId>, state: &Entity<InputState>) -> Blank {
         sought: false,
         secret: false,
         stays: None,
+        page: None,
     }
 }
 
@@ -62,6 +64,11 @@ impl Blank {
 
     pub fn secret(mut self) -> Self {
         self.secret = true;
+        self
+    }
+
+    pub(crate) fn written_on(mut self, page: Page) -> Self {
+        self.page = Some(page);
         self
     }
 
@@ -87,7 +94,8 @@ impl RenderOnce for Blank {
         };
         let state = self.state.read(cx);
         let hears = !self.code && !self.secret && state.is_editable();
-        let spot = hears.then(|| Spot::line(self.id.clone(), &self.state));
+        let page = self.page.unwrap_or_else(|| page_of_a_line(&self.state));
+        let spot = hears.then(|| Spot::of(self.id.clone(), page));
         let spot = spot.map(|spot| match self.sought {
             true => spot.sought(),
             false => spot,

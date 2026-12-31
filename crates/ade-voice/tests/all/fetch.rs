@@ -3,7 +3,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
-use ade_voice::{Door, FetchFail, Going, Pack, Web};
+use ade_voice::{Door, FetchFail, Going, Lang, Pack, Web};
 
 use crate::support::{Hub, Yard};
 
@@ -13,7 +13,7 @@ fn a_missing_network_is_a_clear_refusal() {
     let web = Web::at("https://127.0.0.1:1/", "dead");
     let door = Door::with_web(yard.path(), web);
     let going = Going::default();
-    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    let fail = door.readies(Lang::English, &going).unwrap_err();
     assert!(
         matches!(fail, FetchFail::Offline | FetchFail::Tool),
         "{fail}"
@@ -62,7 +62,7 @@ fn a_cancelled_download_stops() {
         thread::sleep(Duration::from_millis(120));
         cancel.cancel();
     });
-    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    let fail = door.readies(Lang::English, &going).unwrap_err();
     assert!(
         matches!(fail, FetchFail::Cancelled | FetchFail::Stopped { .. }),
         "{fail}"
@@ -78,10 +78,33 @@ fn a_damaged_file_is_refused() {
     web.speaks = "=http";
     let door = Door::with_web(yard.path(), web);
     let going = Going::default();
-    let fail = door.ensure(Pack::EnRuUk, &going).unwrap_err();
+    let fail = door.readies(Lang::English, &going).unwrap_err();
     assert_eq!(fail, FetchFail::Damaged);
     assert!(!door.has(Pack::EnRuUk));
     let _ = fs::remove_dir_all(yard.path().join("voice"));
+}
+
+fn stands(door: &Door, pack: Pack) {
+    let folder = pack.folder(door.folder());
+    fs::create_dir_all(&folder).unwrap();
+    for part in pack.parts() {
+        fs::write(folder.join(part.local), b"here").unwrap();
+    }
+    fs::write(pack.mark(door.folder()), b"test").unwrap();
+}
+
+#[test]
+fn without_a_network_the_voice_that_is_here_still_works() {
+    let yard = Yard::new();
+    let web = Web::at("https://127.0.0.1:1/", "dead");
+    let door = Door::with_web(yard.path(), web);
+    stands(&door, Pack::EnRuUk);
+    assert!(!door.is_ready_for(Lang::Russian), "the ear is missing");
+    door.readies(Lang::Russian, &Going::default()).unwrap();
+    assert!(!door.has(Pack::Ear));
+    stands(&door, Pack::Ear);
+    assert!(door.is_ready_for(Lang::Russian));
+    assert!(!door.is_ready_for(Lang::Kazakh));
 }
 
 #[test]
@@ -111,7 +134,7 @@ fn a_finished_partial_is_not_stuck_offline() {
     web.speaks = "=http";
     let door = Door::with_web(yard.path(), web);
     let going = Going::default();
-    let fail = door.ensure(pack, &going).unwrap_err();
+    let fail = door.readies(Lang::English, &going).unwrap_err();
     assert!(
         matches!(fail, FetchFail::Damaged),
         "finished partial must not look offline: {fail}"
