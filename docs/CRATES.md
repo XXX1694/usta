@@ -15,7 +15,7 @@
 | `ade-files` | Files of the code editor: open and save without spoiling them, unsaved text, the race with the agent |
 | `ade-release` | The update of Usta: the offer of GitHub, the download, the proof of who signed it, the swap |
 | `ade-vim` | Vim as a machine of keys: takes a key and a text, answers with an edit, a cursor and a wish |
-| `ade-voice` | Hold-to-talk recording and on-device recognition (TinyASR); language packs downloaded on demand |
+| `ade-voice` | Dictation: the microphone, on-device recognition while one speaks and the language that is heard (TinyASR); language packs downloaded on demand |
 | `ade-words` | Every word a person reads, in all languages side by side, and numbers, dates and sizes in words |
 | `ade-bench` | Tasks that compare bare Claude Code with Usta; not part of the app |
 | `ade-draw` | Drawings in the chat without GPUI: the model, Mermaid, SVG cleaning, the layout, charts |

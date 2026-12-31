@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use ade_core::SessionId;
 use ade_project::{Kit, KitKind};
 use ade_ui::ids;
@@ -5,11 +7,10 @@ use ade_ui::project::ProjectTab;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{App, TestAppContext, VisualTestContext, Window};
 
-use crate::support::ears::{Ears, holds, holds_now, lets_go, lets_go_now};
+use crate::support::ears::{Ears, begins, ends, looks, presses_now};
 use crate::support::repo::lines;
 use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::{self, click, typed};
-use crate::support::wakeups::pass;
 use crate::support::{frame, open};
 
 fn says(ears: &Ears, words: &str) {
@@ -17,12 +18,10 @@ fn says(ears: &Ears, words: &str) {
 }
 
 fn before_it_is_heard(cx: &mut VisualTestContext, does: impl FnOnce(&mut Window, &mut App)) {
-    cx.update(|window, cx| {
-        lets_go_now(window, cx);
-        does(window, cx);
-    });
-    cx.run_until_parked();
-    pass(3, cx);
+    cx.executor().advance_clock(Duration::from_secs(1));
+    cx.update(presses_now);
+    cx.update(does);
+    looks(cx);
 }
 
 fn turns_to(desk: &Desk, session: SessionId, cx: &mut App) {
@@ -41,7 +40,7 @@ fn can_commit(cx: &mut VisualTestContext) -> bool {
 }
 
 #[gpui_kit::test]
-fn a_key_held_in_the_next_field_while_the_last_words_are_recognized_speaks_there(
+fn a_press_in_the_next_field_ends_the_words_of_the_last_one_and_speaks_there(
     cx: &mut TestAppContext,
 ) {
     let (shell, cx) = open(cx, None);
@@ -55,13 +54,13 @@ fn a_key_held_in_the_next_field_while_the_last_words_are_recognized_speaks_there
     typed(ids::KIT_NAME, "release-notes", cx);
     typed(ids::KIT_DESCRIPTION, "Writes", cx);
     says(&ears, "release notes.");
-    holds(cx);
+    begins(cx);
     before_it_is_heard(cx, |window, cx| {
         window.click(ids::KIT_BODY, cx);
-        holds_now(window, cx);
+        presses_now(window, cx);
     });
     says(&ears, "List what changed.");
-    lets_go(cx);
+    ends(cx);
     assert_eq!(ears.asked.lock().unwrap().len(), 2);
     click(ids::KIT_SAVE, cx);
     let kit = Kit::of_project(desk.folder.path());
@@ -85,7 +84,7 @@ fn words_for_one_agent_do_not_come_into_the_form_of_the_next(cx: &mut TestAppCon
     frame(cx);
     typed(ids::KIT_BODY, "One", cx);
     says(&ears, "for the first.");
-    holds(cx);
+    begins(cx);
     before_it_is_heard(cx, |window, cx| {
         desk.view.update(cx, |view, cx| {
             view.new_kit_item(KitKind::Agent, window, cx);
@@ -110,7 +109,7 @@ fn a_message_said_for_one_session_waits_for_it(cx: &mut TestAppContext) {
     desk.write(cx, FILE, &lines(31), 1);
     typed(ids::CHANGES_MESSAGE, "Reword", cx);
     says(&ears, "the notes");
-    holds(cx);
+    begins(cx);
     before_it_is_heard(cx, |_, cx| turns_to(&desk, other, cx));
     assert_eq!(ears.asked.lock().unwrap().len(), 1);
     assert!(!can_commit(cx), "the other session has no message");
@@ -132,7 +131,7 @@ fn a_comment_said_for_one_session_waits_for_it(cx: &mut TestAppContext) {
     click(row.clone(), cx);
     typed(ids::COMMENT_INPUT, "say", cx);
     says(&ears, "why");
-    holds(cx);
+    begins(cx);
     before_it_is_heard(cx, |_, cx| turns_to(&desk, other, cx));
     assert!(cx.update(|window, _| window.try_find(ids::COMMENT_BOX).is_none()));
     click(row, cx);

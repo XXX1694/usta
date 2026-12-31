@@ -1,31 +1,46 @@
-use ade_voice::{Door, FetchFail, Going, HearFail, Hearing, Pack, SayFail};
+use ade_voice::{Door, FetchFail, Going, HearFail, Lang, Listening, Pack, Told};
+
+pub trait Listens: Send {
+    fn told(&self) -> Told;
+    fn stops(&self);
+    fn does_without(&self);
+}
 
 pub trait Speech: Send + Sync {
-    fn has(&self, pack: Pack) -> bool;
-    fn ensure(&self, pack: Pack, going: &Going) -> Result<(), FetchFail>;
-    fn hear(&self) -> Result<Hearing, HearFail>;
-    fn recognize(&self, pack: Pack, lang: &str, pcm: &[f32]) -> Result<String, SayFail>;
-    fn forget(&self, pack: Pack);
+    fn is_ready_for(&self, lang: Lang) -> bool;
+    fn readies(&self, lang: Lang, going: &Going) -> Result<(), FetchFail>;
+    fn listens(&self, first: Lang) -> Result<Box<dyn Listens>, HearFail>;
+    fn forgets(&self, pack: Pack);
+}
+
+impl Listens for Listening {
+    fn told(&self) -> Told {
+        Listening::told(self)
+    }
+
+    fn stops(&self) {
+        Listening::stops(self);
+    }
+
+    fn does_without(&self) {
+        Listening::does_without(self);
+    }
 }
 
 impl Speech for Door {
-    fn has(&self, pack: Pack) -> bool {
-        Door::has(self, pack)
+    fn is_ready_for(&self, lang: Lang) -> bool {
+        Door::is_ready_for(self, lang)
     }
 
-    fn ensure(&self, pack: Pack, going: &Going) -> Result<(), FetchFail> {
-        Door::ensure(self, pack, going)
+    fn readies(&self, lang: Lang, going: &Going) -> Result<(), FetchFail> {
+        Door::readies(self, lang, going)
     }
 
-    fn hear(&self) -> Result<Hearing, HearFail> {
-        Door::hear(self)
+    fn listens(&self, first: Lang) -> Result<Box<dyn Listens>, HearFail> {
+        Door::listens(self, first).map(|listening| Box::new(listening) as Box<dyn Listens>)
     }
 
-    fn recognize(&self, pack: Pack, lang: &str, pcm: &[f32]) -> Result<String, SayFail> {
-        Door::recognize(self, pack, lang, pcm)
-    }
-
-    fn forget(&self, pack: Pack) {
-        Door::forget(self, pack);
+    fn forgets(&self, pack: Pack) {
+        Door::forgets(self, pack);
     }
 }

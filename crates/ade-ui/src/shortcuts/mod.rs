@@ -42,7 +42,7 @@ pub use own::Layout;
 pub use refused::{Refusal, shown};
 pub use requests::{NextRequest, PreviousRequest};
 pub use step::*;
-pub use talk::{AskOnTheSide, ContinueApart};
+pub use talk::{AskOnTheSide, ContinueApart, Dictate};
 pub use text::{LargerText, SmallerText, UsualText};
 
 actions!(

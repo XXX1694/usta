@@ -1,4 +1,6 @@
-use ade_voice::{HearFail, Hearing};
+use std::time::Duration;
+
+use ade_voice::{HearFail, Hearing, Sound};
 
 #[test]
 fn without_a_microphone_hearing_fails_with_a_reason() {
@@ -24,9 +26,16 @@ fn without_a_microphone_hearing_fails_with_a_reason() {
 }
 
 #[test]
-fn recorded_pcm_can_stand_in_for_the_microphone() {
-    let pcm = vec![0.1_f32; 1600];
-    let hearing = Hearing::from_pcm(pcm.clone());
-    let taken = hearing.take().unwrap();
-    assert_eq!(taken, pcm);
+fn a_mouth_can_stand_in_for_the_microphone() {
+    let (mouth, hearing) = Hearing::of_a_mouth();
+    let soon = Duration::from_millis(20);
+    assert_eq!(hearing.waits(soon), Ok(Sound::Quiet));
+    mouth.says(&[0.1; 800]);
+    mouth.says(&[0.2; 800]);
+    let Ok(Sound::Came(sound)) = hearing.waits(soon) else {
+        panic!("nothing came");
+    };
+    assert_eq!(sound.len(), 1_600, "all that was said comes");
+    drop(mouth);
+    assert_eq!(hearing.waits(soon), Ok(Sound::Over));
 }

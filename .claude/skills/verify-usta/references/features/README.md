@@ -75,7 +75,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 ## The chat
 
 - [message-box](message-box.md): The box under the chat takes words, files, commands and a goal, waits when the agent is not ready, and holds the choice of model, effort and permissions.
-- [voice](voice.md): Hold F4 in any field of plain text, speak, let go: the words stand in it, recognized on this Mac.
+- [voice](voice.md): Press ⌘D in any field of plain text and speak: the words appear in it as they are said, recognized on this Mac, in the language that is heard.
 - [chat](chat.md): The chat reads like a page: the message is a chapter, the answer is text, what was done stands between them in quiet lines that unfold.
 - [line-of-work](line-of-work.md): Every request of a chat is a dot on one line under its head, and the shape of the dot says what came of it.
 - [cards](cards.md): When an agent waits, a card stands in the chat with the whole request.

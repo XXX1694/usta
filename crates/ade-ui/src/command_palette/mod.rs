@@ -37,7 +37,7 @@ use crate::session::back;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::radius;
-use crate::voice::{self, Spoken as _, Spot, joined};
+use crate::voice::{self, Page, Spoken as _, Spot};
 use crate::{files, ids, saved, shortcuts};
 
 use asked::{Asked, Sign};
@@ -311,11 +311,22 @@ impl Render for Palette {
         let (typing, choosing) = (cx.weak_entity(), cx.weak_entity());
         let is_asked = self.talks.is_asked() || self.finder.is_some();
         let state = self.state.clone();
-        let spot = Spot::own(ids::PALETTE_VOICE, move |heard, window, cx| {
-            let words = joined(&state.read(cx).query(cx), heard);
-            state.update(cx, |state, cx| state.set_query(words, window, cx));
-        });
-        let spot = spot.sought();
+        let (reads, swaps) = (state.downgrade(), state.downgrade());
+        let page = Page::new(
+            move |cx| {
+                let query = reads.read_with(cx, |state, cx| state.query(cx).to_string());
+                query.ok()
+            },
+            move |range, words, window, cx| {
+                let swaps = swaps.update(cx, |state, cx| {
+                    let mut query = state.query(cx).to_string();
+                    query.replace_range(range, words);
+                    state.set_query(query, window, cx);
+                });
+                swaps.ok();
+            },
+        );
+        let spot = Spot::of(ids::PALETTE_VOICE, page).sought();
         let list = Command::new(&self.state)
             .placeholder(match self.finder {
                 Some(_) => say::commands::files_sessions_commands(),

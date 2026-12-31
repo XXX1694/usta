@@ -123,25 +123,24 @@ pub enum FetchFail {
     Tool,
 }
 
-pub fn bring(web: &Web, pack: Pack, home: &Path, going: &Going) -> Result<(), FetchFail> {
-    let folder = pack.folder(home);
-    disk::create_own_folder(&folder).map_err(|error| FetchFail::NoRights {
-        folder: folder.clone(),
-        detail: error.to_string(),
-    })?;
-    let parts = pack.parts();
-    let whole: u64 = parts.iter().map(|part| part.bytes).sum();
+pub fn bring(web: &Web, packs: &[Pack], home: &Path, going: &Going) -> Result<(), FetchFail> {
+    let whole: u64 = packs.iter().map(|pack| pack.bytes()).sum();
     let mut done = 0_u64;
-    for part in parts {
-        bring_part(web, &folder, part, going, done, whole)?;
-        done = done.saturating_add(part.bytes);
-        going.came(done, whole);
+    for pack in packs {
+        let folder = pack.folder(home);
+        let no_rights = |error: std::io::Error| FetchFail::NoRights {
+            folder: folder.clone(),
+            detail: error.to_string(),
+        };
+        disk::create_own_folder(&folder).map_err(no_rights)?;
+        for part in pack.parts() {
+            bring_part(web, &folder, part, going, done, whole)?;
+            done = done.saturating_add(part.bytes);
+            going.came(done, whole);
+        }
+        going.goes_on()?;
+        fs::write(pack.mark(home), WEIGHTS_REV.as_bytes()).map_err(no_rights)?;
     }
-    going.goes_on()?;
-    fs::write(pack.mark(home), WEIGHTS_REV.as_bytes()).map_err(|error| FetchFail::NoRights {
-        folder: folder.clone(),
-        detail: error.to_string(),
-    })?;
     going.done();
     Ok(())
 }

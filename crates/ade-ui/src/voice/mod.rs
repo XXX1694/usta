@@ -1,19 +1,22 @@
 mod face;
-mod hold;
+mod press;
 mod speech;
 mod spot;
+mod written;
 
 use std::sync::Arc;
+use std::time::Instant;
 
-use ade_voice::{Going, Hearing};
+use ade_voice::{Going, Lang};
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ElementId, Entity, Global, Subscription, Task, WeakEntity, Window};
 
-pub(crate) use face::{Spoken, is_the_key, key_down, mic, said_at, strip};
-pub use speech::Speech;
-pub(crate) use spot::{Spot, Stays, joined, while_it_is};
+pub(crate) use face::{Spoken, is_left_by_escape, key_down, mic, said_at, strip};
+pub use speech::{Listens, Speech};
+pub(crate) use spot::{Page, Spot, Stays, page_of_a_line, page_of_a_text, while_it_is};
 
+use self::written::Written;
 use crate::cockpit::Cockpit;
 
 struct Shared(Entity<Voice>);
@@ -26,10 +29,16 @@ pub struct Voice {
     spot: Option<Spot>,
     next: Option<Spot>,
     phase: Phase,
-    held: bool,
+    lang: Option<Lang>,
+    is_known: bool,
+    fetches: Option<(Lang, u8)>,
+    pressed_at: Option<Instant>,
+    changed_at: Option<Instant>,
     wave: u64,
     going: Option<Arc<Going>>,
-    hearing: Option<Hearing>,
+    listening: Option<Box<dyn Listens>>,
+    heard: String,
+    written: Option<Written>,
     work: Option<Task<()>>,
     tells: Option<Task<()>>,
     leaves: Option<Subscription>,
@@ -55,6 +64,7 @@ enum Reason {
     Damaged,
     Failed,
     Cancelled,
+    Nothing,
 }
 
 impl Phase {
@@ -73,6 +83,7 @@ impl Reason {
             Reason::Damaged => say::voice::damaged(),
             Reason::Failed => say::voice::failed(),
             Reason::Cancelled => say::voice::download_stopped(),
+            Reason::Nothing => say::voice::heard_nothing(),
         }
     }
 }
@@ -85,21 +96,24 @@ impl Voice {
             spot: None,
             next: None,
             phase: Phase::Idle,
-            held: false,
+            lang: None,
+            is_known: false,
+            fetches: None,
+            pressed_at: None,
+            changed_at: None,
             wave: 0,
             going: None,
-            hearing: None,
+            listening: None,
+            heard: String::new(),
+            written: None,
             work: None,
             tells: None,
             leaves: None,
         }
     }
 
-    fn phase_at(&self, place: &ElementId) -> Phase {
-        match &self.spot {
-            Some(spot) if spot.place() == place => self.phase,
-            _ => Phase::Idle,
-        }
+    fn is_at(&self, place: &ElementId) -> bool {
+        self.spot.as_ref().is_some_and(|spot| spot.place() == place)
     }
 
     fn percent(&self) -> u8 {
@@ -128,20 +142,38 @@ fn shared(cx: &App) -> Option<Entity<Voice>> {
     cx.try_global::<Shared>().map(|shared| shared.0.clone())
 }
 
-pub(crate) fn begins(spot: &Spot, window: &mut Window, cx: &mut App) {
-    if let Some(voice) = shared(cx) {
-        voice.update(cx, |voice, cx| voice.down(spot.clone(), window, cx));
-    }
+pub(crate) fn is_pressed(spot: &Spot, window: &mut Window, cx: &mut App) {
+    let spot = spot.clone();
+    window.defer(cx, move |window, cx| {
+        if let Some(voice) = shared(cx) {
+            voice.update(cx, |voice, cx| voice.pressed(spot, window, cx));
+        }
+    });
 }
 
-pub(crate) fn ends(window: &mut Window, cx: &mut App) {
+pub(crate) fn is_ended_from_anywhere(window: &mut Window, cx: &mut App) -> bool {
+    let Some(voice) = shared(cx) else {
+        return false;
+    };
+    let spot = {
+        let voice = voice.read(cx);
+        let is_on = voice.phase.is_at_work() || voice.phase == Phase::Downloading;
+        voice.spot.clone().filter(|_| is_on)
+    };
+    if let Some(spot) = &spot {
+        is_pressed(spot, window, cx);
+    }
+    spot.is_some()
+}
+
+fn is_ended(window: &mut Window, cx: &mut App) {
     if let Some(voice) = shared(cx) {
-        voice.update(cx, |voice, cx| voice.up(window, cx));
+        voice.update(cx, |voice, cx| voice.ends(window, cx));
     }
 }
 
 fn is_cancelled(window: &mut Window, cx: &mut App) {
     if let Some(voice) = shared(cx) {
-        voice.update(cx, |voice, cx| voice.cancel(window, cx));
+        voice.update(cx, |voice, cx| voice.cancels(window, cx));
     }
 }

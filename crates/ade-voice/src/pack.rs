@@ -1,62 +1,26 @@
+use std::fs;
 use std::path::{Path, PathBuf};
-
-use thiserror::Error;
 
 const ASR: &str = "asr.tzf";
 const VAD: &str = "silero_vad.onnx";
+const EAR: &str = "tinylid.bin";
 const MARK: &str = "ready";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Pack {
     EnRuUk,
     KkKy,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Kind {
-    Asr,
-    Vad,
-}
-
-#[derive(Debug, Error, PartialEq, Eq)]
-pub enum PackFail {
-    #[error("the voice pack is not downloaded")]
-    Missing,
-    #[error("the voice pack is damaged")]
-    Damaged,
+    Ear,
 }
 
 impl Pack {
-    pub const ALL: [Pack; 2] = [Pack::EnRuUk, Pack::KkKy];
-
-    pub fn for_code(code: &str) -> Self {
-        let short = code.split(['-', '_']).next().unwrap_or(code);
-        if short.eq_ignore_ascii_case("kk") || short.eq_ignore_ascii_case("ky") {
-            Pack::KkKy
-        } else {
-            Pack::EnRuUk
-        }
-    }
-
-    pub fn lang_for(code: &str) -> &'static str {
-        let short = code.split(['-', '_']).next().unwrap_or(code);
-        if short.eq_ignore_ascii_case("kk") {
-            "kk"
-        } else if short.eq_ignore_ascii_case("ky") {
-            "ky"
-        } else if short.eq_ignore_ascii_case("ru") {
-            "ru"
-        } else if short.eq_ignore_ascii_case("uk") {
-            "uk"
-        } else {
-            "en"
-        }
-    }
+    pub const ALL: [Pack; 3] = [Pack::EnRuUk, Pack::KkKy, Pack::Ear];
 
     pub fn id(self) -> &'static str {
         match self {
             Pack::EnRuUk => "en-ru-uk",
             Pack::KkKy => "kk-ky",
+            Pack::Ear => "ear",
         }
     }
 
@@ -72,41 +36,68 @@ impl Pack {
         self.folder(home).join(VAD)
     }
 
+    pub fn ear(home: &Path) -> PathBuf {
+        Pack::Ear.folder(home).join(EAR)
+    }
+
     pub fn mark(self, home: &Path) -> PathBuf {
         self.folder(home).join(MARK)
     }
 
     pub fn is_ready(self, home: &Path) -> bool {
-        self.mark(home).is_file() && self.asr(home).is_file() && self.vad(home).is_file()
+        let folder = self.folder(home);
+        let mut parts = self.parts().into_iter();
+        self.mark(home).is_file() && parts.all(|part| folder.join(part.local).is_file())
     }
 
-    pub fn parts(self) -> [Part; 2] {
-        [self.asr_part(), Part::vad()]
+    pub fn leaves(self, home: &Path) {
+        fs::remove_file(self.mark(home)).ok();
+        fs::remove_dir_all(self.folder(home)).ok();
     }
 
-    fn asr_part(self) -> Part {
+    pub fn bytes(self) -> u64 {
+        self.parts().iter().map(|part| part.bytes).sum()
+    }
+
+    pub fn parts(self) -> Vec<Part> {
         match self {
-            Pack::EnRuUk => Part {
-                kind: Kind::Asr,
-                remote: "models/en-ru-uk.tzf.gz",
-                local: ASR,
-                bytes: 33_400_935,
-                sha256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
-            },
-            Pack::KkKy => Part {
-                kind: Kind::Asr,
-                remote: "models/kk-ky.tzf.gz",
-                local: ASR,
-                bytes: 37_766_858,
-                sha256: "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12",
-            },
+            Pack::EnRuUk => vec![EN_RU_UK, SILERO],
+            Pack::KkKy => vec![KK_KY, SILERO],
+            Pack::Ear => vec![TINYLID],
         }
     }
 }
 
+const EN_RU_UK: Part = Part {
+    remote: "models/en-ru-uk.tzf.gz",
+    local: ASR,
+    bytes: 33_400_935,
+    sha256: "5215d4e6c90b9c119f1267862d83833ba5b6ea9c28c5df4ebefe4265e26f2f53",
+};
+
+const KK_KY: Part = Part {
+    remote: "models/kk-ky.tzf.gz",
+    local: ASR,
+    bytes: 37_766_858,
+    sha256: "9af0bc3bb49824d7c5e02a9f81118b19d5d8984af75479a8ab18e8e0ccc7bd12",
+};
+
+const SILERO: Part = Part {
+    remote: "models/silero_vad.onnx.gz",
+    local: VAD,
+    bytes: 1_936_861,
+    sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
+};
+
+const TINYLID: Part = Part {
+    remote: "models/tinylid.bin.gz",
+    local: EAR,
+    bytes: 3_877_996,
+    sha256: "40237963d6012b31ac8a62a3efe887f0a1a1a07ed6dd99bf0b3e48b739029876",
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Part {
-    pub kind: Kind,
     pub remote: &'static str,
     pub local: &'static str,
     pub bytes: u64,
@@ -114,16 +105,6 @@ pub struct Part {
 }
 
 impl Part {
-    pub fn vad() -> Self {
-        Self {
-            kind: Kind::Vad,
-            remote: "models/silero_vad.onnx.gz",
-            local: VAD,
-            bytes: 1_936_861,
-            sha256: "4f4fd094f7d05a852d037c5c190c91fd2c0b87047f4f788da63ad7322e7fbc13",
-        }
-    }
-
     pub fn gz_name(self) -> String {
         format!("{}.gz", self.sha256)
     }

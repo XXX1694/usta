@@ -1,21 +1,33 @@
 use ade_core::Ability;
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::component::WindowExt as _;
 use gpui_kit::{AnyWindowHandle, App, Entity, KeyBinding, actions};
 
 use super::command::command;
-use super::{Command, on};
-use crate::closed::Part;
+use super::{Command, anywhere, on};
+use crate::closed::{FOR_EVERYBODY, Part};
 use crate::shell::Shell;
+use crate::voice;
 
-actions!(usta, [ContinueApart, AskOnTheSide]);
+actions!(usta, [ContinueApart, AskOnTheSide, Dictate]);
 
 pub(super) fn bindings() -> Vec<KeyBinding> {
-    vec![KeyBinding::new("cmd-shift-l", AskOnTheSide, None)]
+    vec![
+        KeyBinding::new("cmd-shift-l", AskOnTheSide, None),
+        KeyBinding::new("cmd-d", Dictate, None),
+    ]
 }
 
 pub(super) fn commands() -> Vec<Command> {
     vec![
+        command(
+            FOR_EVERYBODY,
+            say::voice::dictate,
+            IconName::Mic,
+            say::voice::dictate_also,
+            || Box::new(Dictate),
+        ),
         command(
             Some(Part::SideTalk),
             say::side_talk::ask,
@@ -36,6 +48,13 @@ pub(super) fn commands() -> Vec<Command> {
 }
 
 pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App) {
+    anywhere::<Dictate>(shell, handle, cx, |shell, window, cx| {
+        if voice::is_ended_from_anywhere(window, cx) || window.has_active_dialog(cx) {
+            return;
+        }
+        let session = shell.read(cx).session().clone();
+        session.update(cx, |session, cx| session.dictates(window, cx));
+    });
     on::<ContinueApart>(shell, handle, cx, |shell, window, cx| {
         let session = shell.read(cx).session().clone();
         session.update(cx, |session, cx| session.continues_apart(window, cx));

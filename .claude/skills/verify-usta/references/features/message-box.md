@@ -18,14 +18,14 @@ The box under the chat is an island of its own. It takes words, files, commands 
 - `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions and says on hover what the three are.
 - `box-goal`: work until something is done: `/goal`, with its state, its stop and a way back.
 - `box-clear`: compacts the context or clears the conversation.
-- `box-voice`: hold F4 or the microphone to dictate; on release the words enter the box and are not sent. The first time downloads a language pack with progress and cancel; without a microphone or permission the box stays usable and the reason is shown.
+- `box-voice`: ⌘D, F4 or a click on the microphone begins the dictation, the same ends it, and so does Esc. The words stand in the box while the person speaks and are not sent. The first time downloads a language pack with progress and cancel; without a microphone or permission the box stays usable and the reason is shown.
 
 ## How to get to it (user POV)
 
 - `cmd-l` puts the keyboard there. A click on a session does it too.
 - The plus holds `Add files…`, the goal, `Ask on the side`, `Compact context`, `Review changes`, `Security review`, `Write CLAUDE.md`, `Clear conversation`.
 - `Save as a request` stands in the plus while something is written, and in the menu of a sent message.
-- Hold F4 or the microphone mark next to the plus to talk; release to put the text in.
+- Press ⌘D anywhere in the window, or click the microphone mark next to the plus, and talk; press again to end.
 - `escape` in the box or `cmd-shift-.` anywhere stops the agent.
 
 ## Driving it with the driver

@@ -42,6 +42,9 @@ pub(super) fn bound(frame: Stateful<Div>, cx: &mut Context<SessionView>) -> Stat
             }
         }))
         .capture_action(cx.listener(|view, _: &Escape, window, cx| {
+            if view.leaves_the_dictation(window, cx) {
+                return cx.stop_propagation();
+            }
             let typing = view.composer.read(cx).focus_handle(cx).is_focused(window);
             if view.slash_open(cx) {
                 view.slash_close(cx);
