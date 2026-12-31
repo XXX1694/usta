@@ -143,6 +143,15 @@ static OLDEST_FIRST: &[Version] = &[
             say::versions::by_cable,
         ],
     },
+    Version {
+        tag: "0.13.1-beta.41",
+        day: Some(Day(31, DECEMBER)),
+        lines: &[
+            say::versions::one_press,
+            say::versions::words_as_said,
+            say::versions::language_by_ear,
+        ],
+    },
 ];
 
 impl Version {

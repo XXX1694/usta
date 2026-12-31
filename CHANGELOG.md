@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.13.1-beta, 31 December 2026
+
+A small release about the voice. It was proven on recorded speech, not yet with a live microphone.
+
+### Changed
+
+- Dictation begins with one press and ends with the next: ⌘D, F4 or a click on the microphone. Nothing has to be held any more. ⌘D works from anywhere in the window and speaks into the message; Esc ends the dictation and keeps the words.
+- The words stand in the field while you speak and are corrected as more is heard. You can type beside them meanwhile.
+- The language is heard by itself, sentence by sentence: English, Russian or Kazakh, whatever the window speaks. A pack that is missing is downloaded when its language is first heard, and what you said waits for it.
+- A short click on the microphone no longer passes without a word, and when nothing was heard Usta says so.
+- The microphone goes off by itself after thirty seconds without a new word and when you leave the window.
+- macOS is asked for the microphone before the first dictation, and a refusal is told under the field.
+
 ## 0.13.0-beta, 31 December 2026
 
 - **Home is islands, and the sidebar is gone.** Every session is an island of its own in one of three lanes, `Needs you`, `Working` and `Ready`, with an overview beside them. A strip on top of the window holds a pill for every session; the list of projects comes when you call it.

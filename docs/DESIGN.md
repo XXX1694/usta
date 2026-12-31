@@ -481,7 +481,7 @@ One command, one key, the same in the palette, the app menu and Settings (`short
 | ⌘B | The list of projects | VS Code, Cursor, Zed |
 | ⌘F, ⌘G | Find in the conversation, the next place | every editor |
 | ⌘Enter | A message into the turn that runs; plain Enter puts it into the queue | Usta |
-| F4, held | Speak into the field that has the keyboard | Usta |
+| ⌘D, F4 | Speak into the field that has the keyboard, from elsewhere into the message; once more ends it. In the text of the code editor ⌘D chooses the next same word | Usta |
 | ⌘J | The side panel, on Home the overview | VS Code, Cursor |
 | ⌘⇧G, ⌘⇧V | Changes with the keyboard in the commit message when there is something to commit, Preview | VS Code's source control |
 | ⌘⇧D | The device board: the run of this session if one goes, else a new one | Usta |
@@ -931,3 +931,9 @@ The strip, the list of projects and the heads are under Spacing and size, Column
 - **A setting is heard whole:** `page::setting` gives the hint under its name to assistive technology as its description, and so does the heading of a section on Home with its tooltip. The switch for the closed lid is such a row and nothing new to look at.
 - **Ids for tests and the driver:** `home-command`, `home-command-send`, `palette-scrim`, `palette-tell`, `island-chat`, `island-composer`, `island-field`, `island-asked`, `composer-answer-keys`; `waiting-card` is the sheet of the island while a question stands on it.
 - **Gone:** `SIDEBAR_WIDTH` and its range, `TRAFFIC_LIGHTS_ON_A_PAGE`, the tokens of the floor of commits (`commits::LEAST`, `BESIDE`, `GRIP` and the like), `home::WHY`, `home::OF_A_PROJECT`, `home::SPENT`, `home::LINES`.
+
+## Since 0.13.1
+
+- **Voice:** the microphone is a switch. At rest quiet, "Dictate" with its key; while it is on it wears the accent and says "Finish dictation". The line under the field says what goes on: turning the microphone on, listening and in which language, a download with its percent and a way out, finishing, or the reason.
+- `Spot` names a place and a `Page`: how the text there is read, where the cursor stands, how a range is changed. `Page::unless` sends the words into the kept draft while the field shows something else.
+- Keys: ⌘D, Dictate, everywhere outside the text of the code editor; F4 the same.
