@@ -1,0 +1,106 @@
+name: measure
+
+on:
+  push:
+    branches: ["measure/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: measure-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_INCREMENTAL: 0
+  USTA_BEFORE: v0.6.0-beta.30
+
+jobs:
+  built:
+    name: built-${{ matrix.of }}
+    if: ${{ !endsWith(github.ref, 'window') }}
+    runs-on: macos-26
+    timeout-minutes: 90
+    strategy:
+      matrix:
+        of: [now, before]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: What is built
+        id: key
+        env:
+          OF: ${{ matrix.of }}
+          NOW: ${{ hashFiles('Cargo.toml', 'Cargo.lock', 'crates/**', 'assets/**') }}
+        run: |
+          case "$OF" in now) told="$NOW" ;; *) told="$USTA_BEFORE" ;; esac
+          echo "key=perf-$OF-${{ runner.arch }}-$told" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        id: program
+        with:
+          path: |
+            target/measure
+            !target/measure/before/target
+          key: ${{ steps.key.outputs.key }}
+
+      - name: The measurements as a release
+        if: steps.program.outputs.cache-hit != 'true'
+        env:
+          OF: ${{ matrix.of }}
+        run: |
+          xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+          [ "$OF" = now ] || git fetch --depth 1 origin "refs/tags/$USTA_BEFORE:refs/tags/$USTA_BEFORE"
+          ./scripts/measure.sh build "$OF"
+
+      - uses: actions/cache/save@v6
+        if: steps.program.outputs.cache-hit != 'true'
+        with:
+          path: |
+            target/measure
+            !target/measure/before/target
+          key: ${{ steps.key.outputs.key }}
+
+      - name: Packed
+        run: tar -czf measure.tar.gz target/measure
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: measure-${{ matrix.of }}
+          path: measure.tar.gz
+          compression-level: 0
+          retention-days: 3
+
+  frames:
+    needs: built
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: measure-*
+
+      - name: The frames
+        run: |
+          for packed in measure-*/measure.tar.gz; do tar -xzf "$packed"; done
+          ./scripts/measure.sh frames
+
+      - name: Report
+        if: always()
+        run: cat target/measure/*.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: frames
+          path: |
+            target/measure/*.md
+            target/measure/*.log
+          if-no-files-found: ignore
