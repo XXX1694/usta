@@ -9,6 +9,7 @@ FIRST_IMAGE = "v0.9.0-beta.36"
 HEAD = ["time", "name", "count"]
 SHAPE = "%Y-%m-%dT%H:%MZ"
 READ_AFTER = timedelta(hours=1)
+WEEK = 7
 
 
 def is_a_version(name):
@@ -127,6 +128,37 @@ def months(rows, name, today, count):
     numbers = range(place - count + 1, place + 1)
     shown = [date(number // 12, number % 12 + 1, 1) for number in numbers]
     return [(begins, sums.get(begins, 0)) for begins in shown]
+
+
+def is_whole(rows, name, begins):
+    first = next(came(rows, name), None)
+    return first is not None and first[0].date() < begins
+
+
+def share(rows, part, whole, begins, ends, parts):
+    if not (is_whole(rows, part, begins) and is_whole(rows, whole, begins)):
+        return None
+    sums = {part: 0, whole: 0}
+    for name in sums:
+        for when, count in came(rows, name):
+            if begins <= when.date() < ends:
+                sums[name] += count
+    if not sums[whole]:
+        return None
+    return min(100, round(100 * sums[part] / parts / sums[whole]))
+
+
+def day_in_a_week(rows, today):
+    ends = monday(today)
+    begins = ends - timedelta(days=WEEK)
+    return begins, share(rows, "day", "week", begins, ends, WEEK)
+
+
+def week_in_a_month(rows, today):
+    ends = month(today)
+    begins = month(ends - timedelta(days=1))
+    weeks = (ends - begins).days / WEEK
+    return begins, share(rows, "week", "month", begins, ends, weeks)
 
 
 def hours(rows, name, today, count):

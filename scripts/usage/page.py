@@ -49,6 +49,13 @@ These people numbers are only what the open counter received. They are not an es
 
 ![People a month · Людей в месяц](month.svg)
 
+## Do people come back · Возвращаются ли люди
+
+- {day_in_a_week}
+- {week_in_a_month}
+
+100% would be everybody every day, or every week. One day in a week is 14%, one week in a month about 23%. · 100% значило бы: все и каждый день или каждую неделю. Один день в неделю это 14%, одна неделя в месяц около 23%.
+
 ## When people come · Когда заходят
 
 The hour of the first use in a day, for the last {hours_of} days. · Час, когда Usta открыта впервые за день, за последние {hours_of} дней.
@@ -88,6 +95,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Builds of the developers and of the robots of this project are not counted.
 - Downloads before 0.9.0 are not shown, as our own cannot be told apart there. Later ones are written down in [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) and taken away.
 - The numbers are read once an hour, and GitHub is sometimes late. An hour or a day can get a little of its neighbour.
+- Whether people come back is worked out from the same three numbers, for the last week and the last month that are over: the people of a usual day by the people of the week, the people of a usual week by the people of the month. It names nobody and says nothing about one person.
 - Whoever works at midnight UTC is counted at that hour, as a new day begins then.
 - A faint column is not over yet.
 
@@ -102,6 +110,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Сборки разработчиков и роботов проекта не считаются.
 - Скачивания до 0.9.0 не показаны: наши среди них не отличить. Более поздние наши записаны в [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) и вычтены.
 - Числа читаются раз в час, и GitHub иногда опаздывает. Часу или дню может достаться немного от соседнего.
+- Возвращаются ли люди, видно по тем же трём числам, за последние законченные неделю и месяц: люди обычного дня делятся на людей недели, люди обычной недели на людей месяца. Никого в отдельности это не называет.
 - Кто работает в полночь UTC, посчитан в этот час: тогда начинается новый день.
 - Неяркий столбик ещё не закончился.
 
@@ -118,6 +127,26 @@ def versions_line(versions):
         return "None yet. · Пока нет."
     shown = ", ".join(f"{tag} · {charts.grouped(count)}" for tag, count in versions)
     return f"{shown}."
+
+
+def day_in_a_week(rows, today):
+    begins, share = counted.day_in_a_week(rows, today)
+    if share is None:
+        return "A day in its week: not known until a whole week with people in it is counted. · День в неделе: неизвестно, пока не посчитана целая неделя, в которую кто-то заходил."
+    return (
+        f"A day in its week: **{share}%**. That part of the people of the week from {begins} came on a usual day of it. · "
+        f"День в неделе: **{share}%**. Такая часть людей недели с {begins} заходила в обычный её день."
+    )
+
+
+def week_in_a_month(rows, today):
+    begins, share = counted.week_in_a_month(rows, today)
+    if share is None:
+        return "A week in its month: not known until a whole month with people in it is counted. · Неделя в месяце: неизвестно, пока не посчитан целый месяц, в который кто-то заходил."
+    return (
+        f"A week in its month: **{share}%**. That part of the people of {begins:%Y-%m} came in a usual week of it. · "
+        f"Неделя в месяце: **{share}%**. Такая часть людей за {begins:%Y-%m} заходила в обычную его неделю."
+    )
 
 
 def pictures(rows, today, ours):
@@ -182,6 +211,8 @@ def draw(folder, repository, lines, now, ours):
         monday=counted.monday(today),
         since=counted.since(rows),
         hours_of=HOURS_OF,
+        day_in_a_week=day_in_a_week(rows, today),
+        week_in_a_month=week_in_a_month(rows, today),
         all_new=charts.grouped(counted.last_counts(rows).get("first", 0)),
         all_images=charts.grouped(sum(counted.images(rows, ours).values())),
         ours=charts.grouped(counted.taken_away(rows, ours)),
