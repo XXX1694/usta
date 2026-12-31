@@ -103,6 +103,18 @@ ru = "Зажмите F4 и говорите: речь разбирает сам 
 en = "Phones on a cable, not tried with a real one yet"
 ru = "Телефоны по кабелю, с настоящим ещё не пробовали"
 
+[one_press]
+en = "⌘D or F4: one press to speak, one more to stop"
+ru = "⌘D или F4: нажать и говорить, ещё раз: стоп"
+
+[words_as_said]
+en = "The words appear while you are still speaking"
+ru = "Слова появляются, пока вы ещё говорите"
+
+[language_by_ear]
+en = "English, Russian and Kazakh are told apart by ear"
+ru = "Русский, казахский и английский узнаёт на слух"
+
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"
