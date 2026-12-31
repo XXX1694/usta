@@ -117,6 +117,14 @@ jobs:
       - name: The published image in a real window
         run: ./scripts/measure.sh window
 
+      - name: Recognition of recorded speech
+        if: ${{ !cancelled() }}
+        run: ./scripts/measure.sh build voice && ./scripts/measure.sh voice
+
+      - name: What powermetrics says here
+        if: always()
+        run: grep -m 24 -iE "energy|power|WindowServer|usta|not supported|unable" target/measure/power.log || head -20 target/measure/power.log
+
       - name: Report
         if: always()
         run: cat target/measure/*.md >> "$GITHUB_STEP_SUMMARY" || true

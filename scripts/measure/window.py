@@ -192,15 +192,20 @@ class Stage:
 
     def has_an_agent_at_work(self):
         with contextlib.closing(sqlite3.connect(self.data)) as store:
-            return bool(store.execute("SELECT 1 FROM queue_tasks WHERE state = 'working'").fetchone())
+            state, reason = store.execute("SELECT state, reason FROM queue_tasks").fetchone()
+        self.stands = f"the task is {state}, {reason}"
+        return state == "working"
+
+    def journal(self):
+        logs = self.data.parent.glob("usta-logs/*.log")
+        return "\n".join(log.read_text() for log in logs)
 
     def ends(self):
         self.closes()
         for pid in found("-f", self.room):
             with contextlib.suppress(ProcessLookupError):
                 os.kill(pid, signal.SIGKILL)
-        for log in self.data.parent.glob("usta-logs/*.log"):
-            shutil.copy(log, KEPT / "window-journal.log")
+        (KEPT / "window-journal.log").write_text(self.journal())
         shutil.rmtree(self.room, ignore_errors=True)
 
 
@@ -236,14 +241,15 @@ def glass(app):
                 while not stage.has_an_agent_at_work() and time.monotonic() < end:
                     time.sleep(0.5)
                 if not stage.has_an_agent_at_work():
-                    state = "the agent did not begin"
+                    state = stage.stands
+                    print(stage.journal()[-3000:], flush=True)
                 stage.closes()
             for _ in range(TURNS):
                 for chosen in ("tinted", "off"):
                     stage.opens(chosen)
                     time.sleep(SETTLES)
                     rows.setdefault((state, chosen), []).append(watched(stage))
-                    told("screencapture", "-x", KEPT / f"window-{chosen}-{state.replace(' ', '-')}.png")
+                    told("screencapture", "-x", KEPT / f"window-{chosen}-{len(rows)}.png")
                     stage.closes()
     finally:
         stage.ends()
@@ -267,6 +273,7 @@ def main():
     now = image("now", f"{RELEASES}/latest/download/Usta.dmg")
     before = image("before", f"{RELEASES}/download/{BEFORE}/Usta.dmg")
     head = [f"macOS {platform.mac_ver()[0]}, {told('sysctl', '-n', 'machdep.cpu.brand_string').strip()}, {os.cpu_count()} cores"]
+    print("free on the disk:", shutil.disk_usage("/tmp").free // 10**9, "GB", flush=True)
     parts = {"weight": lambda: weight(now), "start": lambda: cold_start([before, now]), "glass": lambda: glass(now)}
     lines = head
     for name, goes in parts.items():

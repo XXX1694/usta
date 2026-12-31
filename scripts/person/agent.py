@@ -1,8 +1,12 @@
 import json
+import os
 import socket
 import subprocess
 import sys
 import time
+from pathlib import Path
+
+import nights
 
 PORT = int(sys.argv[1])
 NOTES = sys.argv[2]
@@ -48,6 +52,9 @@ def opens_the_page():
     notes(f"opened {json.dumps(hears(server, 2))}")
 
 
+if Path.cwd().resolve() != Path(NOTES).parent / "Work" / "harbour":
+    nights.works(os.environ["USTA_SESSION"], Path.cwd(), SAID, Path(NOTES).with_name("tide-is-in"))
+    sys.exit()
 print("The pier is open", flush=True)
 while not is_served():
     time.sleep(0.5)
