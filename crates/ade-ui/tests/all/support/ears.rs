@@ -20,6 +20,7 @@ pub struct Ears {
     pub fails: Arc<Mutex<Option<Fail>>>,
     pub lacks: Mutex<Option<HearFail>>,
     pub asked: Mutex<Vec<Lang>>,
+    pub is_new_here: AtomicBool,
 }
 
 struct Heard {
@@ -57,10 +58,13 @@ impl Listens for Heard {
 
 impl Speech for Ears {
     fn is_ready_for(&self, _: Lang) -> bool {
-        true
+        !self.is_new_here.load(Ordering::Relaxed)
     }
 
     fn readies(&self, _: Lang, going: &Going) -> Result<(), FetchFail> {
+        if going.is_cancelled() {
+            return Err(FetchFail::Cancelled);
+        }
         going.done();
         Ok(())
     }
@@ -87,7 +91,10 @@ impl Ears {
     pub fn on(cx: &mut VisualTestContext) -> Arc<Self> {
         let ears = Arc::new(Self::default());
         let hears = Arc::clone(&ears) as Arc<dyn Speech>;
-        cx.update(|_, cx| voice::hears_with(hears, cx));
+        cx.update(|window, cx| {
+            window.activate_window();
+            voice::hears_with(hears, cx);
+        });
         ears
     }
 

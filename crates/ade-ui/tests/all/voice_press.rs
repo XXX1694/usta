@@ -1,14 +1,16 @@
 use std::sync::Arc;
+use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent};
 use ade_ui::ids;
 use ade_voice::{Fail, HearFail, Lang, Pack, SayFail};
+use gpui_kit::component::input::Escape;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
 use super::voice::label;
 use crate::support::agent::{write, written};
-use crate::support::ears::{Ears, begins, ends, keeps_pressing_now, looks};
+use crate::support::ears::{Ears, begins, ends, keeps_pressing_now, looks, presses_now};
 use crate::support::keys::{bind, press};
 use crate::support::settings::click;
 use crate::support::{feed, open, open_session, project, session};
@@ -214,4 +216,48 @@ fn what_was_heard_stays_when_the_microphone_goes_away(cx: &mut TestAppContext) {
     looks(chat.cx);
     let damaged = ade_words::voice::damaged();
     assert_eq!(chat.told().as_deref(), Some(damaged));
+}
+
+#[gpui_kit::test]
+fn escape_does_not_wait_for_a_language_on_its_way(cx: &mut TestAppContext) {
+    let mut chat = chat(cx);
+    begins(chat.cx);
+    chat.says("what is here");
+    *chat.ears.fetches.lock().unwrap() = Some((Lang::Kazakh, 40));
+    looks(chat.cx);
+    press(chat.cx, "escape");
+    looks(chat.cx);
+    assert!(chat.told().is_none());
+    assert_eq!(chat.written(), "what is here");
+}
+
+#[gpui_kit::test]
+fn escape_calls_the_first_pack_off_and_no_microphone_opens(cx: &mut TestAppContext) {
+    let mut chat = chat(cx);
+    chat.ears.is_new_here.store(true, Ordering::Relaxed);
+    chat.cx.executor().advance_clock(A_WHILE);
+    chat.cx.update(presses_now);
+    chat.cx
+        .update(|window, cx| window.dispatch_action(Box::new(Escape), cx));
+    looks(chat.cx);
+    let stopped = ade_words::voice::download_stopped();
+    assert_eq!(chat.told().as_deref(), Some(stopped));
+    assert!(chat.ears.asked.lock().unwrap().is_empty());
+    begins(chat.cx);
+    assert_eq!(chat.ears.asked.lock().unwrap().len(), 1);
+}
+
+#[gpui_kit::test]
+fn who_leaves_while_the_microphone_opens_is_not_listened_to(cx: &mut TestAppContext) {
+    let mut chat = chat(cx);
+    chat.cx.executor().advance_clock(A_WHILE);
+    chat.cx.update(presses_now);
+    chat.cx.deactivate_window();
+    looks(chat.cx);
+    assert!(chat.told().is_some(), "the question of macOS may still go");
+    chat.cx.executor().advance_clock(Duration::from_secs(3));
+    looks(chat.cx);
+    looks(chat.cx);
+    let nothing = ade_words::voice::heard_nothing();
+    assert_eq!(chat.told().as_deref(), Some(nothing));
 }

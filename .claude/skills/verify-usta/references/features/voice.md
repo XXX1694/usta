@@ -4,7 +4,7 @@ Press ⌘D in any field of plain text and speak: the words appear in it as they 
 
 ## Sub-features
 
-- `voice-press`: one press begins, the next one ends: ⌘D, F4 or a click on the microphone. Esc ends too and keeps the words. A key that is kept down does not stop what it began. After thirty seconds without a new word, or when the window is left, the microphone goes off by itself.
+- `voice-press`: one press begins, the next one ends: ⌘D, F4 or a click on the microphone. Esc ends too and keeps the words. A press while the first language pack is still coming calls the download off. A key that is kept down does not stop what it began. After thirty seconds without a new word, or when the window is left, the microphone goes off by itself.
 - `voice-live`: the words stand in the field while the person speaks and are corrected as more is heard. Typing before or after them goes on; whoever changes the dictated words by hand ends the dictation, and the text stays as they made it.
 - `voice-language`: English, Russian or Kazakh is found by the sound, sentence by sentence, and named in the line under the field. A language whose pack is not here yet is downloaded, with its progress and a way to call it off; what was said waits for it. Until a language is certain the last one that was heard counts, at first that of the window.
 - `voice-forms`: the task of a new session and of the queue, the text of a pull request, a decision, a rule, a report have a microphone beside the text; nothing is sent by it.

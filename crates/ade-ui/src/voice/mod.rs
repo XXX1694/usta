@@ -34,6 +34,7 @@ pub struct Voice {
     fetches: Option<(Lang, u8)>,
     pressed_at: Option<Instant>,
     changed_at: Option<Instant>,
+    away_since: Option<Instant>,
     wave: u64,
     going: Option<Arc<Going>>,
     listening: Option<Box<dyn Listens>>,
@@ -68,8 +69,8 @@ enum Reason {
 }
 
 impl Phase {
-    fn is_at_work(self) -> bool {
-        matches!(self, Phase::Opening | Phase::Listening | Phase::Working)
+    fn is_on(self) -> bool {
+        !matches!(self, Phase::Idle | Phase::Reason(_))
     }
 }
 
@@ -101,6 +102,7 @@ impl Voice {
             fetches: None,
             pressed_at: None,
             changed_at: None,
+            away_since: None,
             wave: 0,
             going: None,
             listening: None,
@@ -157,8 +159,7 @@ pub(crate) fn is_ended_from_anywhere(window: &mut Window, cx: &mut App) -> bool 
     };
     let spot = {
         let voice = voice.read(cx);
-        let is_on = voice.phase.is_at_work() || voice.phase == Phase::Downloading;
-        voice.spot.clone().filter(|_| is_on)
+        voice.spot.clone().filter(|_| voice.phase.is_on())
     };
     if let Some(spot) = &spot {
         is_pressed(spot, window, cx);

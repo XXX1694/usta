@@ -8,7 +8,9 @@ use super::speech::Speech;
 use super::spot::Spot;
 use super::{Phase, Reason, Voice, written};
 use crate::tokens::motion::{VOICE_LOOKS, VOICE_TELLS};
-use crate::tokens::waits::{VOICE_ENDS_IN_SILENCE, VOICE_PRESS_REPEATS, VOICE_SAYS_WHY};
+use crate::tokens::waits::{
+    VOICE_ENDS_IN_SILENCE, VOICE_PRESS_REPEATS, VOICE_SAYS_WHY, VOICE_WAITS_FOR_THE_WINDOW,
+};
 
 fn of_the_window() -> Lang {
     Lang::of_code(ade_words::tongue().code()).unwrap_or_default()
@@ -52,7 +54,7 @@ impl Voice {
 
     fn lets_go(&mut self) {
         (self.listening, self.written, self.fetches) = (None, None, None);
-        (self.leaves, self.changed_at) = (None, None);
+        (self.leaves, self.changed_at, self.away_since) = (None, None, None);
         self.is_known = false;
         self.heard.clear();
     }
@@ -80,6 +82,7 @@ impl Voice {
         }
         match self.phase {
             Phase::Idle | Phase::Reason(_) => self.begins(spot, window, cx),
+            Phase::Downloading if is_here => self.cancels(window, cx),
             Phase::Downloading => {
                 self.spot = Some(spot);
                 cx.notify();
@@ -197,7 +200,10 @@ impl Voice {
         self.keeps(&told, is_news, window, cx);
         match told.over {
             Some(over) => self.is_over(over, window, cx),
-            None => self.ends_in_silence(window, cx),
+            None => {
+                self.ends_in_silence(window, cx);
+                self.ends_away(window, cx);
+            }
         }
         told.over.is_none()
     }
@@ -225,6 +231,17 @@ impl Voice {
         let now = cx.background_executor().now();
         let since = self.changed_at.filter(|_| self.phase == Phase::Listening);
         if since.is_some_and(|since| now - since >= VOICE_ENDS_IN_SILENCE) {
+            self.ends(window, cx);
+        }
+    }
+
+    fn ends_away(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if window.is_window_active() || self.phase != Phase::Listening {
+            self.away_since = None;
+            return;
+        }
+        let now = cx.background_executor().now();
+        if now - *self.away_since.get_or_insert(now) >= VOICE_WAITS_FOR_THE_WINDOW {
             self.ends(window, cx);
         }
     }

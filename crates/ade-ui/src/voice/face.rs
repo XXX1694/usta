@@ -35,12 +35,10 @@ pub(crate) fn key_down(spot: &Spot, event: &KeyDownEvent, window: &mut Window, c
 
 pub(crate) fn is_left_by_escape(spot: &Spot, window: &mut Window, cx: &mut App) -> bool {
     let stands = now_at(spot, cx);
-    let is_on = stands.phase.is_at_work() || stands.phase == Phase::Downloading;
+    let is_on = stands.phase.is_on();
     if is_on {
-        match stands.phase == Phase::Downloading || stands.fetches.is_some() {
-            true => is_cancelled(window, cx),
-            false => super::is_ended(window, cx),
-        }
+        is_cancelled(window, cx);
+        super::is_ended(window, cx);
     }
     is_on
 }
@@ -91,7 +89,7 @@ fn now_at(spot: &Spot, cx: &App) -> Stands {
 }
 
 pub(crate) fn mic(spot: &Spot, cx: &App) -> AnyElement {
-    let is_on = now_at(spot, cx).phase.is_at_work();
+    let is_on = now_at(spot, cx).phase.is_on();
     let (ink, told) = match is_on {
         true => (cx.theme().ring, say::voice::finish()),
         false => (cx.theme().muted_foreground, say::voice::dictate()),

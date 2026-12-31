@@ -98,7 +98,8 @@ fn text_of<T: 'static>(
 }
 
 fn goes_back(stood: &Range<usize>, words: &Range<usize>, now: usize) -> Option<Range<usize>> {
-    if stood.end < words.start {
+    let is_at_the_start = !words.is_empty() && stood.end == words.start;
+    if stood.end < words.start || is_at_the_start {
         return Some(stood.clone());
     }
     let is_after = stood.start > words.end;
@@ -241,6 +242,8 @@ mod tests {
     fn a_cursor_elsewhere_stays_where_the_person_put_it() {
         assert_eq!(goes_back(&(2..2), &(4..8), 9), Some(2..2));
         assert_eq!(goes_back(&(12..13), &(4..8), 9), Some(17..18));
+        assert_eq!(goes_back(&(4..4), &(4..8), 9), Some(4..4));
         assert_eq!(goes_back(&(8..8), &(4..8), 9), None);
+        assert_eq!(goes_back(&(4..4), &(4..4), 9), None);
     }
 }
