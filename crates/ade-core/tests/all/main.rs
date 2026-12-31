@@ -80,6 +80,7 @@ mod store_turn;
 mod store_unsent;
 mod store_variants;
 mod store_weight;
+mod taking_part;
 mod team;
 mod team_bars;
 mod team_faults;

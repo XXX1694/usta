@@ -103,7 +103,7 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 ./scripts/bundle-macos.sh
 ```
 
-Части программы описаны в [docs/CRATES.md](docs/CRATES.md), правила правок в [CLAUDE.md](CLAUDE.md), замысел в [docs/VISION.md](docs/VISION.md).
+Как помочь, сказано в [CONTRIBUTING.md](CONTRIBUTING.md#как-помочь-usta). Части программы описаны в [docs/CRATES.md](docs/CRATES.md), правила правок в [CLAUDE.md](CLAUDE.md), замысел в [docs/VISION.md](docs/VISION.md).
 
 <h2 id="license">Лицензия</h2>
 
