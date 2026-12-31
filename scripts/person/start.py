@@ -1,6 +1,7 @@
 import contextlib
 import sqlite3
 import subprocess
+import threading
 import time
 import uuid
 from statistics import median
@@ -59,13 +60,22 @@ class Start:
     def __init__(self, person):
         self.person, self.window = person, person.window
 
-    def answers(self):
-        took, end = [], time.monotonic() + WATCHES
-        while time.monotonic() < end:
+    def listens(self, took):
+        end = None
+        while end is None or time.monotonic() < end:
             begun = time.monotonic()
-            self.window.says("windows")
-            took.append((time.monotonic() - begun) * 1000)
+            with contextlib.suppress(OSError, ValueError):
+                self.window.says("windows")
+                took.append((time.monotonic() - begun) * 1000)
+                end = end or begun + WATCHES
             time.sleep(0.002)
+
+    def opens_and_answers(self):
+        took = []
+        listening = threading.Thread(target=self.listens, args=[took], daemon=True)
+        listening.start()
+        self.person.opens()
+        listening.join()
         return sorted(took)
 
     def tells(self, what, took):
@@ -75,11 +85,9 @@ class Start:
 
     def goes(self):
         self.person.closes()
-        self.person.opens()
-        self.tells("a few sessions", self.answers())
+        self.tells("a few sessions", self.opens_and_answers())
         self.person.closes()
         many = fills(self.person.data)
         disk = "a cold disk" if is_cold() else "a warm disk"
-        self.person.opens()
-        self.tells(f"{SESSIONS} sessions with {many} events and {disk}", self.answers())
-        self.person.asks("two-hundred-sessions", self.window.words, "^Lantern 0, ", 30)
+        self.tells(f"{SESSIONS} sessions with {many} events and {disk}", self.opens_and_answers())
+        self.person.asks("two-hundred-sessions", self.window.words, r"^Lantern \d+, Ready, .* passed$", 30)
