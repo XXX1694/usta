@@ -3,6 +3,7 @@ set -eu
 image="${1:?usage: notes.sh <image> <version>}"
 version="${2:?usage: notes.sh <image> <version>}"
 sed -n "s/^$version|\([a-z][a-z]\)|\(.*\)$/<!-- usta \1: \2 -->/p" "$(dirname "$0")/headlines.txt"
+sh "$(dirname "$0")/whats-new.sh" "$version"
 echo "For macOS 13 or newer on Apple Silicon. Rust is not needed."
 echo
 if xcrun stapler validate -q "$image" >/dev/null 2>&1; then
