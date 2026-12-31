@@ -4,12 +4,13 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::component::{ActiveTheme, Selectable as _, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Entity, KeyDownEvent, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Entity, KeyDownEvent, TestSupportExt, Window, div};
 
 use super::{Finding, Switch};
 use crate::editor::page::CodePage;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
@@ -18,14 +19,21 @@ fn field(
     state: &Entity<InputState>,
     hint: &'static str,
     ink: gpui_kit::Hsla,
+    cx: &App,
 ) -> AnyElement {
-    div()
+    h_flex()
         .id(id)
         .flex_1()
         .min_w_0()
         .border_b(layout::HAIRLINE)
         .border_color(ink)
-        .child(Input::new(state).appearance(false).small().aria_label(hint))
+        .child(
+            div()
+                .flex_1()
+                .min_w_0()
+                .child(Input::new(state).appearance(false).small().aria_label(hint)),
+        )
+        .spoken_in_a_line(Spot::line(id, state).sought(), cx)
         .test_support()
         .into_any_element()
 }
@@ -121,6 +129,7 @@ pub(in crate::editor) fn bar(
             &finding.words,
             say::code::find_in_the_file(),
             ink,
+            cx,
         ))
         .child(
             div()
@@ -162,6 +171,7 @@ pub(in crate::editor) fn bar(
                 &finding.instead,
                 say::code::put_instead(),
                 cx.theme().border,
+                cx,
             ))
             .child(
                 Button::new(ids::FIND_REPLACE_ALL)

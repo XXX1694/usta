@@ -7,6 +7,7 @@ use crate::panel::Panel;
 #[derive(IntoElement)]
 struct Kept<V: Render> {
     view: Entity<V>,
+    is_drawn_anew: bool,
 }
 
 impl<V: Render> RenderOnce for Kept<V> {
@@ -14,14 +15,30 @@ impl<V: Render> RenderOnce for Kept<V> {
         if window.is_a11y_active() {
             return div().size_full().child(self.view).into_any_element();
         }
+        if self.is_drawn_anew {
+            return self.view.into_any_element();
+        }
         let whole = StyleRefinement::default().size_full();
         self.view.cached(whole).into_any_element()
     }
 }
 
 pub(crate) fn kept<V: Render>(view: &Entity<V>) -> AnyElement {
-    let view = view.clone();
-    Kept { view }.into_any_element()
+    let (view, is_drawn_anew) = (view.clone(), false);
+    Kept {
+        view,
+        is_drawn_anew,
+    }
+    .into_any_element()
+}
+
+fn drawn_anew<V: Render>(view: &Entity<V>) -> AnyElement {
+    let (view, is_drawn_anew) = (view.clone(), true);
+    Kept {
+        view,
+        is_drawn_anew,
+    }
+    .into_any_element()
 }
 
 pub(crate) fn still<V: Render>(
@@ -44,6 +61,6 @@ pub(crate) fn side_panel(panel: &Entity<Panel>, cockpit: &Entity<Cockpit>, cx: &
         | PanelTab::Chat
         | PanelTab::Commits
         | PanelTab::Files => kept(panel),
-        PanelTab::Preview | PanelTab::Terminal => panel.clone().into_any_element(),
+        PanelTab::Preview | PanelTab::Terminal => drawn_anew(panel),
     }
 }

@@ -236,7 +236,6 @@ impl Render for Shell {
         let in_session = shown == CenterView::Session && view.selected_session().is_some();
         let reads = view.commit_read().is_some();
         let fit = view.fit();
-        let reads_here = reads;
         let maximized = in_session && !reads && view.panel_is_whole();
         let widest = self.widest_panel(cx);
         if fit.panel {
@@ -289,10 +288,10 @@ impl Render for Shell {
         let landing = in_session.then(|| self.landing(cx)).flatten();
         let shut = self.cockpit.read(cx).fault_of_history();
         let is_shut = shut.is_some();
-        let is_at_home = shown == CenterView::Home && !reads_here && !is_shut;
+        let is_at_home = shown == CenterView::Home && !reads && !is_shut;
         let center = if let Some(shut) = shut {
             fault::alone(shut, &self.cockpit, cx).into_any_element()
-        } else if reads_here {
+        } else if reads {
             kept(&self.reader)
         } else if maximized {
             self.panel.clone().into_any_element()
@@ -320,8 +319,7 @@ impl Render for Shell {
         };
         let code_tabs = (shown == CenterView::Code).then(|| tabs::tabs(&self.code, window, cx));
         let running = match shown {
-            _ if in_session || reads_here => None,
-            CenterView::Settings => settings::running_head(window, cx),
+            _ if in_session || reads => None,
             CenterView::Project(_) => self.project.read(cx).running_head(cx),
             _ => None,
         };
@@ -333,7 +331,7 @@ impl Render for Shell {
             true => (running, None),
             false => (None, running),
         };
-        let head = (!in_session && !reads_here && has_a_head).then(|| {
+        let head = (!in_session && !reads && has_a_head).then(|| {
             column_head::column_head(
                 ids::PAGE_HEAD,
                 Rule::Open,
@@ -353,8 +351,10 @@ impl Render for Shell {
             true => Side::Bottom,
             false => Side::Top,
         };
-        let chats = in_session && !maximized && !reads_here && !is_shut;
-        let is_bare = chats || is_at_home && home::lies_on_the_window(self.cockpit.read(cx));
+        let chats = in_session && !maximized && !reads && !is_shut;
+        let is_islands = shown == CenterView::Settings && !reads && !is_shut;
+        let is_bare =
+            chats || is_islands || is_at_home && home::lies_on_the_window(self.cockpit.read(cx));
         let backdrop =
             (!zones.is_empty()).then(|| field::field(zones, Pixels::ZERO, live, window, cx));
         let page = self.cockpit.read(cx).page_focus().clone();

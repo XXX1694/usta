@@ -23,6 +23,9 @@ pub fn asked(tool: &str, input: &Value, is_password: bool, steps: Option<&str>) 
         let led = steps.map(|steps| format!("{steps}\n\n{shown}"));
         return whole_input(&kept(tool, input)).never_saving(&led.unwrap_or(shown));
     }
+    if let Some(steps) = steps {
+        return Asked::new(AskedKind::Input, steps);
+    }
     let shaped = match tool {
         "Bash" => command(input),
         "Edit" => edit(input),

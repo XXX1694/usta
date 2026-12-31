@@ -1,26 +1,58 @@
 use std::time::Duration;
 
 use ade_core::{PREFS_FILE, PhoneAsks, Prefs, SessionId};
+use serde_json::Value;
 
+use super::cards::is_on_a_phone;
 use super::{Looked, Shared};
+use crate::denial::not_allowed;
 use crate::event::{HookEvent, HookKind};
 use crate::guards::commits_a_secret;
 use crate::overwrite::{LONGEST_LOOK, replaces_a_file, within};
-use crate::private::{plays_what_a_file_says, types_into_a_field};
+use crate::private::{needs_its_plan_told, types_into_a_field};
+use crate::tools::{Card, Stands};
 
 const LONGEST_PLAN: Duration = Duration::from_secs(3);
 const NO_PLAN: &str = "Usta could not read the steps of this scenario";
+const NO_ERRAND: &str = "Usta could not read in time what exactly this would do on the phone, so \
+the person was not asked and nothing was done. Try again. If it stays so, the window of Usta may be \
+closed.";
 
-pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent) -> Looked {
-    Looked {
+pub(super) struct Seen {
+    pub(super) looked: Looked,
+    pub(super) card: Option<Card>,
+    pub(super) unread: Option<Value>,
+}
+
+enum Planned {
+    Nothing,
+    Told(String),
+    On(Card),
+    Unread(String),
+}
+
+pub(super) async fn look(shared: &Shared, session: SessionId, event: &HookEvent) -> Seen {
+    let told = plan_of(shared, session, event).await;
+    let (plan, card, unread) = match told {
+        Planned::Nothing => (None, None, None),
+        Planned::Told(plan) => (Some(plan), None, None),
+        Planned::On(card) => (Some(card.plan.clone()), Some(card), None),
+        Planned::Unread(why) => (None, None, Some(not_allowed(&why))),
+    };
+    let looked = Looked {
         replaces: replaces_a_file(event).await,
         is_password: goes_into_a_password(shared, session, event).await,
-        plan: plan_of(shared, session, event).await,
+        plan,
         private: private_in(event).await,
         is_refused: false,
         may_be_shown: may_be_shown(shared, event).await,
         calling: None,
         passed: None,
+    };
+    Seen {
+        looked,
+        card,
+        unread,
     }
 }
 
@@ -67,19 +99,40 @@ async fn goes_into_a_password(shared: &Shared, session: SessionId, event: &HookE
     within(LONGEST_LOOK, look).await == Some(true)
 }
 
-async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Option<String> {
+async fn plan_of(shared: &Shared, session: SessionId, event: &HookEvent) -> Planned {
     let HookKind::PermissionRequest {
         tool_name,
         tool_input,
         ..
     } = &event.kind
     else {
-        return None;
+        return Planned::Nothing;
     };
-    let tool = plays_what_a_file_says(tool_name)?.to_owned();
-    let tools = shared.tools.clone()?;
-    let arguments = tool_input.clone();
-    let look = move || tools.plan_of(session, &tool, &arguments);
-    let plan = within(LONGEST_PLAN, look).await;
-    Some(plan.flatten().unwrap_or_else(|| NO_PLAN.to_owned()))
+    let tool = needs_its_plan_told(tool_name).map(str::to_owned);
+    let Some((tool, tools)) = tool.zip(shared.tools.clone()) else {
+        return Planned::Nothing;
+    };
+    let (of, arguments) = (tool.clone(), tool_input.clone());
+    let look = move || tools.plan_of(session, &of, &arguments);
+    let plan = within(LONGEST_PLAN, look).await.flatten();
+    if !is_on_a_phone(&tool) {
+        return Planned::Told(plan.unwrap_or_else(|| NO_PLAN.to_owned()));
+    }
+    let Some(plan) = plan else {
+        return Planned::Unread(NO_ERRAND.to_owned());
+    };
+    let card = Card {
+        session,
+        tool_use: shared.call_behind(session, &tool, tool_input),
+        tool,
+        plan,
+        stands: Stands::Shown,
+    };
+    match shared.card_stands(&card, Stands::Shown).await {
+        true => Planned::On(card),
+        false => Planned::Unread(format!(
+            "The person was not asked and nothing was done on the phone. {}",
+            card.plan
+        )),
+    }
 }

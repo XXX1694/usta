@@ -1,5 +1,5 @@
 use ade_core::{SessionId, time};
-use chrono::{DateTime, Local, NaiveDateTime, NaiveTime, TimeDelta, Utc};
+use chrono::{DateTime, Days, Local, NaiveDateTime, NaiveTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::Cockpit;
@@ -34,7 +34,8 @@ impl Absence {
             self.to.with_timezone(&Local),
         );
         let deep = NaiveTime::from_hms_opt(DEEP_NIGHT, 0, 0).unwrap_or_default();
-        let nights = [from.date_naive(), to.date_naive()].map(|day| day.and_time(deep));
+        let left = from.date_naive();
+        let nights = [left, left + Days::new(1)].map(|day| day.and_time(deep));
         let is_covered =
             |night: &NaiveDateTime| (from.naive_local()..=to.naive_local()).contains(night);
         self.to - self.from >= A_NIGHT && nights.iter().any(is_covered)
@@ -87,5 +88,36 @@ impl Cockpit {
                 self.remark(*id, |session| session.is_seen(), cx);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use chrono::{Local, TimeDelta, TimeZone, Utc};
+
+    use super::Absence;
+
+    fn is_a_night(hour: u32, minute: u32, lasted: TimeDelta) -> bool {
+        let from = Local
+            .with_ymd_and_hms(2026, 6, 10, hour, minute, 0)
+            .unwrap();
+        let from = from.with_timezone(&Utc);
+        let to = from + lasted;
+        Absence { from, to }.is_a_night()
+    }
+
+    #[test]
+    fn a_night_is_found_wherever_it_lies_in_the_absence() {
+        assert!(is_a_night(23, 0, TimeDelta::hours(9)));
+        assert!(is_a_night(1, 0, TimeDelta::hours(7)));
+        assert!(is_a_night(23, 0, TimeDelta::minutes(25 * 60 + 15)));
+        assert!(is_a_night(23, 0, TimeDelta::days(3)));
+    }
+
+    #[test]
+    fn a_day_and_an_evening_are_no_night() {
+        assert!(!is_a_night(9, 0, TimeDelta::hours(9)));
+        assert!(!is_a_night(18, 0, TimeDelta::hours(6)));
+        assert!(!is_a_night(1, 0, TimeDelta::hours(3)));
     }
 }

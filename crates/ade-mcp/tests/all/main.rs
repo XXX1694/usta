@@ -4,6 +4,8 @@ mod acts;
 mod acts_order;
 mod allowed;
 mod answers;
+mod by_cable;
+mod by_cable_yes;
 mod demo_board;
 mod demo_phone;
 mod drawings;
@@ -15,6 +17,8 @@ mod proxy;
 mod quitting;
 mod restart;
 mod scenarios;
+#[path = "../../../ade-core/tests/shared/script.rs"]
+mod script;
 mod several;
 mod steps;
 mod support;

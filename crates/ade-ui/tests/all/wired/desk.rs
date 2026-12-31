@@ -1,9 +1,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ade_bridge::{Card, Stands, Tools as _};
 use ade_core::{AgentKind, EventBus, Project, ProjectId, SessionId, Surface};
+use ade_devices::phones::Lookout;
 use ade_devices::phones::{Make, Phone, Roll, Snag, Way};
-use ade_mcp::Toolbox;
+use ade_devices::{Device, DeviceError, Program};
+use ade_mcp::{Asked, AtHand, Listed, Machine, ThisMac, Toolbox};
 use ade_project::Run;
 use ade_ui::cockpit::{Choices, Cockpit, PanelTab, RunState};
 use ade_ui::terminals::RUN_TAB;
@@ -33,6 +36,34 @@ pub struct Desk {
     pub cockpit: Entity<Cockpit>,
     pub session: SessionId,
     pub notes: Notes,
+    toolbox: Toolbox,
+}
+
+struct Harbor {
+    screens: TwoPhones,
+    phones: ThisMac,
+}
+
+impl Machine for Harbor {
+    fn list(&self) -> Vec<Listed> {
+        self.screens.list()
+    }
+
+    fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
+        self.screens.start(device)
+    }
+
+    fn lets_in(&self, session: SessionId, phone: &str) {
+        self.phones.lets_in(session, phone);
+    }
+
+    fn shuts_out(&self, session: SessionId, phone: &str) {
+        self.phones.shuts_out(session, phone);
+    }
+
+    fn at_hand(&self, whose: SessionId, phone: Option<&str>) -> Result<AtHand, DeviceError> {
+        self.phones.at_hand(whose, phone)
+    }
 }
 
 fn phone(make: Make, serial: &str, name: &str, way: Way, snag: Option<Snag>) -> Phone {
@@ -101,8 +132,12 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
     std::fs::set_permissions(root.join("flutter"), executable).unwrap();
     let notes = Notes::default();
     notes.show_a_phone_screen();
-    let machine = Arc::new(TwoPhones {
-        notes: notes.clone(),
+    let xcrun = Program::at("/usr/bin/false");
+    let machine = Arc::new(Harbor {
+        screens: TwoPhones {
+            notes: notes.clone(),
+        },
+        phones: ThisMac::default().seeing_phones_by(Lookout::with(None, Some(xcrun))),
     });
     let toolbox = Toolbox::on(EventBus::new(256), home.path(), machine);
     let cockpit = cockpit(&shell, cx);
@@ -111,12 +146,13 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
         shortcuts::bind(&shell, window, cx);
         cockpit.update(cx, |cockpit, cx| {
             cockpit.use_home(home.path().to_path_buf(), cx);
-            cockpit.use_tools(toolbox, None, cx);
+            cockpit.use_tools(toolbox.clone(), None, cx);
             let surfaces = [Surface::IosSim, Surface::Android];
             let shop = Project::new("shop", root).with_surfaces(surfaces);
             let project = cockpit.register_project(shop, cx);
             let choices = Choices::default().of(AgentKind::Shell);
             let session = cockpit.start_session(project, choices, window, cx);
+            toolbox.works_in(session.unwrap(), root);
             cockpit.show_panel(PanelTab::Preview, cx);
             cockpit.show_surface(Surface::Android, cx);
             cockpit.use_phones(roll(), cx);
@@ -130,6 +166,7 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
         cockpit,
         session,
         notes,
+        toolbox,
     };
     let run = Run {
         dev: Some(RUNS.to_owned()),
@@ -150,6 +187,56 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
 }
 
 impl Desk {
+    fn beside<T: Send + 'static>(
+        &self,
+        ask: impl FnOnce(Toolbox) -> T + Send + 'static,
+        cx: &mut VisualTestContext,
+    ) -> T {
+        let toolbox = self.toolbox.clone();
+        let asking = std::thread::spawn(move || ask(toolbox));
+        wait_until(cx, "the answer to the agent", |_| asking.is_finished());
+        asking.join().unwrap()
+    }
+
+    pub fn agent_asks(&self, tool: &'static str, cx: &mut VisualTestContext) -> String {
+        let session = self.session;
+        let asks = move |toolbox: Toolbox| {
+            let asked = Asked {
+                session,
+                tool: tool.to_owned(),
+                arguments: serde_json::json!({}),
+                tool_use: None,
+            };
+            toolbox.answer_now(&asked).text
+        };
+        self.beside(asks, cx)
+    }
+
+    pub fn agent_shows(&self, tool: &'static str, cx: &mut VisualTestContext) -> String {
+        let session = self.session;
+        let shows = move |toolbox: Toolbox| {
+            let shown = toolbox.plan_of(session, tool, &serde_json::json!({}));
+            shown.unwrap()
+        };
+        self.beside(shows, cx)
+    }
+
+    pub fn person_agrees(&self, tool: &str, plan: &str, cx: &mut VisualTestContext) {
+        let mut card = Card {
+            session: self.session,
+            tool: tool.to_owned(),
+            plan: plan.to_owned(),
+            tool_use: None,
+            stands: Stands::Shown,
+        };
+        let agrees = move |toolbox: Toolbox| {
+            let is_shown = toolbox.stands(&card);
+            card.stands = Stands::Allowed;
+            is_shown && toolbox.stands(&card)
+        };
+        assert!(self.beside(agrees, cx), "the toolbox knows no such card");
+    }
+
     pub fn state(&self, cx: &mut VisualTestContext) -> RunState {
         self.cockpit
             .read_with(cx, |cockpit, cx| cockpit.run_state(self.session, cx))

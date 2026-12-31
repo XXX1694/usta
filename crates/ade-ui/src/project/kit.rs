@@ -45,6 +45,7 @@ pub(super) struct KitFields {
     pub(super) note: Option<String>,
     pub(super) loading: Option<Task<()>>,
     pub(super) saving: bool,
+    pub(super) turns: u64,
 }
 
 impl KitFields {
@@ -59,11 +60,13 @@ impl KitFields {
             note: None,
             loading: None,
             saving: false,
+            turns: 0,
         }
     }
 
     pub(super) fn show(&mut self, mode: Mode) {
         self.mode = mode;
+        self.turns += 1;
         self.note = None;
         self.saving = false;
     }

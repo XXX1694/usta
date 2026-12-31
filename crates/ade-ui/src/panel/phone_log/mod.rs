@@ -19,8 +19,9 @@ use crate::cockpit::{Cockpit, LogSource};
 use crate::terminals::RUN_TAB;
 use crate::text_size;
 use crate::theme::layout;
+use crate::tokens::waits;
 
-const TURNS_EVERY: Duration = Duration::from_millis(500);
+const TURNS_EVERY: Duration = waits::A_LOG_TURNS;
 const AFTER_THE_LOG: u64 = 1 << 62;
 const XCRUN: &str = "xcrun";
 

@@ -166,7 +166,11 @@ impl StartForm {
                 let field = v_flex()
                     .w_full()
                     .max_w(board::STEPS.end)
-                    .child(blank(ids::board_secret(name), input).named(capital(name)))
+                    .child(
+                        blank(ids::board_secret(name), input)
+                            .named(capital(name))
+                            .secret(),
+                    )
                     .child(page::hint(note, cx).pt(space::S1));
                 page::chapter(leaf, capital(name), field, cx).into_any_element()
             })

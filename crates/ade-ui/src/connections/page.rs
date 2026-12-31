@@ -18,7 +18,8 @@ use crate::closed::Part;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::fault::Mend;
 use crate::ids;
-use crate::page::{self, Leaf};
+use crate::page;
+use crate::settings::line::Line;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
@@ -34,7 +35,7 @@ fn project_now(cockpit: &Cockpit, connections: &Connections) -> Option<ProjectId
     chosen.or_else(opened).or_else(first)
 }
 
-fn around(cockpit: &Cockpit, root: PathBuf, cx: &App) -> Around {
+pub(super) fn around(cockpit: &Cockpit, root: PathBuf, cx: &App) -> Around {
     let terminals = cockpit.terminals().read(cx);
     Around {
         claude: terminals.claude_program().to_owned(),
@@ -248,15 +249,19 @@ fn head(
         .child(h_flex().flex_none().child(check))
 }
 
-pub(crate) fn connections(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Option<Div> {
+pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Line>> {
     if !Part::Links.is_open() {
         return None;
     }
     let known = cockpit.read(cx);
     let connections = known.connections().read(cx);
     let project = project_now(known, connections);
-    let row = |id: String, told: Told| row(id, told, cockpit, project, cx);
-    let mut rows = vec![head(cockpit, project, connections, cx)];
+    let row = |id: String, told: Told| {
+        let said = format!("{}\n{}", told.name, say::connections::connections());
+        Line::told(said, row(id, told, cockpit, project, cx))
+    };
+    let head = head(cockpit, project, connections, cx);
+    let mut rows = vec![Line::told(say::connections::check(), head)];
     for tool in Tool::ALL {
         let way_in = tool.kind().and_then(|kind| known.way_in_to_a(kind));
         let told = of_a_tool(tool, connections, way_in);
@@ -273,9 +278,11 @@ pub(crate) fn connections(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Op
             rows.push(row(format!("mcp-{}", server.name), of_a_server(server)));
         }
         for line in &servers.unknown {
+            let said = line.clone();
             let line = SharedString::from(line.clone());
             let strange = page::quiet_row(ids::connection(&line), line, cx);
-            rows.push(tipped(strange, say::connections::unknown_state()));
+            let strange = tipped(strange, say::connections::unknown_state());
+            rows.push(Line::told(said, strange));
         }
         if !servers.warnings.is_empty() {
             let shown = servers.warnings.iter().take(MOST_WARNINGS);
@@ -285,9 +292,8 @@ pub(crate) fn connections(leaf: Leaf, cockpit: &Entity<Cockpit>, cx: &App) -> Op
                 say::connections::claude_warns(),
                 cx,
             );
-            rows.push(tipped(warns, shown));
+            rows.push(Line::told(shown.clone(), tipped(warns, shown)));
         }
     }
-    let title = say::connections::connections();
-    Some(page::section(leaf, title, rows, cx))
+    Some(rows)
 }

@@ -32,6 +32,15 @@ fn parts(tool: &str) -> Option<(&str, &str)> {
     }
 }
 
+pub fn server_and_tool(tool: &str) -> Option<(&str, &str)> {
+    let is_one_name = |name: &str| !name.is_empty() && !name.contains(char::is_whitespace);
+    parts(tool).filter(|(_, name)| is_one_name(name))
+}
+
+pub fn is_our_server(server: &str) -> bool {
+    server == SERVER
+}
+
 pub fn of(tool: &str) -> Option<&'static Deed> {
     let (_, name) = parts(tool).filter(|(server, _)| *server == SERVER)?;
     OURS.iter().find(|deed| deed.tool == name)

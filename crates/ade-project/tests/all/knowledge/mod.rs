@@ -5,4 +5,5 @@ mod loaded;
 mod new_rule;
 mod notes;
 mod others;
+mod prices;
 mod weight;

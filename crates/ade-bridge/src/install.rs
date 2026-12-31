@@ -1,4 +1,5 @@
 mod before;
+mod layout;
 mod out_of_git;
 mod plans;
 mod steps;
@@ -7,6 +8,7 @@ mod trees;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ade_core::guard::ON_A_PHONE;
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
@@ -51,7 +53,7 @@ const KEEPING: &str = "Remembering the files as they are";
 const REMEMBERING: &str = "Reading what Usta kept about this session";
 const EDITING_TOOLS: &str = "Edit|Write|MultiEdit|NotebookEdit";
 const COMMAND_TOOL: &str = "Bash";
-const OWN_TOOLS: &str = "mcp__usta__(?!open_app$).*";
+const OPENS: &str = "open_app";
 const GUARD_SECONDS: u32 = 10;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,8 +69,15 @@ pub struct Installer {
     forwarder: Forwarder,
 }
 
+fn own_quiet_tools() -> String {
+    let judged = [OPENS].into_iter().chain(ON_A_PHONE);
+    let judged: Vec<&str> = judged.collect();
+    format!("mcp__usta__(?!({})$).*", judged.join("|"))
+}
+
 fn all_the_rest() -> String {
-    let judged = [COMMAND_TOOL, EDITING_TOOLS, OWN_TOOLS];
+    let own = own_quiet_tools();
+    let judged = [COMMAND_TOOL, EDITING_TOOLS, own.as_str()];
     let quiet = QUIET_TOOLS.into_iter().chain(judged);
     let quiet: Vec<&str> = quiet.collect();
     format!("^(?!({})$)", quiet.join("|"))
@@ -116,7 +125,7 @@ impl Installer {
         let Some(excluded) = out_of_git::keeps_out(root, &trees, &mut steps) else {
             return Ok(());
         };
-        let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
+        let noted_at = trees.noted_apart_from(root);
         if noted_at.is_none() {
             let stood = steps
                 .shelf

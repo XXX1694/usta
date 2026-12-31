@@ -461,3 +461,55 @@ ru = "Ваш несохранённый текст на месте"
 [drop_the_draft]
 en = "Discard my text"
 ru = "Выбросить мой текст"
+
+[no_data]
+en = "no data"
+ru = "нет данных"
+
+[servers_without_data]
+with = ["n: count"]
+en = { one = "no data for {n} server", other = "no data for {n} servers" }
+ru = { one = "нет данных о {n} сервере", few = "нет данных о {n} серверах", many = "нет данных о {n} серверах" }
+
+[tools_in_every_request]
+with = ["n"]
+en = "In every request: about {n} tokens of tool descriptions."
+ru = "В каждом запросе: описания инструментов, около {n} токенов."
+
+[tools_when_needed]
+with = ["n"]
+en = "Not in every request: about {n} tokens, Claude Code loads these descriptions when a tool is needed."
+ru = "Не в каждом запросе: около {n} токенов, эти описания Claude Code подгружает, когда инструмент понадобится."
+
+[tools_share_is_not_known]
+en = "How much of it goes into each request is not known: Claude Code usually loads descriptions only when a tool is needed."
+ru = "Сколько из этого попадает в каждый запрос, неизвестно: обычно Claude Code подгружает описания, только когда инструмент понадобится."
+
+[counted_at]
+with = ["time"]
+en = "Counted by Claude Code at {time}. The tools of Usta are weighed by Usta."
+ru = "Claude Code посчитал в {time}. Свои инструменты Usta взвешивает сама."
+
+[count_tokens]
+en = "Count the tokens"
+ru = "Посчитать токены"
+
+[count_tokens_again]
+en = "Count again"
+ru = "Посчитать ещё раз"
+
+[counting_tokens]
+en = "Counting…"
+ru = "Считает…"
+
+[counting_starts_servers]
+en = "Counting starts this project’s MCP servers, as a session does."
+ru = "Подсчёт запускает MCP-серверы проекта, как это делает сессия."
+
+[trust_to_count]
+en = "Usta cannot count here yet: open a session in this folder and trust it first."
+ru = "Здесь пока не посчитать: сначала откройте в этой папке сессию и подтвердите доверие."
+
+[could_not_count]
+en = "Claude Code did not count the tokens"
+ru = "Claude Code не посчитал токены"

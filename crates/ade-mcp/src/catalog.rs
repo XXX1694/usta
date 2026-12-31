@@ -1,28 +1,27 @@
 use serde_json::{Value, json};
 
-use crate::{drawing, rule};
+use crate::{cable, drawing, rule};
 
 pub const SERVER: &str = "usta";
 pub const INSTRUCTIONS: &str = "Device tools of Usta. When the user asks to start, open or check \
 an emulator, a simulator, a phone or an app on one, use only these tools: list_devices, then \
-device_start, then open_app. The device then shows inside Usta's Preview panel. Never start an \
-emulator or the Simulator app from the shell (open -a Simulator, emulator -avd, xcrun simctl \
-boot, flutter emulators --launch): Usta refuses such commands. Install your own build on the \
-started device with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says \
-a platform is missing, tell the user what to install instead of opening a window. Several \
-devices can run at once and show side by side: start each with device_start and pass device to \
-a tool to say which one it acts on. Act on an element by \
-the reference in square brackets. Every press (device_tap, device_type, device_key, device_swipe, \
-open_app) waits until the screen is quiet and answers with what changed on it, or with the whole \
-new screen: go on from that answer, do not call get_accessibility_tree after a press. References \
-of elements that are still there keep working. When you know the way \
-through a screen or a form, do not press one by one: send the whole way as one list with \
-device_steps, it is many times faster. Look once, plan, send the list; single presses are for \
-finding out what you do not know yet. Do not navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
-failure_capture) and once after verify_finish when every check passed (reason \
-final_design_review). A verification run is verify_begin, then verify_check for each thing you \
-checked, then verify_finish. A finished run can be kept with scenario_save and repeated on several \
-devices without you: scenario_run returns at once, scenario_result tells how it went.";
+device_start, then open_app. The device then shows in Usta's Preview. Never start an emulator or \
+the Simulator app from the shell (open -a Simulator, emulator -avd, xcrun simctl boot, flutter \
+emulators --launch): Usta refuses such commands. Install your own build on the started device \
+with adb -s <serial> install or xcrun simctl install <udid>. If list_devices says a platform is \
+missing, tell the user what to install instead of opening a window. Several devices run side by \
+side: start each with device_start and pass device to say which one a tool acts on. Act on an \
+element by the reference in square brackets. Every press (device_tap, device_type, device_key, \
+device_swipe, open_app) waits until the screen is quiet and answers with what changed on it, or \
+with the whole new screen: go on from that answer, do not call get_accessibility_tree after a \
+press. References of elements still there keep working. When you know the way through a \
+screen or a form, do not press one by one: send the whole way as one list with device_steps, it \
+is many times faster; single presses are for finding out what you do not know yet. Do not \
+navigate by screenshots: device_screenshot works only right after a failed verify_check (reason \
+failure_capture) and once after verify_finish when all passed (reason final_design_review). A \
+verification run is verify_begin, then verify_check for each thing checked, then verify_finish. \
+Keep a finished run with scenario_save to repeat it on several devices without you: scenario_run \
+returns at once, scenario_result tells how it went.";
 
 pub const REPORT_PROGRESS: &str = "report_progress";
 pub const LIST_DEVICES: &str = "list_devices";
@@ -61,6 +60,18 @@ fn entry(name: &'static str, about: &'static str, properties: Value, required: &
     }
 }
 
+pub fn as_sent() -> Vec<String> {
+    let entries = entries().into_iter();
+    let sent = entries.map(|entry| {
+        json!({
+            "name": format!("mcp__{SERVER}__{}", entry.name),
+            "description": entry.about,
+            "input_schema": entry.input,
+        })
+    });
+    sent.map(|tool| tool.to_string()).collect()
+}
+
 const ON_DEVICE: [&str; 11] = [
     DEVICE_STEPS,
     DEVICE_STOP,
@@ -91,6 +102,7 @@ pub fn entries() -> Vec<Entry> {
             entry.input["properties"]["look"] = json!({ "type": "boolean", "description": LOOK });
         }
     }
+    entries.extend(cable::entries());
     entries.extend(drawing::entries());
     entries.push(rule::entry());
     entries

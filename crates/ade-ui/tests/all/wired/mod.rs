@@ -294,3 +294,32 @@ fn the_log_of_the_app_is_narrowed_and_given_to_the_agent(cx: &mut TestAppContext
         "{text}"
     );
 }
+
+#[gpui_kit::test]
+fn an_agent_runs_the_project_on_the_phone_only_after_the_person_saw_the_line(
+    cx: &mut TestAppContext,
+) {
+    let (desk, cx) = desk(FLUTTER, cx);
+    let refused = desk.agent_asks("device_run", cx);
+    assert!(refused.contains("has not chosen a phone"), "{refused}");
+    desk.chooses(Some((IPHONE, "Test phone")), cx);
+    let unasked = desk.agent_asks("device_run", cx);
+    assert!(unasked.contains("was not asked about this"), "{unasked}");
+    assert!(matches!(desk.state(cx), RunState::Idle(_)));
+
+    let shown = desk.agent_shows("device_run", cx);
+    let line = "./flutter run -d 00008120-000A1C2E3F40001E";
+    assert!(shown.contains(line), "{shown}");
+    let too_early = desk.agent_asks("device_run", cx);
+    assert!(too_early.contains("was not asked"), "{too_early}");
+    desk.person_agrees("device_run", &shown, cx);
+    assert!(desk.agent_asks("device_run", cx).contains("has begun"));
+    wait_until(cx, "flutter to be asked", |cx| {
+        desk.printed(cx).contains("still here")
+    });
+    let log = desk.agent_asks("device_logs", cx);
+    assert!(log.contains("no cart"), "{log}");
+    assert!(log.contains("cart opened"), "{log}");
+    let again = desk.agent_shows("device_run", cx);
+    assert!(again.contains("runs already"), "{again}");
+}

@@ -10,7 +10,7 @@ fn what_a_tool_wrote_in_blocks_is_read_as_text() {
     assert_eq!(output(&report, 80), "## Done\n\nTwo files.");
     assert_eq!(output(&blocks, 80), "## Done\n\nTwo files.");
     let picture = json!([{ "type": "image" }]);
-    assert_eq!(output(&picture, 80), picture.to_string());
+    assert_eq!(output(&picture, 80), "[image]");
 }
 
 #[test]

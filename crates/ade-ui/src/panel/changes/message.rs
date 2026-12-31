@@ -11,6 +11,7 @@ use crate::ids;
 use crate::panel::Panel;
 use crate::shortcuts::FocusComposer;
 use crate::tokens::{Type, press, size};
+use crate::voice::{Spoken as _, Spot};
 use crate::words::Words as _;
 
 fn has_lines_below(panel: &Panel, cx: &App) -> bool {
@@ -28,6 +29,8 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
         .aria_label(say::panel::commit_message())
         .appearance(false)
         .type_body();
+    let spot = Spot::text(ids::CHANGES_MESSAGE, &panel.review.message);
+    let spot = spot.staying(panel.the_message_stays(cx));
     div()
         .id(ids::CHANGES_MESSAGE)
         .flex_1()
@@ -46,6 +49,7 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
             cx.notify();
         }))
         .child(div().ml(-size::FIELD_INSET).child(field))
+        .spoken(spot, cx)
         .test_support()
 }
 

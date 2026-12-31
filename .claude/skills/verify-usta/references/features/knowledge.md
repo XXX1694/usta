@@ -5,6 +5,7 @@ Everything Claude reads before the first word stands in one place, with its weig
 ## Sub-features
 
 - `know-list`: every source with its weight, what did not load says why.
+- `know-prices`: under `MCP` stands how many tokens the tool descriptions of each server take, the dearest first, with the sum over them; what is not known is `no data`. `Count the tokens` asks Claude Code, and only then the servers start.
 - `know-quarrel`: names rules that ask for opposite things and files that are not there.
 - `know-write`: one's own files are written right there.
 - `know-memory`: the memory of Claude is read, changed and deleted.
@@ -29,6 +30,7 @@ Steps:
 
 - **List.** Play `scripts/shots/knowledge-plain.txt`. The page says how many tokens a session begins with.
 - **Quarrel.** Play `scripts/shots/knowledge-clash.txt`. Two rules stand with what they disagree about.
+- **Prices.** `click` the row `MCP`. Every server has its tokens or `no data`; `Count the tokens` stands under them.
 - **Memory.** Play `scripts/shots/knowledge-memory.txt`, then `knowledge-remove.txt`. A question stands before the Trash.
 - **Decision.** Play `scripts/shots/decision-form.txt`. The form holds what and why.
 

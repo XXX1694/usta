@@ -37,7 +37,8 @@ use crate::session::back;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 use crate::tokens::radius;
-use crate::{files, saved, shortcuts};
+use crate::voice::{self, Spoken as _, Spot, joined};
+use crate::{files, ids, saved, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
@@ -309,6 +310,12 @@ impl Render for Palette {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let (typing, choosing) = (cx.weak_entity(), cx.weak_entity());
         let is_asked = self.talks.is_asked() || self.finder.is_some();
+        let state = self.state.clone();
+        let spot = Spot::own(ids::PALETTE_VOICE, move |heard, window, cx| {
+            let words = joined(&state.read(cx).query(cx), heard);
+            state.update(cx, |state, cx| state.set_query(words, window, cx));
+        });
+        let spot = spot.sought();
         let list = Command::new(&self.state)
             .placeholder(match self.finder {
                 Some(_) => say::commands::files_sessions_commands(),
@@ -333,7 +340,8 @@ impl Render for Palette {
             });
         let of_the_finder = self.finder.as_ref();
         let in_text = of_the_finder.and_then(|finder| finder.in_text.note());
-        let told = in_text.map(SharedString::from);
+        let heard = voice::said_at(&spot, cx);
+        let told = heard.or(in_text).map(SharedString::from);
         let named = of_the_finder.filter(|finder| finder.is_about_symbols());
         let named = named.and_then(|finder| finder.named.note(cx));
         let told = told.or_else(|| named.map(SharedString::from));
@@ -351,7 +359,7 @@ impl Render for Palette {
             }
         };
         let lit = of_the_finder.map(|_| &self.meant);
-        self.shown.iter().fold(list, |list, section| {
+        let list = self.shown.iter().fold(list, |list, section| {
             let rows = section.rows.iter().map(|row| item(row, lit));
             let group = CommandGroup::new().items(rows);
             list.group(match (&section.told, section.title) {
@@ -359,6 +367,7 @@ impl Render for Palette {
                 (None, "") => group,
                 (None, title) => group.label(title),
             })
-        })
+        });
+        div().w_full().child(list).hears_into(spot)
     }
 }

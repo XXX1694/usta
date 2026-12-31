@@ -6,7 +6,7 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
 use super::kit::Mode;
 use super::model::model_choice;
@@ -16,6 +16,7 @@ use crate::folio::blank;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, leaf as paper, press, radius, space};
+use crate::voice::{Spoken as _, Spot, Stays, while_it_is};
 use crate::words::Words as _;
 
 impl ProjectView {
@@ -243,14 +244,18 @@ pub(super) fn editor(
         .child(page::field(
             leaf,
             say::project::name(),
-            blank(ids::KIT_NAME, &fields.name).named(say::project::name()),
+            blank(ids::KIT_NAME, &fields.name)
+                .named(say::project::name())
+                .staying(same_item(view, cx)),
             None,
             cx,
         ))
         .child(page::field(
             leaf,
             say::project::description(),
-            blank(ids::KIT_DESCRIPTION, &fields.description).named(say::project::description()),
+            blank(ids::KIT_DESCRIPTION, &fields.description)
+                .named(say::project::description())
+                .staying(same_item(view, cx)),
             None,
             cx,
         ))
@@ -266,7 +271,21 @@ pub(super) fn editor(
         .into_any_element()
 }
 
+fn same_item(view: &ProjectView, cx: &Context<ProjectView>) -> Stays {
+    let (body, turns) = (view.forms.kit.body.entity_id(), view.forms.kit.turns);
+    let view = cx.weak_entity();
+    while_it_is(move |cx| {
+        let is_same = |view: &ProjectView, _: &App| {
+            let kits = view.parked.values().chain([&view.forms]).map(|it| &it.kit);
+            let mut same = kits.filter(|kit| kit.body.entity_id() == body);
+            same.any(|kit| kit.turns == turns)
+        };
+        view.read_with(cx, is_same).unwrap_or(false)
+    })
+}
+
 fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoElement {
+    let spot = Spot::text(ids::KIT_BODY, &view.forms.kit.body).staying(same_item(view, cx));
     div()
         .id(ids::KIT_BODY)
         .w_full()
@@ -278,5 +297,6 @@ fn instructions(view: &ProjectView, cx: &Context<ProjectView>) -> impl IntoEleme
                 .aria_label(say::project::instructions())
                 .appearance(false),
         )
+        .spoken(spot, cx)
         .test_support()
 }

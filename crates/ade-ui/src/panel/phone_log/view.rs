@@ -40,7 +40,7 @@ fn line_of(entry: &Entry, is_chosen: bool, cx: &App) -> Div {
         .font_family(theme.mono_font_family.clone())
         .type_note()
         .text_color(ink)
-        .when(entry.is_a_crash, |row| row.bg(theme.danger.opacity(0.08)))
+        .when(entry.is_a_crash, |row| row.bg(fill::crashed(cx)))
         .when(is_chosen, |row| row.bg(fill::selected(cx)))
         .child(div().w_full().child(told.clone()).test_text(told))
 }
@@ -180,7 +180,9 @@ impl Render for PhoneLog {
         if !self.is_open {
             return place.child(row).into_any_element();
         }
-        let find = blank(ids::PHONE_LOG_FIND, &self.sought).named(say::wired::find_in_the_log());
+        let find = blank(ids::PHONE_LOG_FIND, &self.sought)
+            .named(say::wired::find_in_the_log())
+            .sought();
         let head = h_flex()
             .flex_none()
             .w_full()

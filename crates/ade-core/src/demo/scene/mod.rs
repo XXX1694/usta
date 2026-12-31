@@ -10,6 +10,7 @@ mod invoices;
 mod kinds;
 mod long;
 mod minute;
+mod minute_night;
 mod minute_steps;
 mod moves;
 mod offline;

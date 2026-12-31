@@ -21,6 +21,7 @@ use super::{Held, moved, quiet, slip, title_line};
 use crate::ids;
 use crate::motion::Reveal;
 use crate::tokens::{Type, press, size, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 
@@ -186,6 +187,11 @@ pub(super) fn written(
         .appearance(false)
         .type_body()
         .disabled(sent);
+    let field = div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(input);
+    let field = match sent {
+        true => field,
+        false => field.spoken(Spot::line(id.clone(), words), cx),
+    };
     h_flex()
         .id(id)
         .w_full()
@@ -194,7 +200,7 @@ pub(super) fn written(
         .border_b_1()
         .border_color(theme.input)
         .in_focus(move |line| line.border_color(ring))
-        .child(div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(input))
+        .child(field)
 }
 
 pub(crate) fn face(

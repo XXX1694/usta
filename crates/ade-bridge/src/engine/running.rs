@@ -1,11 +1,12 @@
 use std::collections::VecDeque;
 
 use ade_core::deeds::{self, Tense};
-use ade_core::{Delivery, EventId, ToolStatus, TraceEvent, TracePayload};
+use ade_core::{Delivery, EventBus, EventId, ToolStatus, TraceEvent, TracePayload};
 use ade_words::{Tongue, said_in};
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 
+use super::asks::NOT_ALLOWED;
 use crate::agent::{Agent, Whose};
 use crate::describe::is_subagent;
 use crate::event::ToolCall;
@@ -126,6 +127,12 @@ impl Tools {
             .position(|known| known.by == *by && known.tool == tool && known.input == *input)?;
         let tool = self.running.remove(at);
         Some(self.remember(tool))
+    }
+
+    pub(super) fn end_refused(&mut self, by: &Agent, tool: &str, input: &Value, bus: &EventBus) {
+        if let Some(row) = self.end_same(by, tool, input) {
+            bus.publish_trace(settled(row, Outcome::Failed(NOT_ALLOWED.to_owned())));
+        }
     }
 
     pub(super) fn end_all(&mut self, whose: Whose<'_>) -> Vec<TraceEvent> {

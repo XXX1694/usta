@@ -2,6 +2,6 @@
 # only 1440x900-en 880x640-ru
 wait 800
 key enter
-wait 27000
+wait 34000
 key 1
 wait 14000

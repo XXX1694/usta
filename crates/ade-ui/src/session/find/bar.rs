@@ -9,6 +9,7 @@ use gpui_kit::{AnyElement, Context, KeyDownEvent, Role, SharedString, TestSuppor
 use super::super::SessionView;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space};
+use crate::voice::{Spoken as _, Spot};
 use crate::{fill, ids};
 
 fn step(
@@ -43,18 +44,19 @@ impl SessionView {
             true => cx.theme().danger,
             false => cx.theme().border,
         };
-        let field = div()
+        let spot = Spot::line(ids::CHAT_FIND_WORDS, &find.words).sought();
+        let words = Input::new(&find.words)
+            .appearance(false)
+            .small()
+            .aria_label(say::composer::find_in_the_chat());
+        let field = h_flex()
             .id(ids::CHAT_FIND_WORDS)
             .flex_1()
             .min_w_0()
             .border_b(layout::HAIRLINE)
             .border_color(line)
-            .child(
-                Input::new(&find.words)
-                    .appearance(false)
-                    .small()
-                    .aria_label(say::composer::find_in_the_chat()),
-            )
+            .child(div().flex_1().min_w_0().child(words))
+            .spoken_in_a_line(spot, cx)
             .test_support();
         let bar = h_flex()
             .id(ids::CHAT_FIND)

@@ -6,6 +6,7 @@ use super::{CenterView, Cockpit, HomeKey};
 use crate::closed::Part;
 use crate::demo;
 use crate::look::shelf;
+pub use crate::settings::chapters::{Chapter, Lead};
 use crate::tips::{self, Tip};
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -18,12 +19,6 @@ pub enum PanelTab {
     Chat,
     Commits,
     Files,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Chapter {
-    Usage,
-    Usta,
 }
 
 impl PanelTab {
@@ -162,6 +157,7 @@ impl Cockpit {
             self.before_settings = self.view;
             self.view = CenterView::Settings;
             shelf::learn_the_fonts(cx);
+            self.sees_what_is_left_of_usta(cx);
             cx.notify();
         }
     }
@@ -192,13 +188,20 @@ impl Cockpit {
         self.show_a_chapter(Chapter::Usta, cx);
     }
 
-    fn show_a_chapter(&mut self, chapter: Chapter, cx: &mut Context<Self>) {
-        self.leads_to = Some(chapter);
+    pub fn show_a_chapter(&mut self, chapter: Chapter, cx: &mut Context<Self>) {
+        self.leads_to = Some(Lead::To(chapter));
         self.show_settings(cx);
         cx.notify();
     }
 
-    pub(crate) fn leads_to(&mut self) -> Option<Chapter> {
+    pub fn seek_a_setting(&mut self, cx: &mut Context<Self>) {
+        if self.view == CenterView::Settings {
+            self.leads_to = Some(Lead::Search);
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn leads_to(&mut self) -> Option<Lead> {
         self.leads_to.take()
     }
 

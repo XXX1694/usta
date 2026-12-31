@@ -2,9 +2,9 @@ use std::fs;
 use std::path::Path;
 
 const ABOUT_REMOVAL: [(&str, &str, u64); 3] = [
-    ("README.md", "**To remove it**", 0x2f68_9b8a_49f9_ec9c),
-    ("README.ru.md", "**Чтобы удалить**", 0x7db0_4524_18fd_ad8b),
-    ("README.kk.md", "**Жою үшін**", 0x1811_9f6d_387c_39ae),
+    ("README.md", "**To remove it**", 0x5860_0424_db10_e74d),
+    ("README.ru.md", "**Чтобы удалить**", 0xb0f9_f915_967f_ddd6),
+    ("README.kk.md", "**Жою үшін**", 0x21dd_cf1b_4f28_fd6d),
 ];
 const FNV_BASIS: u64 = 0xcbf2_9ce4_8422_2325;
 const FNV_PRIME: u64 = 0x0000_0100_0000_01b3;

@@ -310,7 +310,13 @@ impl Stage {
             called,
             shows,
             tells,
+            left_at,
         } = played;
+        if let Some(left) = left_at {
+            self.cockpit.update(cx, |cockpit, _| {
+                cockpit.was_closed_at(Some(left.timestamp_millis()));
+            });
+        }
         self.tell(events, cx);
         if let Some(telling) = tells {
             demo::tells(telling, cx);

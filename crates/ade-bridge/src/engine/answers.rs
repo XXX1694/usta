@@ -6,8 +6,7 @@ use ade_core::{
 use tokio::time::Instant;
 
 use super::Live;
-use super::asks::{Ask, Chose, NOT_ALLOWED, asked_as};
-use super::running::{Outcome, settled};
+use super::asks::{Ask, Chose, asked_as};
 use super::verdict::permission_answer;
 use crate::asked::PLAN_TOOL;
 
@@ -154,11 +153,8 @@ impl Live {
         bus.publish_trace(TraceEvent::clone(event));
         if is_taken {
             (*said, *said_at) = (Some(decision), Some(Instant::now()));
-            if decision == PermissionDecision::Deny
-                && let Some(row) = self.tools.end_same(by, tool_name, tool_input)
-            {
-                let refused = Outcome::Failed(NOT_ALLOWED.to_owned());
-                bus.publish_trace(settled(row, refused));
+            if decision == PermissionDecision::Deny {
+                self.tools.end_refused(by, tool_name, tool_input, bus);
             }
             if decision == PermissionDecision::AllowInAuto {
                 self.ask_mode(PermissionMode::Auto);

@@ -91,6 +91,18 @@ ru = "Слова и знаки меняются без скачка"
 en = "Several answers in a card, a commit can be stopped"
 ru = "Несколько ответов в карточке, коммит можно остановить"
 
+[islands]
+en = "Every session is an island, the sidebar is gone"
+ru = "Каждая сессия на своём острове, боковой панели нет"
+
+[by_voice]
+en = "Hold F4 and speak: it is recognized on this Mac"
+ru = "Зажмите F4 и говорите: речь разбирает сам Mac"
+
+[by_cable]
+en = "Phones on a cable, not tried with a real one yet"
+ru = "Телефоны по кабелю, с настоящим ещё не пробовали"
+
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"

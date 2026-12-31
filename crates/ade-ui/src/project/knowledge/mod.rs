@@ -7,6 +7,7 @@ mod line;
 mod lines;
 mod list;
 mod rule;
+mod servers;
 mod strip;
 mod told;
 
@@ -20,11 +21,13 @@ use gpui_kit::{AnyElement, Context, KeyDownEvent, Point, Task, Window};
 
 pub use line::{Act, Fold, Line, Opens, Removal, Section};
 pub use lines::{Unfolded, lines};
+pub use servers::Weighing;
 
 use self::file::{Draft, FilePage};
 use super::kit::Mode;
 use super::{ProjectTab, ProjectView};
 use crate::cockpit::{KeptDecision, Looked, ProjectSetup};
+use crate::connections::weigh_in;
 use crate::focus::Walk;
 use crate::new_session;
 use crate::page::Leaf;
@@ -85,8 +88,9 @@ impl Fields {
         }
     }
 
-    fn told(&self) -> Vec<Line> {
+    fn told(&self, weighing: &Weighing) -> Vec<Line> {
         let unfolded = Unfolded {
+            weighing,
             folds: &self.folds,
             clash: self.clash.as_deref(),
             all_clashes: self.all_clashes,
@@ -196,9 +200,13 @@ impl ProjectView {
             };
             of_the_project.map(with_place).collect()
         });
+        let weighing = self.shown(cx).map(|project| {
+            let connections = self.cockpit.read(cx).connections().read(cx);
+            Weighing::of(connections, project)
+        });
         let fields = &mut self.forms.knowledge;
         fields.decided = decided;
-        fields.lines = fields.told();
+        fields.lines = fields.told(&weighing.unwrap_or_default());
         let stops = fields.lines.iter().filter(|line| !line.is_long);
         let order = stops.map(Line::key).collect();
         let held = fields.walk.is_focused(window);
@@ -251,6 +259,12 @@ impl ProjectView {
                 cockpit.go_where_it_was_decided(&made_in, words, cx);
             }),
             Act::AddRule(rule) => self.add_a_rule(rule, window, cx),
+            Act::Weigh => {
+                let places = fields.looked.as_ref().map(|looked| looked.places.clone());
+                if let Some((project, places)) = project.zip(places) {
+                    weigh_in(&self.cockpit, project, places, cx);
+                }
+            }
             Act::AskClaude => {
                 if let Some(project) = project {
                     new_session::open_with_a_task(&self.cockpit, project, audit::ASKS, window, cx);

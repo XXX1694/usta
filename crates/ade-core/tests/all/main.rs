@@ -52,6 +52,7 @@ mod proof_writes;
 mod readmes;
 mod scenes;
 mod serialization;
+mod server_calls;
 mod several;
 mod spoken;
 mod spoken_weight;

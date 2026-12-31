@@ -17,6 +17,7 @@ pub mod gutter;
 pub mod home;
 pub mod hunt;
 pub mod island;
+pub mod isle;
 pub mod kit;
 pub mod leaf;
 pub mod markdown;

@@ -217,6 +217,7 @@ pub(super) enum Move {
     },
     Shows(Shows),
     Tells(Telling),
+    Queues(Night),
     Rests,
 }
 
@@ -228,12 +229,21 @@ pub enum Shows {
     Changes,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Night {
+    Falls,
+    IsOver,
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Telling {
     #[default]
     Gives,
     Works,
+    Oversees,
     Checks,
+    Sleeps,
+    Wakes,
     Calls,
     Ready,
     Over,

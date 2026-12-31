@@ -74,6 +74,7 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
             let shell = shell.read(cx);
             (shell.cockpit().clone(), shell.session().clone())
         };
+        cockpit.update(cx, |cockpit, cx| cockpit.seek_a_setting(cx));
         let is_in_the_chat = session.read(cx).holds_the_keyboard(window, cx);
         if cockpit.read(cx).view() == CenterView::Session || is_in_the_chat {
             session.update(cx, |session, cx| session.finds_in_the_chat(window, cx));

@@ -10,6 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Hsla, SharedString, Window, div};
 use super::SessionView;
 use super::back;
 use super::board_line;
+use super::called;
 use super::entry::{Line, Said, Toggle, line};
 use super::figure;
 use super::rule;
@@ -149,6 +150,7 @@ pub(super) fn tools(
     let failures = row.failures();
     let danger = cx.theme().danger;
     let alone = !row.is_merged();
+    let call = events_alone(row).and_then(|event| called::sign(view, event, cx));
     let extra = (added + removed > 0 || (failures > 0 && !alone)).then(|| {
         h_flex()
             .flex_none()
@@ -164,6 +166,10 @@ pub(super) fn tools(
     let (kind, events) = (row.kind(), row.events());
     let own = to_whom(row.label(), events, view.cockpit.read(cx));
     let (named, label) = said_by_the_sign(kind, own);
+    let (named, extra) = match call {
+        Some(call) => (call.named, Some(call.state)),
+        None => (named, extra),
+    };
     let line = Line {
         id: ids::timeline_row(row.key()),
         key: row.key(),
@@ -177,6 +183,13 @@ pub(super) fn tools(
         toggle: None,
     };
     folded(view, ix, line, (kind, events), sheet, window, cx)
+}
+
+fn events_alone(row: &ToolRow) -> Option<&TraceEvent> {
+    match row.events() {
+        [alone] => Some(alone),
+        _ => None,
+    }
 }
 
 type Told = (Option<Said>, Option<AnyElement>, RowLabel);

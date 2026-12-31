@@ -5,6 +5,7 @@ use ade_core::SessionId;
 use ade_devices::live::{Live, polled};
 use ade_devices::{Device, DeviceError};
 
+use super::cable::AtHand;
 use super::common::Handle;
 use super::machine::{Listed, Machine, Rules, WEB};
 use super::screen::NO_STREAM;
@@ -297,6 +298,10 @@ impl Machine for Registry {
 
     fn shuts_out(&self, session: SessionId, phone: &str) {
         self.machine.shuts_out(session, phone);
+    }
+
+    fn at_hand(&self, whose: SessionId, phone: Option<&str>) -> Result<AtHand, DeviceError> {
+        self.machine.at_hand(whose, phone)
     }
 
     fn rules(&self) -> Option<Rules> {

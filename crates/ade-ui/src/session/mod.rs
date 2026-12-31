@@ -8,6 +8,7 @@ mod blank;
 mod board_line;
 mod broke;
 mod by_usta;
+mod called;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
@@ -66,15 +67,16 @@ pub(crate) mod shelf;
 mod side_talk;
 pub(crate) mod slash;
 pub(crate) mod slash_list;
+mod spoken;
 mod standing;
 mod status_line;
 mod stop;
 pub(crate) mod subagent;
 mod tasks;
 mod thinking;
+mod told_calls;
 mod unfolded;
 mod unsent;
-mod voice;
 mod walk;
 mod win;
 mod workline;
@@ -122,6 +124,8 @@ pub struct SessionView {
     list: ListState,
     steady: Steady<EventId>,
     expanded: HashSet<EventId>,
+    whole_calls: HashSet<EventId>,
+    told_calls: told_calls::ToldCalls,
     choices: HashMap<EventId, usize>,
     replied: HashSet<EventId>,
     readings: HashMap<EventId, Reading>,
@@ -179,7 +183,6 @@ pub struct SessionView {
     side_sheet: side_talk::SideSheet,
     beside: island::Beside,
     line: Entity<WorkLine>,
-    voice: voice::Voice,
     _subscriptions: [Subscription; 11],
 }
 
@@ -256,18 +259,14 @@ impl SessionView {
                     this.effort_slid(event, cx);
                 }),
                 cx.observe(&composer, |_, _, cx| cx.notify()),
-                cx.observe_window_activation(window, |this, window, cx| {
-                    if !window.is_window_active() {
-                        this.voice_window_left(window, cx);
-                    }
-                    cx.notify();
-                }),
+                cx.observe_window_activation(window, |_, _, cx| cx.notify()),
                 cx.observe(&effort_slider, |_, _, cx| cx.notify()),
                 cx.observe(&terminals, |_, _, cx| cx.notify()),
                 cx.subscribe(&desk, |_, _, _: &Moved, cx| cx.notify()),
                 cx.on_app_quit(Self::save_unsent),
             ];
         paths::stands(cockpit.downgrade(), cx);
+        crate::voice::belongs_to(&cockpit, cx);
         let line = cx.entity();
         let line = cx.new(|cx| WorkLine::new(cockpit.clone(), &line, cx));
         cx.subscribe(&line, |this, _, goes, cx| {
@@ -280,6 +279,8 @@ impl SessionView {
             list,
             steady,
             expanded: HashSet::new(),
+            whole_calls: HashSet::new(),
+            told_calls: Default::default(),
             choices: HashMap::new(),
             replied: HashSet::new(),
             readings: HashMap::new(),
@@ -337,7 +338,6 @@ impl SessionView {
             side_sheet: side_talk::SideSheet::default(),
             beside: island::Beside::default(),
             line,
-            voice: voice::Voice::default(),
             _subscriptions: subscriptions,
         }
     }

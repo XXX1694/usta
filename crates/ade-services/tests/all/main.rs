@@ -20,3 +20,4 @@ mod ring;
 mod servers;
 mod support;
 mod watch;
+mod weights;

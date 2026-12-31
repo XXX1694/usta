@@ -89,6 +89,7 @@ pub enum Act {
     Decision(PathBuf),
     Place(MadeIn, String),
     AddRule(String),
+    Weigh,
     AskClaude,
 }
 

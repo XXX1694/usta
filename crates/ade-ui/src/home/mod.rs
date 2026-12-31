@@ -141,7 +141,7 @@ pub(crate) fn overview_fits(cockpit: &Cockpit) -> bool {
     Lay::of(room, gap).overview.is_some()
 }
 
-fn room(view: &Cockpit) -> (Pixels, Pixels) {
+pub(crate) fn room(view: &Cockpit) -> (Pixels, Pixels) {
     let (fit, widths) = (view.fit(), view.fit_widths());
     let beside = |is_there: bool, width: Pixels| match is_there {
         true => width,

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::guard;
 use ade_core::strangers::Strangers;
-use ade_core::wish::{self, Act, Place};
+use ade_core::wish::{self, Act, Place, Wish};
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
     PermissionDecision, PermissionMode, QuestionAnswer, TaskSession, TraceEvent, TraceKind,
@@ -15,6 +15,7 @@ use gpui_kit::{
     ElementId, Entity, KeyDownEvent, Keystroke, PlatformInput, TestAppContext, VisualTestContext,
     px, size,
 };
+use serde_json::json;
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
@@ -226,30 +227,45 @@ const ONCE_AND_FOR_ALL: [&str; 26] = [
     "sudo ls",
 ];
 
+const ONCE_ON_A_PHONE: [(&str, &str); 7] = [
+    ("mcp__usta__device_install", ""),
+    ("mcp__usta__device_run", ""),
+    ("mcp__usta__device_app", "remove"),
+    ("mcp__usta__device_app", "clear_data"),
+    ("mcp__usta__device_app", "allow"),
+    ("mcp__usta__device_put", ""),
+    ("mcp__usta__device_record", ""),
+];
+
+fn on_a_phone((tool, does): (&str, &str)) -> Wish {
+    let guard = guard::on_a_phone(tool, &json!({ "do": does })).expect("a deed on a phone");
+    Wish::asked(tool, "", None).guarded(guard)
+}
+
 #[gpui_kit::test]
 fn what_cannot_be_undone_is_never_allowed_for_good(cx: &mut TestAppContext) {
-    let known = |act: &Act| {
-        let mut commands = ONCE_AND_FOR_ALL.iter();
-        commands.any(|command| wish::of(command).acts().contains(act))
-    };
+    let commands = ONCE_AND_FOR_ALL.map(|command| ("Bash", command, wish::of(command)));
+    let deeds = ONCE_ON_A_PHONE.map(|deed| (deed.0, deed.1, on_a_phone(deed)));
+    let all: Vec<(&str, &str, Wish)> = commands.into_iter().chain(deeds).collect();
     for act in &Act::FINAL {
-        assert!(known(act), "{act:?} has no command here");
+        let is_known = all.iter().any(|(_, _, wish)| wish.acts().contains(act));
+        assert!(is_known, "{act:?} is asked for by nothing here");
     }
-    for asked in ONCE_AND_FOR_ALL {
+    for (tool, asked, wish) in all {
         let desk = desk(cx, |of| {
-            let mut request = Asked::new(AskedKind::Command, asked);
+            let mut request = Asked::new(AskedKind::Command, asked).wishing(wish);
             request.always = vec!["allows it without asking in this project".to_owned()];
-            self::request(of, "Bash", asked, Some(request))
+            self::request(of, tool, asked, Some(request))
         });
         let mut shows = |action| {
             let action = ids::permission_action(desk.card, action);
             bounds(desk.cx, action).is_some()
         };
         for action in ["allow", "deny", "says"] {
-            assert!(shows(action), "{asked}: {action}");
+            assert!(shows(action), "{tool} {asked}: {action}");
         }
         for action in ["always", "lasting"] {
-            assert!(!shows(action), "{asked}: {action}");
+            assert!(!shows(action), "{tool} {asked}: {action}");
         }
     }
 }

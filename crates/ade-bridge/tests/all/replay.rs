@@ -1,6 +1,6 @@
 use ade_core::{
-    AgentStatus, BusEvent, DiffStat, PermissionDecision, QuestionAnswer, TraceKind, TracePayload,
-    UserReply,
+    AgentStatus, BusEvent, CallState, DiffStat, PermissionDecision, QuestionAnswer, ServerCall,
+    TraceKind, TracePayload, UserReply,
 };
 use serde_json::Value;
 
@@ -358,5 +358,52 @@ async fn a_mode_claude_code_did_not_take_is_said_out_loud() {
     assert_eq!(
         corrected.agent_mode,
         Some(ade_core::PermissionMode::AcceptEdits)
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn recorded_calls_of_servers_are_told_with_their_state_time_and_caller() {
+    let mut rig = rig().await;
+    let nobody_asks = |_: &Step, _: String, _: usize| -> UserReply { panic!("nothing is asked") };
+    replay(&mut rig, fixture("server_calls.jsonl"), nobody_asks).await;
+    let mut told: Vec<(String, CallState, String, Option<String>)> = Vec::new();
+    for event in rig.rows() {
+        let Some(call) = ServerCall::of(&event) else {
+            continue;
+        };
+        assert!(event.duration().is_some(), "{} has no time", call.name());
+        told.push((
+            call.name(),
+            call.state(false),
+            call.output.unwrap_or_default().to_owned(),
+            event.subagent().map(str::to_owned),
+        ));
+    }
+    let issue = r#"[{"number": 7, "title": "Uneven splits"}]"#.to_owned();
+    let search = "github: search_issues".to_owned();
+    let refused = "403 Resource not accessible".to_owned();
+    assert_eq!(
+        told,
+        [
+            (search.clone(), CallState::Done, issue.clone(), None),
+            (
+                "github: close_issue".to_owned(),
+                CallState::Failed,
+                refused,
+                None
+            ),
+            (
+                "usta: device_start".to_owned(),
+                CallState::Done,
+                "Started web.".to_owned(),
+                None
+            ),
+            (
+                search,
+                CallState::Done,
+                issue,
+                Some("general-purpose".to_owned())
+            ),
+        ]
     );
 }

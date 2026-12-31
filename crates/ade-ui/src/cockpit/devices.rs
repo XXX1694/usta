@@ -69,6 +69,7 @@ impl Cockpit {
         self.desk.update(cx, |desk, cx| desk.attach(board, cx));
         self.devices.toolbox = Some(toolbox);
         self.lends_the_rulebook();
+        self.opens_the_workshop(cx);
         cx.notify();
         if let Some(server) = server {
             self.terminals

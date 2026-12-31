@@ -42,3 +42,7 @@ pub fn queued(session: SessionId, id: u64) -> ElementId {
 pub fn queued_remove(session: SessionId, id: u64) -> ElementId {
     ElementId::Name(SharedString::from(format!("queued-remove-{session}-{id}")))
 }
+
+pub fn voice_part(place: &ElementId, part: &'static str) -> ElementId {
+    ElementId::NamedChild(place.clone().into(), part.into())
+}

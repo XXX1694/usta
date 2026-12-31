@@ -1,4 +1,6 @@
 pub mod android;
+mod build_name;
+mod by_cable;
 mod by_hand;
 mod demo;
 mod device;
@@ -20,6 +22,8 @@ mod tree;
 pub mod web;
 
 pub use ade_core::{Program, find_program};
+pub use build_name::app_in;
+pub use by_cable::ByCable;
 pub use demo::{Beats, DEMO_PHONE, DemoKind, DemoPhone};
 pub use device::{Device, Key, Target};
 pub use error::DeviceError;

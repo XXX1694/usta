@@ -3,22 +3,24 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, Entity, SharedString, Window, div};
+use gpui_kit::{App, Entity, SharedString, Window, div};
 
+use super::chapters::Chapter;
+use super::isle::Isle;
+use super::line::Line;
 use super::{counted, history, switch};
 use crate::cockpit::Cockpit;
-use crate::page::{self, Aside, Leaf};
+use crate::page::Aside;
 use crate::tokens::{press, space};
 use crate::words::Words as _;
 use crate::{about, ids, release, tips};
 
 pub(super) fn usta(
-    leaf: Leaf,
     cockpit: &Entity<Cockpit>,
     chosen: &Prefs,
     window: &mut Window,
     cx: &mut App,
-) -> Div {
+) -> Isle {
     let history = history::row(cockpit, window, cx);
     let quiet = cx.theme().muted_foreground;
     let target = cockpit.clone();
@@ -38,8 +40,8 @@ pub(super) fn usta(
         |prefs, on| prefs.look_for_releases = on,
     ));
     let mut rows = vec![
-        page::setting(say::settings::version, Aside::default(), version, cx),
-        page::setting(
+        Line::setting(say::settings::version, Aside::default(), version, cx),
+        Line::setting(
             say::settings::look_for_new_versions,
             Aside::told(say::settings::asks_github()),
             looks,
@@ -53,7 +55,7 @@ pub(super) fn usta(
             chosen.updates_itself,
             |prefs, on| prefs.updates_itself = on,
         );
-        page::setting(
+        Line::setting(
             say::settings::updates_itself,
             Aside::told(say::settings::installs_at_a_quit()),
             itself,
@@ -68,7 +70,7 @@ pub(super) fn usta(
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .on_click(|_, _, cx| tips::show_again(cx));
-        page::setting(say::tips::hints, Aside::default(), again, cx)
+        Line::setting(say::tips::hints, Aside::default(), again, cx)
     }));
     rows.extend(journal::folder().map(|folder| {
         let show = Button::new(ids::SETTINGS_LOG)
@@ -76,12 +78,12 @@ pub(super) fn usta(
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .on_click(move |_, _, cx| cx.reveal_path(&folder.join(journal::FILE)));
-        page::setting(
+        Line::setting(
             say::settings::log,
             Aside::told(say::settings::log_holds()),
             show,
             cx,
         )
     }));
-    page::section(leaf, say::settings::usta(), rows, cx)
+    Isle::of(Chapter::Usta, rows)
 }

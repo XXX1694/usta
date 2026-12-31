@@ -6,30 +6,46 @@ use ade_project::safe::leads_outside;
 use serde_json::{Map, Value};
 
 use super::before::{Shelf, Was};
+use super::layout;
 use super::out_of_git::{self, Line};
 use super::steps::{Does, OfTheLine, Steps, Then};
 use super::trees::{self, Trees};
-use super::{Installer, unusable};
+use super::{Health, Installer, unusable};
 use crate::error::BridgeError;
+
+const OLD_LINES_BEHIND: &str = "it is a link, and the file behind it holds lines of an older Usta: \
+     take every hook that names usta-hook out of it, or put a file in the place of the link";
 
 enum Left {
     Back(String),
     Gone,
+    Trimmed(String),
     Rest(String),
 }
 
 impl Installer {
     pub fn would_install(&self, root: &Path) -> Result<Steps, BridgeError> {
         let path = Self::settings_path(root);
-        if is_a_link(&path) || leads_outside(root, &path) {
+        if is_a_link(&path) {
+            return Err(self.why_not_through(&path, root));
+        }
+        if leads_outside(root, &path) {
             return Err(is_no_file_of_its_own(&path));
         }
         let found = text_of(&path)?;
         let mut settings = parsed(&path, found.as_deref())?;
         let had_ours = self.holds_ours(&settings);
-        self.strip(&mut settings);
+        let stood = settings.clone();
+        let bare = self.trimmed(found.as_deref(), &mut settings);
         self.adds_its_groups(&path, &mut settings)?;
-        let text = pretty(&path, &settings)?;
+        let text = match (&found, bare) {
+            (Some(found), _) if stood == settings => found.clone(),
+            (_, Some(bare)) => match layout::with_ours(&bare, &self.groups(), &settings) {
+                Some(text) => text,
+                None => pretty(&path, &settings)?,
+            },
+            (_, None) => pretty(&path, &settings)?,
+        };
         let mut steps = Steps::at(root, &path, Shelf::of(&self.forwarder));
         let folder = path.parent().filter(|folder| !folder.exists());
         if found.as_deref() != Some(text.as_str()) {
@@ -45,8 +61,7 @@ impl Installer {
         let trees = Trees::of(root);
         let hidden = trees.as_ref();
         let hidden = hidden.and_then(|trees| out_of_git::keeps_out(root, trees, &mut steps));
-        let noted_at = trees.filter(|trees| !trees.is_at_home);
-        let noted_at = noted_at.map(|trees| trees.home);
+        let noted_at = trees.and_then(|trees| trees.noted_apart_from(root));
         let excluded = hidden.filter(|_| noted_at.is_none());
         steps.comes = hidden.map(|excluded| OfTheLine { excluded, noted_at });
         let old = steps.shelf.holds(root);
@@ -63,6 +78,14 @@ impl Installer {
             (true, _) => None,
         };
         Ok(steps)
+    }
+
+    fn why_not_through(&self, link: &Path, root: &Path) -> BridgeError {
+        match (read(link), self.health(root)) {
+            (Err(mistake), _) if link.exists() => mistake,
+            (Ok(_), Health::Outdated) => unusable(link, OLD_LINES_BEHIND),
+            _ => is_no_file_of_its_own(link),
+        }
     }
 
     pub fn would_remove(&self, root: &Path) -> Result<Steps, BridgeError> {
@@ -90,7 +113,7 @@ impl Installer {
     pub fn would_remove_but(&self, root: &Path, kept: &[PathBuf]) -> Result<Steps, BridgeError> {
         let trees = Trees::of(root);
         let (left, beside): (Vec<PathBuf>, Vec<PathBuf>) = match &trees {
-            Some(trees) if trees.is_at_home => {
+            Some(trees) if trees.leads => {
                 let copies = trees.copies.iter().cloned();
                 copies.partition(|copy| !trees::is_one_of(copy, kept))
             }
@@ -109,9 +132,12 @@ impl Installer {
         let a_tree_needs_the_line = a_copy_keeps_its_file || beside.iter().any(has_a_file);
         let mut steps = self.would_leave(root)?;
         if let Some(trees) = &trees {
-            lets_the_line_go(trees, a_tree_needs_the_line, &mut steps);
+            lets_the_line_go((root, trees), a_tree_needs_the_line, &mut steps);
             steps.not_its_copies.clone_from(&trees.strangers);
+        } else {
+            steps.may_have_copies = trees::may_have_copies_nobody_finds(root);
         }
+        steps.keeps_states = trees::keeps_earlier_states(root);
         let (of_the_copies, unread): (Vec<_>, Vec<_>) =
             left.into_iter().partition(|(plan, _)| plan.is_ok());
         steps.of_the_copies = of_the_copies
@@ -137,10 +163,11 @@ impl Installer {
                 if is_a_link(&path) || leads_outside(root, &path) {
                     return Err(is_no_file_of_its_own(&path));
                 }
-                self.strip(&mut rest);
-                match self.leaves(&was, &path, &rest)? {
+                let trimmed = self.trimmed(Some(found), &mut rest);
+                match self.leaves(&was, &path, &rest, trimmed)? {
                     Left::Back(text) if &text == found => {}
                     Left::Back(text) => steps.puts(path.clone(), text, Does::GivesBack),
+                    Left::Trimmed(text) => steps.puts(path.clone(), text, Does::Trims),
                     Left::Rest(text) => steps.puts(path.clone(), text, Does::Changes),
                     Left::Gone => {
                         steps.takes(path.clone());
@@ -166,6 +193,7 @@ impl Installer {
         was: &Was,
         path: &Path,
         rest: &Map<String, Value>,
+        trimmed: Option<String>,
     ) -> Result<Left, BridgeError> {
         let stood = |text: &str| {
             let mut theirs = parsed(path, Some(text)).ok()?;
@@ -174,21 +202,28 @@ impl Installer {
         };
         Ok(match was {
             Was::Held(text) if stood(text).as_ref() == Some(rest) => Left::Back(text.clone()),
-            Was::Held(_) => Left::Rest(pretty(path, rest)?),
             Was::Absent { .. } if rest.is_empty() => Left::Gone,
-            Was::Unknown if rest.is_empty() => Left::Rest(pretty(path, rest)?),
-            Was::Unknown | Was::Absent { .. } => Left::Rest(pretty(path, rest)?),
+            Was::Held(_) | Was::Unknown | Was::Absent { .. } => match trimmed {
+                Some(text) => Left::Trimmed(text),
+                None => Left::Rest(pretty(path, rest)?),
+            },
         })
+    }
+
+    fn trimmed(&self, found: Option<&str>, settings: &mut Map<String, Value>) -> Option<String> {
+        let line_is_ours = self.has_our_line(settings);
+        self.strip(settings);
+        layout::without_ours(found?, line_is_ours, settings)
     }
 }
 
-fn lets_the_line_go(trees: &Trees, a_tree_needs_it: bool, steps: &mut Steps) {
+fn lets_the_line_go((root, trees): (&Path, &Trees), a_tree_needs_it: bool, steps: &mut Steps) {
     let noted = steps.shelf.holds(&trees.home);
     let excluded = noted.and_then(|noted| noted.excluded);
     let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);
     steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(trees);
     steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
-    let noted_at = (!trees.is_at_home).then(|| trees.home.clone());
+    let noted_at = trees.noted_apart_from(root);
     if let (Line::Kept, Then::Forgets, None) = (line, &steps.then, &noted_at) {
         steps.then = Then::Notes(Was::Unknown, excluded);
     }

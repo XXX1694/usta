@@ -1,6 +1,7 @@
 mod avd;
 mod boot;
 mod browser;
+mod by_cable;
 mod controller;
 mod device;
 mod door;
@@ -31,6 +32,7 @@ use crate::error::DeviceError;
 use crate::loans::Loans;
 use crate::phones::{Phone, parse_adb_phones};
 
+pub(crate) use by_cable::AndroidByCable;
 pub use device::AndroidDevice;
 pub use dump::parse_dump;
 
@@ -183,6 +185,10 @@ impl Sdk {
 
     pub fn attach_a_phone(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
         Link::to_a_phone(&self.adb, serial).map(AndroidDevice::over)
+    }
+
+    pub(crate) fn by_cable(&self, serial: &str) -> Result<AndroidByCable, DeviceError> {
+        Link::to_a_phone(&self.adb, serial).map(AndroidByCable::over)
     }
 
     pub fn adb(&self) -> &Program {

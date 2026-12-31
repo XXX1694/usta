@@ -10,12 +10,14 @@ use tokio::sync::oneshot;
 
 use super::before::{BEFORE_TOOL, judged};
 use super::body::whole;
+use super::looks::Seen;
 use super::{Incoming, Looked, Shared, event, looks, session_in};
 use crate::denial::{denied, joined};
 use crate::event::{HookEvent, HookKind};
 use crate::forwarder::ASK_HEADER;
 use crate::patience::Patience;
 use crate::phone::phone_in;
+use crate::tools::Card;
 use crate::visit::Visit;
 
 const GUARDED: &str = "PreToolUse";
@@ -47,6 +49,7 @@ struct Waiting {
     session: SessionId,
     visit: Visit,
     patience: Patience,
+    card: Option<Card>,
     answered: bool,
 }
 
@@ -86,6 +89,9 @@ impl Waiting {
 impl Drop for Waiting {
     fn drop(&mut self) {
         if !self.answered {
+            if !self.patience.has_run_out() {
+                self.shared.card_is_left(self.card.as_ref());
+            }
             let _ = self.shared.incoming.send(Incoming::Abandoned {
                 session: self.session,
                 visit: self.visit.clone(),
@@ -159,8 +165,14 @@ impl Shared {
         again: impl Fn() -> Option<HookEvent>,
     ) -> Option<Value> {
         let verdict = self.guards.verdict(session, &asked).await;
-        let (refusal, question) = (verdict.refusal, verdict.question);
-        let mut looked = looks::look(self, session, &asked).await;
+        self.begins_on_a_phone(session, &asked);
+        let Seen {
+            mut looked,
+            card,
+            unread,
+        } = looks::look(self, session, &asked).await;
+        let refusal = verdict.refusal.or(unread);
+        let question = verdict.question;
         looked.is_refused = refusal.is_some();
         looked.calling = verdict.calling.map(Arc::new);
         looked.passed = self.is_heard_again(session);
@@ -171,6 +183,7 @@ impl Shared {
             visit: self.comes_first(name, &asked),
             shared: self.clone(),
             session,
+            card: card.clone(),
             answered: refusal.is_some(),
         };
         if refusal.is_some() {
@@ -187,7 +200,11 @@ impl Shared {
                 break;
             };
             match waiting.decision(decided).await {
-                Told::This(decision) => return joined(decision, question),
+                Told::This(decision) => {
+                    self.card_is_answered(card.as_ref(), decision.as_ref())
+                        .await;
+                    return joined(decision, question);
+                }
                 Told::TooLate => break,
                 Told::Lost => {}
             }

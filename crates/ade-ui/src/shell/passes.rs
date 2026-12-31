@@ -5,6 +5,7 @@ use crate::cockpit::Cockpit;
 use crate::panel::Panel;
 use crate::session::SessionView;
 use crate::triage::Triage;
+use crate::voice;
 
 impl Shell {
     pub fn triage(&self) -> &Entity<Triage> {
@@ -29,10 +30,8 @@ impl Shell {
     ) {
         self.triage
             .update(cx, |triage, _| triage.a_key_is_let_go(event));
-        if event.keystroke.key == "f4" {
-            self.session.update(cx, |session, cx| {
-                session.voice_key_up(event, window, cx);
-            });
+        if voice::is_the_key(&event.keystroke) {
+            voice::ends(window, cx);
         }
     }
 }

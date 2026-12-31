@@ -60,6 +60,7 @@ ade-bridge/src/status.rs
 ade-bridge/src/supervisor.rs
 ade-bridge/src/tools.rs
 ade-bridge/src/trouble.rs
+ade-bridge/src/phone_guard/
 ade-bridge/src/phone_guard.rs
 ade-bridge/src/window_guard.rs
 ade-core/src/activity.rs
@@ -99,6 +100,7 @@ ade-devices/src/logbook/
 ade-devices/src/lack.rs
 ade-devices/src/live/
 ade-devices/src/loans.rs
+ade-devices/src/by_cable.rs
 ade-devices/src/phones/
 ade-devices/src/private.rs
 ade-devices/src/sketch/
@@ -203,6 +205,7 @@ ade-ui/src/main.rs
 ade-ui/src/marks.rs
 ade-ui/src/offscreen
 ade-ui/src/panel/services/add.rs
+ade-ui/src/cockpit/wired/workshop.rs
 ade-ui/src/panel/phone_log/give.rs
 ade-ui/src/panel/services/give.rs
 ade-ui/src/smoke.rs

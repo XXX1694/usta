@@ -31,6 +31,7 @@ Code: `ade-ui/src/demo.rs`, `ade-ui/src/stage`, `ade-ui/src/demo_ground`, `ade-c
 | `demo-open` | 0.2.0 | `ade-ui/tests/all/first_run.rs::the_demo_opens_beside_and_its_window_says_how_to_leave` |
 | `demo-story` | 0.7.0 | `ade-ui/tests/all/minute.rs::the_demo_waits_for_the_two_things_a_person_decides` |
 | `demo-alone` | 0.9.0 | `ade-ui/tests/all/minute.rs::a_demo_nobody_touches_begins_by_itself` |
+| `demo-three` | 0.13.0 | `ade-ui/tests/all/minute.rs::the_overview_the_phone_and_the_night_are_seen_in_a_minute_nobody_touches` |
 | `demo-tongue` | 0.9.0 | `ade-core/tests/all/minute.rs::the_minute_is_told_in_the_tongue_of_the_window` |
 
 ## window-frame
@@ -276,7 +277,7 @@ Code: `ade-ui/src/phone`, `ade-ui/src/cockpit/phone.rs`, `ade-bridge/src/phone`,
 
 ## message-box
 
-Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/voice`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
+Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/src/session/spoken.rs`, `ade-ui/src/session/queue`, `ade-ui/src/session/shelf`, `ade-ui/src/session/slash.rs`, `ade-ui/src/session/goal.rs`, `ade-ui/src/carried`, `ade-ui/src/outbox.rs`, `ade-voice`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -294,7 +295,19 @@ Code: `ade-ui/src/session/composer.rs`, `ade-ui/src/session/island.rs`, `ade-ui/
 | `box-choices` | 0.7.0 | `ade-ui/tests/all/composer_keys.rs::keys_open_the_effort_switch_the_model_and_the_mode` |
 | `box-goal` | 0.1.0 | `ade-ui/tests/all/composer_commands.rs::a_goal_is_written_in_goal_mode_and_shown_until_it_is_stopped` |
 | `box-clear` | 0.1.0 | `ade-ui/tests/all/composer_targets.rs::clear_goes_to_the_session_whose_dialog_was_open` |
-| `box-voice` | 0.12.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive` |
+| `box-voice` | 0.13.0 | `ade-ui/tests/all/voice.rs::without_a_microphone_the_composer_stays_alive` |
+
+## voice
+
+Code: `ade-ui/src/voice`, `ade-ui/src/session/spoken.rs`, `ade-ui/src/folio.rs`, `ade-voice`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `voice-forms` | 0.13.0 | `ade-ui/tests/all/voice.rs::the_task_of_the_queue_is_dictated_and_not_sent` |
+| `voice-searches` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_search_hears_words_without_the_end_of_a_sentence` |
+| `voice-code` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_word_is_found_in_the_project_by_voice` |
+| `voice-why` | 0.13.0 | `ade-ui/tests/all/voice.rs::a_reason_is_told_beside_the_field_and_goes_by_itself` |
+| `voice-stays` | 0.13.0 | `ade-ui/tests/all/voice.rs::words_come_to_the_chat_they_were_said_in` |
 
 ## chat
 
@@ -308,6 +321,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-helpers` | 0.2.0 | `ade-ui/tests/all/window_subagents.rs::a_click_unfolds_the_steps_and_the_report_of_one_subagent` |
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
+| `chat-mcp` | 0.13.0 | `ade-ui/tests/all/server_calls.rs::a_call_alone_says_its_server_tool_state_and_time` |
 | `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
@@ -369,6 +383,7 @@ Code: `ade-core/src/guard`, `ade-bridge/src/guards.rs`, `ade-bridge/src/secret_g
 | `guard-secret-hidden` | 0.6.2 | `ade-bridge/tests/all/hushed.rs::what_a_command_prints_of_a_private_file_is_never_told` |
 | `guard-lead` | 0.2.0 | `ade-bridge/tests/all/orchestrator.rs::the_main_agent_of_an_orchestrating_session_may_not_write_code` |
 | `guard-windows` | 0.2.0 | `ade-bridge/tests/all/attention.rs::a_device_window_from_the_shell_is_refused_and_other_commands_pass` |
+| `guard-phone` | 0.13.0 | `ade-bridge/tests/all/phone_card.rs::a_deed_on_a_phone_is_asked_about_before_it_runs_and_looking_is_not` |
 | `guard-stays` | 0.8.0 | `ade-ui/tests/all/wiped_hooks.rs::an_agent_begun_after_the_file_was_wiped_is_guarded` |
 | `guard-frozen` | 0.2.0 | `ade-bridge/tests/all/stalled.rs::an_usta_that_hangs_refuses_every_call_for_a_minute_and_then_costs_nothing` |
 | `guard-off` | 0.7.0 | `ade-ui/tests/all/keys.rs::the_guard_is_turned_off_and_on_again_in_settings` |
@@ -725,6 +740,7 @@ Code: `ade-ui/src/project/knowledge`, `ade-project/src/knowledge`, `ade-ui/src/d
 | `know-write` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::my_rule_is_written_in_place_and_a_change_from_outside_is_not_lost` |
 | `know-memory` | 0.7.0 | `ade-ui/tests/all/knowledge.rs::a_note_goes_to_the_trash_only_after_a_yes` |
 | `know-note-line` | 0.9.0 | `ade-ui/tests/all/knowledge.rs::a_note_claude_would_not_find_offers_its_line` |
+| `know-prices` | 0.13.0 | `ade-ui/tests/all/server_prices.rs::the_page_counts_the_tools_of_servers_only_when_asked` |
 | `know-draft` | 0.7.0 | `ade-ui/tests/all/knowledge_drafts.rs::words_not_saved_come_back_and_never_go_over_a_change_from_outside` |
 | `know-decide` | 0.7.0 | `ade-ui/tests/all/decided.rs::an_answer_is_kept_as_a_decision_and_its_mark_stays` |
 
@@ -777,6 +793,8 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
 | `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
 | `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
+| `live-agent-phone` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::every_deed_on_a_phone_waits_for_the_card_and_goes_once` |
+| `live-phone-extras` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::a_link_and_a_file_of_the_own_app_need_no_card_and_reach_no_other_app` |
 | `live-web` | 0.1.0 | `ade-ui/tests/all/run.rs::a_web_preview_opens_only_web_addresses` |
 | `live-requests` | 0.1.0 | `ade-ui/tests/all/run.rs::run_starts_the_dev_command_and_runtime_shows_what_it_serves` |
 | `live-touch` | 0.2.0 | `ade-ui/tests/all/live_screen/mod.rs::a_press_a_drag_and_a_lift_reach_the_device_where_they_are_seen` |
@@ -867,6 +885,8 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 | Sub-feature | Since | Test |
 | - | - | - |
+| `set-chapters` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::every_chapter_is_an_island_of_its_own_with_a_way_to_it` |
+| `set-search` | 0.13.0 | `ade-ui/tests/all/settings_islands.rs::the_keyboard_alone_finds_a_setting_and_goes_into_its_chapter` |
 | `set-new-sessions` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_new_session_starts_with_what_was_chosen_in_settings` |
 | `set-claude` | 0.2.0 | `ade-ui/tests/all/keys.rs::settings_change_at_once_and_are_kept_in_their_file` |
 | `set-terminal` | 0.1.0 | `ade-core/tests/all/prefs.rs::a_font_size_out_of_range_is_brought_back_into_it` |
@@ -936,7 +956,7 @@ Code: `ade-release`, `ade-ui/src/release`, `ade-ui/src/feather`, `ade-ui/src/new
 | `up-quit` | 0.9.0 | `ade-ui/tests/all/update/quits.rs::what_is_ready_goes_in_when_usta_is_closed` |
 | `up-button` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::an_update_goes_from_its_offer_to_the_restart` |
 | `up-asks` | 0.6.1 | `ade-ui/tests/all/update/mod.rs::a_restart_asks_before_it_stops_an_agent_that_works` |
-| `up-checks` | 0.12.0 | `ade-ui/src/release/told.rs::checking_names_each_step` |
+| `up-checks` | 0.13.0 | `ade-ui/src/release/told.rs::checking_names_each_step` |
 | `up-back` | 0.6.1 | `ade-release/tests/all/finish.rs::a_new_usta_that_does_not_start_gives_the_place_back` |
 | `up-signed` | 0.6.1 | `ade-release/tests/all/refused.rs::what_nobody_of_usta_has_signed_is_refused` |
 | `up-news` | 0.6.1 | `ade-ui/tests/all/news.rs::what_is_new_is_shown_once_after_an_update` |
@@ -951,7 +971,7 @@ Code: `ade-ui/src/release/count.rs`, `ade-ui/src/settings/counted.rs`, `ade-core
 | - | - | - |
 | `count-day` | 0.9.0 | `ade-ui/tests/all/count.rs::a_day_of_use_is_one_visit_however_long_it_lasts` |
 | `count-told` | 0.9.0 | `ade-ui/tests/all/count.rs::a_home_with_sessions_still_says_the_counter_once` |
-| `count-version` | 0.12.0 | `ade-ui/tests/all/count.rs::a_version_is_asked_once_after_the_day_marks` |
+| `count-version` | 0.13.0 | `ade-ui/tests/all/count.rs::a_version_is_asked_once_after_the_day_marks` |
 | `count-off` | 0.9.0 | `ade-ui/tests/all/count.rs::switched_off_is_not_one_request` |
 | `count-numbers` | 0.9.0 | `ade-ui/tests/all/count.rs::settings_lead_to_the_open_numbers` |
 

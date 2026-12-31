@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use chrono::{DateTime, Utc};
 
-use super::beat::{Beat, Call, Cue, Move, Role, Telling, Who, session_id};
+use super::beat::{Beat, Call, Cue, Move, Night, Role, Telling, Who, session_id};
 use super::cast::{self, HARBOR};
 use super::minute_steps::*;
 use super::others::{CURRENCY, PAYMENTS, TRANSFERS, WIDGET};
@@ -115,6 +115,8 @@ const CUES: &[Cue] = &[
     Cue {
         after: 1_300,
         moves: &[
+            Move::Tells(Telling::Oversees),
+            Move::Shows(Shows::Home),
             Move::Does(PORTS, &ADDS_THE_PACKAGE),
             Move::Does(SCREENS, &READS_THE_SCREEN),
         ],
@@ -220,7 +222,23 @@ const CUES: &[Cue] = &[
         ],
     },
     Cue {
-        after: 1_800,
+        after: 2_000,
+        moves: &[
+            Move::Tells(Telling::Sleeps),
+            Move::Queues(Night::Falls),
+            Move::Shows(Shows::Home),
+        ],
+    },
+    Cue {
+        after: 4_000,
+        moves: &[
+            Move::Tells(Telling::Wakes),
+            Move::Queues(Night::IsOver),
+            Move::Shows(Shows::Home),
+        ],
+    },
+    Cue {
+        after: 5_500,
         moves: &[
             Move::Tells(Telling::Calls),
             Move::Puts {

@@ -55,7 +55,7 @@ Rust **1.100 or later**. The roadmap asks for 1.88 (`agent-client-protocol`), bu
 | `tracing` | 0.1.45 | 1.71 | 2026-12-14 | 1 | |
 | `tracing-subscriber` | 0.3.24 | 1.71 | 2026-12-14 | 1 | `ade-ui`, and `ade-core` for the journal in `~/Library/Logs/Usta`. |
 | `rusqlite` | 0.44.0 | 1.89 | 2026-12-10 | 1 | Features `bundled` and, since the copies before an update, `backup`. |
-| `miniz_oxide` | 0.9.1 | — | version `png` and `flate2` already lock, checked 2026-12-25 | — | `ade-core`: packs the details of old sessions (deflate, `store/details.rs`). Pure Rust, no C library to build. zstd was left out: it would bring one, and packing 64 events together instead of one by one saves only another sixth. MIT OR Zlib OR Apache-2.0. |
+| `miniz_oxide` | 0.9.1 | — | version `png` and `flate2` already lock, checked 2026-12-25 | — | `ade-core`: packs the details of old sessions (deflate, `store/details.rs`). `ade-devices`: reads the name of the app out of an `.apk` (`build_name/zip.rs`). Pure Rust, no C library to build. zstd was left out: it would bring one, and packing 64 events together instead of one by one saves only another sixth. MIT OR Zlib OR Apache-2.0. |
 | `anyhow` | 1.0.105 | 1.68 | 2026-11-23 | 1 | Binaries only. |
 | `thiserror` | 2.0.21 | 1.77 | 2026-09-23 | 1 | Libraries. |
 | `uuid` | 1.29.3 | 1.89 | 2026-11-17 | 1 | Features `v7`, `serde`. |

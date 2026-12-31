@@ -154,7 +154,10 @@ fn line(told: Telling) -> &'static str {
     match told {
         Telling::Gives => say::demo::you_give(),
         Telling::Works => say::demo::they_work(),
+        Telling::Oversees => say::demo::you_see_all(),
         Telling::Checks => say::demo::they_check(),
+        Telling::Sleeps => say::demo::they_work_at_night(),
+        Telling::Wakes => say::demo::you_read_the_morning(),
         Telling::Calls => say::demo::they_call(),
         Telling::Ready => say::demo::you_commit(),
         Telling::Over => say::demo::it_is_done(),

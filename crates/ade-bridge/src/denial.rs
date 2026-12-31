@@ -20,6 +20,15 @@ fn decided(decision: &str, reason: &str) -> Value {
     })
 }
 
+pub(crate) fn not_allowed(message: &str) -> Value {
+    json!({
+        OUTPUT: {
+            "hookEventName": "PermissionRequest",
+            "decision": { "behavior": "deny", "message": message },
+        }
+    })
+}
+
 pub fn reason_of(told: &Value) -> String {
     let reason = &told[OUTPUT]["permissionDecisionReason"];
     reason.as_str().unwrap_or_default().to_owned()

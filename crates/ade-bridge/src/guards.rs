@@ -19,6 +19,7 @@ use crate::engine::{Calling, Neighbours, a_call_begins};
 use crate::event::{HookEvent, HookKind};
 use crate::foreign::does_more_than_read;
 use crate::halts::Halts;
+use crate::phone_guard::Sockets;
 use crate::{orchestrator_guard, phone_guard, secret_guard, window_guard};
 
 const MEETS_IT_WITHIN: Duration = Duration::from_secs(1);
@@ -42,6 +43,7 @@ pub(crate) struct Guards {
     duties: Arc<Duties>,
     halts: Halts,
     neighbours: Neighbours,
+    sockets: Sockets,
     _listening: Listening,
 }
 
@@ -53,6 +55,7 @@ impl Guards {
             duties,
             halts: Halts::default(),
             neighbours: Neighbours::default(),
+            sockets: Sockets::of_this_mac(),
             _listening: bus.listen(move |event| learn(&known, event)),
         }
     }
@@ -94,9 +97,10 @@ impl Guards {
         if let Some(halt) = self.halts.verdict(session) {
             return Verdict::refuses(halt);
         }
-        let of_devices = window_guard::verdict(&call.tool_input)
-            .or_else(|| phone_guard::verdict(&call.tool_input));
-        if let Some(ban) = of_devices {
+        if let Some(ban) = window_guard::verdict(&call.tool_input) {
+            return Verdict::refuses(ban);
+        }
+        if let Some(ban) = phone_guard::verdict(&call.tool_input, &self.sockets).await {
             return Verdict::refuses(ban);
         }
         let calling = match a_call_begins(&self.neighbours, session).await {
