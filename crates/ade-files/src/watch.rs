@@ -14,6 +14,7 @@ use crate::stamp::{Seen, Stamp};
 
 const QUIET: Duration = Duration::from_millis(40);
 const LONGEST_BURST: Duration = Duration::from_millis(250);
+const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 const DEEPEST: usize = 64;
 
 enum Word {
@@ -96,16 +97,15 @@ impl Drop for Watch {
 impl<F: Fn(Vec<PathBuf>)> Watcher<F> {
     fn listen(mut self, inbox: &Receiver<Word>) {
         let mut burst: Option<(Instant, Instant)> = None;
+        let mut again: Option<Instant> = None;
         loop {
-            let word = match burst {
+            let rests = burst.map(|(began, latest)| (latest + QUIET).min(began + LONGEST_BURST));
+            let word = match rests.into_iter().chain(again).min() {
                 None => inbox.recv().map_err(|_| RecvTimeoutError::Disconnected),
-                Some((began, latest)) => {
-                    let until = (latest + QUIET).min(began + LONGEST_BURST);
-                    match until.saturating_duration_since(Instant::now()) {
-                        Duration::ZERO => Err(RecvTimeoutError::Timeout),
-                        left => inbox.recv_timeout(left),
-                    }
-                }
+                Some(until) => match until.saturating_duration_since(Instant::now()) {
+                    Duration::ZERO => Err(RecvTimeoutError::Timeout),
+                    left => inbox.recv_timeout(left),
+                },
             };
             match word {
                 Ok(Word::Stirred) => {
@@ -114,25 +114,28 @@ impl<F: Fn(Vec<PathBuf>)> Watcher<F> {
                 }
                 Ok(Word::Follow(path, seen)) => {
                     self.followed.insert(path, seen);
-                    self.watch_the_folders();
-                    self.look();
+                    again = self.watches_and_looks().or(again);
                 }
                 Ok(Word::Leave(path)) => {
                     self.followed.remove(&path);
                     self.watch_the_folders();
                 }
-                Ok(Word::Look) => {
-                    self.watch_the_folders();
-                    self.look();
-                }
+                Ok(Word::Look) => again = self.watches_and_looks().or(again),
                 Err(RecvTimeoutError::Timeout) => {
                     burst = None;
-                    self.watch_the_folders();
-                    self.look();
+                    again = again.filter(|again| *again > Instant::now());
+                    again = self.watches_and_looks().or(again);
                 }
                 Ok(Word::Stop) | Err(RecvTimeoutError::Disconnected) => return,
             }
         }
+    }
+
+    fn watches_and_looks(&mut self) -> Option<Instant> {
+        let before = self.folders.clone();
+        self.watch_the_folders();
+        self.look();
+        (self.folders != before).then(|| Instant::now() + LOOKS_AGAIN)
     }
 
     fn look(&mut self) {
