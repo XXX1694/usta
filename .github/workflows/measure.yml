@@ -114,6 +114,14 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: The eyes of a usual Mac
+        run: |
+          for less in reduceTransparency reduceMotion; do
+            echo "$less was $(defaults read com.apple.universalaccess $less 2>&1 | tail -1)"
+            defaults write com.apple.universalaccess $less -bool false || sudo defaults write com.apple.universalaccess $less -bool false || true
+          done
+          killall cfprefsd || true
+
       - name: The published image in a real window
         run: ./scripts/measure.sh window
 
