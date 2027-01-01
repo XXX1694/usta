@@ -544,6 +544,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | `pr-again` | 0.7.0 | `ade-ui/tests/all/pr_merge.rs::a_check_that_was_not_run_is_run_again` |
 | `pr-merge` | 0.7.0 | `ade-ui/tests/all/pr_merge.rs::a_green_pr_is_merged_after_one_question` |
 | `pr-after` | 0.7.0 | `ade-ui/tests/all/pr_issue.rs::an_issue_that_stayed_open_after_the_merge_is_told_and_closed` |
+| `pr-issue-note` | 0.14.0 | `ade-ui/tests/all/issue_note.rs::a_comment_goes_to_the_issue_once_and_only_after_the_button` |
 | `pr-home` | 0.7.0 | `ade-ui/tests/all/pr_home.rs::a_resting_session_stands_where_its_pr_puts_it` |
 | `pr-gitlab` | 0.7.0 | `ade-forge/tests/all/lab.rs::a_merge_request_is_read_with_the_jobs_of_its_pipeline` |
 | `pr-way-in` | 0.10.0 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |

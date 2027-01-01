@@ -96,4 +96,8 @@ impl Door for Lab {
     fn close_issue(&self, repo: &Repo, number: u64) -> Result<(), Lack> {
         self.closes_an_issue(repo, number)
     }
+
+    fn comment(&self, repo: &Repo, issue: u64, text: &str) -> Result<(), Lack> {
+        self.writes_to_an_issue(repo, issue, text)
+    }
 }

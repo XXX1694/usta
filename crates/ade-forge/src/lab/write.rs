@@ -62,6 +62,23 @@ impl Lab {
         }
     }
 
+    pub(super) fn writes_to_an_issue(
+        &self,
+        repo: &Repo,
+        issue: u64,
+        text: &str,
+    ) -> Result<(), Lack> {
+        let wanted = json!({ "body": text });
+        let mut body = tempfile::NamedTempFile::new().map_err(|error| not_written(&error))?;
+        body.write_all(wanted.to_string().as_bytes())
+            .and_then(|()| body.flush())
+            .map_err(|error| not_written(&error))?;
+        let file = body.path().display().to_string();
+        let place = format!("issues/{issue}/notes");
+        let how = ["-X", "POST", "--input", &file, "-H", JSON];
+        self.does(repo, &place, &how).map(drop)
+    }
+
     pub(super) fn merges(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack> {
         let place = format!("merge_requests/{}/merge", pr.number);
         let seen = format!("sha={seen}");

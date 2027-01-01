@@ -67,4 +67,6 @@ pub trait Door: Send + Sync {
     fn issue(&self, repo: &Repo, number: u64) -> Result<(Issue, Body), Lack>;
 
     fn close_issue(&self, repo: &Repo, number: u64) -> Result<(), Lack>;
+
+    fn comment(&self, repo: &Repo, issue: u64, text: &str) -> Result<(), Lack>;
 }

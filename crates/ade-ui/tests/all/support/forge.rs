@@ -172,6 +172,11 @@ impl Door for Server {
         }
         Ok(())
     }
+
+    fn comment(&self, _repo: &Repo, issue: u64, text: &str) -> Result<(), Lack> {
+        self.hears(&format!("comment {issue}: {text}"));
+        self.does.lock().unwrap().clone()
+    }
 }
 
 pub struct There(pub Arc<Server>);

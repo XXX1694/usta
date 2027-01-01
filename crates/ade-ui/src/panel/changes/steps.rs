@@ -143,6 +143,7 @@ impl Doer {
                         panel.ask_to_delete_the_branch(session, window, cx);
                     }
                     PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
+                    PrOther::WriteToTheIssue => panel.drafts_a_comment(session, window, cx),
                     PrOther::StopFixing => panel
                         .cockpit
                         .update(cx, |cockpit, _| cockpit.stops_mending(session)),

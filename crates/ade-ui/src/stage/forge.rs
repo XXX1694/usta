@@ -221,6 +221,10 @@ impl Door for Pretend {
     fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {
         Ok(())
     }
+
+    fn comment(&self, _repo: &Repo, _issue: u64, _text: &str) -> Result<(), Lack> {
+        Ok(())
+    }
 }
 
 pub(super) fn has_an_address(view: &mut GitView) {

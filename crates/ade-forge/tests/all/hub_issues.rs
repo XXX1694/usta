@@ -120,3 +120,26 @@ fn an_issue_is_closed_by_its_number() {
     assert_eq!(hub.close_issue(&harbor(), 12), Ok(()));
     assert_eq!(room.lines(), ["gh issue close 12 -R github.com/harbor/app"]);
 }
+
+#[test]
+fn a_comment_goes_to_the_issue_in_a_file_and_never_on_the_command_line() {
+    let folder = tempfile::tempdir().unwrap();
+    let room = Pretend::within(folder.path());
+    let hub = hub(room.tool("gh").on(&["issue", "comment"], Says::silent()));
+    let text = "Done in PR 42.\n\n--web $(whoami)";
+    assert_eq!(hub.comment(&harbor(), 12, text), Ok(()));
+    let calls = room.calls();
+    let [call] = calls.as_slice() else {
+        panic!("one call, not {}", calls.len());
+    };
+    let args: Vec<&str> = call.args.iter().map(String::as_str).collect();
+    let [.., file] = args.as_slice() else {
+        panic!("a call without words");
+    };
+    assert_eq!(
+        args[..5],
+        ["issue", "comment", "12", "-R", "github.com/harbor/app"]
+    );
+    assert!(file.starts_with("--body-file="), "{file}");
+    assert_eq!(args.len(), 6);
+}

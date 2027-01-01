@@ -34,6 +34,7 @@ pub(super) struct Issues {
     linked: HashMap<SessionId, IssueLink>,
     watched: HashSet<SessionId>,
     still_open: HashSet<SessionId>,
+    pub(super) told: HashSet<SessionId>,
     others: HashMap<SessionId, Strangers>,
 }
 
@@ -42,6 +43,7 @@ impl Issues {
         self.linked.remove(&session);
         self.watched.remove(&session);
         self.still_open.remove(&session);
+        self.told.remove(&session);
     }
 }
 
