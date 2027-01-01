@@ -40,7 +40,7 @@ fn beginning(day: NaiveDate) -> String {
 }
 
 pub(crate) fn weeks_told(all: &[Times], this: Week) -> Vec<WeekTold> {
-    let told = by_week(all).into_iter().map(|(week, counted)| {
+    let told = by_week(all, this).into_iter().map(|(week, counted)| {
         let each = counted.into_iter();
         let each = each.map(|(what, times)| format!("{} {times}", name_of(what)));
         let dated = beginning(week.first_day());

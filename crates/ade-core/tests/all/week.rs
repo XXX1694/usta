@@ -80,7 +80,7 @@ fn the_weeks_stand_newest_first_and_the_most_opened_leads_each() {
         counted(last, Opened::Editor, 30),
     ];
     assert_eq!(
-        by_week(&all),
+        by_week(&all, this),
         [
             (
                 this,
@@ -93,7 +93,21 @@ fn the_weeks_stand_newest_first_and_the_most_opened_leads_each() {
             (last, vec![(Opened::Editor, 30), (Opened::Phone, 1)]),
         ]
     );
-    assert!(by_week(&[]).is_empty());
+    assert!(by_week(&[], this).is_empty());
+}
+
+#[test]
+fn a_week_older_than_the_eight_is_not_told_whoever_left_it_in_the_file() {
+    let this = Week::holding(december(28));
+    let counted = |week, what, times| Times { week, what, times };
+    let all = [
+        counted(this.earlier(8), Opened::Editor, 30),
+        counted(this.oldest_kept(), Opened::Phone, 1),
+        counted(this, Opened::Preview, 4),
+    ];
+    let told: Vec<Week> = by_week(&all, this).into_iter().map(|one| one.0).collect();
+    assert_eq!(told, [this, this.oldest_kept()]);
+    assert!(by_week(&all[..1], this).is_empty());
 }
 
 #[test]

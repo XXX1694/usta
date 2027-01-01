@@ -67,6 +67,42 @@ fn a_deleted_talk_leaves_every_copy_but_the_way_back() {
 }
 
 #[test]
+fn what_is_forgotten_of_a_week_leaves_every_copy_but_the_way_back() {
+    use crate::week::{Opened, Week, WeekAsk};
+    let at = crate::time::now();
+    let week = Week::of(at, &Utc);
+    let words = String::from("The panel jumped");
+    let opened = Opened::Editor;
+    let kept = [
+        WeekAsk::Opened { week, opened },
+        WeekAsk::Answered { at, words },
+        WeekAsk::PutOff { at },
+        WeekAsk::Began { at },
+    ];
+    let forgotten = [
+        WeekAsk::ForgetOpened,
+        WeekAsk::ForgetAnswer { at },
+        WeekAsk::ForgetAnswers,
+    ];
+    let asks = kept.iter().chain(&forgotten);
+    for (ask, forgets) in asks.zip([false, false, false, false, true, true, true]) {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usta.db");
+        let store = a_store(&file);
+        let way_back = a_copy(&file, 9, 1);
+        let other = a_copy(&file, 9, 2);
+
+        store.keeps_of_the_week(ask).unwrap();
+
+        let left = match forgets {
+            true => vec![way_back],
+            false => vec![way_back, other],
+        };
+        assert_eq!(copies(&file), left, "{ask:?}");
+    }
+}
+
+#[test]
 fn an_old_way_back_goes_with_the_deleted_talk() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("usta.db");

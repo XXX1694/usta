@@ -4,7 +4,10 @@ use rusqlite::{Connection, OptionalExtension, params};
 use super::Store;
 use super::codec::{decode_tag, encode_tag, millis, timestamp};
 use crate::error::StoreError;
-use crate::week::{Answer, Asked, LONGEST_ANSWER, Opened, Times, Week, WeekAsk};
+use crate::time;
+use crate::week::{
+    Answer, Asked, KEPT_ANSWERS, KEPT_WEEKS, LONGEST_ANSWER, Opened, Times, Week, WeekAsk,
+};
 
 const TABLES: &str = "CREATE TABLE IF NOT EXISTS week_opens (
         week TEXT NOT NULL,
@@ -45,11 +48,19 @@ fn count(connection: &Connection, week: Week, opened: Opened) -> Result<(), Stor
          ON CONFLICT (week, what) DO UPDATE SET times = times + 1",
         params![written(week), encode_tag(&opened)?],
     )?;
+    older_leave(connection, week.oldest_kept())
+}
+
+fn older_leave(connection: &Connection, oldest: Week) -> Result<(), StoreError> {
     connection.execute(
         "DELETE FROM week_opens WHERE week < ?1",
-        params![written(week.oldest_kept())],
+        params![written(oldest)],
     )?;
     Ok(())
+}
+
+fn oldest_anywhere(now: DateTime<Utc>) -> Week {
+    Week::of(now, &Utc).earlier(KEPT_WEEKS)
 }
 
 fn mark(connection: &Connection, name: &str, at: DateTime<Utc>) -> Result<(), StoreError> {
@@ -76,6 +87,11 @@ fn answer(connection: &Connection, at: DateTime<Utc>, words: &str) -> Result<(),
             "INSERT INTO week_answers (at, words) VALUES (?1, ?2) \
              ON CONFLICT (at) DO UPDATE SET words = excluded.words",
             params![millis(at), words],
+        )?;
+        connection.execute(
+            "DELETE FROM week_answers WHERE at NOT IN \
+             (SELECT at FROM week_answers ORDER BY at DESC LIMIT ?1)",
+            params![KEPT_ANSWERS as i64],
         )?;
     }
     mark(connection, ASKED, at)
@@ -132,9 +148,16 @@ impl Store {
             WeekAsk::ForgetOpened => {
                 change.execute("DELETE FROM week_opens", [])?;
             }
+            WeekAsk::ForgetAnswer { at } => {
+                change.execute("DELETE FROM week_answers WHERE at = ?1", [millis(*at)])?;
+            }
+            WeekAsk::ForgetAnswers => {
+                change.execute("DELETE FROM week_answers", [])?;
+            }
         }
+        older_leave(&change, oldest_anywhere(time::now()))?;
         change.commit()?;
-        if *ask == WeekAsk::ForgetOpened {
+        if ask.forgets() {
             self.has_forgotten(&connection);
         }
         Ok(())

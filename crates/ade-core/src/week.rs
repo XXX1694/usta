@@ -6,6 +6,7 @@ use crate::night;
 pub const KEPT_WEEKS: u64 = 8;
 pub const ASKS_EVERY: TimeDelta = TimeDelta::days(7);
 pub const LONGEST_ANSWER: usize = 4_000;
+pub const KEPT_ANSWERS: usize = 52;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -83,8 +84,9 @@ pub struct Times {
     pub times: u32,
 }
 
-pub fn by_week(all: &[Times]) -> Vec<(Week, Vec<(Opened, u32)>)> {
-    let mut weeks: Vec<Week> = all.iter().map(|one| one.week).collect();
+pub fn by_week(all: &[Times], this: Week) -> Vec<(Week, Vec<(Opened, u32)>)> {
+    let is_kept = |week: &Week| *week >= this.oldest_kept();
+    let mut weeks: Vec<Week> = all.iter().map(|one| one.week).filter(is_kept).collect();
     weeks.sort_unstable_by(|one, other| other.cmp(one));
     weeks.dedup();
     let of = |week: Week| {
@@ -126,4 +128,15 @@ pub enum WeekAsk {
     Began { at: DateTime<Utc> },
     Answered { at: DateTime<Utc>, words: String },
     PutOff { at: DateTime<Utc> },
+    ForgetAnswer { at: DateTime<Utc> },
+    ForgetAnswers,
+}
+
+impl WeekAsk {
+    pub fn forgets(&self) -> bool {
+        matches!(
+            self,
+            Self::ForgetOpened | Self::ForgetAnswer { .. } | Self::ForgetAnswers
+        )
+    }
 }
