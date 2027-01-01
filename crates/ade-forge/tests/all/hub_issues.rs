@@ -125,9 +125,20 @@ fn an_issue_is_closed_by_its_number() {
 fn a_comment_goes_to_the_issue_in_a_file_and_never_on_the_command_line() {
     let folder = tempfile::tempdir().unwrap();
     let room = Pretend::within(folder.path());
-    let hub = hub(room.tool("gh").on(&["issue", "comment"], Says::silent()));
+    let given = folder.path().join("given");
+    let keeps = format!(
+        "for word; do case \"$word\" in --body-file=*) file=${{word#--body-file=}};; esac; done\n\
+         cat \"$file\" > '{0}'\nls -l \"$file\" | cut -c1-10 > '{0}.mode'",
+        given.display()
+    );
+    let hub = hub(room
+        .tool("gh")
+        .on(&["issue", "comment"], Says::does(&keeps)));
     let text = "Done in PR 42.\n\n--web $(whoami)";
     assert_eq!(hub.comment(&harbor(), 12, text), Ok(()));
+    assert_eq!(std::fs::read_to_string(&given).unwrap(), text);
+    let mode = std::fs::read_to_string(given.with_extension("mode")).unwrap();
+    assert_eq!(mode.trim(), "-rw-------", "nobody else reads it");
     let calls = room.calls();
     let [call] = calls.as_slice() else {
         panic!("one call, not {}", calls.len());

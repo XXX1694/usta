@@ -362,11 +362,20 @@ fn a_server_nobody_signed_in_to_is_not_asked_anything() {
 fn a_comment_becomes_one_note_of_the_issue() {
     let folder = tempfile::tempdir().unwrap();
     let room = Pretend::within(folder.path());
+    let given = folder.path().join("given");
+    let keeps = format!(
+        "for word; do case \"$before\" in --input) file=\"$word\";; esac; before=\"$word\"; done\n\
+         cat \"$file\" > '{0}'\nls -l \"$file\" | cut -c1-10 > '{0}.mode'\nprintf '{{}}'",
+        given.display()
+    );
     let writes = does(&["-X", "POST"]);
-    let good = room.tool("glab").hears(&writes, Says::printed("{}"));
-    lab(good)
-        .comment(&mr_7().repo, 12, "Done in MR 7.")
-        .unwrap();
+    let good = room.tool("glab").hears(&writes, Says::does(&keeps));
+    let text = "Done in MR 7.\n\n--web \"$(whoami)\"";
+    lab(good).comment(&mr_7().repo, 12, text).unwrap();
+    let note: Value = serde_json::from_slice(&std::fs::read(&given).unwrap()).unwrap();
+    assert_eq!(note, json!({ "body": text }));
+    let mode = std::fs::read_to_string(given.with_extension("mode")).unwrap();
+    assert_eq!(mode.trim(), "-rw-------", "nobody else reads it");
     let calls = room.calls();
     let args = &calls.last().unwrap().args;
     assert!(args.contains(&format!("{PROJECT}/issues/12/notes")));
