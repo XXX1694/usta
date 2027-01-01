@@ -96,6 +96,14 @@ fn held(printed: &Mutex<Printed>) -> MutexGuard<'_, Printed> {
     printed.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+pub(crate) struct Words(Arc<Mutex<Printed>>);
+
+impl Words {
+    pub(crate) fn so_far(&self) -> String {
+        plain(&String::from_utf8_lossy(&held(&self.0).bytes))
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct Shells {
     all: HashMap<String, Shell>,
@@ -181,10 +189,13 @@ impl Shells {
         Ok(name)
     }
 
-    pub(crate) fn printed(&self, name: &str) -> Option<String> {
+    pub(crate) fn words_of(&self, name: &str) -> Option<Words> {
         let shell = self.all.get(name)?;
-        let printed = held(&shell.printed);
-        Some(plain(&String::from_utf8_lossy(&printed.bytes)))
+        Some(Words(Arc::clone(&shell.printed)))
+    }
+
+    pub(crate) fn printed(&self, name: &str) -> Option<String> {
+        self.words_of(name).map(|words| words.so_far())
     }
 
     pub(crate) fn output(&self, name: &str) -> Option<Value> {
@@ -289,6 +300,19 @@ mod tests {
         );
         assert!(!output.contains('\u{fffd}'), "{output}");
         assert_eq!(said["truncated"], true);
+    }
+
+    #[tokio::test]
+    async fn what_a_command_printed_stays_with_who_holds_it_when_the_shell_is_forgotten() {
+        let mut shells = Shells::default();
+        let name = shells.begins(&run("echo built", &[])).unwrap();
+        let words = shells.words_of(&name).unwrap();
+        let mut end = shells.end_of(&name).unwrap();
+        end.wait_for(Option::is_some).await.unwrap();
+        assert!(shells.lets_go_of(&name));
+        shells.turn_is_over();
+        assert_eq!(shells.printed(&name), None, "the shell is forgotten");
+        assert_eq!(words.so_far(), "built\n");
     }
 
     #[tokio::test]

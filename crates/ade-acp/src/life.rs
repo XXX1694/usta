@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::{Common, HookKind, Speaker, ToolCall};
+use ade_bridge::{Common, HookKind, Speaker};
 use ade_core::Can;
 use serde_json::Value;
 use tokio::sync::{mpsc, watch};
@@ -18,7 +18,7 @@ use crate::deed::{By, Deed};
 use crate::lacks::Lacks;
 use crate::link::{Link, Word};
 use crate::process::Process;
-use crate::requests::Errand;
+use crate::requests::{Errand, Row};
 use crate::shell::Shells;
 use crate::speech::{Answer, Heard};
 use crate::start::{NoStart, Opened, opens};
@@ -44,7 +44,7 @@ pub(crate) struct Life {
     pub(crate) yes: Yes,
     pub(crate) watch: Watch,
     pub(crate) shells: Shells,
-    pub(crate) rows: HashMap<String, ToolCall>,
+    pub(crate) rows: HashMap<String, Row>,
     pub(crate) unseen: Vec<Deed>,
     pub(crate) made: u64,
     pub(crate) can: Can,
@@ -104,15 +104,37 @@ impl Life {
                 return no_start.over(|| Lacks::left(&exit));
             }
         };
-        let mut life = Self {
+        let by = By {
+            whose: begins.agent,
+            at: begins.folder,
+            titles_are_commands: begins.titles_are_commands,
+        };
+        let mut life = Self::stands(link, speaker, by, conversation, shells);
+        life.waiting = said_early;
+        life.is_history = begins.conversation.is_some();
+        life.greets(begins.conversation.is_some()).await;
+        life.can(can);
+        stage.send_replace(Stage::Stands);
+        if let Some(text) = life.waiting.pop_front() {
+            life.is_told(text).await;
+        }
+        let left = life.talks(&mut orders, &mut words, &mut process).await;
+        life.says_goodbye().await;
+        life.ends(left, process).await
+    }
+
+    pub(crate) fn stands(
+        link: Link,
+        speaker: Speaker,
+        by: By,
+        conversation: String,
+        shells: Shells,
+    ) -> Self {
+        Self {
             link,
             speaker,
-            calls: Calls::of(By {
-                whose: begins.agent,
-                at: begins.folder.clone(),
-                titles_are_commands: begins.titles_are_commands,
-            }),
-            folder: begins.folder,
+            folder: by.at.clone(),
+            calls: Calls::of(by),
             conversation,
             tale: Tale::default(),
             turn: None,
@@ -129,19 +151,10 @@ impl Life {
             can: Can::default(),
             chosen: HashMap::new(),
             unsafe_modes: 0,
-            waiting: said_early,
+            waiting: VecDeque::new(),
             brief: None,
-            is_history: begins.conversation.is_some(),
-        };
-        life.greets(begins.conversation.is_some()).await;
-        life.can(can);
-        stage.send_replace(Stage::Stands);
-        if let Some(text) = life.waiting.pop_front() {
-            life.is_told(text).await;
+            is_history: false,
         }
-        let left = life.talks(&mut orders, &mut words, &mut process).await;
-        life.says_goodbye().await;
-        life.ends(left, process).await
     }
 
     pub(crate) fn common(&self) -> Common {

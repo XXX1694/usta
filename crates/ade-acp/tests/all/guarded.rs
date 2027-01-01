@@ -124,6 +124,30 @@ async fn a_command_nobody_asked_about_gets_a_card_of_its_own_and_its_row_the_out
 }
 
 #[tokio::test]
+async fn a_command_the_agent_lets_go_of_and_leaves_keeps_what_it_printed() {
+    let mut rig = Rig::stands().await;
+    let talk = rig.talks("as_told");
+    talk.says("run-and-leave echo built; sleep 300");
+    let card = rig.card().await;
+    rig.answers(&card, PermissionDecision::AllowOnce);
+    rig.rests().await;
+    let has_ended = |row: &TraceEvent| {
+        matches!(
+            row.payload,
+            TracePayload::Command {
+                exit_code: Some(_),
+                ..
+            }
+        )
+    };
+    let ended = rig.row_that("the end of the command", has_ended).await;
+    assert!(
+        matches!(&ended.payload, TracePayload::Command { output, .. } if output == "built\n"),
+        "{ended:?}"
+    );
+}
+
+#[tokio::test]
 async fn a_yes_for_a_command_here_is_none_for_it_in_another_folder() {
     let mut rig = Rig::stands().await;
     let talk = rig.talks("as_told");

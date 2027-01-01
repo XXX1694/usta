@@ -104,7 +104,7 @@ impl Life {
             Errand::Answered(id, answer) => {
                 self.is_answered(&id, answer);
             }
-            Errand::Told(id, answer) => self.link.answers(&id, answer),
+            Errand::Told(name, id, status) => self.tells_the_end(&name, &id, status).await,
             Errand::Ended(name, status) => self.terminal_ends(&name, status).await,
             Errand::Noticed { call, reason } => {
                 let id = call.tool_use_id.clone().unwrap_or_default();
