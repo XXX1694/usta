@@ -52,6 +52,122 @@ fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
     assert_eq!(named(Some(35)), None);
 }
 
+fn commit_of(events: Vec<Arc<TraceEvent>>) -> Option<(Option<String>, Option<String>)> {
+    let timeline = Timeline::from_events(events);
+    let turns = turns_since(timeline.items(), None);
+    let edited = turns.iter().position(|turn| turn.edits);
+    let turn = turns.get(edited.or(turns.len().checked_sub(1))?)?;
+    let told = turn.answered.and_then(|answer| described(answer, &[]));
+    Some((told, turn.task.clone()))
+}
+
+#[test]
+fn what_the_agent_said_after_its_edits_describes_the_commit() {
+    let named = commit_of(vec![
+        told(TraceKind::Prompt, "Count the items", 10),
+        told(TraceKind::Message, "I will look at the cart first.", 11),
+        told(TraceKind::FileEdit, "cart.js", 12),
+        told(TraceKind::Message, "The cart counts each item once.", 13),
+    ]);
+    let (described, task) = named.unwrap();
+    assert_eq!(described.as_deref(), Some("The cart counts each item once"));
+    assert_eq!(task.as_deref(), Some("Count the items"));
+}
+
+#[test]
+fn without_a_word_after_the_edits_the_request_names_the_commit() {
+    for (name, events) in [
+        (
+            "the agent said what it would do and nothing after",
+            vec![
+                told(TraceKind::Prompt, "Count the items", 10),
+                told(TraceKind::Message, "I will count every item once.", 11),
+                told(TraceKind::FileEdit, "cart.js", 12),
+            ],
+        ),
+        (
+            "the agent ended with a question",
+            vec![
+                told(TraceKind::Prompt, "Count the items", 10),
+                told(TraceKind::FileEdit, "cart.js", 11),
+                told(TraceKind::Message, "Should the gifts count too?", 12),
+            ],
+        ),
+        (
+            "the edits were made by hand",
+            vec![
+                told(TraceKind::Prompt, "Count the items", 10),
+                told(TraceKind::Message, "The cart counts each item once.", 11),
+            ],
+        ),
+    ] {
+        let (described, task) = commit_of(events).unwrap();
+        assert_eq!(described, None, "{name}");
+        assert_eq!(task.as_deref(), Some("Count the items"), "{name}");
+    }
+}
+
+#[test]
+fn of_several_turns_with_edits_the_first_describes_the_commit() {
+    let (described, task) = commit_of(vec![
+        told(TraceKind::Prompt, "Count the items", 10),
+        told(TraceKind::FileEdit, "cart.js", 11),
+        told(TraceKind::Message, "The cart counts each item once.", 12),
+        told(TraceKind::Prompt, "Add the tax", 20),
+        told(TraceKind::FileEdit, "tax.js", 21),
+        told(TraceKind::Message, "Added the tax to the total.", 22),
+    ])
+    .unwrap();
+    assert_eq!(described.as_deref(), Some("The cart counts each item once"));
+    assert_eq!(task.as_deref(), Some("Count the items"));
+}
+
+#[test]
+fn a_yes_in_between_belongs_to_the_turn_and_thanks_after_it_do_not_describe() {
+    let (described, task) = commit_of(vec![
+        told(TraceKind::Prompt, "Add the tax", 10),
+        told(TraceKind::Message, "Should it be rounded to cents?", 11),
+        told(TraceKind::Prompt, "yes", 12),
+        told(TraceKind::FileEdit, "tax.js", 13),
+        told(TraceKind::Message, "Added the tax, rounded to cents.", 14),
+        told(TraceKind::Prompt, "thanks", 15),
+        told(
+            TraceKind::Message,
+            "You are welcome, ask me anything else.",
+            16,
+        ),
+    ])
+    .unwrap();
+    assert_eq!(
+        described.as_deref(),
+        Some("Added the tax, rounded to cents")
+    );
+    assert_eq!(task.as_deref(), Some("Add the tax"));
+}
+
+#[test]
+fn the_request_goes_whole_under_what_was_done() {
+    let words = CommitWords {
+        subject: "The cart counts each item once".to_owned(),
+        request: under_what_was_done("Fix the cart."),
+    };
+    assert_eq!(
+        words.with_the_request(None).as_deref(),
+        Some("The cart counts each item once\n\nFix the cart.")
+    );
+    let there = words.with_the_request(None);
+    assert_eq!(words.with_the_request(there.as_deref()), None);
+    assert_eq!(under_what_was_done("ok, do it"), None);
+    assert_eq!(
+        under_what_was_done("Fix the sign-in form\nthe password is hunter2"),
+        None
+    );
+    assert_eq!(
+        under_what_was_done("Use sk-ant-api03-AbCdEf1234567890 as the key of the shop"),
+        None
+    );
+}
+
 #[test]
 fn a_task_becomes_one_short_line() {
     for (asked, named) in [

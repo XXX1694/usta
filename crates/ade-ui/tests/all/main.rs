@@ -63,6 +63,7 @@ mod cockpit_state;
 mod collisions;
 mod collisions_named;
 mod command_island;
+mod commit_described;
 mod commit_quick;
 mod commits;
 mod commits_edges;

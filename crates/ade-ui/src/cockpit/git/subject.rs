@@ -1,6 +1,9 @@
+mod described;
+
 use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
+use self::described::described;
 use super::GitView;
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
@@ -151,27 +154,36 @@ fn shortened(words: &[&str]) -> Option<String> {
     (kept >= FEWEST_WORDS).then(|| line.trim_end_matches(ENDS).to_owned())
 }
 
-fn whole(asked: &str) -> Option<String> {
-    let Named::Task(subject) = named(asked) else {
-        return None;
-    };
+fn lines_of(asked: &str) -> Option<Vec<&str>> {
     let lines = enclosed::opened(asked).words.lines();
     let lines: Vec<&str> = lines
         .map(|line| without_what_is_beside(line).trim_end())
         .collect();
-    let words = |text: &str| text.split_whitespace().count();
-    let all: usize = lines.iter().map(|line| words(line)).sum();
     let is_private = |line: &&str| stays_here(line) || names_a_sign_in(line);
-    if all <= words(&subject) || lines.iter().any(is_private) {
-        return None;
-    }
-    Some(lines.join("\n").trim().to_owned())
+    (!lines.iter().any(is_private)).then_some(lines)
 }
 
-fn text_of(prompt: &TraceEvent) -> &str {
-    match &prompt.payload {
+fn whole(asked: &str) -> Option<String> {
+    let Named::Task(subject) = named(asked) else {
+        return None;
+    };
+    let lines = lines_of(asked)?;
+    let words = |text: &str| text.split_whitespace().count();
+    let all: usize = lines.iter().map(|line| words(line)).sum();
+    (all > words(&subject)).then(|| lines.join("\n").trim().to_owned())
+}
+
+fn under_what_was_done(asked: &str) -> Option<String> {
+    let Named::Task(_) = named(asked) else {
+        return None;
+    };
+    lines_of(asked).map(|lines| lines.join("\n").trim().to_owned())
+}
+
+fn text_of(said: &TraceEvent) -> &str {
+    match &said.payload {
         TracePayload::Text { text } => text,
-        _ => &prompt.summary,
+        _ => &said.summary,
     }
 }
 
@@ -204,6 +216,13 @@ impl Cockpit {
 
     pub(in crate::cockpit) fn commit_words(&self, session: &TaskSession) -> Option<CommitWords> {
         let turn = self.turn_to_commit(session)?;
+        let files = self.git_of(session).into_iter().flat_map(|git| &git.files);
+        let changed: Vec<&str> = files.map(|file| file.path.as_str()).collect();
+        let told = turn.answered.and_then(|answer| described(answer, &changed));
+        if let Some(subject) = told {
+            let request = under_what_was_done(turn.asked);
+            return Some(CommitWords { subject, request });
+        }
         let task = turn.task.as_ref()?;
         let is_own = session.given_title.is_none() && turn.asked == session.prompt;
         let title = Some(&session.title).filter(|title| is_own && !title.ends_with(CUT));
@@ -242,6 +261,7 @@ struct Turn<'a> {
     asked: &'a str,
     task: Option<String>,
     edits: bool,
+    answered: Option<&'a str>,
 }
 
 fn edits(item: &TimelineItem) -> bool {
@@ -254,25 +274,38 @@ fn edits(item: &TimelineItem) -> bool {
 
 fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> {
     let mut turns = Vec::new();
-    let mut has_edits = false;
+    let mut said = None;
+    let mut closed: Option<Option<&str>> = None;
     for item in items.iter().rev() {
-        let TimelineItem::Prompt(prompt) = item else {
-            has_edits |= edits(item);
-            continue;
+        let prompt = match item {
+            TimelineItem::Prompt(prompt) => prompt,
+            TimelineItem::Text(answer) => {
+                said = said.or(Some(text_of(answer)));
+                continue;
+            }
+            other => {
+                if edits(other) {
+                    closed.get_or_insert(said);
+                }
+                continue;
+            }
         };
         if committed.is_some_and(|committed| prompt.started_at.timestamp() <= committed) {
             break;
         }
+        said = None;
         let asked = text_of(prompt);
         let task = match named(asked) {
             Named::Task(task) => Some(task),
             Named::Withheld => None,
             Named::Nothing => continue,
         };
+        let closed = closed.take();
         turns.push(Turn {
             asked,
             task,
-            edits: std::mem::take(&mut has_edits),
+            edits: closed.is_some(),
+            answered: closed.flatten(),
         });
     }
     turns.reverse();

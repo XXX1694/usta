@@ -517,6 +517,7 @@ Code: `ade-ui/src/panel/changes/road`, `ade-ui/src/panel/changes/next`, `ade-ui/
 | Sub-feature | Since | Test |
 | - | - | - |
 | `commit-quick` | 0.3.0 | `ade-ui/tests/all/commit_quick.rs::a_commit_takes_two_keys` |
+| `commit-described` | 0.15.0 | `ade-ui/tests/all/commit_described.rs::a_commit_nobody_named_says_what_the_agent_did` |
 | `commit-seen` | 0.3.0 | `ade-git/tests/all/commit_seen.rs::what_came_or_changed_after_the_look_stays_out` |
 | `commit-request` | 0.9.0 | `ade-ui/tests/all/commit_quick.rs::a_request_is_added_by_a_press_and_goes_as_it_stands_in_the_field` |
 | `commit-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |

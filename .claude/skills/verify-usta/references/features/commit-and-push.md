@@ -4,9 +4,10 @@ One button at the foot of Changes is always the next step of the work: Commit, P
 
 ## Sub-features
 
-- `commit-quick`: the commit is named after the task, Enter commits. One that runs longer than three seconds has `Stop` over the button; a stopped commit changes nothing and keeps the message.
+- `commit-quick`: the commit is named by itself, Enter commits. One that runs longer than three seconds has `Stop` over the button; a stopped commit changes nothing and keeps the message.
+- `commit-described`: the name says what was done: the first sentence the agent said after its edits. Without such a sentence the task names the commit.
 - `commit-seen`: takes the files as they were seen.
-- `commit-request`: `Add the request` puts the whole message under the line.
+- `commit-request`: `Add the request` puts the whole request under the line, also a short one when the line says what was done.
 - `commit-secret`: a private file stays out by itself.
 - `commit-road`: Commit, Push, PR, Merged with one place for the next step.
 - `push-server`: pushes, and gets the newer commits first when the server has them. A push that runs longer than three seconds has `Stop` too.
@@ -35,7 +36,10 @@ Steps:
 
 ## Gotchas
 
-- The name is asked for when the task holds a key, an address or a path, or when two sessions worked in the folder.
+- The line of a commit comes from the first of three that has one: the local model when it is switched on ([local-model](local-model.md)), the agent's own words, the task. It always stands in the field as a suggestion, and what the person writes there goes instead. Nothing is sent to an agent for it.
+- The agent's words are the answer that closes the edits of the first turn that edited since the last commit; a later turn with edits does not rename it. Of that answer the first sentence that tells something is taken, in the language it was written in: a question, a line that ends with a colon, a heading, a table, a block of code, a greeting and a lone `Done.` or `Готово.` are passed over, the marks of a list, of bold and of code are left out, and a long one is cut between words at 72 letters. A word like `Done` before a comma or a dash is dropped and the rest keeps its small first letter.
+- The task names the commit when the agent said nothing after its last edit, ended with a question, or the files were changed by hand, and when that sentence holds a key, an address or a path. The path or the name of a file that this very commit changes may stand in it; any other path, and a name with two dots such as `vite.config.ts` of another place, may not.
+- The name is asked for when neither the agent's words nor the task can name it: the task holds a key, an address or a path and there is no sentence to take, or two sessions worked in the folder.
 - A hook of the project may refuse a commit. Its words stand in the note and the message is kept.
 - `Stop` (`id:changes-stop`) comes only while a commit or a push has run for three seconds: a hook that sleeps shows it. Nobody stops a merge or a discard by hand. Without `Stop` a commit still ends after ten minutes and a push after two.
 - `.ade/config.toml` written by Usta stays out of the commit of a task; `Add` takes it along.
