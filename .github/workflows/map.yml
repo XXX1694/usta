@@ -1,0 +1,96 @@
+name: map
+
+on:
+  schedule:
+    - cron: "17 2 * * *"
+  push:
+    branches: ["map/**"]
+  workflow_dispatch:
+    inputs:
+      since:
+        description: Walk what changed since this commit, or all; empty means since the last green walk
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: map-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  moved:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      since: ${{ steps.last.outputs.since }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Where the last green walk stood
+        id: last
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          ASKED: ${{ inputs.since }}
+        run: ./scripts/map-since.sh "$ASKED" | tee -a "$GITHUB_OUTPUT"
+
+  walk:
+    needs: moved
+    if: needs.moved.outputs.since != ''
+    runs-on: macos-26
+    timeout-minutes: 120
+    env:
+      CARGO_INCREMENTAL: 0
+      SINCE: ${{ needs.moved.outputs.since }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Rust
+        id: rust
+        run: echo "version=$(rustc --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: check2-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-${{ hashFiles('Cargo.toml', 'Cargo.lock') }}
+          restore-keys: |
+            check2-window-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+            check2-${{ runner.os }}-${{ runner.arch }}-${{ steps.rust.outputs.version }}-
+
+      - name: Metal compiler
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+
+      - name: A shell profile
+        run: '[ -f "$HOME/.profile" ] || echo true > "$HOME/.profile"'
+
+      - name: A sleep of 15 ms takes 15 ms
+        run: sudo sysctl -w kern.timer.coalescing_enabled=0
+
+      - name: The map against what changed
+        run: |
+          case "$SINCE" in all) set -- --all ;; *) set -- "$SINCE" ;; esac
+          ./scripts/map-walk.sh "$@" --out target/map-walk
+
+      - name: Report
+        if: always()
+        run: cat target/map-walk/table.md >> "$GITHUB_STEP_SUMMARY" || true
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: map-walk
+          path: target/map-walk
+          if-no-files-found: ignore
