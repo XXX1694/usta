@@ -2,7 +2,7 @@
 
 ## 0.15.0-beta, 1 January 2027
 
-- **MCP servers in plain sight.** Every server of a project is a card with its state and its tools, and a request says whether a tool reads or changes. Not tried with a real server yet.
+- **MCP servers at a glance.** Every server of a project is a card with its state and its tools, and a request says whether a tool reads or changes. Not tried with a real server yet.
 - **A commit says what was done.** The message Usta suggests is the agent's own sentence after its edits, no longer your request.
 - **Links to sessions.** `Copy link` gives a `usta://` link that opens a session in Usta again. That macOS hands it over was not tried yet.
 - **`Remove…` holds.** Usta writes nothing into a project it was taken out of until you install its hooks again.
