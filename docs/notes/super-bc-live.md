@@ -1,0 +1,16 @@
+# super/bc-live
+
+## Changelog
+
+### Fixed
+
+- A picture an agent draws is no longer an empty plate when its `<svg>` names its own colour (`fill` or `color`) or writes a link both as `href` and `xlink:href`. Usta wrote such an attribute twice, could not read its own picture and told the agent that you see it.
+
+## Progress
+
+- **Б-91, asked of a real agent** (issue #90, 2027-01-01, Claude Code 2.1.358, Opus 5.6, effort high, Auto). The stand: Usta without a window on a store of its own, one session started by Usta itself with a stand-in `claude` that writes down what it was given, then the real `claude -p "<request>"` with exactly that line (mode, model, effort, the orchestrator's words, `--mcp-config`, `--allowedTools` of the four, `--settings` with the hooks), the variable `USTA_SESSION`, `--setting-sources project,local --strict-mcp-config`, in a fresh repository with a project of eight small files. The chat was photographed with the driver, and the share of the plate that is not black was counted.
+  - Eleven live runs, 3.24 $ as Claude Code reported. The agent took Usta's tool every time: `draw_picture` for the Russian, English and Kazakh infographic, `draw_chart` for the four numbers in 8 s. Asked to save the infographic, it drew first and then put an SVG, twice also a PNG, into `docs/` through a worker; it wrote no HTML. Every run began with `ToolSearch select:mcp__usta__draw_…`: the tools of a server are deferred, so the agent chooses by the instructions of the server and the names, and reads the descriptions afterwards.
+  - **What failed was not the wording.** In three of the first five runs the chat showed an empty plate with a caption. The agent had written `fill="#9b9b9b"` on the root `<svg>`, the cleaner wrote its own `fill` before it, and the renderer refused the picture: `attribute 'fill' is already defined` in the journal. The tool had answered `Drawn: the user sees it now`. `picture::clean` now writes an attribute of an element once: what the picture says about its ink stands in place of the ink of the page, and a link in both spellings is kept once. The same SVG through the tool by hand: 0.0 % of the plate painted before, 5.9 % after. The three requests asked again gave a picture each time.
+  - **Not proven: the choice against a real artifact.** `claude -p` offered no `Artifact` tool and no chart of its own (`easel`) in these runs, as the list of tools in the first line of each stream shows; the documentation of Claude Code says that artifacts are off with `-p` and names no switch that turns them on. So nothing competed with Usta's tools. Two more runs had stand-in servers `claude-artifacts`, `visualize` and `easel` beside Usta's, with the words the desktop app of Claude gives its agent where they are known; both times the agent drew with Usta's tool and called none of them. That is a hint, not the proof: a session in a terminal with the person's own plugins was not asked, by the rule of this work.
+  - A run costs 0.09 $ for a chart, 0.23 to 0.30 $ for an infographic, about 0.50 $ when it also saves a file.
+  - The first journal line is the cheapest sign of this fault: `a picture could not be drawn`. The window shows nothing in its place; a plate that says so is not built.
