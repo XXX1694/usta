@@ -71,6 +71,7 @@ mod slow_one;
 mod sockets;
 mod spent;
 mod stalled;
+mod stays_out;
 mod steps;
 mod stopped;
 mod strangers;

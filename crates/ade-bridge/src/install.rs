@@ -1,5 +1,6 @@
 mod before;
 mod layout;
+mod left;
 mod out_of_git;
 mod plans;
 mod steps;
@@ -13,6 +14,7 @@ use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
 use self::before::{Alone, Shelf, Was};
+pub use self::left::Unasked;
 use self::steps::OfTheLine;
 pub use self::steps::{Does, Step, Steps};
 use self::trees::Trees;
@@ -101,11 +103,6 @@ impl Installer {
 
     pub fn settings_path(root: &Path) -> PathBuf {
         root.join(SETTINGS)
-    }
-
-    pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        let _alone = Alone::at(&trees::door_of(root))?;
-        self.would_install(root)?.does()
     }
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
@@ -257,16 +254,6 @@ impl Installer {
             json!({ "hooks": [ask("Stop", CHECKING)] }),
         ));
         groups
-    }
-
-    pub fn mends(&self, root: &Path) -> Result<Health, BridgeError> {
-        let found = self.health(root);
-        let is_to_mend = matches!(found, Health::Missing | Health::Outdated);
-        if !is_to_mend || !root.is_dir() {
-            return Ok(found);
-        }
-        self.install(root)?;
-        Ok(self.health(root))
     }
 
     pub fn guards(&self, settings: &mut Map<String, Value>) {
