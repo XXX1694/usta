@@ -11,6 +11,21 @@ use crate::taken_back::tree;
 
 const KEPT: &str = "usta/checkpoints/objects/kept";
 
+#[test]
+fn git_of_a_test_begins_no_work_behind_its_back() {
+    let (_room, room) = room();
+    let project = room.join("shop");
+    repository(&project);
+    let before = tree(&project);
+
+    let told = |key| git_in(&project, &["config", "--get", key]);
+
+    assert_eq!(told("maintenance.auto"), "false\n");
+    assert_eq!(told("gc.auto"), "0\n");
+    assert!(!before.contains_key(".git/objects/maintenance.lock"));
+    assert_eq!(tree(&project), before);
+}
+
 fn names_back(theirs: &Path, project: &Path) {
     fs::create_dir_all(theirs.join("usta/checkpoints/objects")).unwrap();
     fs::write(theirs.join(KEPT), "of an earlier Usta").unwrap();
