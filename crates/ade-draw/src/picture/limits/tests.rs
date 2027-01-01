@@ -200,6 +200,37 @@ fn heavy() -> Vec<(&'static str, String, &'static str)> {
             "larger than the picture",
         ),
         (
+            "a tile enlarged by the viewBox of a symbol",
+            format!(
+                "<svg viewBox=\"0 0 600 360\"><pattern id=\"p\" {own} width=\"6\" height=\"6\">\
+                 <rect width=\"3\" height=\"3\"/></pattern><symbol id=\"s\" viewBox=\"0 0 1 \
+                 1\"><rect width=\"1\" height=\"1\" fill=\"url(#p)\"/></symbol><use href=\"#s\" \
+                 width=\"600\" height=\"360\"/></svg>"
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile enlarged by the viewBox of an inner svg",
+            format!(
+                "<svg viewBox=\"0 0 600 360\"><pattern id=\"p\" {own} width=\"6\" height=\"6\">\
+                 <rect width=\"3\" height=\"3\"/></pattern><svg viewBox=\"0 0 1 1\" \
+                 width=\"600\" height=\"360\"><rect width=\"1\" height=\"1\" \
+                 fill=\"url(#p)\"/></svg></svg>"
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile in a marker, enlarged by the width of the line",
+            format!(
+                "<svg viewBox=\"0 0 600 360\"><pattern id=\"p\" {own} width=\"6\" height=\"6\">\
+                 <rect width=\"3\" height=\"3\"/></pattern><marker id=\"m\" markerWidth=\"4\" \
+                 markerHeight=\"4\"><rect width=\"4\" height=\"4\" fill=\"url(#p)\"/></marker>\
+                 <path d=\"M0 0H9\" stroke=\"#eee\" stroke-width=\"900\" \
+                 marker-end=\"url(#m)\"/></svg>"
+            ),
+            "larger than the picture",
+        ),
+        (
             "a tile as large as the shape it fills",
             tile("width=\"1\" height=\"1\"", ""),
             "patternUnits",
@@ -350,21 +381,4 @@ fn an_infographic_three_times_the_largest_real_one_is_drawn() {
         "<g opacity=\".9\"><rect width=\"9\" height=\"9\"/></g>".repeat(40)
     );
     assert!(clean(&veiled).is_ok());
-}
-
-#[test]
-fn a_picture_kept_before_the_limits_is_weighed_as_it_stands() {
-    let kept = |svg: &str| super::kept(&clean(svg).unwrap().picture.svg);
-    assert_eq!(kept(&three_times_the_largest_real_one()), Ok(1_500_000));
-    let heavy = format!(
-        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\">{}</svg>",
-        words(2_500)
-    );
-    assert!(super::kept(&heavy).unwrap_err().0.contains("One <text>"));
-    assert!(
-        super::kept("<svg")
-            .unwrap_err()
-            .0
-            .contains("cannot be read")
-    );
 }

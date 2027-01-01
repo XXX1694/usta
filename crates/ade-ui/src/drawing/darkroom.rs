@@ -227,10 +227,14 @@ impl Darkroom {
         Ok(sight)
     }
 
-    fn lit(&self, own: &Picture, sight: Sight) -> Option<Picture> {
-        let lit = own.in_the_ink_of_the_page()?;
+    fn lit(&self, own: &Picture, sight: Sight) -> Result<Option<Picture>, Undrawn> {
+        let Some(lit) = own.in_the_ink_of_the_page() else {
+            return Ok(None);
+        };
         let mark = mark(&lit.svg);
-        let size = self.fitted(mark, &lit, at_the_trial(&lit)).ok()?;
+        let Ok(size) = self.fitted(mark, &lit, at_the_trial(&lit)) else {
+            return Ok(None);
+        };
         let (renderer, as_written, in_the_ink) =
             (self.renderer.clone(), own.svg.clone(), lit.svg.clone());
         let tried = self.kept.trial.of(self.patience, move || {
@@ -239,17 +243,22 @@ impl Darkroom {
             let lit = drawn(&renderer, &in_the_ink, size)?;
             Ok((seen(&lit, page), changed(&own, &lit, page)))
         });
-        let (shown, change) = self.settles(mark, tried).ok()?;
-        self.proves(mark, area(size), Some(shown));
-        let wanted = sight.wants_the_ink_of_the_page(shown, change);
-        wanted.then_some(lit)
+        match self.settles(mark, tried) {
+            Ok((shown, change)) => {
+                self.proves(mark, area(size), Some(shown));
+                let wanted = sight.wants_the_ink_of_the_page(shown, change);
+                Ok(wanted.then_some(lit))
+            }
+            Err(Undrawn::Waits) => Err(Undrawn::Waits),
+            Err(Undrawn::Refused(_)) => Ok(None),
+        }
     }
 
     pub(super) fn settle(&self, picture: &Picture) -> Result<Judged, Undrawn> {
         let sight = self.judge(picture)?;
         let lit = match sight.seen() {
             Seen::Nothing => None,
-            Seen::Hardly | Seen::Well => self.lit(picture, sight),
+            Seen::Hardly | Seen::Well => self.lit(picture, sight)?,
         };
         Ok(Judged { sight, lit })
     }

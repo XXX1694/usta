@@ -23,6 +23,7 @@ const LAYERED: [&str; 3] = ["mask", "clipPath", "pattern"];
 const SHADES: [&str; 2] = ["linearGradient", "radialGradient"];
 const POINTED: [&str; 4] = ["path", "line", "polyline", "polygon"];
 const MARKS: [&str; 3] = ["marker-start", "marker-mid", "marker-end"];
+const FITTED: [&str; 2] = ["svg", "symbol"];
 const OWN_UNITS: &str = "A pattern needs patternUnits=\"userSpaceOnUse\", with its width and \
                          height in the units of the picture.";
 
@@ -123,7 +124,8 @@ pub(super) fn check(svg: &str) -> Result<u64, Unclean> {
         )
     } else if whole.tile > scale.sides.0 * scale.sides.1 {
         "The tile of a pattern is larger than the picture, once the transforms around it are \
-         counted: give the pattern a small width and height."
+         counted: give the pattern a small width and height, and use it outside a <symbol>, a \
+         <marker> and a nested <svg> with a viewBox."
             .to_owned()
     } else if whole.shapes > MOST {
         format!(
@@ -320,6 +322,11 @@ impl<'a, 'input> Scale<'a, 'input> {
             let turned = stated.iter().filter(|(at, _)| *at == "transform");
             let grown: f64 = turned.map(|(_, value)| dashes::grown(value)).product();
             load.tile *= grown * grown;
+            let is_inner = node.parent_element().is_some();
+            let fits = FITTED.contains(&name) && node.has_attribute("viewBox");
+            if name == "marker" || (is_inner && fits) {
+                load.tile = f64::INFINITY;
+            }
         }
         load.dashes.meets(&stated);
         let is_veil = stated.iter().any(|(at, _)| style::is_veil(at));

@@ -99,8 +99,11 @@ fn a_picture_beside_a_slow_one_waits_and_is_drawn_when_the_slow_one_has_ended(
     cx.executor().allow_parking();
     let room = cx.update(Darkroom::of);
     let look = look::usual().clone();
-    let proven = inked("fill=\"#9b9b9b\"");
-    assert!(room.judge(&proven).is_ok());
+    let (proven, dark) = (
+        inked("fill=\"#9b9b9b\""),
+        inked("fill=\"#000\" color=\"#000\""),
+    );
+    assert!(room.judge(&proven).is_ok() && room.judge(&dark).is_ok());
     let (let_go, held) = mpsc::channel::<()>();
     let slow = room.trial().of(Duration::ZERO, move || {
         let _ = held.recv();
@@ -109,6 +112,7 @@ fn a_picture_beside_a_slow_one_waits_and_is_drawn_when_the_slow_one_has_ended(
 
     let good = inked("fill=\"#2ddcc8\"");
     assert_eq!(room.judge(&good), Err(Undrawn::Waits));
+    assert_eq!(room.settle(&dark), Err(Undrawn::Waits));
     let sheet = Sheet::of(Drawing {
         title: String::new(),
         says: String::new(),

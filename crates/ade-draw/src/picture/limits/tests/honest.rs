@@ -1,6 +1,8 @@
 use crate::picture::clean;
 use crate::picture::limits::kept;
 
+use super::{three_times_the_largest_real_one, words};
+
 fn honest() -> Vec<(&'static str, String)> {
     let framed = |inside: &str| format!("<svg viewBox=\"0 0 600 360\">{inside}</svg>");
     let ticks: String = (0..12)
@@ -121,10 +123,12 @@ fn a_heavy_picture_is_painted_on_fewer_pixels_not_on_none() {
         let svg = format!("<svg viewBox=\"0 0 600 360\">{inside}</svg>");
         kept(&clean(&svg).unwrap().picture.svg).unwrap()
     };
-    assert_eq!(most("<rect width=\"9\" height=\"9\"/>"), u64::MAX);
+    assert_eq!(most("<rect width=\"9\" height=\"9\"/>"), 3_000_000_000);
+    let many = "<rect width=\"9\" height=\"9\"/>".repeat(3_999);
+    assert_eq!(most(&many), 1_500_000);
     assert_eq!(
         most("<rect width=\"9\" height=\"9\" fill-opacity=\".5\"/>"),
-        u64::MAX
+        3_000_000_000
     );
     let veils = |deep: usize| {
         let (open, close) = ("<g opacity=\".9\">".repeat(deep), "</g>".repeat(deep));
@@ -140,4 +144,16 @@ fn a_heavy_picture_is_painted_on_fewer_pixels_not_on_none() {
     let gradient = "<linearGradient id=\"g\"><stop offset=\"0\" stop-color=\"#2ddcc8\"/>\
                     </linearGradient>";
     assert_eq!(most(&format!("{gradient}{shaded}")), 120_000_000 / 130);
+}
+
+#[test]
+fn a_picture_kept_before_the_limits_is_weighed_as_it_stands() {
+    let cleaned = |svg: &str| kept(&clean(svg).unwrap().picture.svg);
+    assert_eq!(cleaned(&three_times_the_largest_real_one()), Ok(1_500_000));
+    let heavy = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\">{}</svg>",
+        words(2_500)
+    );
+    assert!(kept(&heavy).unwrap_err().0.contains("One <text>"));
+    assert!(kept("<svg").unwrap_err().0.contains("cannot be read"));
 }

@@ -3,6 +3,7 @@ use super::dashes::Dashes;
 const VEILED_DEEP: u64 = 8_000_000;
 const VEILED: u64 = 520_000_000;
 const SHADED: u64 = 120_000_000;
+const SHAPES: u64 = 6_000_000_000;
 
 #[derive(Clone, Copy, Default)]
 pub(super) struct Load {
@@ -41,6 +42,7 @@ impl Load {
         let within = |budget: u64, by: u64| budget.checked_div(by).unwrap_or(u64::MAX);
         let deep = within(VEILED_DEEP, self.veiled);
         let many = within(VEILED, self.veils);
-        deep.min(many).min(within(SHADED, self.shaded))
+        let shaded = within(SHADED, self.shaded);
+        deep.min(many).min(shaded).min(within(SHAPES, self.shapes))
     }
 }
