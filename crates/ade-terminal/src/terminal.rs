@@ -2,7 +2,6 @@ use std::borrow::Cow;
 use std::sync::Arc;
 
 use alacritty_terminal::event_loop::EventLoop;
-use alacritty_terminal::sync::FairMutex;
 use alacritty_terminal::term::{Config, Term};
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -19,9 +18,10 @@ use crate::screen::{self, CellPoint, Scroll, SelectionKind};
 use crate::snapshot::{self, Snapshot};
 use crate::spawn::{SpawnOptions, open};
 use crate::tidy::Tidying;
+use crate::turn::InTurn;
 
 pub struct Terminal {
-    pub(crate) term: Arc<FairMutex<Term<Proxy>>>,
+    pub(crate) term: InTurn<Proxy>,
     pub(crate) shared: Arc<Shared>,
     pub(crate) tidying: Arc<Tidying>,
 }
@@ -42,9 +42,9 @@ impl Terminal {
         let shared = Arc::new(Shared::new(options.size, options.palette, events));
         let proxy = Proxy(Arc::clone(&shared));
         let term = blank(&options, options.size, proxy.clone());
-        let term = Arc::new(FairMutex::new(term));
+        let term = InTurn::new(term);
         let pty = open(&options)?;
-        let event_loop = EventLoop::new(Arc::clone(&term), proxy, pty, true, false)?;
+        let event_loop = EventLoop::new(term.for_its_reader(), proxy, pty, true, false)?;
         shared.connect(Way::Own(event_loop.channel()));
         drop(event_loop.spawn());
         let tidying = Arc::default();
@@ -108,7 +108,7 @@ impl Terminal {
             return;
         }
         self.shared.set_size(size);
-        screen::resize(&mut self.term.lock(), size);
+        self.term.with(|term| screen::resize(term, size));
         self.shared.send(Order::Resize(size));
         if size.columns != known.columns {
             self.tidying.ask(&self.term);
@@ -134,51 +134,55 @@ impl Terminal {
 
     pub fn snapshot(&self) -> Snapshot {
         self.shared.take_dirty();
-        let term = self.term.lock();
-        if !screen::modes(&term).alt_screen && self.tidying.takes_what_is_owed() {
-            self.tidying.ask(&self.term);
-        }
-        snapshot::capture(&term, &self.shared.palette())
+        self.term.with(|term| {
+            if !screen::modes(term).alt_screen && self.tidying.takes_what_is_owed() {
+                self.tidying.ask(&self.term);
+            }
+            snapshot::capture(term, &self.shared.palette())
+        })
     }
 
     pub fn screen_text(&self) -> String {
-        snapshot::capture(&self.term.lock(), &self.shared.palette()).text()
+        let palette = self.shared.palette();
+        self.term
+            .with(|term| snapshot::capture(term, &palette).text())
     }
 
     pub fn lines(&self) -> Vec<String> {
-        screen::lines(&self.term.lock())
+        self.term.with(|term| screen::lines(term))
     }
 
     pub fn whole_text(&self) -> String {
-        screen::whole_text(&self.term.lock())
+        self.term.with(|term| screen::whole_text(term))
     }
 
     pub fn history(&self) -> usize {
-        screen::history(&self.term.lock())
+        self.term.with(|term| screen::history(term))
     }
 
     pub fn modes(&self) -> InputModes {
-        screen::modes(&self.term.lock())
+        self.term.with(|term| screen::modes(term))
     }
 
     pub fn scroll(&self, scroll: Scroll) {
-        screen::scroll(&mut self.term.lock(), scroll);
+        self.term.with(|term| screen::scroll(term, scroll));
     }
 
     pub fn begin_selection(&self, kind: SelectionKind, at: CellPoint) {
-        screen::begin_selection(&mut self.term.lock(), kind, at);
+        self.term
+            .with(|term| screen::begin_selection(term, kind, at));
     }
 
     pub fn extend_selection(&self, to: CellPoint) {
-        screen::extend_selection(&mut self.term.lock(), to);
+        self.term.with(|term| screen::extend_selection(term, to));
     }
 
     pub fn clear_selection(&self) {
-        screen::clear_selection(&mut self.term.lock());
+        self.term.with(screen::clear_selection);
     }
 
     pub fn selection_text(&self) -> Option<String> {
-        screen::selection_text(&self.term.lock())
+        self.term.with(|term| screen::selection_text(term))
     }
 }
 
@@ -187,3 +191,6 @@ impl Drop for Terminal {
         self.shared.send(Order::Leave);
     }
 }
+
+#[cfg(test)]
+mod tests;
