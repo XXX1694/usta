@@ -12,21 +12,11 @@ const ENTERS: [&str; 8] = [
     "sign", "signs", "signed", "signing", "log", "logs", "logged", "logging",
 ];
 const IN: &str = "in";
-const WORDS: [&str; 11] = [
-    "pass",
-    "creds",
-    "cred",
-    "auth",
-    "вход",
-    "входа",
-    "входу",
-    "входом",
-    "входе",
-    "входы",
-    "входов",
-];
-const STEMS: [&str; 14] = [
+const WORDS: [&str; 4] = ["creds", "cred", "auth", "otp"];
+const STEMS: [&str; 18] = [
     "usernam",
+    "passkey",
+    "mnemonic",
     "signin",
     "authent",
     "authoriz",
@@ -38,6 +28,8 @@ const STEMS: [&str; 14] = [
     "вош",
     "авториз",
     "аутентиф",
+    "учётн",
+    "учетн",
     "құпия",
     "кілт",
 ];

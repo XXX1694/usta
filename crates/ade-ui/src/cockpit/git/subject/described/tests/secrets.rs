@@ -38,7 +38,11 @@ fn every_word_for_signing_in_sends_the_line_back_to_the_request() {
     for word in [
         "username",
         "usernames",
-        "pass",
+        "passkey",
+        "passkeys",
+        "otp",
+        "mnemonic",
+        "mnemonics",
         "creds",
         "cred",
         "auth",
@@ -60,18 +64,13 @@ fn every_word_for_signing_in_sends_the_line_back_to_the_request() {
         "logging in",
         "логин",
         "залогинился",
-        "вход",
-        "входа",
-        "входу",
-        "входом",
-        "входе",
-        "входы",
-        "входов",
         "войти",
         "войдёт",
         "вошёл",
         "авторизация",
         "аутентификация",
+        "учётная запись",
+        "учетные данные",
         "құпиясөз",
         "құпия сөз",
         "кілт",
@@ -81,6 +80,7 @@ fn every_word_for_signing_in_sends_the_line_back_to_the_request() {
         assert_eq!(told(&answer), None, "{answer}");
     }
     for word in [
+        "pass",
         "passes",
         "passed",
         "passing",
@@ -89,6 +89,9 @@ fn every_word_for_signing_in_sends_the_line_back_to_the_request() {
         "keyboard",
         "sign",
         "log",
+        "вход",
+        "входе",
+        "входы",
         "входит",
         "входные",
     ] {
@@ -101,7 +104,9 @@ fn every_word_for_signing_in_sends_the_line_back_to_the_request() {
 fn a_sentence_about_signing_in_or_a_secret_describes_no_commit() {
     for answer in [
         "The password of the admin is qwerty now.",
-        "Set the pass of the admin to qwerty.",
+        "Changed the admin password to correcthorse.",
+        "The passcode of the admin is qwerty now.",
+        "The passwd of the admin is qwerty now.",
         "The passphrase of the harbor is four plain words now.",
         "The secret of the harbor moved into the config.",
         "The token of the harbor is read at the start.",
@@ -116,11 +121,11 @@ fn a_sentence_about_signing_in_or_a_secret_describes_no_commit() {
         "The sign-in of the harbor takes admin and qwerty now.",
         "The harbor logs in as admin with qwerty now.",
         "Пароль админа гавани теперь qwerty.",
+        "Сменил пароль админа.",
         "Ключ гавани читается при старте.",
         "Токен гавани читается при старте.",
         "Секрет гавани переехал в конфиг.",
         "Логин гавани теперь admin и qwerty.",
-        "Вход в гавань теперь под admin и qwerty.",
         "Админ гавани может войти со словом qwerty.",
         "Құпиясөз qwerty конфигке қосылды.",
         "Құпия сөз qwerty конфигке қосылды.",
@@ -217,6 +222,22 @@ fn a_number_a_version_and_a_file_of_the_commit_are_no_secret() {
             "В сумму корзины теперь входит налог.",
             "В сумму корзины теперь входит налог",
         ),
+        (
+            "The cart counts each item once and the tests pass.",
+            "The cart counts each item once and the tests pass",
+        ),
+        (
+            "Added a second pass over the items of the cart.",
+            "Added a second pass over the items of the cart",
+        ),
+        (
+            "На входе в функцию проверяется длина.",
+            "На входе в функцию проверяется длина",
+        ),
+        (
+            "Входы функции проверяются один раз.",
+            "Входы функции проверяются один раз",
+        ),
     ] {
         assert_eq!(told(answer).as_deref(), Some(line), "{answer}");
     }
@@ -239,7 +260,6 @@ fn a_harmless_word_of_letters_and_digits_is_refused_like_a_password() {
         "The e2e run of the cart is green.",
         "The cart has an edge of 16px now.",
         "Raised the version to v0.14.0-beta.3 in the notes.",
-        "The cart counts each item once and the tests pass.",
     ] {
         assert_eq!(told(answer), None, "{answer}");
     }
