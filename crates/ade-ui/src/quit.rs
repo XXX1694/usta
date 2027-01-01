@@ -287,7 +287,27 @@ fn note_the_question(cx: &mut App) -> Rc<()> {
 }
 
 pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> bool {
-    requested(cockpit, false, window, cx)
+    asks_in_sight(cockpit, unfolds, window, cx)
+}
+
+fn unfolds(window: &Window) {
+    #[cfg(target_os = "macos")]
+    native::unfolds(window);
+    #[cfg(not(target_os = "macos"))]
+    let _ = window;
+}
+
+fn asks_in_sight(
+    cockpit: &Entity<Cockpit>,
+    unfolds: fn(&Window),
+    window: &mut Window,
+    cx: &mut App,
+) -> bool {
+    let leaves = requested(cockpit, false, window, cx);
+    if !leaves && window.has_active_dialog(cx) {
+        unfolds(window);
+    }
+    leaves
 }
 
 fn requested(
