@@ -37,7 +37,7 @@ The hour of the first use in a day, for the last 30 days. · Час, когда 
 
 ## Versions counted · Посчитанные версии
 
-v0.14.0-beta.42 · 0, v0.13.1-beta.41 · 1, v0.13.0-beta.40 · 2.
+v0.14.0-beta.42 · 1, v0.13.1-beta.41 · 1, v0.13.0-beta.40 · 2.
 
 A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no install ID. · Подписанная Usta скачивает `v<tag>.txt` один раз на каждую версию, которой она пользуется. Без имени и без номера установки.
 
@@ -45,9 +45,9 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-64 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
+69 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
 
-64 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
+69 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
