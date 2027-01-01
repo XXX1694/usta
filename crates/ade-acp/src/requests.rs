@@ -47,7 +47,7 @@ pub(crate) enum Errand {
         decision: Decision,
     },
     Answered(Value, Answer),
-    Told(Value, Answer),
+    Told(String, Value, ExitStatus),
     Ended(String, ExitStatus),
     Noticed {
         call: ToolCall,
@@ -231,6 +231,11 @@ impl Life {
         }
     }
 
+    pub(crate) async fn tells_the_end(&mut self, name: &str, id: &Value, status: ExitStatus) {
+        self.terminal_ends(name, status).await;
+        self.link.answers(id, Ok(told(status)));
+    }
+
     fn about_a_terminal(&mut self, id: Value, method: &str, name: &str) -> Result<(), Refusal> {
         let nowhere = || Refusal::new(BAD_WORDS, NO_TERMINAL);
         match method {
@@ -240,10 +245,11 @@ impl Life {
             }
             "terminal/wait_for_exit" => {
                 let mut end = self.shells.end_of(name).ok_or_else(nowhere)?;
+                let name = name.to_owned();
                 self.jobs.spawn(async move {
                     let ended = end.wait_for(Option::is_some).await;
                     let status = ended.ok().and_then(|status| *status);
-                    Errand::Told(id, Ok(told(status.unwrap_or_default())))
+                    Errand::Told(name, id, status.unwrap_or_default())
                 });
             }
             _ => {
