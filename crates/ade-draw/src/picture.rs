@@ -16,6 +16,7 @@ mod kept;
 mod limits;
 mod load;
 mod style;
+mod tile;
 
 const USES: usize = 120;
 const LARGEST: f32 = 4_000.0;

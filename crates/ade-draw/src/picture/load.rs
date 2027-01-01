@@ -1,4 +1,5 @@
 use super::dashes::Dashes;
+use super::tile::Tiles;
 
 const VEILED_DEEP: u64 = 8_000_000;
 const BESIDE_THE_LAYERS: u64 = 2;
@@ -14,7 +15,7 @@ pub(super) struct Load {
     pub(super) laid: u64,
     pub(super) shaded: u64,
     pub(super) tiled: u64,
-    pub(super) tile: f64,
+    pub(super) tiles: Tiles,
     pub(super) styled: u64,
     pub(super) veiled: u64,
     pub(super) veils: u64,
@@ -35,7 +36,7 @@ impl Load {
         more(&mut self.styled, other.styled);
         more(&mut self.veils, other.veils);
         self.veiled = self.veiled.max(other.veiled);
-        self.tile = self.tile.max(other.tile);
+        self.tiles.takes(other.tiles);
         self.dashes.takes(times as f64, other.dashes);
     }
 

@@ -3,6 +3,7 @@ use std::collections::HashMap;
 use roxmltree::{Document, Node, NodeId};
 
 use super::load::Load;
+use super::tile::Tiles;
 use super::{Unclean, dashes, no, style};
 
 pub(super) const HEAVIEST: usize = 256 * 1024;
@@ -24,8 +25,6 @@ const SHADES: [&str; 2] = ["linearGradient", "radialGradient"];
 const POINTED: [&str; 4] = ["path", "line", "polyline", "polygon"];
 const MARKS: [&str; 3] = ["marker-start", "marker-mid", "marker-end"];
 const FITTED: [&str; 2] = ["svg", "symbol"];
-const OWN_UNITS: &str = "A pattern needs patternUnits=\"userSpaceOnUse\", with its width and \
-                         height in the units of the picture.";
 
 struct Scale<'a, 'input> {
     named: HashMap<&'a str, Node<'a, 'input>>,
@@ -40,10 +39,14 @@ pub(super) fn kept(svg: &str) -> Result<u64, Unclean> {
     if svg.len() > KEPT_HEAVIEST {
         return no(format!("The SVG is over {} KB.", KEPT_HEAVIEST / 1024));
     }
-    check(svg)
+    weighed(svg, true)
 }
 
 pub(super) fn check(svg: &str) -> Result<u64, Unclean> {
+    weighed(svg, false)
+}
+
+fn weighed(svg: &str, is_kept: bool) -> Result<u64, Unclean> {
     let document = match Document::parse(svg) {
         Ok(document) => document,
         Err(error) => return no(format!("The SVG cannot be read: {error}.")),
@@ -122,11 +125,8 @@ pub(super) fn check(svg: &str) -> Result<u64, Unclean> {
             "Gradients and patterns paint more than {SHADED} shapes; one that is the fill of a \
              group counts once for every shape in it."
         )
-    } else if whole.tile > scale.sides.0 * scale.sides.1 {
-        "The tile of a pattern is larger than the picture, once the transforms around it are \
-         counted: give the pattern a small width and height, and use it outside a <symbol>, a \
-         <marker> and a nested <svg> with a viewBox."
-            .to_owned()
+    } else if let Some(why) = whole.tiles.breaks(scale.sides, is_kept) {
+        why.to_owned()
     } else if whole.shapes > MOST {
         format!(
             "The SVG draws over {MOST} shapes, once every <use>, marker, mask and pattern is \
@@ -232,7 +232,7 @@ impl<'a, 'input> Scale<'a, 'input> {
         stated
     }
 
-    fn tile(&self, pattern: Node<'a, 'input>) -> Result<f64, Unclean> {
+    fn tile(&self, pattern: Node<'a, 'input>) -> Result<Tiles, Unclean> {
         let told = |name: &str| {
             let mut at = Some(pattern);
             for _ in 0..TEMPLATES {
@@ -245,13 +245,7 @@ impl<'a, 'input> Scale<'a, 'input> {
             }
             None
         };
-        if told("patternUnits") != Some("userSpaceOnUse") {
-            return no(OWN_UNITS);
-        }
-        let wide = told("width").map_or(0.0, |it| dashes::length(it, self.sides.0));
-        let tall = told("height").map_or(0.0, |it| dashes::length(it, self.sides.1));
-        let grown = told("patternTransform").map_or(1.0, dashes::grown);
-        Ok(wide * tall * grown * grown)
+        Tiles::of(told, self.sides)
     }
 
     fn weigh(&mut self, node: Node<'a, 'input>) -> Result<Load, Unclean> {
@@ -310,7 +304,7 @@ impl<'a, 'input> Scale<'a, 'input> {
                 match kind {
                     "pattern" => {
                         (inside.shaded, inside.tiled) = (inside.shaded + 1, inside.tiled + 1);
-                        inside.tile = inside.tile.max(self.tile(named)?);
+                        inside.tiles.takes(self.tile(named)?);
                     }
                     "mask" | "clipPath" => inside.laid = inside.laid.saturating_add(1),
                     _ => {}
@@ -318,14 +312,14 @@ impl<'a, 'input> Scale<'a, 'input> {
                 load.takes(times, inside);
             }
         }
-        if load.tile > 0.0 {
+        if load.tiles.is_any() {
             let turned = stated.iter().filter(|(at, _)| *at == "transform");
-            let grown: f64 = turned.map(|(_, value)| dashes::grown(value)).product();
-            load.tile *= grown * grown;
+            load.tiles
+                .grows(turned.map(|(_, value)| dashes::grown(value)).product());
             let is_inner = node.parent_element().is_some();
             let fits = FITTED.contains(&name) && node.has_attribute("viewBox");
             if name == "marker" || (is_inner && fits) {
-                load.tile = f64::INFINITY;
+                load.tiles.outgrows_every_picture();
             }
         }
         load.dashes.meets(&stated);
