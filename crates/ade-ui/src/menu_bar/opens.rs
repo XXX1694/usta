@@ -1,10 +1,10 @@
 use std::ffi::OsString;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::thread;
 
-use ade_core::SessionId;
+use ade_core::{Program, SessionId};
 use ade_host::lamp::DATA;
 
 pub const SHOW: &str = "--show";
@@ -56,7 +56,7 @@ impl Door {
 
     pub fn opens(&self, session: Option<SessionId>) -> io::Result<()> {
         let (program, words) = self.words(session);
-        let mut command = Command::new(program);
+        let mut command = Program::at(program).command(&[]);
         command
             .args(words)
             .stdin(Stdio::null())

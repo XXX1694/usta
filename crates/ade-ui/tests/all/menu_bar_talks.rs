@@ -1,4 +1,6 @@
+use std::os::unix::fs::PermissionsExt as _;
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use ade_core::{AgentStatus, BusEvent, SessionId, wire};
 use ade_host::wire::{ToHost, ToWindow};
@@ -14,6 +16,8 @@ use tokio::sync::mpsc::unbounded_channel;
 
 use crate::menu_bar::{command, one, replies, said, session, waits};
 use crate::support::{cockpit, feed, frame, open, project, session as stored};
+
+const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
 struct Seen {
@@ -146,6 +150,40 @@ fn usta_opened_from_the_sign_stands_on_the_session_once_it_is_known(cx: &mut Tes
     wished.update(cx, |cockpit, cx| cockpit.open_session(other.id, cx));
     feed(&shell, cx, vec![BusEvent::Session(Arc::new(asks.clone()))]);
     assert_eq!(shown(cx), Some(other.id), "the wish is fulfilled once");
+}
+
+#[test]
+fn a_window_started_apart_from_the_sign_gets_its_wishes_whole_and_another_parent() {
+    let folder = tempfile::tempdir().unwrap();
+    let root = folder.path().canonicalize().unwrap();
+    let (program, told) = (root.join("a window"), root.join("told"));
+    let script = format!(
+        "#!/bin/sh\n{{ printf '%s\\n' \"$PPID\" \"$@\"; }} > '{0}.new'\nmv '{0}.new' '{0}'\n",
+        told.display()
+    );
+    std::fs::write(&program, script).unwrap();
+    std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755)).unwrap();
+    let store = root.join("it's a \"store\" $HOME.db");
+    let door = Door {
+        program,
+        data: Some(store.clone()),
+    };
+    let session = SessionId::new();
+    door.opens(Some(session)).unwrap();
+    let begun = Instant::now();
+    let said = loop {
+        if let Ok(said) = std::fs::read_to_string(&told) {
+            break said;
+        }
+        assert!(begun.elapsed() < PATIENCE, "the window was not started");
+        std::thread::sleep(Duration::from_millis(10));
+    };
+    let mut said = said.lines();
+    let parent: u32 = said.next().unwrap().parse().unwrap();
+    assert_ne!(parent, std::process::id(), "it is no child of the sign");
+    let (store, shown) = (store.display().to_string(), session.to_string());
+    let wishes: Vec<&str> = said.collect();
+    assert_eq!(wishes, ["--data", store.as_str(), "--show", shown.as_str()]);
 }
 
 #[gpui_kit::test]

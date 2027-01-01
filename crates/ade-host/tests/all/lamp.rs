@@ -1,11 +1,13 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use ade_core::{QueueStep, QueueTaskId, Store, WindowId};
 use ade_host::wire::{Outfit, ToHost, ToWindow};
 use ade_host::{Frame, Lamp};
 
+use crate::ends::lives;
 use crate::house::House;
 use crate::window::{PATIENCE, Window};
 use crate::yard::{Yard, a_folder_with_a_shop, executable, outfit};
@@ -14,13 +16,17 @@ pub const LAMP: &str = r#"#!/bin/sh
 echo lit >> '@ROOT@/lamp-lit'
 (
   said=1
-  while :; do
-    until [ -e "@ROOT@/lamp-says-$said" ]; do sleep 0.05; done
-    cat "@ROOT@/lamp-says-$said"
-    said=$((said + 1))
+  while kill -0 $$; do
+    if [ -e "@ROOT@/lamp-says-$said" ]; then
+      cat "@ROOT@/lamp-says-$said"
+      said=$((said + 1))
+    else
+      sleep 0.05
+    fi
   done
-) &
+) 2> /dev/null &
 says=$!
+echo $says > '@ROOT@/lamp-speaks'
 cat >> '@ROOT@/lamp-heard'
 kill $says 2> /dev/null
 echo out >> '@ROOT@/lamp-out'
@@ -124,6 +130,28 @@ pub fn refusals(root: &Path) -> Vec<(Option<u64>, String)> {
         _ => None,
     });
     refused.collect()
+}
+
+#[tokio::test]
+async fn the_stand_in_of_the_sign_ends_with_whoever_started_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let lamp = lamp_of(folder.path(), LAMP);
+    let root = folder.path().canonicalize().unwrap();
+    let mut stand_in = std::process::Command::new(&lamp.program)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    let speaks = until("the part of the stand-in that speaks", || {
+        let told = fs::read_to_string(root.join("lamp-speaks")).ok()?;
+        Some(told.trim().to_owned()).filter(|process| !process.is_empty())
+    })
+    .await;
+    assert!(lives(&speaks));
+    stand_in.kill().unwrap();
+    stand_in.wait().unwrap();
+    let gone = format!("the end of process {speaks}, which spoke for the stand-in");
+    until(&gone, || (!lives(&speaks)).then_some(())).await;
 }
 
 async fn lets_go_and_ends(house: &House, root: &Path, id: QueueTaskId) {
