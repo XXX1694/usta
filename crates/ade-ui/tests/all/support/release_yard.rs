@@ -8,12 +8,13 @@ use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 8] = [
+const SCRIPTS: [&str; 9] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
     "identity.sh",
     "notes.sh",
+    "whats-new.sh",
     "headlines.txt",
     "sign.sh",
     "finish.sh",
@@ -89,6 +90,7 @@ impl Yard {
         .unwrap();
         let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
         fs::write(yard.path("Cargo.toml"), manifest).unwrap();
+        fs::write(yard.path("CHANGELOG.md"), "# Changelog\n").unwrap();
         fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();
         script(&yard.path("bin/gh"), GH);
         script(&yard.path("scripts/bundle-macos.sh"), BUNDLE);
