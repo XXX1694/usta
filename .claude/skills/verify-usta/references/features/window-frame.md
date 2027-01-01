@@ -17,7 +17,7 @@ One window of glass: a strip of capsules on top and two islands under it, a midd
 
 - `cmd-j` for the panel, or its doors `id:strip-panel` and `id:session-panel-toggle`. On Home the same key and door turn the overview.
 - `cmd-b` or `id:strip-projects` for the list of projects.
-- The button at the end of the tabs of the panel, or `Open the panel in a window` in the palette.
+- The button at the end of the tabs of the panel, or `Open the panel in a window` in the palette. Where the names of the tabs need all the room, as in Kazakh at 880 wide, the button gives way and the palette stays.
 - Drag the edge of a column, a double click puts it back.
 
 ## Driving it with the driver
@@ -30,10 +30,11 @@ Preconditions:
 
 Steps:
 
-- **Fold.** `key cmd-j`. The middle takes the room and the text does not jump.
+- **Fold.** `key cmd-j`. The middle takes the room and the text does not jump. The islands of the chat reach from the left edge to the panel at every moment of the way.
 - **Narrow.** `resize 880 678`. Chat and panel still stand side by side, 4 apart; the pills are signs and the limits have left the strip.
+- **Films of the islands.** `PLAY='scripts/shots/film-island-*.txt' scripts/shots.sh target/debug/ade-ui <folder>` on a Mac: the pill that travels, the card between the lanes, the panel, the second chat and the plate under a tab. On GitHub a branch `shots/**` with `export PLAY='scripts/shots/film-island-*.txt'` in `scripts/shots/plan.sh` gives them as the artifact `shots`.
 - **Own window.** `click id:panel-apart`. The panel leaves the window and the middle takes its room.
-- **Tabs of the panel.** `click label:Team`, then `click label:Changes`. The line glides to the word and the body comes from the side that word stands on; `key cmd-shift-g` brings Changes with no motion.
+- **Tabs of the panel.** `click label:Team`, then `click label:Changes`. The plate glides to the word and the body comes from the side that word stands on; `key cmd-shift-g` brings Changes with no motion.
 
 ## Gotchas
 

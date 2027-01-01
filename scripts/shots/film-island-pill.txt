@@ -1,0 +1,9 @@
+# only 1440x900-en
+# scene asking
+# env USTA_CROWD=4
+wait 600
+record start @OUT@.mp4 crop=0,0,1440,56
+wait 300
+next
+wait 1200
+record stop
