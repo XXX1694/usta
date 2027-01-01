@@ -21,6 +21,7 @@ This file holds what is true of every screen, and stays under 500 lines (`ade-co
 | 0.7.0: a pull request, the guard, hints, Settings → Shortcuts, the demo, services and logs, the status bar, the road of Changes, the first message, the night, the queue and its morning | `docs/design/since-0.7.md` |
 | 0.8.0 to 0.11.0: the sheet of a pull request, the editor with its tree and its search, a dispute, the phone, several ways, schedules, the line of work | `docs/design/since-0.8-0.11.md` |
 | 0.12.0 to 0.14.0: the sign of a session, a pill, the warm sheet, several answers; Home as islands, the command island, the message box as an island, the voice, a phone by cable; a screen that is only looked at | `docs/design/since-0.12-0.14.md` |
+| 0.15.0: the request and the card of an MCP server, the sign of the servers in the head of a session, the bar of the calls; the line under the name of a chat, the comment for an issue, the card of the night; a fact on the page of a project, a theme of the gallery; the sign in the menu bar | `docs/design/since-0.15.md` |
 
 A later file overrules an earlier one, and this file overrules them all. At a release a rule of every screen comes here; a rule of one surface goes into a new `docs/design/since-<version>.md` or into its row of `components.md`.
 
@@ -237,7 +238,7 @@ Home hangs its signs in a lane of `home::SIGNS` 24 left of the text, on a page `
 
 ## Spacing and size
 
-`space::S0_5` … `space::S12` = 2, 4, 8, 12, 16, 20, 24, 32, 40, 48. Parts of one control sit closer than related controls, groups closer than sections. Heights come from `size`, never from `space`: `ROW_SM` 28, `ROW` 32, `ROW_LG` 36, `ROW_XL` 40, `SUBBAR` 44, `ROW_TWO` 48 (an active session in the list of projects), `HEAD` 52 (the strip and every clearance under it: toasts, the list of projects, the foot of the demo), `ISLAND_HEAD` 46 (the head of a session, the tabs of the panel, the head of a page inside an island, a running head, the axis of the line of work). An entry of the feed is `sheet::ENTRY` 26.
+`space::S0_5` … `space::S12` = 2, 4, 8, 12, 16, 20, 24, 32, 40, 48. Parts of one control sit closer than related controls, groups closer than sections. Heights come from `size`, never from `space`: `ROW_SM` 28, `ROW` 32, `ROW_LG` 36, `ROW_XL` 40, `SUBBAR` 44, `ROW_TWO` 48 (an active session in the list of projects), `HEAD` 52 (the strip and every clearance under it: toasts, the list of projects, the foot of the demo), `ISLAND_HEAD` 46 (the head of a session, the tabs of the panel, the head of a page inside an island, a running head, the axis of the line of work), `CAPTION_LINE` 16 (one line of a caption, for a row that must stay one line high). An entry of the feed is `sheet::ENTRY` 26.
 
 **What belongs to the text is a `Size`** (`tokens/scale.rs`), not `Pixels`: the letters, the heights of lines and rows, icons, the widths that hold words. `at(32.)` makes one, among the tokens only (`sizes::a_size_of_the_text_is_made_among_the_tokens_only`). Spacing, radii, hairlines, the head of the window, devices and drawings stay `Pixels`. Every method of style takes a `Size` as it took `Pixels`: `.h(size::ROW)` is written as before. Arithmetic with `Pixels` works and gives `Pixels`. Where a function wants `Pixels`, write `size::ROW.px()`; where it wants a number, `team::ROW.points()`. The size is chosen as said below. Not `Rems`, as the plan had it: 176 places count with these sizes, and `Rems` give their pixels only to one who holds the window. A `Size` knows the scale of its thread, so the arithmetic stays as it was written.
 
@@ -301,6 +302,8 @@ Inside the session column the composer's measured width (`composer::room`) also 
 The composer takes off its width what else has to fit in its row before it picks a line of the table: Stop, Compact and a mode longer than Auto. Nothing in the row is ever cut off; if words still do not fit, the mode's label ends in an ellipsis and its tooltip says it whole.
 
 The title and the place under it truncate at their end; the header's buttons never shrink.
+
+**A part goes whole or not at all.** A line made of parts, as the place and the count under the name of a chat or the sum in the bar of MCP calls, is a row that wraps and shows one line: a part that has no room leaves whole, the least needed first, and no stump of it stays. The whole sentence stays in the tooltip and for a screen reader.
 
 Height: the pinned tasks are folded to the current one; once the person opens them, their choice holds. A request takes its room from the feed's real height (`Held::fit_beside`), in whole lines, so its title and its answers are in sight together in the least window. A question on the island of the message box takes at most two thirds of the middle and scrolls inside its island beyond that, so the chat above it and the box under it always stay.
 

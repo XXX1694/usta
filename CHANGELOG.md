@@ -1,5 +1,88 @@
 # Changelog
 
+## 0.15.0-beta, 1 January 2027
+
+- **MCP servers in plain sight.** Every server of a project is a card with its state and its tools, and a request says whether a tool reads or changes. Not tried with a real server yet.
+- **A commit says what was done.** The message Usta suggests is the agent's own sentence after its edits, no longer your request.
+- **Links to sessions.** `Copy link` gives a `usta://` link that opens a session in Usta again. That macOS hands it over was not tried yet.
+- **`Remove…` holds.** Usta writes nothing into a project it was taken out of until you install its hooks again.
+- **Themes of the community.** `Settings` → `Look` opens a gallery of themes people made, with the rules for sending your own.
+- **A sign in the menu bar** says who waits while the window is closed. It is off until you switch it on: nobody has seen it in a real menu bar yet.
+
+### Added
+
+#### MCP servers
+
+- `Settings` → `Connections`: every MCP server of the chosen project is a card with its state in words, the step that helps, where it comes from and how Claude reaches it. The server of Usta itself stands there too. All of this was seen with a pretended Claude Code only, not with a real server.
+- `Count the tools` under the cards: a card then says how many tools its server has and what they weigh, and unfolds into them with `reads`, `changes` or `may change`. A tool of another server has its name and its weight, not its description.
+- The head of a session says how many MCP servers of its project are connected, or that one needs a sign-in, once they were checked. A click opens `Settings` → `Connections` at this project.
+- `MCP calls of this conversation` in the palette, or the plug in the bar of ⌘F: only the calls of MCP servers, by time, narrowed to a server or to the failed ones, with the time they took together.
+- The request for a call of an MCP server says which server it goes to and what the name of its tool tells: `By its name it reads…`, `Changes data` or `May change data`. It warns when other people can read what is written there. Only a name that begins with a looking verb and names no change is said to read: `mark_all_notifications_read`, `drop_view` and `find_and_replace` say `May change data`. Usta goes by the name alone, so a server that calls a deletion by an odd name is told wrong; the input stands below, as before.
+- A server of others that Claude lists under the name `usta` is a card of its own and says that it is not Usta's.
+
+#### The chat, the night and pull requests
+
+- `Copy link` in the menu of a session gives a `usta://` link that opens this session in Usta again; while it asks something, or has a pull request, the menu also has a link to the question and to the PR. A link only opens the place: it never answers, sends or starts anything, and it opens nothing on another Mac. When the session was deleted, Usta says so and shows Home. Nobody has tried it on an installed Usta yet: that macOS hands the link over, and that the window comes to the front.
+- `Comment in the issue…` in the menu of Changes, when a session began from an issue of GitHub or GitLab and its pull request is open or merged: a draft of what was done, the link and how the checks went. You change it as you like and send it with the button; without a sign-in you copy it. Nothing is sent by itself. After one went, the menu says so and when, also after a restart, and offers another one only as another. A send that failed says why. It was held by pretended programs, not sent to a real GitHub or GitLab.
+- On the morning Home the dots of the night have `Copy picture`: a picture for a post, with how many tasks are done, how many passed their checks, how long the agents worked, the mark of Usta and the address of the download. No project, task, branch, path or name is on it, and Usta sends it nowhere. `Copy the night as a picture` in the palette does the same.
+
+#### A sign in the menu bar
+
+- `Settings` → `System` → `Sign in the menu bar` switches it on. **It is off, and nobody has watched it in a real menu bar yet:** it can answer a request of an agent, so it does not come by itself.
+- Switched on: while no window of Usta is open and an agent works or waits, a sign stands in the menu bar of macOS, the mark of Usta and the number of those who wait. Its menu says how many work and names every session that waits, with the words its card has on Home.
+- A press on a session in that menu opens Usta on it. `Open Usta`, and a click on Usta in the Dock, open it on Home.
+- A request that Home would let you grant, and that is read whole in three lines, is answered in the menu with `Allow` or `Deny`; a question with fixed answers with one of them. Everything else is only opened.
+
+#### Projects and themes
+
+- After you add a project, its page says once what Usta wrote there: whether it made `.claude/settings.local.json` or added its hooks to yours, and the line in `.git/info/exclude`. The line is gone once you have left the page, and it waits for that first look also over a quit of Usta.
+- `Settings` → `Projects` shows the projects Usta was taken out of, with `Install hooks` for all of them. The page of such a project says so and has the same button.
+- `Settings` → `Look` → `Community themes` opens a folder of the repository with themes people made, a picture of each and the rules for sending your own. The first three are Qongyr, a warm dark one, Zhusan, a grey-green dark one, and Tuman, a cool light one. A theme from there is added with `Add theme…`, as any theme file, and brings colours only: your density and your font stay as you set them.
+
+#### For whoever helps to build Usta
+
+- A short `CONTRIBUTING.md`, in English and in Russian, and two forms for an issue, `Problem` and `Idea`. How GitHub shows the forms can be seen only once they are in the default branch.
+- The form of a pull request asks for its issue and keeps a place for the verdict of whoever reviewed it.
+- The page of the numbers says in two lines whether people come back: which part of the people of a week is there on a usual day, and which part of the people of a month in a usual week. With a handful of people both jump by a lot.
+- The page of the open counter shows the stars of the repository by day, beside the new people a day. It is the number GitHub shows to everybody and names nobody.
+
+### Changed
+
+- The message Usta suggests for a commit says what was done: the first sentence the agent said after its edits, in the language it wrote it. Before, it was your request. Without such a sentence, when the agent ended with a question, or when you changed the files by hand, it is the request as before. A local model that you switched on still words the commit first, and what you write in the field always goes instead.
+- That sentence never carries what the agent may have read in a file of keys: a sentence with a word of letters and digits, with a word about signing in, or shaped like a licence, a `user:pass` pair or a code gives way to your request. So does a sentence that says what the agent means to do next or offers, and one that git would read as a comment or as `fixup!`.
+- Of several turns before one commit, the one whose edits are still in the commit names it. A turn whose edits were undone names nothing.
+- `Add the request` puts your request under such a message, also a request of one line.
+- `Remove…` in `Settings` → `Projects` holds now. Usta writes nothing by itself into a project it was taken out of until you install the hooks again: not when Claude Code or a terminal is started there, not for a task of the night, not after a restart. It keeps no points to go back to there either, so no message of such a project offers `Go back to here`, and the hour of the message says why. Sessions you start in Usta are heard all the same. A `claude` you type in a terminal there is not.
+- `Remove…` deletes `.git/usta` of a project too, where the points to go back to and the patches of discarded changes lie. It says so first, in the words of a session and with a red answer, because it cannot be undone, and does it last. While git or an agent is at work there the folder stays, and `Remove…` takes it the next time. A folder with anything in it that Usta did not write stays whole, and a notice names what it found. Removing one project from Usta does the same.
+- Only two things still go into `.git/usta` of a project Usta was taken out of: the patch of a change that is discarded through Usta, and what a merge made through Usta needs while it runs.
+- `Install hooks` on the page of a worktree that is a project of its own brings Usta back into that worktree while its main project stays out.
+- Usta asks before more tools of MCP servers whose names say they change something: in a session that has read text of other people, `mark_all_notifications_read`, `drop_view`, `rename_list`, `clear_cache` and their kin now come as a card, in Auto too.
+- The line of work says what it is before the pointer comes: the quiet line under the name of a chat ends with how many requests the line holds, `7 requests`.
+- A task of the queue that waits for a copy names, in the tooltip of its row, the ended task whose copy a look gives back.
+- The page of a release on GitHub begins with what you get from it, in three to seven plain lines, and only then says how to install it. The same lines stand there in Russian and in Kazakh, each under its own fold. This release is the first whose page is made so.
+- `Usta.dmg` is 0.8 MB smaller: four pictures of the demo stood in the program twice.
+- The three READMEs name one reason first: give the tasks in the evening, read in the morning what is done and what was checked.
+
+### Fixed
+
+- A server whose name only looks like Usta's (`usta__x`, `usta_`, a look-alike letter) is no longer taken for Usta's own. Before, its tools counted as Usta's and ran in Auto with nothing asked. Now its calls are asked about like those of any server, wear the plug and the line of a server with `This is not Usta’s own server.`, and its card in Connections says `Not Usta’s own server, although its name looks like Usta’s`.
+- The row of a command that an agent of another maker ran in a terminal of Usta keeps its output. Before, the agent could hear of the end of the command before the row was closed, and an agent that let the terminal go without waiting and ended its turn left a row with no output.
+- A host that was stopped right after it started leaves the sign of its life. Before, the next host could take the missing sign for an absence of ten minutes and hold a waiting queue back until you said go on, after nothing but an update.
+- Usta no longer says that a server of the project answers where nobody listens. Before, its knock at the address could be given the very port it knocked at as its own and so reach itself.
+- An edit thrown away while a copy of it lies in the stash (`git stash`, `git stash apply`, `git checkout -- file`) is no longer called `Answered, no files changed`.
+- A clock of the Mac that jumps ahead no longer makes Usta forget what stood in the settings of a folder that was away for a day, and a clock that was ahead no longer keeps such a note for years.
+- For whoever runs the tests of Usta: the suite of `ade-git` no longer leaves a shell behind. One test started a git whose hook loops for ever and ended only the git, so every run left a shell that starts `sleep` twenty times a second until the Mac is restarted. A hundred and one of them stood on one Mac after a week.
+
+### Known limits
+
+- The sign in the menu bar was seen by nobody in a real menu bar: how it looks there, where macOS puts it, that a press brings the window to the front. It stays off until you switch it on.
+- A `usta://` link was not tried on an installed Usta, neither with Usta open nor with Usta closed.
+- The cards of MCP servers, the count of their tools and the list of their calls were seen with a pretended Claude Code only. The request for a call was not tried with a real server either.
+- What a tool of an MCP server does is read from its name alone, and no list of words closes that: `list_reorder` and `find_nuke` still pass as a look.
+- In a plain Claude Code tab or in your own terminal, where Usta does not give its own server, a server named exactly `usta` with a tool named exactly like one of Usta's cannot be told from Usta's own by its name.
+- An earlier Usta that opens the same data does not know that you took Usta out of a project, and writes its lines back.
+- The Kazakh of the new words was read by no speaker yet.
+
 ## 0.14.0-beta, 1 January 2027
 
 - **The screen of your phone.** An iPhone on a cable shows its screen in Preview, and an Android phone with scrcpy is a smooth video. All of this was proven on pretended devices only: nobody has tried it with a phone in the hand yet.
