@@ -7,6 +7,7 @@ What may happen to a task of the queue, what is written down before a word reach
 ```mermaid
 stateDiagram-v2
     [*] --> Waiting
+    [*] --> Skipped: a run of a routine that was missed
     Waiting --> Preparing: its turn has come
     Waiting --> Skipped: the one before did not end well
     Waiting --> Stopped: by the person
@@ -61,7 +62,7 @@ stateDiagram-v2
     Heard --> [*]
 ```
 
-Every word has a key: `task:<id>`, `mend:<id>`, `reset:<id>:<stop>`. A key that was heard is never typed again. `ByClaude` and `GaveUp` stand in the type and are written by nobody today.
+Every word has a key: `task:<id>`, `mend:<id>` and `reset:<id>:<stop>` for a task, `said:<key>` for a message of a chat, `repair:<pull request>:<head>` for the repair of a pull request. A key that was heard is never typed again. `ByClaude` and `GaveUp` stand in the type and are written by nobody today.
 
 When a host stands up after a cut, `rises` decides from the step and from the word that was planned or typed last:
 
@@ -107,14 +108,18 @@ sequenceDiagram
 | What | Test |
 | - | - |
 | Every step and every arrow of the first drawing, and no other | `ade-core`, `queue::tests::drawn` |
-| Every arrow of the second drawing, and no other, read from the store before and after each write of 600 nights | `ade-host`, `queue::rise::nights` |
+| Every arrow of the second drawing, and no other, in 600 simulated nights. Such a night writes the states of a word itself, in the order the sender calls the store, and reads the store before and after each write. The sender is not in it | `ade-host`, `queue::rise::nights` |
+| The sender itself: `Typed` is written before the first key, a word that may have been heard is looked for before it is typed once more, and a heard one is typed never again | `ade-host`, `queue::deliver::tests::a_text_is_typed_once_however_often_it_is_asked_for` |
+| The store takes no step back: what was heard is never planned again | `ade-core`, `store_queue::what_was_heard_is_never_planned_again` |
 | No key twice, one continuation, an end is an end | `ade-core`, `queue::tests` |
-| 600 nights cut between any two writes: no task lost, none told twice | `ade-host`, `queue::rise::nights` |
-| The same with a real host, a terminal and a pretended agent | `ade-host`, `cut` |
+| 600 simulated nights cut between any two writes: no task lost, none told twice. They run the real `rises`, the real `meets` and the real store | `ade-host`, `queue::rise::nights` |
+| Five chosen cuts with a real host, a terminal and a pretended agent: a task asked about before its first word, and a word typed or heard in `Starting` and in `Asked`. Not a night cut anywhere | `ade-host`, `cut` |
 | 1,000 days of a line that breaks anywhere: every word once and in order, every refusal told once | `ade-host`, `windows::tests` |
 | 200 days of wishes whose answers get lost: every task once | `ade-host`, `link::queue::tests` |
 
 ## What is not held
 
+- No test runs the sender through a whole night: the nights are simulated, and the sender is held for one word at a time.
+- That every `Write` may be done twice is read in the code and held by no test.
 - A conversation Claude Code no longer has is begun anew with the whole task: that is the one time a task is told twice, on purpose.
 - Messages that wait in a chat are sent by the window while one is open and by the host when none is. A window whose line is broken for longer than two seconds while an agent rests still holds a message the host may have sent meanwhile. Read in the code, never seen.
