@@ -26,6 +26,8 @@ fn a_word_of_letters_and_digits_sends_the_line_back_to_the_request() {
         "The guard of the harbor answers to hunter2 now.",
         "The guard of the harbor answers to s3cr3t now.",
         "The guard of the harbor answers to (2fast) and to \"abc1\" now.",
+        "The guard of the harbor answers to Passw\u{ff10}rd now.",
+        "The guard of the harbor answers to hunter\u{662} now.",
         "Админ гавани теперь называет слово qwe123 и видит заметки.",
         "Reworded notes2.txt of the other harbor for the guest.",
     ] {
@@ -146,6 +148,7 @@ fn what_is_shaped_like_a_licence_a_pair_or_a_code_describes_no_commit() {
         "The bell of the harbor rings at 12:30 now.",
         "The harbor asks for the code 482913 at the door.",
         "The harbor asks for the code 482 913 at the door.",
+        "The harbor asks for the code \u{ff14}\u{ff18}\u{ff12}\u{ff19}\u{ff11}\u{ff13} at the door.",
     ] {
         assert_eq!(told(answer), None, "{answer}");
     }
