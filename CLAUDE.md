@@ -8,10 +8,10 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 - Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
 - **Backlog**: GitHub Issues, https://github.com/XXX1694/usta/issues, rules in `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open the issues first, before the roadmap, the journals or old branches: they hold what is left. Read and close issues; do not keep item lists in markdown. Titles keep `Б-<n>`. A finished item is closed, with a human line in `CHANGELOG.md`. Owner-only checks carry `backlog:owner`.
 - What Usta can do and how a person gets there: `.claude/skills/verify-usta/references/features/README.md`. A change of what a person can do changes its file there in the same commit
-- Night of the queue, the way of a word to an agent, the line between window and host: `docs/NIGHT.md`, drawn and held by tests
 - Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
+- Night of the queue, the way of a word to an agent, the line between window and host: `docs/NIGHT.md`, drawn and held by tests
 
 ## Commands
 
@@ -146,6 +146,7 @@ Treat review-only rows as debt and promote them with `correct-usta` after the se
 - `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
 - Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again.
 - Never force-push, never rewrite pushed history, never `git push --tags`.
+- `CHANGELOG.ru.md` and `CHANGELOG.kk.md` are left alone in a branch as well: whoever releases writes the first points of the version there, in Russian and in Kazakh.
 
 ## Release
 
@@ -154,7 +155,7 @@ A push to `beta` publishes nothing. A tag does.
 1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the first points of the version stand in Russian and Kazakh in `CHANGELOG.ru.md` and `CHANGELOG.kk.md`, the README is true, and all of it is merged into `beta`.
 2. `./scripts/check.sh` is green on exactly that commit.
 3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub builds the image of that commit, after its own check when the commit has none that is green, then signs it, has Apple check it and publishes it in the environment `release`, which only a tag `v*` may use. Without the secrets there it stops before signing: `./scripts/release/finish.sh <tag>` takes the image GitHub built and does the rest on a Mac that has the Developer ID and the profile `usta-notary`. `./scripts/publish.sh <tag>` does everything here, for a day without GitHub; it wants the green report of `check.sh` for the commit. All of them refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is made by `scripts/release/notes.sh`: first three to seven points of `CHANGELOG.md` for this version, then the same points in Russian and Kazakh (`whats-new.sh`), then, from the image, what macOS will say. The private key is never exported by an agent.
+4. GitHub builds the image of that commit, after its own check when the commit has none that is green, then signs it, has Apple check it and publishes it in the environment `release`, which only a tag `v*` may use. Without the secrets there it stops before signing: `./scripts/release/finish.sh <tag>` takes the image GitHub built and does the rest on a Mac that has the Developer ID and the profile `usta-notary`. `./scripts/publish.sh <tag>` does everything here, for a day without GitHub; it wants the green report of `check.sh` for the commit. All of them refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is made by `scripts/release/notes.sh`: first three to seven points of `CHANGELOG.md` for this version, 1,000 letters at most (`whats-new.sh`), then, from the image, what macOS will say. GitHub puts its list of pull requests below, and once the release exists `tongues.sh` puts the same points in Russian and Kazakh below that list: an Usta that is out reads the first 4,000 letters of the page and must find the list there, as it did before. The private key is never exported by an agent.
    It also walks Usta the way a person starts it (`person.yml`, `scripts/as-a-person.py`: with the host, every answer read in the window) and publishes nothing while one answer is missing; before `publish.sh` run that walk by hand.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.
