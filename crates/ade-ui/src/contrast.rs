@@ -37,7 +37,7 @@ fn at_least(least: f32, name: &str, ink: Hsla, place: &str, surface: Hsla) {
 fn text_reads_on_every_surface(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let text = if look.id == "contrast" { HIGH } else { TEXT };
             let theme = cx.theme();
@@ -87,7 +87,7 @@ fn text_reads_on_every_surface(cx: &mut TestAppContext) {
 fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let least = if look.id == "contrast" { HIGH } else { TEXT };
             let code = &look.code;
@@ -159,7 +159,7 @@ fn code_reads_as_it_is_and_on_what_a_change_adds_and_removes(cx: &mut TestAppCon
 fn a_task_reads_in_its_bar_of_the_score(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let least = if look.id == "contrast" { HIGH } else { TEXT };
             let theme = cx.theme();
@@ -186,7 +186,7 @@ fn a_task_reads_in_its_bar_of_the_score(cx: &mut TestAppContext) {
 fn a_terminal_and_an_unlit_phone_read_too(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let least = if look.id == "contrast" { HIGH } else { TEXT };
             let terminal = &look.terminal;
@@ -219,7 +219,7 @@ fn a_terminal_and_an_unlit_phone_read_too(cx: &mut TestAppContext) {
 fn the_words_of_a_bright_button_are_read(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let theme = cx.theme();
             for (place, surface) in [
@@ -237,7 +237,7 @@ fn the_words_of_a_bright_button_are_read(cx: &mut TestAppContext) {
 fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let theme = cx.theme();
             for (place, surface) in [("canvas", theme.background), ("card", fill::card(cx))] {
@@ -282,7 +282,7 @@ fn controls_and_rings_stand_out_from_what_they_sit_on(cx: &mut TestAppContext) {
 fn each_surface_is_a_step_above_the_one_below_it(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready().iter().filter(|look| look.is_dark) {
+        for look in look::held().iter().filter(|look| look.is_dark) {
             look::wear(look, false, cx);
             let theme = cx.theme();
             let ladder = [
@@ -353,7 +353,7 @@ fn no_grey_has_a_hue(cx: &mut TestAppContext) {
 fn the_sign_of_every_agent_is_seen_on_its_label_and_under_the_screen(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             let theme = cx.theme();
             let agents = (0..64).map(|at| Some(format!("agent-{at}")));
@@ -370,7 +370,7 @@ fn the_sign_of_every_agent_is_seen_on_its_label_and_under_the_screen(cx: &mut Te
 fn what_is_drawn_stands_out_from_the_page_and_from_its_blocks(cx: &mut TestAppContext) {
     cx.update(|cx| {
         gpui_kit::init(cx);
-        for look in look::ready() {
+        for look in look::held() {
             look::wear(look, false, cx);
             for (place, surface) in [("the page", Ink::Ground), ("a group", Ink::Inset)] {
                 let surface = drawn(surface, cx);

@@ -1,5 +1,6 @@
 pub mod accent;
 mod code;
+pub mod community;
 mod file;
 pub mod font;
 mod kit;
@@ -22,6 +23,8 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::{App, Global, Hsla, Rgba};
 
+#[cfg(test)]
+pub(crate) use self::community::tests::held;
 use self::file::Source;
 pub use self::file::{Mistake, Wrong};
 #[cfg(test)]

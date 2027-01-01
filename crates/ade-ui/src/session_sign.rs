@@ -153,7 +153,7 @@ mod tests {
             let apart = (hue(one) - hue(other)).abs();
             apart.min(360. - apart)
         };
-        for look in look::ready() {
+        for look in look::held() {
             let inks = look.sessions.inks;
             let taken = [look.state.waits, look.state.failed];
             for (at, ink) in inks.into_iter().enumerate() {

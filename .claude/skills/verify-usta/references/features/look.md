@@ -1,12 +1,13 @@
 # Look and language
 
-Six themes, own ones, an accent, a font, a density, a size of the text, glass and three languages. Everything changes at once.
+Six themes, own ones, the ones other people made, an accent, a font, a density, a size of the text, glass and three languages. Everything changes at once.
 
 ## Sub-features
 
 - `look-theme`: Black, Graphite, High contrast, Light, Kiiz, Dala.
 - `look-day-night`: one by day and one by night, as in macOS.
-- `look-own`: a theme of one's own as a small file.
+- `look-own`: a theme of one's own as a small file: colours, and when the file names them a font and a density. The font of the window that a theme names is worn while `Font` says `As in the theme`, its font of code always, and its density is set when the theme is added or chosen in the list; the font of the window and the density can be changed in Settings afterwards. `Save as file…` writes the look that is worn with its font and the density of the moment.
+- `look-gallery`: `Community themes` leads to the folder `themes` of the repository: the themes people sent, a picture of each and the rules for sending one. A theme from there is worn as any file, with `Add theme…`. It brings colours only: whoever adds one keeps their density and their font, and the check of the folder refuses a file that names either.
 - `look-accent`: the colour of the agent and of the main button.
 - `look-font`: the font of the window.
 - `look-density`: tight, usual, roomy.
@@ -20,6 +21,7 @@ Six themes, own ones, an accent, a font, a density, a size of the text, glass an
 ## How to get to it (user POV)
 
 - `Settings` > `Look`. `cmd-+`, `cmd--`, `cmd-0` for the size.
+- `Settings` > `Look` > `Community themes` (`id:settings-community-themes`) opens the folder in the browser.
 
 ## Driving it with the driver
 
@@ -33,6 +35,8 @@ Preconditions:
 Steps:
 
 - **Every look.** `LOOKS="black light kiiz" scripts/shots.sh <program> <folder>` takes the same scenes in each.
+- **A theme from a file.** `USTA_LOOK=themes/qongyr.toml` wears that file from the start, in any scene. A file that Usta refuses ends the run with the reason, before a window is drawn.
+- **The gallery.** `scripts/themes.sh` takes the picture of every file of `themes` into `themes/previews` and writes the list at the end of `themes/README.md`.
 - **Size.** `key cmd-+` twice. Nothing is cut and no row lies on another.
 - **Glass.** The same scene with `USTA_DESK=white` and with `USTA_DESK=black`: the field between the islands takes the tone of the desk, the islands stay what they are, text and quiet text read at 4.5 to 1 on every sheet and on every plate of the strip and of the list of projects; idle text at 4.5 on a sheet and under the pointer, at 3 under a choice; a coloured mark at 3 on a plate; and the two pale inks of what is off or at rest no worse than on the page. The chosen row of the sidebar lies on a plate a little lighter than its sheet over every desk, the row under the pointer on a fainter one. With `USTA_GLASS=off` or `USTA_TRANSPARENCY=reduced` the field is plain.
 - **Sessions and what waits.** Scene `home`: every island begins with the dots of its session, in the list and on Home in the same colour, and the living sessions all differ; two islands are warm, evenly, and nothing shines. Scene `question` or `permission`: the card is warm. Scene `chat`: nothing is. The same with `USTA_TRANSPARENCY=reduced` or `USTA_CONTRAST=more`: plain sheets, an amber hairline around the open question only. A session of the demo has the same colour at every start.
@@ -44,3 +48,6 @@ Steps:
 - Kazakh words were not proofread yet.
 - A picture and a film show glass over a stand-in desk that Usta paints itself. The blur of macOS is behind a real window only, and no picture of the driver has it.
 - The two settings of macOS are read when Usta starts and when its window comes to the front again.
+- A theme of the gallery is held to the rules of the six by the tests, `cargo test -p ade-ui --lib look::`, `contrast::` and `session_sign::`. Whether it is calm and new is judged by whoever merges it.
+- The check reads the folder `themes` as git holds it. A file that git ignores is not seen, one that git would take is.
+- A driven run opens no page: the link is proven by the address it asks for.

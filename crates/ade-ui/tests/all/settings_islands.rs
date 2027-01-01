@@ -166,6 +166,7 @@ fn the_rows_are_read_whole_in_the_least_window(cx: &mut TestAppContext) {
         ids::SETTINGS_MODEL,
         ids::SETTINGS_ORCHESTRATOR,
         ids::SETTINGS_ASKS_BEFORE_FINAL,
+        ids::SETTINGS_COMMUNITY_THEMES,
         ids::SETTINGS_SAVE_THEME,
         ids::SETTINGS_ADD_THEME,
         ids::SETTINGS_FONT_LARGER,

@@ -40,7 +40,7 @@ impl Look {
         (!fonts.is_empty()).then(|| format!("[font]\n{}", fonts.join("\n")))
     }
 
-    pub fn written(&self, name: &str, density: Density) -> String {
+    fn write_the_colours(&self, name: &str) -> Vec<String> {
         let base = if self.is_dark { "black" } else { "light" };
         let head = format!(
             "format = {FORMAT}\nname = {}\nbase = \"{base}\"",
@@ -66,13 +66,20 @@ impl Look {
             self.field.write(),
             self.glass.write(),
         ];
+        [head].into_iter().chain(groups).collect()
+    }
+
+    pub fn written(&self, name: &str, density: Density) -> String {
         let pace = format!("[pace]\ndensity = \"{}\"", name_of(density));
-        let all = [head]
-            .into_iter()
-            .chain(groups)
-            .chain(self.write_the_fonts());
-        let all: Vec<String> = all.chain([pace]).collect();
+        let mut all = self.write_the_colours(name);
+        all.extend(self.write_the_fonts());
+        all.push(pace);
         all.join("\n\n") + "\n"
+    }
+
+    #[cfg(test)]
+    pub(crate) fn written_for_the_gallery(&self, name: &str) -> String {
+        self.write_the_colours(name).join("\n\n") + "\n"
     }
 }
 
@@ -92,6 +99,21 @@ mod tests {
             assert!(own.not_known.is_empty(), "{:?}", own.not_known);
             assert_eq!(own.look.is_dark, look.is_dark);
             assert_eq!(own.look.written(&own.name, Density::Roomy), text);
+        }
+    }
+
+    #[test]
+    fn what_goes_to_the_gallery_is_what_is_saved_less_its_font_and_its_pace() {
+        for look in ready() {
+            let mut with_a_font = look.clone();
+            with_a_font.fonts.words = Some("Georgia".to_owned());
+            let saved = with_a_font.written("Kesh", Density::Tight);
+            let sent = with_a_font.written_for_the_gallery("Kesh");
+            let left_out = "\n[font]\nui = \"Georgia\"\n\n[pace]\ndensity = \"tight\"\n";
+            assert_eq!(saved, format!("{sent}{left_out}"), "{}", look.id);
+            let own = Own::read("kesh", &sent).ok().unwrap();
+            assert_eq!((own.density, own.look.fonts.asked().count()), (None, 0));
+            assert_eq!(own.look.written_for_the_gallery(&own.name), sent);
         }
     }
 }

@@ -1,0 +1,139 @@
+format = 1
+name = "Zhusan"
+base = "black"
+
+[ground]
+page = "#0e1311"
+inset = "#131916"
+card = "#18201c"
+popover = "#1b231f"
+hover = "#202924"
+selected = "#28332d"
+menu = "#2c3731"
+pressed = "#323f38"
+scrim = "#060908a6"
+
+[line]
+hair = "#27312b"
+field = "#6a7a70"
+switch = "#74857a"
+
+[ink]
+text = "#eef5ef"
+soft = "#c7d2ca"
+quiet = "#98a79c"
+idle = "#7e8b82"
+at_rest = "#616c64"
+control = "#c5d1c7"
+off = "#5b6860"
+
+[accent]
+agent = "#d4aef2"
+agent_hover = "#e6cdf8"
+agent_pressed = "#b88fda"
+on_agent = "#120f16"
+mark = "#d4aef2"
+selection = "#d4aef240"
+ring = 0.55
+
+[state]
+waits = "#f0b855"
+waits_hover = "#f6cc80"
+waits_pressed = "#d39d38"
+failed = "#ff8a80"
+failed_hover = "#ffaaa2"
+failed_pressed = "#e06c63"
+passed = "#7ad992"
+passed_hover = "#9be4ad"
+passed_pressed = "#5cba74"
+
+[diff]
+added = "#4cc26a1f"
+removed = "#f2584a1f"
+added_word = "#4cc26a38"
+removed_word = "#f2584a38"
+
+[code]
+text = "#d3dcd5"
+keyword = "#c9b4f4"
+string = "#a9d6a0"
+number = "#f0bd8a"
+function = "#8ec3f0"
+type = "#dccd8c"
+property = "#f0a8c8"
+tag = "#f2a696"
+comment = "#8f9d93"
+operator = "#a5b2a8"
+added = "#7ad992"
+removed = "#ffa39b"
+
+[drawn]
+note = "#98a79c"
+edge = "#3e4b43"
+series = ["#a87fdc", "#4f9fd6", "#d0689a", "#5fae74", "#6b786f"]
+
+[agents]
+signs = ["#6ea8fe", "#b794f6", "#ee86c6", "#b9d24e"]
+
+[sessions]
+inks = ["#3ad6c4", "#74b3ff", "#f590cd", "#c6dc52", "#b9a8fa", "#e3a0f7"]
+
+[pills]
+share = 0.17
+waits = "#f0b855"
+failed = "#ff9f97"
+passed = "#7ad992"
+
+[team]
+works_share = 0.18
+held = "#2f3a34"
+done = "#1f2823"
+waited = "#161c19"
+future = "#121815"
+wire = "#37443d"
+
+[terminal]
+ground = "#131916"
+text = "#eef5ef"
+cursor = "#eef5ef"
+least_contrast = 4.5
+black = "#3e4b43"
+white = "#c1cdc3"
+bright_black = "#98a79c"
+bright_white = "#eef5ef"
+normal = ["#e2726d", "#5cb878", "#cfa040", "#5fa0e4", "#b78ada", "#4fb7b4"]
+bright = ["#f49892", "#88d49d", "#e6bc68", "#8fbef4", "#d2acec", "#80d3d0"]
+
+[scroll]
+thumb = "#3a4740"
+thumb_hover = "#58685f"
+
+[device]
+bezel = "#070a09"
+finger = "#ffffff99"
+finger_edge = "#1414144d"
+
+[shares]
+offered = 0.11
+grave = 0.16
+grave_near = 0.24
+back = 0.26
+
+[field]
+strength = 0.34
+glow = 0.55
+
+[glass]
+window = "#0000009e"
+clear = "#00000080"
+field = "#060807"
+chrome = "#18201cc7"
+card = "#131916d1"
+card_lit = "#262619d1"
+pane = "#0e1311f5"
+overlay = "#1b231f"
+hair = "#eef5ef21"
+shadow = "#0000006b"
+plate = "#ffffff10"
+plate_lit = "#ffffff1c"
+plate_down = "#ffffff23"

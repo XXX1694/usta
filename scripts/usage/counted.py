@@ -2,6 +2,8 @@ import csv
 from datetime import date, datetime, timedelta, timezone
 
 RELEASE = "usage"
+REPOSITORY = "repository"
+STARS = "stars"
 FILES = {"day.txt": "day", "week.txt": "week", "month.txt": "month", "first.txt": "first"}
 IMAGE = ".dmg"
 VERSION = ".txt"
@@ -36,6 +38,8 @@ def read_counts(lines):
             counts[FILES[name]] = int(count)
         elif tag == RELEASE and is_a_version(name):
             counts[on_version(name)] = int(count)
+        elif tag == REPOSITORY and name == STARS:
+            counts[STARS] = int(count)
         elif tag != RELEASE and name.endswith(IMAGE) and is_shown(tag):
             counts[tag] = counts.get(tag, 0) + int(count)
     return counts
@@ -89,6 +93,17 @@ def came(rows, wanted):
         before = count
 
 
+def grew(rows, wanted):
+    before = None
+    for time, name, count in rows:
+        if name != wanted:
+            continue
+        if before is not None:
+            read = datetime.strptime(time, SHAPE).replace(tzinfo=timezone.utc)
+            yield read - READ_AFTER, count - before
+        before = count
+
+
 def since(rows):
     return min(time for time, _, _ in rows).split("T")[0]
 
@@ -101,7 +116,7 @@ def month(day):
     return day.replace(day=1)
 
 
-def summed(rows, name, period):
+def summed(rows, name, period, came=came):
     sums = {}
     for when, count in came(rows, name):
         begins = period(when.date())
@@ -109,8 +124,8 @@ def summed(rows, name, period):
     return sums
 
 
-def days(rows, name, today, count):
-    sums = summed(rows, name, lambda day: day)
+def days(rows, name, today, count, came=came):
+    sums = summed(rows, name, lambda day: day, came)
     shown = [today - timedelta(days=back) for back in reversed(range(count))]
     return [(day, sums.get(day, 0)) for day in shown]
 
@@ -143,7 +158,7 @@ def images(rows, ours):
     tags = [
         name
         for name in counts
-        if name not in FILES.values() and not name.startswith("on-")
+        if name not in FILES.values() and name != STARS and not name.startswith("on-")
     ]
     return {tag: max(0, counts[tag] - ours.get(tag, 0)) for tag in tags}
 
