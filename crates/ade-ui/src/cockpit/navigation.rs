@@ -1,13 +1,25 @@
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId, VariantGroupId};
 use ade_words as say;
 use gpui_kit::{App, Context, FocusHandle};
 
-use super::{CenterView, Cockpit, HomeKey};
+use super::{Cockpit, HomeKey};
 use crate::closed::Part;
 use crate::demo;
 use crate::look::shelf;
 pub use crate::settings::chapters::{Chapter, Lead};
 use crate::tips::{self, Tip};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CenterView {
+    #[default]
+    Home,
+    Session,
+    Project(ProjectId),
+    Board,
+    Variants(VariantGroupId),
+    Code,
+    Settings,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
