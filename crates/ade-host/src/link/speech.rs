@@ -5,6 +5,7 @@ use ade_core::{Arrives, BusEvent, BusRecv, Crossing, EventBus, StoreAsk, StoreTr
 use tokio::sync::{oneshot, watch};
 
 use crate::letters::Letters;
+use crate::serve::BUILD;
 use crate::wire::{LedgerIs, NotWritten, ToHost, ToWindow, Welcome};
 
 pub(super) enum Answer {
@@ -18,6 +19,14 @@ impl Answer {
             Answer::Written(tell) => drop(tell.send(error.map_or(Ok(()), Err))),
             Answer::Flushed(tell) => drop(tell.send(error.is_none())),
         }
+    }
+}
+
+fn not_kept_by(build: &str) -> NotWritten {
+    NotWritten {
+        trouble: StoreTrouble::HostIsEarlier,
+        is_damage: false,
+        said: format!("the host of version {build} does not keep it"),
     }
 }
 
@@ -120,6 +129,19 @@ impl Speech {
         ToHost::Write(self.last_write, ask)
     }
 
+    pub(super) fn asks_a_host_of(
+        &mut self,
+        build: &str,
+        ask: StoreAsk,
+        answer: Answer,
+    ) -> Option<ToHost> {
+        if build != BUILD && ask.is_lost_on_an_earlier_host() {
+            answer.hears(Some(not_kept_by(build)));
+            return None;
+        }
+        Some(self.asks(ask, answer))
+    }
+
     pub(super) fn begins_again(&mut self, welcome: &Welcome) -> Vec<ToHost> {
         self.learns(welcome.ledger.clone());
         let lost = self.letters.were_refused(&welcome.refused);
@@ -194,5 +216,35 @@ impl Speech {
             _ => None,
         });
         self.tells.ledger.send_replace(ledger);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::week::WeekAsk;
+
+    use super::*;
+
+    fn asked(speech: &mut Speech, build: &str, ask: StoreAsk) -> (Option<ToHost>, Option<bool>) {
+        let (answer, mut written) = oneshot::channel();
+        let said = speech.asks_a_host_of(build, ask, Answer::Written(answer));
+        let answered = written.try_recv().ok().map(|written| written.is_ok());
+        (said, answered)
+    }
+
+    #[test]
+    fn what_an_earlier_host_cannot_keep_is_not_sent_to_it_and_is_answered_at_once() {
+        let mut speech = Speech::over(None, Tells::default());
+        let of_the_week = StoreAsk::Week {
+            ask: WeekAsk::ForgetOpened,
+        };
+        let (said, answered) = asked(&mut speech, "0.11.0", of_the_week.clone());
+        assert_eq!((said, answered), (None, Some(false)));
+        assert!(speech.writes.is_empty(), "nothing waits to be sent again");
+        let (said, answered) = asked(&mut speech, BUILD, of_the_week.clone());
+        assert_eq!(said, Some(ToHost::Write(1, of_the_week)));
+        assert_eq!(answered, None, "this host will answer");
+        let (said, _) = asked(&mut speech, "0.11.0", StoreAsk::Flush);
+        assert_eq!(said, Some(ToHost::Write(2, StoreAsk::Flush)));
     }
 }

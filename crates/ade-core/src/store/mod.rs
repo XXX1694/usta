@@ -26,6 +26,7 @@ mod spoken;
 mod trace;
 mod unsent;
 mod variants;
+mod week;
 mod worn;
 
 use std::path::{Path, PathBuf};
