@@ -307,6 +307,7 @@ mod slept;
 mod slide;
 mod small;
 mod sounds;
+mod spoken_names;
 mod spoken_search;
 mod starts;
 mod status_line;
