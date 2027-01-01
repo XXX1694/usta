@@ -20,6 +20,7 @@ PICTURES = {
     "month": ("People a month", "Людей в месяц"),
     "hours": ("When people come", "Когда заходят"),
     "first": ("New a day", "Новых в день"),
+    "stars": ("Stars a day", "Звёзд в день"),
     "versions": ("Versions counted", "Посчитанные версии"),
     "images": ("Downloads, together with updates", "Скачивания, вместе с обновлениями"),
 }
@@ -61,6 +62,12 @@ The hour of the first use in a day, for the last {hours_of} days. · Час, к�
 
 ![New a day · Новых в день](first.svg)
 
+## Stars · Звёзды
+
+{all_stars} in all. · Всего {all_stars}.
+
+![Stars a day · Звёзд в день](stars.svg)
+
 ## Versions counted · Посчитанные версии
 
 {versions_line}
@@ -85,6 +92,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Whoever switched the counter off in Settings is not here.
 - Anybody can download these files, programs too, so a number can be higher than the truth.
 - New is an Usta that is counted for the first time, also one that was installed before there was a counter.
+- Stars are the number GitHub shows on the page of the repository, read once an hour. It names nobody. A day shows the stars that came less the ones taken back, never less than nothing, and the days before the first reading are empty.
 - Builds of the developers and of the robots of this project are not counted.
 - Downloads before 0.9.0 are not shown, as our own cannot be told apart there. Later ones are written down in [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) and taken away.
 - The numbers are read once an hour, and GitHub is sometimes late. An hour or a day can get a little of its neighbour.
@@ -99,6 +107,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Тех, кто выключил счётчик в Настройках, здесь нет.
 - Скачать эти файлы может кто угодно, и программы-роботы тоже, поэтому число бывает больше правды.
 - Новая это Usta, которую посчитали впервые, даже если её поставили до появления счётчика.
+- Звёзды это число, которое GitHub показывает на странице репозитория, его читают раз в час. Оно никого не называет. День показывает, сколько звёзд пришло за вычетом снятых, не меньше нуля, а дни до первого чтения пустые.
 - Сборки разработчиков и роботов проекта не считаются.
 - Скачивания до 0.9.0 не показаны: наши среди них не отличить. Более поздние наши записаны в [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) и вычтены.
 - Числа читаются раз в час, и GitHub иногда опаздывает. Часу или дню может достаться немного от соседнего.
@@ -123,6 +132,8 @@ def versions_line(versions):
 def pictures(rows, today, ours):
     days = counted.days(rows, "day", today, DAYS)
     new = counted.days(rows, "first", today, DAYS)
+    stars = counted.days(rows, counted.STARS, today, DAYS, counted.grew)
+    stars = [(day, max(0, got)) for day, got in stars]
     weeks = counted.weeks(rows, "week", today, WEEKS)
     months = counted.months(rows, "month", today, MONTHS)
     hours = counted.hours(rows, "day", today, HOURS_OF)
@@ -145,6 +156,7 @@ def pictures(rows, today, ours):
         "month": by_time("month", months, lambda begins: f"{begins:%Y-%m}", 1),
         "hours": charts.columns(named("hours"), hours, clocks, is_going=False),
         "first": by_time("first", new, str, 7),
+        "stars": by_time("stars", stars, str, 7),
         "versions": charts.rows(named("versions"), versions[:VERSIONS]),
         "images": charts.rows(named("images"), images[:IMAGES]),
     }
@@ -183,6 +195,7 @@ def draw(folder, repository, lines, now, ours):
         since=counted.since(rows),
         hours_of=HOURS_OF,
         all_new=charts.grouped(counted.last_counts(rows).get("first", 0)),
+        all_stars=charts.grouped(counted.last_counts(rows).get(counted.STARS, 0)),
         all_images=charts.grouped(sum(counted.images(rows, ours).values())),
         ours=charts.grouped(counted.taken_away(rows, ours)),
         versions_line=versions_line(versions[:VERSIONS]),

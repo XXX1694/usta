@@ -15,9 +15,11 @@ OURS = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 1}
 MORNING = [0, 0, 1, 3, 7, 9, 8, 6, 5, 4, 4, 3, 3, 4, 5, 4, 3, 3, 2, 2, 1, 1, 0, 0]
 
 
-def lines(day=0, week=0, month=0, first=0, images=(), versions=()):
+def lines(day=0, week=0, month=0, first=0, images=(), versions=(), stars=None):
     counters = {"day": day, "week": week, "month": month, "first": first}
     told = [f"usage\t{name}.txt\t{count}\n" for name, count in counters.items()]
+    if stars is not None:
+        told.append(f"repository\tstars\t{stars}\n")
     told += [f"usage\t{tag}.txt\t{count}\n" for tag, count in versions]
     return told + [f"{tag}\tUsta.dmg\t{count}\n" for tag, count in images]
 
@@ -58,13 +60,15 @@ def invented(folder, until=SATURDAY, length=75):
 
 class Reading(unittest.TestCase):
     def test_only_the_counters_and_the_images_are_read(self):
-        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)], [("v0.12.0-beta.39", 5)])
+        told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)], [("v0.12.0-beta.39", 5)], 12)
         told += ["v0.9.0-beta.36\tnotes.md\t99\n", "usage\tother.txt\t5\n"]
+        told += ["repository\tforks\t3\n", "usage\tstars\t8\n"]
         wanted = {
             "day": 4,
             "week": 3,
             "month": 2,
             "first": 1,
+            "stars": 12,
             "v0.9.0-beta.36": 7,
             "on-v0.12.0-beta.39": 5,
         }
@@ -109,6 +113,38 @@ class Summing(unittest.TestCase):
         rows = self.rows + [("2026-12-28T11:07Z", "day", 2)]
         days = counted.days(rows, "day", date(2026, 12, 28), 1)
         self.assertEqual(days, [(date(2026, 12, 28), 3)])
+
+
+class Stars(unittest.TestCase):
+    rows = [
+        ("2026-12-26T05:07Z", "stars", 40),
+        ("2026-12-26T09:07Z", "stars", 43),
+        ("2026-12-27T00:07Z", "stars", 44),
+        ("2026-12-27T12:07Z", "stars", 42),
+        ("2026-12-28T10:07Z", "stars", 47),
+        ("2026-12-28T10:07Z", "v0.9.0-beta.36", 9),
+    ]
+
+    def test_the_first_reading_is_where_the_count_begins_and_a_star_taken_back_is_taken_away(self):
+        days = counted.days(self.rows, "stars", date(2026, 12, 28), 4, counted.grew)
+        self.assertEqual([count for _, count in days], [0, 4, -2, 5])
+
+    def test_the_stars_are_no_download(self):
+        self.assertEqual(counted.images(self.rows, {}), {"v0.9.0-beta.36": 9})
+
+    def test_the_page_tells_the_stars_and_a_day_never_shows_less_than_nothing(self):
+        with tempfile.TemporaryDirectory() as room:
+            folder = Path(room)
+            page.draw(folder, REPOSITORY, lines(stars=40), SATURDAY - timedelta(days=2), {})
+            page.draw(folder, REPOSITORY, lines(stars=38), SATURDAY - timedelta(days=1), {})
+            page.draw(folder, REPOSITORY, lines(stars=45), SATURDAY, {})
+            told = (folder / "README.md").read_text()
+            drawn = (folder / "stars.svg").read_text()
+        self.assertIn("45 in all. · Всего 45.", told)
+        self.assertIn(">7</text>", drawn)
+        self.assertNotIn(">40</text>", drawn)
+        self.assertNotIn(">-2</text>", drawn)
+        self.assertEqual(drawn.count("<path fill="), 1, "only the last day has a column")
 
 
 class Ours(unittest.TestCase):
