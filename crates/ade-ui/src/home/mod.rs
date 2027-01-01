@@ -35,7 +35,7 @@ mod travel;
 mod turn;
 mod unsaved;
 mod waiting;
-mod wants;
+pub(crate) mod wants;
 pub(crate) mod welcome;
 
 use std::collections::HashSet;

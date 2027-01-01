@@ -92,6 +92,8 @@ pub struct Prefs {
     pub lid_closed: bool,
     #[serde(deserialize_with = "off_if_unclear")]
     pub counts_me: bool,
+    #[serde(deserialize_with = "on_unless_told")]
+    pub menu_bar: bool,
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
@@ -154,6 +156,7 @@ impl Default for Prefs {
             queue_phone: false,
             lid_closed: false,
             counts_me: true,
+            menu_bar: true,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),

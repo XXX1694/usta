@@ -107,6 +107,7 @@ impl Ground {
             worktrees: self.root.join("worktrees"),
             phone: NightPhone::default(),
             lid_closed: false,
+            menu_bar: false,
         }
     }
 

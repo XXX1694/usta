@@ -37,6 +37,7 @@ mod leads;
 mod lid;
 pub(crate) mod line;
 mod looks;
+mod menu_bar;
 mod phone;
 mod projects;
 mod saves;
@@ -262,6 +263,7 @@ fn attention(chosen: &Prefs, cx: &App) -> Isle {
                 cx,
             ),
             lid::row(chosen, cx),
+            menu_bar::row(chosen, cx),
             Line::setting(
                 say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),

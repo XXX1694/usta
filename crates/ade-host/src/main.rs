@@ -9,7 +9,7 @@ use std::time::{Duration, SystemTime};
 use ade_core::{EventBus, journal};
 use ade_host::parent::{RAISED, Watched};
 use ade_host::{
-    Lid, Mac, MacLid, Place, READY, Stopped, claim_or_find, raises, run_feeling,
+    Lamp, Lid, Mac, MacLid, Place, READY, Stopped, claim_or_find, raises, run_feeling,
     stop_for_the_person, watches_with_the_lid,
 };
 use ade_words::{self as say, Tongue};
@@ -125,6 +125,14 @@ fn says_it_was_raised() {
     }
 }
 
+fn lamp_of(place: &Place) -> Option<Lamp> {
+    let host = env::current_exe().ok()?;
+    let store = place.store.as_deref()?;
+    cfg!(target_os = "macos")
+        .then(|| Lamp::beside(&host, store))
+        .flatten()
+}
+
 fn holds(place: &Place) -> anyhow::Result<()> {
     let found = claim_or_find(place).context(say::host::no_lock())?;
     let Some(lock) = found else {
@@ -137,6 +145,7 @@ fn holds(place: &Place) -> anyhow::Result<()> {
     let bus = EventBus::default();
     let mac = Mac {
         lid: Box::new(MacLid),
+        lamp: lamp_of(place),
         ..Mac::itself()
     };
     runtime()?

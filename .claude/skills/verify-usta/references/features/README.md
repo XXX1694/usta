@@ -62,6 +62,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [queue](queue.md): Tasks that run without the person, two at a time, each in a worktree of its own, also with the window closed.
 - [morning](morning.md): Home tells what the queue did: a ladder of bars on one scale from the evening to now, what is checked, what is not and why something stopped.
 - [schedules](schedules.md): A task that comes back by itself: on weekdays, every day or on one day of the week, at an hour.
+- [menu-bar](menu-bar.md): With the window closed, a sign in the menu bar of macOS says how many agents work and who waits, opens Usta on the one who waits, and takes an answer where Home would take it.
 
 ## Sessions
 

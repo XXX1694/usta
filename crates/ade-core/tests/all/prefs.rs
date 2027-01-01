@@ -52,6 +52,7 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         glass: Glass::Clear,
         status_bar: false,
         counts_me: false,
+        menu_bar: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()

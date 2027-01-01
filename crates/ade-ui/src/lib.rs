@@ -62,6 +62,7 @@ mod lazy;
 mod local_model;
 pub mod look;
 mod marks;
+pub mod menu_bar;
 mod motion;
 mod names;
 pub mod new_session;

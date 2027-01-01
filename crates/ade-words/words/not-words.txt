@@ -144,6 +144,7 @@ ade-host/src/queue/said.rs
 ade-host/src/queue/variants/server.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
+ade-host/src/serve/lamp.rs
 ade-host/src/signature.rs
 ade-host/src/tools.rs
 ade-host/src/windows.rs

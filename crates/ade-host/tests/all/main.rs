@@ -16,6 +16,7 @@ mod guarded;
 mod guests;
 mod heavy;
 mod house;
+mod lamp;
 mod ledger;
 mod let_go;
 mod lid;

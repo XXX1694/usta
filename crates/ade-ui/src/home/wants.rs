@@ -12,26 +12,26 @@ const MOST_OPTIONS: usize = 6;
 const LONGEST: usize = 400;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Choice {
-    pub(super) card: EventId,
-    pub(super) request: String,
-    pub(super) options: Vec<String>,
+pub(crate) struct Choice {
+    pub(crate) card: EventId,
+    pub(crate) request: String,
+    pub(crate) options: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Grant {
-    pub(super) card: EventId,
-    pub(super) request: String,
+pub(crate) struct Grant {
+    pub(crate) card: EventId,
+    pub(crate) request: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Wants {
-    pub(super) title: String,
-    pub(super) command: Option<String>,
-    pub(super) follows: Vec<Consequence>,
-    pub(super) choice: Option<Choice>,
-    pub(super) grant: Option<Grant>,
-    pub(super) is_shown: bool,
+pub(crate) struct Wants {
+    pub(crate) title: String,
+    pub(crate) command: Option<String>,
+    pub(crate) follows: Vec<Consequence>,
+    pub(crate) choice: Option<Choice>,
+    pub(crate) grant: Option<Grant>,
+    pub(crate) is_shown: bool,
 }
 
 fn may_be_granted_here(asked: &Asked) -> bool {
@@ -52,7 +52,7 @@ impl Wants {
         choice.or(self.grant.as_ref().map(|grant| grant.card))
     }
 
-    fn of_event(event: &TraceEvent) -> Option<Self> {
+    pub(crate) fn of_event(event: &TraceEvent) -> Option<Self> {
         match &event.payload {
             TracePayload::Question {
                 request_id,

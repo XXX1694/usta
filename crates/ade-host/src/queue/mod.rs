@@ -4,6 +4,7 @@ mod begin;
 mod deliver;
 mod drive;
 mod issue;
+mod lamp;
 mod learn;
 mod let_go;
 mod lid;
@@ -64,6 +65,7 @@ pub(crate) struct Grounds {
     pub(crate) stands: watch::Receiver<Stands>,
     pub(crate) need: watch::Sender<Need>,
     pub(crate) lid_closed: watch::Sender<bool>,
+    pub(crate) lamp: watch::Sender<bool>,
     pub(crate) feels: Probe,
     pub(crate) room: Room,
     pub(crate) data: PathBuf,
@@ -111,6 +113,7 @@ impl Queue {
             patience: HEARD_WITHIN,
         };
         let drive = Drive::at(desk, grounds, words.clone(), told).await?;
+        drive.wants_the_lamp_as_before();
         Ok(Self {
             words,
             drives: tokio::spawn(drive.runs()),
