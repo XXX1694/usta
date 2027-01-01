@@ -118,7 +118,7 @@ async fn lights_when_needed(host: Arc<Host>, lamp: Lamp, mut looks: Looks) {
         goes_out(child).await;
         falls = match went_out_alone {
             true => {
-                tracing::warn!(falls, "the sign in the menu bar went out by itself");
+                tracing::warn!(tries = falls, "the sign in the menu bar went out by itself");
                 rests_after(falls + 1, &lamp, &mut looks).await
             }
             false => 0,
