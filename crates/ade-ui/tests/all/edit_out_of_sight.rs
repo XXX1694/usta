@@ -13,16 +13,16 @@ use crate::support::board::label;
 use crate::support::repo::{Repo, asked, commit_all_at, git, write};
 use crate::support::{frame, session, trace, wait_until};
 
-const MENU: &str = "src/menu.js";
+pub(crate) const MENU: &str = "src/menu.js";
 const NOTES: &str = "notes/cappuccino.md";
 const LONG_AGO: &str = "2026-01-01T09:00:00";
 const LIVES_ON: &str = "Finished, not checked";
-const NOTHING_LEFT: &str = "Answered, no files changed";
+pub(crate) const NOTHING_LEFT: &str = "Answered, no files changed";
 
-struct Edited<'a> {
-    desk: Desk<'a>,
-    root: PathBuf,
-    of: TaskSession,
+pub(crate) struct Edited<'a> {
+    pub(crate) desk: Desk<'a>,
+    pub(crate) root: PathBuf,
+    pub(crate) of: TaskSession,
 }
 
 fn said_at(of: &TaskSession, file: &str, ago: TimeDelta) -> Vec<BusEvent> {
@@ -38,10 +38,9 @@ fn said_at(of: &TaskSession, file: &str, ago: TimeDelta) -> Vec<BusEvent> {
     vec![asked, BusEvent::Trace(Arc::new(edit))]
 }
 
-fn stash_of_some_seconds_ago(root: &Path) {
-    let made_at = time::now() - TimeDelta::seconds(5);
-    let dated = format!("{} +0000", made_at.timestamp());
-    let mut stash = asked(root, &["stash", "--quiet"]);
+pub(crate) fn stashes(root: &Path, ago: TimeDelta, what: &[&str]) {
+    let dated = format!("{} +0000", (time::now() - ago).timestamp());
+    let mut stash = asked(root, &[&["stash", "push", "--quiet"], what].concat());
     let stash = stash
         .env("GIT_AUTHOR_DATE", &dated)
         .env("GIT_COMMITTER_DATE", &dated);
@@ -53,10 +52,18 @@ fn said(of: &TaskSession, file: &str) -> Vec<BusEvent> {
     said_at(of, file, TimeDelta::seconds(10))
 }
 
-fn edited<'a>(file: &str, cx: &'a mut TestAppContext) -> Edited<'a> {
+fn with_a_menu() -> Repo {
     let repo = Repo::new();
     repo.write(MENU, "tea: 700\n");
     commit_all_at(&repo.root, "menu", LONG_AGO);
+    repo
+}
+
+pub(crate) fn edited<'a>(file: &str, cx: &'a mut TestAppContext) -> Edited<'a> {
+    edited_in(with_a_menu(), file, cx)
+}
+
+fn edited_in<'a>(repo: Repo, file: &str, cx: &'a mut TestAppContext) -> Edited<'a> {
     let project = Project::new("harbor", &repo.root);
     let of = session(&project, "Cappuccino", AgentStatus::ReadyForReview);
     let root = of.project_root.clone();
@@ -70,7 +77,7 @@ fn edited<'a>(file: &str, cx: &'a mut TestAppContext) -> Edited<'a> {
 }
 
 impl Edited<'_> {
-    fn waits_for_git_to_show(&mut self, files: usize) {
+    pub(crate) fn waits_for_git_to_show(&mut self, files: usize) {
         let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
         wait_until(self.desk.cx, "git to be read", |cx| {
             cockpit.read_with(cx, |cockpit, _| {
@@ -85,7 +92,7 @@ impl Edited<'_> {
         label(self.desk.cx, ids::pill(self.of.id)).unwrap_or_default()
     }
 
-    fn waits_for_the_row(&mut self, words: &'static str) {
+    pub(crate) fn waits_for_the_row(&mut self, words: &'static str) {
         let (cockpit, id) = (self.desk.cockpit.clone(), self.of.id);
         wait_until(self.desk.cx, words, |cx: &mut VisualTestContext| {
             cockpit.update(cx, |_, cx| cx.notify());
@@ -95,12 +102,12 @@ impl Edited<'_> {
         });
     }
 
-    fn holds_loose_work(&mut self) -> Option<bool> {
+    pub(crate) fn holds_loose_work(&mut self) -> Option<bool> {
         let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
         cockpit.read_with(self.desk.cx, |cockpit, _| cockpit.has_loose_work(&known))
     }
 
-    fn is_out_of_sight(&mut self) {
+    pub(crate) fn is_out_of_sight(&mut self) {
         assert_eq!(self.holds_loose_work(), Some(true), "git shows the edit");
         self.of.diff = DiffStat::default();
         self.of.touch();
@@ -115,17 +122,21 @@ impl Edited<'_> {
         self.waits_for_git_to_show(0);
     }
 
-    fn comes_back_into_sight(&mut self) {
+    pub(crate) fn sees_the_edit_beside_a_stash(&mut self) {
         let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
-        wait_until(self.desk.cx, "git to show the edit again", |cx| {
-            cockpit.read_with(cx, |cockpit, _| {
-                cockpit.has_loose_work(&known) == Some(true)
+        wait_until(self.desk.cx, "a look at the stash", |cx| {
+            cockpit.update(cx, |cockpit, cx| {
+                cockpit.refresh_git(&known.project_root, cx);
+                let git = cockpit.git_of(&known);
+                git.is_some_and(|git| {
+                    let beside = &git.snapshot.elsewhere;
+                    git.files.len() == 1 && beside.stash.is_some() && beside.head_went.is_some()
+                })
             })
         });
-        self.waits_for_git_to_show(1);
     }
 
-    fn says_that_the_work_lives_on(&mut self) {
+    pub(crate) fn says_that_the_work_lives_on(&mut self) {
         let cockpit = self.desk.cockpit.clone();
         cockpit.update(self.desk.cx, |_, cx| cx.notify());
         let told = self.row();
@@ -146,38 +157,22 @@ fn an_edit_that_went_into_the_stash_is_not_taken_for_undone(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn an_edit_thrown_away_while_its_copy_lies_in_the_stash_is_not_taken_for_undone(
-    cx: &mut TestAppContext,
-) {
-    let mut seen = edited(MENU, cx);
+fn an_edit_thrown_away_beside_an_older_stash_of_its_file_holds_no_change(cx: &mut TestAppContext) {
+    let repo = with_a_menu();
+    repo.write(MENU, "tea: 800\n");
+    stashes(&repo.root, TimeDelta::hours(1), &[]);
+    let mut seen = edited_in(repo, MENU, cx);
+    seen.sees_the_edit_beside_a_stash();
 
-    stash_of_some_seconds_ago(&seen.root);
-    seen.is_out_of_sight();
-    seen.says_that_the_work_lives_on();
-
-    git(&seen.root, &["stash", "apply", "--quiet"]);
-    seen.comes_back_into_sight();
-    git(&seen.root, &["checkout", "--quiet", "--", MENU]);
-    seen.is_out_of_sight();
-
-    seen.says_that_the_work_lives_on();
-    let kept = git(&seen.root, &["stash", "show", "-p"]);
-    assert!(kept.contains("cappuccino"), "the stash holds the copy");
-}
-
-#[gpui_kit::test]
-fn an_edit_thrown_away_after_the_stash_was_emptied_holds_no_change(cx: &mut TestAppContext) {
-    let mut seen = edited(MENU, cx);
-
-    stash_of_some_seconds_ago(&seen.root);
-    seen.is_out_of_sight();
-    git(&seen.root, &["stash", "pop", "--quiet"]);
-    seen.comes_back_into_sight();
     git(&seen.root, &["checkout", "--quiet", "--", MENU]);
     seen.is_out_of_sight();
 
     seen.waits_for_the_row(NOTHING_LEFT);
-    assert_eq!(git(&seen.root, &["stash", "list"]), "");
+    let kept = git(&seen.root, &["stash", "show", "-p"]);
+    assert!(
+        kept.contains("800") && !kept.contains("cappuccino"),
+        "{kept}"
+    );
 }
 
 #[gpui_kit::test]

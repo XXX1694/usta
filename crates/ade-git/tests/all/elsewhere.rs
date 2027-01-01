@@ -4,7 +4,7 @@ use ade_core::time;
 use ade_git::{GitError, Snapshot, look, snapshot};
 use chrono::{DateTime, Utc};
 
-use crate::support::Repo;
+use crate::support::{Repo, git};
 
 const MENU: &str = "menu.js";
 
@@ -176,9 +176,9 @@ fn a_look_while_the_stash_is_young_does_not_say_where_the_edit_went() {
 }
 
 #[test]
-fn a_stash_that_gave_an_edit_back_is_known_to_have_come_since_the_edit() {
+fn a_stash_that_gave_an_edit_back_is_known_to_hold_it_since_the_edit() {
     let (repo, seen) = with_an_edit();
-    assert!(!seen.elsewhere.has_a_stash_since(0), "there is no stash");
+    assert!(!seen.elsewhere.holds_since(MENU, 0), "there is no stash");
     repo.git(&["stash", "--quiet"]);
     repo.git(&["stash", "apply", "--quiet"]);
     let made_at = stash_made_at(&repo);
@@ -196,13 +196,53 @@ fn a_stash_that_gave_an_edit_back_is_known_to_have_come_since_the_edit() {
     let kept = repo.git(&["stash", "show", "-p"]);
     assert!(kept.contains("cappuccino"), "and a copy lies in the stash");
     let stash = &now.elsewhere;
-    assert!(stash.has_a_stash_since(made_at - 60), "an edit made before");
-    assert!(stash.has_a_stash_since(made_at), "or in the same second");
-    assert!(!stash.has_a_stash_since(made_at + 1), "not one made after");
+    assert_eq!(stash.stash_holds, [MENU]);
+    assert!(stash.holds_since(MENU, made_at - 60), "an edit made before");
+    assert!(stash.holds_since(MENU, made_at), "or in the same second");
+    assert!(!stash.holds_since(MENU, made_at + 1), "not one made after");
+    assert!(
+        !stash.holds_since("notes.md", made_at - 60),
+        "no other file"
+    );
 
     repo.git(&["stash", "drop", "--quiet"]);
     let (emptied, ()) = look(&repo.root, |_| Ok(())).unwrap();
-    assert!(!emptied.elsewhere.has_a_stash_since(made_at - 60));
+    assert!(!emptied.elsewhere.holds_since(MENU, made_at - 60));
+}
+
+#[test]
+fn the_top_of_the_stash_tells_which_files_it_holds_in_every_copy() {
+    let (repo, _) = with_an_edit();
+    repo.write("notes/new.md", "a cappuccino\n");
+    repo.write("kitchen/list.md", "milk\n");
+    repo.git(&["add", "kitchen/list.md"]);
+    repo.git(&["stash", "push", "--quiet", "--include-untracked"]);
+    let whole = snapshot(&repo.root).unwrap().elsewhere;
+    assert_eq!(
+        whole.stash_holds,
+        ["kitchen/list.md", MENU, "notes/new.md"],
+        "an edit, a staged new file and one git did not know"
+    );
+
+    let copy = repo.base.join("copy");
+    let place = copy.to_str().unwrap();
+    repo.git(&["worktree", "add", "--quiet", "-b", "copy", place]);
+    std::fs::write(copy.join("other.txt"), "aside\n").unwrap();
+    git(
+        &copy,
+        &["stash", "push", "--quiet", "-u", "--", "other.txt"],
+    );
+    let here = snapshot(&repo.root).unwrap().elsewhere;
+    assert_eq!(here.stash_holds, ["other.txt"], "the stash of all copies");
+    assert!(
+        !here.holds_since(MENU, 0),
+        "the top one does not hold the menu"
+    );
+    let there = snapshot(&copy).unwrap().elsewhere;
+    assert_eq!(
+        (there.stash, there.stash_holds),
+        (here.stash, here.stash_holds)
+    );
 }
 
 #[test]

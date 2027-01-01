@@ -3,6 +3,7 @@ use std::path::Path;
 
 use ade_core::SessionId;
 use ade_git::{ChangeKind, Elsewhere};
+use chrono::{DateTime, Utc};
 
 use crate::cockpit::GitView;
 
@@ -83,8 +84,10 @@ impl Seen {
         self.is_new.then_some(self.path.as_str())
     }
 
-    pub(super) fn went_nowhere(&self, looked: &Looked<'_>) -> bool {
-        if !looked.elsewhere.took_nothing_since(&self.beside) {
+    pub(super) fn went_nowhere(&self, looked: &Looked<'_>, since: DateTime<Utc>) -> bool {
+        let beside = looked.elsewhere;
+        let lies_in_the_stash = beside.holds_since(&self.path, since.timestamp());
+        if lies_in_the_stash || !beside.took_nothing_since(&self.beside) {
             return false;
         }
         if !self.is_new {
@@ -143,34 +146,40 @@ mod tests {
         let none = HashSet::new();
         let edit = seen(&["src/menu.js"], &[], &quiet, &none, false).unwrap();
         let at_rest = looked(&[], &[], &quiet, &none, false);
-        assert!(edit.went_nowhere(&at_rest), "it was thrown away");
+        assert!(
+            edit.went_nowhere(&at_rest, DateTime::UNIX_EPOCH),
+            "it was thrown away"
+        );
         let stashed = beside(Some("c"), Some("a b 10"));
         let with_stash = looked(&[], &[], &stashed, &none, false);
         assert!(
-            !edit.went_nowhere(&with_stash),
+            !edit.went_nowhere(&with_stash, DateTime::UNIX_EPOCH),
             "a stash was made meanwhile"
         );
         let travelled = beside(None, Some("d a 20"));
         let after_travel = looked(&[], &[], &travelled, &none, false);
-        assert!(!edit.went_nowhere(&after_travel), "HEAD was somewhere else");
+        assert!(
+            !edit.went_nowhere(&after_travel, DateTime::UNIX_EPOCH),
+            "HEAD was somewhere else"
+        );
 
         let unwritten = beside(None, None);
         let blind = seen(&["src/menu.js"], &[], &unwritten, &none, false).unwrap();
         let still_blind = looked(&[], &[], &unwritten, &none, false);
         assert!(
-            !blind.went_nowhere(&still_blind),
+            !blind.went_nowhere(&still_blind, DateTime::UNIX_EPOCH),
             "where HEAD went is unknown"
         );
 
         let new = seen(&["src/menu.js"], &["src/menu.js"], &quiet, &none, false).unwrap();
         assert!(
-            !new.went_nowhere(&at_rest),
+            !new.went_nowhere(&at_rest, DateTime::UNIX_EPOCH),
             "a new file may only be hidden while it still lies there"
         );
         let gone = HashSet::from(["src/menu.js".to_owned()]);
         let deleted = looked(&[], &[], &quiet, &gone, false);
         assert!(
-            new.went_nowhere(&deleted),
+            new.went_nowhere(&deleted, DateTime::UNIX_EPOCH),
             "a new file that left the disk was thrown away"
         );
         let renamed = looked(
@@ -181,7 +190,7 @@ mod tests {
             true,
         );
         assert!(
-            !new.went_nowhere(&renamed),
+            !new.went_nowhere(&renamed, DateTime::UNIX_EPOCH),
             "a path that appeared may hold the work under another name"
         );
         assert_eq!(

@@ -90,6 +90,7 @@ mod drawings;
 mod drop;
 mod e2e;
 mod earlier;
+mod edit_in_the_stash;
 mod edit_out_of_sight;
 mod edit_taken_back;
 mod editor_again;
