@@ -229,7 +229,7 @@ pub(super) fn body(
                 .child(
                     reader(
                         ids::permission_body(id),
-                        &held.reading,
+                        (&held.reading, held.takes_keys()),
                         room,
                         ground,
                         content,

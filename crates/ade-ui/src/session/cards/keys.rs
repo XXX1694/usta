@@ -66,10 +66,7 @@ impl SessionView {
 
     fn first_stop(&self, card: EventId) -> Option<FocusHandle> {
         if let Some(held) = self.cards.get(card) {
-            return Some(match held.is_final {
-                true => held.deny.clone(),
-                false => held.reading.focus.clone(),
-            });
+            return Some(held.first_stop().clone());
         }
         let options = self.cards.options(card)?;
         let chosen = self.choice(card).unwrap_or_default();

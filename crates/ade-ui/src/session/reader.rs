@@ -64,7 +64,7 @@ fn scrolled(key: &str, scroll: &ScrollHandle, offset: Pixels) -> bool {
 
 pub(crate) fn reader(
     id: ElementId,
-    reading: &Reading,
+    (reading, takes_keys): (&Reading, bool),
     room: Pixels,
     surface: Hsla,
     content: impl IntoElement,
@@ -90,8 +90,11 @@ pub(crate) fn reader(
         .border_1()
         .border_color(surface)
         .bg(surface)
-        .track_focus(&reading.focus)
-        .focus(move |style| style.border_color(ring))
+        .when(takes_keys, |frame| {
+            frame
+                .track_focus(&reading.focus)
+                .focus(move |style| style.border_color(ring))
+        })
         .on_key_down(move |event: &KeyDownEvent, window, cx| {
             if scrolled(&event.keystroke.key, &scroll, (size::CODE_LINE * 3.).px()) {
                 cx.stop_propagation();

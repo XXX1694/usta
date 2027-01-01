@@ -131,6 +131,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
         false => once.first(leads, sent || goes_back, cx),
     };
     let once = once.ml(press::TIGHT).px(space::S4).min_w(press::ANSWER);
+    let once = once.track_focus(&held.allow);
     let once = (PermissionDecision::AllowOnce, once);
     let deny = (PermissionDecision::Deny, deny);
     match plan {

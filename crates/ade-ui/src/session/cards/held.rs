@@ -29,6 +29,7 @@ pub(crate) struct Held {
     pub card: FocusHandle,
     pub field: FocusHandle,
     pub deny: FocusHandle,
+    pub allow: FocusHandle,
     pub is_final: bool,
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
@@ -58,6 +59,7 @@ impl Held {
             card: cx.focus_handle(),
             field: cx.focus_handle(),
             deny: cx.focus_handle(),
+            allow: cx.focus_handle(),
             is_final: false,
             room: size::ASKED.px(),
             plan: None,
@@ -71,6 +73,23 @@ impl Held {
 
     pub(crate) fn is_cut(&self) -> bool {
         self.measured.get().content > self.room
+    }
+
+    pub(crate) fn takes_keys(&self) -> bool {
+        self.notes.is_some() || (!self.whole && self.is_cut())
+    }
+
+    pub(crate) fn first_stop(&self) -> &FocusHandle {
+        let is_unseen = self.measured.get().content <= px(0.);
+        if self.is_final {
+            &self.deny
+        } else if self.takes_keys() {
+            &self.reading.focus
+        } else if is_unseen {
+            &self.deny
+        } else {
+            &self.allow
+        }
     }
 
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
