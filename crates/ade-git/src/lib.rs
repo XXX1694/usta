@@ -34,7 +34,6 @@ mod patch;
 mod pool;
 mod ports;
 mod private;
-#[cfg(target_os = "macos")]
 mod processes;
 mod pull;
 mod quiet;

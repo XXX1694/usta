@@ -14,6 +14,8 @@ const LONGER_THAN_SQLITE_WAITS: Duration = Duration::from_millis(5_600);
 const MEBIBYTE: usize = 1024 * 1024;
 const MOST_KEPT: usize = 256 * MEBIBYTE;
 const A_QUARTER_OF_A_GIGABYTE_TAKES: Duration = Duration::from_secs(120);
+const A_BATCH_MAY_TAKE: Duration = Duration::from_secs(60);
+const LOOKS_AGAIN: Duration = Duration::from_millis(50);
 const UNSAVED: &str = "A part of this chat is not saved";
 
 fn note(session: SessionId, number: usize) -> TraceEvent {
@@ -53,18 +55,33 @@ fn assert_each_in_order(found: &[usize], wanted: std::ops::Range<usize>) {
 }
 
 async fn stored(recorder: &Recorder) {
-    stored_within(Duration::from_secs(15), recorder).await;
+    stored_within(A_BATCH_MAY_TAKE, recorder).await;
 }
 
-async fn stored_within(patience: Duration, recorder: &Recorder) {
-    let all = async {
-        while !recorder.flush().await {
-            tokio::time::sleep(Duration::from_millis(50)).await;
+async fn stored_within(a_step_may_take: Duration, recorder: &Recorder) {
+    let writes = recorder.writes();
+    let (mut left, mut moved) = (writes.unsaved(), Instant::now());
+    loop {
+        let mut asked = std::pin::pin!(recorder.flush());
+        let is_stored = loop {
+            let told = tokio::time::timeout(LOOKS_AGAIN, asked.as_mut()).await;
+            let now = writes.unsaved();
+            if now != left {
+                (left, moved) = (now, Instant::now());
+            }
+            assert!(
+                moved.elapsed() < a_step_may_take,
+                "everything is stored once the database works again, {left} lines stand"
+            );
+            if let Ok(is_stored) = told {
+                break is_stored;
+            }
+        };
+        if is_stored {
+            return;
         }
-    };
-    tokio::time::timeout(patience, all)
-        .await
-        .expect("everything is stored once the database works again");
+        tokio::time::sleep(LOOKS_AGAIN).await;
+    }
 }
 
 async fn ends_well(bus: EventBus, recorder: Recorder) {

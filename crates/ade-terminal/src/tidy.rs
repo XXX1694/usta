@@ -1,13 +1,12 @@
+use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Weak};
 use std::thread;
 use std::time::Duration;
 
 use alacritty_terminal::event::EventListener;
-use alacritty_terminal::sync::FairMutex;
-use alacritty_terminal::term::Term;
 
 use crate::screen;
+use crate::turn::{InTurn, Later};
 
 const SETTLED_FOR: Duration = Duration::from_millis(400);
 const ROWS_AT_ONCE: usize = 256;
@@ -20,15 +19,12 @@ pub(crate) struct Tidying {
 }
 
 impl Tidying {
-    pub(crate) fn ask<L: EventListener + Send + 'static>(
-        self: &Arc<Self>,
-        term: &Arc<FairMutex<Term<L>>>,
-    ) {
+    pub(crate) fn ask<L: EventListener + Send + 'static>(self: &Arc<Self>, term: &InTurn<L>) {
         self.asked.fetch_add(1, Ordering::AcqRel);
         if self.is_going.swap(true, Ordering::AcqRel) {
             return;
         }
-        let (this, term) = (Arc::clone(self), Arc::downgrade(term));
+        let (this, term) = (Arc::clone(self), term.later());
         let thread = thread::Builder::new().name("usta-terminal-tidy".to_owned());
         if thread.spawn(move || this.run(&term)).is_err() {
             self.is_going.store(false, Ordering::Release);
@@ -39,7 +35,7 @@ impl Tidying {
         self.is_owed.swap(false, Ordering::AcqRel)
     }
 
-    fn run<L: EventListener>(&self, term: &Weak<FairMutex<Term<L>>>) {
+    fn run<L: EventListener>(&self, term: &Later<L>) {
         loop {
             let asked = self.once_it_settles();
             self.gives_back(term, asked);
@@ -63,19 +59,21 @@ impl Tidying {
         }
     }
 
-    fn gives_back<L: EventListener>(&self, term: &Weak<FairMutex<Term<L>>>, asked: u64) {
+    fn gives_back<L: EventListener>(&self, term: &Later<L>, asked: u64) {
         let mut done = Some(0);
         while let Some(from) = done
             && self.asked.load(Ordering::Acquire) == asked
-            && let Some(term) = term.upgrade()
+            && let Some(term) = term.still_there()
         {
-            let mut term = term.lock();
-            let is_hidden = screen::modes(&term).alt_screen;
-            self.is_owed.store(is_hidden, Ordering::Release);
-            if is_hidden {
+            let gave = term.with(|term| {
+                let is_hidden = screen::modes(term).alt_screen;
+                self.is_owed.store(is_hidden, Ordering::Release);
+                (!is_hidden).then(|| screen::give_back_the_spare_room(term, from, ROWS_AT_ONCE))
+            });
+            let Some(next) = gave else {
                 return;
-            }
-            done = screen::give_back_the_spare_room(&mut term, from, ROWS_AT_ONCE);
+            };
+            done = next;
         }
     }
 }

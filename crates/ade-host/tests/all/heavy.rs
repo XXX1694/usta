@@ -103,10 +103,20 @@ async fn a_title_without_an_end_costs_nothing_and_the_terminal_goes_on() {
     let host = window.welcome.pid;
     answers(&mut window).await;
     let before = weighs(host);
-    let title = "printf 'before\\033]0;'; yes aaaaaaaaaaaaaaa | head -c 80000000; \
-                 printf '\\007'; echo THE-END; read x";
-    let mut screen = window.runs(title).await;
-    window.until(&mut screen, "THE-END").await;
+    let beside = tempfile::tempdir().unwrap();
+    let written = beside.path().join("megabytes");
+    let title = format!(
+        "printf 'before\\033]0;'; i=0; while [ $i -lt 80 ]; do \
+         yes aaaaaaaaaaaaaaa | head -c 1000000; i=$((i+1)); echo $i > '{}'; done; \
+         printf '\\007'; echo THE-END; read x",
+        written.display()
+    );
+    let mut screen = window.runs(&title).await;
+    let megabytes = || {
+        let told = std::fs::read_to_string(&written).unwrap_or_default();
+        told.trim().parse().unwrap_or(0)
+    };
+    window.until_while(&mut screen, "THE-END", megabytes).await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
     assert!(screen.text().contains("before"), "{}", screen.text());

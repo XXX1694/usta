@@ -3,7 +3,7 @@ mod gate;
 pub(crate) mod reserve;
 
 use std::path::Path;
-use std::time::{Duration, SystemTime};
+use std::time::Duration;
 
 use self::gate::Gate;
 use self::reserve::Reserved;
@@ -11,6 +11,7 @@ use crate::error::GitError;
 use crate::foresight::{Foresight, foresee};
 use crate::halfway::halfway;
 use crate::hidden;
+use crate::leftover::as_a_file_is_stamped_now;
 use crate::limit::{Ended, Limit, Watch};
 use crate::quiet::Quiet;
 use crate::repo;
@@ -83,7 +84,7 @@ fn join_foreseen(
         Some(gate) => gate.leads(Git::at(root))?,
         None => Git::at(root),
     };
-    let began = SystemTime::now();
+    let began = as_a_file_is_stamped_now();
     let mut watched = Watched {
         quiet,
         git: &git,

@@ -1,7 +1,5 @@
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use alacritty_terminal::sync::FairMutex;
-use alacritty_terminal::term::Term;
 use alacritty_terminal::vte::ansi::Processor;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
@@ -12,6 +10,7 @@ use crate::proxy::{Order, Proxy, Shared, Way};
 use crate::screen::{self, Scroll};
 use crate::spawn::SpawnOptions;
 use crate::terminal::{Terminal, blank};
+use crate::turn::InTurn;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum FarOrder {
@@ -35,7 +34,7 @@ impl From<Order> for FarOrder {
 }
 
 pub struct FarEnd {
-    term: Arc<FairMutex<Term<Proxy>>>,
+    term: InTurn<Proxy>,
     shared: Arc<Shared>,
     options: SpawnOptions,
     parser: Mutex<Processor>,
@@ -50,9 +49,9 @@ impl Terminal {
         let shared = Arc::new(Shared::new(options.size, options.palette, events));
         shared.connect(Way::Far(Box::new(move |order| orders(order.into()))));
         let term = blank(&options, options.size, Proxy(Arc::clone(&shared)));
-        let term = Arc::new(FairMutex::new(term));
+        let term = InTurn::new(term);
         let end = FarEnd {
-            term: Arc::clone(&term),
+            term: term.clone(),
             shared: Arc::clone(&shared),
             options,
             parser: Mutex::new(Processor::new()),
@@ -77,15 +76,15 @@ impl FarEnd {
         let mut fresh = blank(&self.options, size, Proxy(Arc::clone(&self.shared)));
         parser.advance(&mut fresh, ansi);
         self.shared.set_size(size);
-        let mut term = self.term.lock();
-        let looks_above = screen::above(&term);
-        let grown = screen::history(&fresh).saturating_sub(screen::history(&term));
-        *term = fresh;
-        if looks_above > 0 {
-            let lines = i32::try_from(looks_above + grown).unwrap_or(i32::MAX);
-            screen::scroll(&mut term, Scroll::Lines(lines));
-        }
-        drop(term);
+        self.term.with(|term| {
+            let looks_above = screen::above(term);
+            let grown = screen::history(&fresh).saturating_sub(screen::history(term));
+            *term = fresh;
+            if looks_above > 0 {
+                let lines = i32::try_from(looks_above + grown).unwrap_or(i32::MAX);
+                screen::scroll(term, Scroll::Lines(lines));
+            }
+        });
         self.shared.emit(match title {
             Some(title) => TerminalEvent::Title(title),
             None => TerminalEvent::TitleReset,
@@ -94,7 +93,9 @@ impl FarEnd {
     }
 
     pub fn output(&self, bytes: &[u8]) {
-        self.parser().advance(&mut *self.term.lock(), bytes);
+        let mut parser = self.parser();
+        self.term.with(|term| parser.advance(term, bytes));
+        drop(parser);
         self.shared.wake();
     }
 
@@ -103,7 +104,9 @@ impl FarEnd {
     }
 
     pub fn shows_the_frame(&self) {
-        self.parser().stop_sync(&mut *self.term.lock());
+        let mut parser = self.parser();
+        self.term.with(|term| parser.stop_sync(term));
+        drop(parser);
         self.shared.wake();
     }
 

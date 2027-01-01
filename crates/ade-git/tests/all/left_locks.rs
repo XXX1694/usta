@@ -1,6 +1,7 @@
 use std::fs;
+use std::os::unix::process::CommandExt as _;
 use std::path::Path;
-use std::process::{Child, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::Duration;
 
@@ -12,9 +13,17 @@ const HIS: &str = "2222222222222222222222222222222222222222";
 
 struct Live(Child);
 
+impl Live {
+    fn with_all_it_starts(command: &mut Command) -> Self {
+        Self(command.process_group(0).spawn().unwrap())
+    }
+}
+
 impl Drop for Live {
     fn drop(&mut self) {
-        self.0.kill().ok();
+        if let Ok(group) = i32::try_from(self.0.id()) {
+            unsafe { libc::killpg(group, libc::SIGKILL) };
+        }
         self.0.wait().ok();
     }
 }
@@ -113,7 +122,7 @@ fn a_lock_of_a_git_that_lives_is_left_to_it() {
             wait_for(&here);
             let mut resets = plain_git(&repo.root, &["reset", "--quiet", "--soft", "HEAD"]);
             let resets = resets.env("HOLDS_IT", "1").stderr(Stdio::null());
-            let live = Live(resets.spawn().unwrap());
+            let live = Live::with_all_it_starts(resets);
             wait_for(&his);
             live
         });

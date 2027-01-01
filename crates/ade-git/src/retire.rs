@@ -37,14 +37,8 @@ pub enum Retired {
     Stays(StaysFor),
 }
 
-#[cfg(target_os = "macos")]
 fn somebody_stands_in(folder: &Path) -> bool {
     crate::processes::stand_in(folder)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn somebody_stands_in(_: &Path) -> bool {
-    false
 }
 
 fn stands_on(path: &Path) -> Result<Vec<CommitId>, GitError> {
