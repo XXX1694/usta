@@ -20,6 +20,7 @@ concurrency:
 
 jobs:
   moved:
+    if: github.repository == 'XXX1694/usta'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -39,7 +40,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           ASKED: ${{ inputs.since }}
-        run: ./scripts/map-since.sh "$ASKED" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          since="$(./scripts/map-since.sh "$ASKED")"
+          echo "$since" | tee -a "$GITHUB_OUTPUT"
 
   walk:
     needs: moved

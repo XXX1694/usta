@@ -84,13 +84,14 @@ class Feature:
         self.changed, self.map_changed = [], False
         self.played, self.tested, self.disagrees = "", "", []
 
-    def touched_by(self, changed):
+    def touched_by(self, changed, rewritten):
         tests = {test.file for _, test in self.held if test}
 
         def is_its(path):
             in_the_code = any(path == code or path.startswith(f"{code}/") for code in self.code)
             plays_it = path.startswith(self.player)
-            return path == self.file or path in self.scripts or path in tests or in_the_code or plays_it
+            its_rows = path == SOURCES and self.name in rewritten
+            return path == self.file or path in self.scripts or path in tests or in_the_code or plays_it or its_rows
 
         self.map_changed = self.file in changed
         self.changed = [path for path in changed if is_its(path)]
@@ -123,6 +124,21 @@ class Feature:
             if kind == "not run":
                 self.disagrees.append(f"the map says `{test.name}` holds `{part}`, and no such test ran in `{test.crate}`")
         self.tested = ", ".join(f"{count} {kind}" for kind, count in counted.items() if count) or "none named"
+
+
+def chapters(sources):
+    found, of = {}, None
+    for line in sources.splitlines():
+        if line.startswith("## "):
+            of = found.setdefault(line[3:], [])
+        elif of is not None and line.strip():
+            of.append(line)
+    return found
+
+
+def rewritten_since(before):
+    was, stands = chapters(before), chapters((ROOT / SOURCES).read_text())
+    return {name for name in {*was, *stands} if was.get(name) != stands.get(name)}
 
 
 def features():

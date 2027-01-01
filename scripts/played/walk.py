@@ -59,6 +59,11 @@ def changed_since(since):
     return sorted(set(tracked + new))
 
 
+def sources_at(since):
+    told = subprocess.run(["git", "show", f"{since}:{the_map.SOURCES}"], cwd=ROOT, capture_output=True, text=True)
+    return told.stdout if told.returncode == 0 else ""
+
+
 def shortly(paths):
     short = [path[len("crates/") :] if path.startswith("crates/") else path for path in paths]
     more = f" and {len(short) - AT_MOST_NAMED} more" if len(short) > AT_MOST_NAMED else ""
@@ -97,8 +102,9 @@ def main(step, told):
             raise CannotWalk(f"no feature '{name}'. Known: {', '.join(features)}")
     since = asked.since or git("merge-base", "HEAD", BASE)
     changed = changed_since(since)
+    rewritten = the_map.rewritten_since(sources_at(since)) if the_map.SOURCES in changed else set()
     for feature in features.values():
-        feature.touched_by(changed)
+        feature.touched_by(changed, rewritten)
     chosen = asked.all or asked.only
     walked = [one for one in features.values() if asked.all or one.name in asked.only or (one.changed and not chosen)]
     if step == PLAN:

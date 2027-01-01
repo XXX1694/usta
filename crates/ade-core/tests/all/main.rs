@@ -98,6 +98,7 @@ mod timeline_recovered;
 mod trouble;
 mod veil_over_bus;
 mod walked;
+mod walked_daily;
 mod whole;
 mod why;
 mod wish_power;

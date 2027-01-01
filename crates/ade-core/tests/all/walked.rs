@@ -1,3 +1,4 @@
+use std::ffi::OsStr;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -68,7 +69,7 @@ case "$*" in
   echo "test lanterns::wick::tests::it_goes_out ... $(cat "$0.wick")"
   [ "$(cat "$0.wick")" = ok ] || exit 101 ;;
 "test -p ade-host --test all --no-fail-fast -- ships_are_counted")
-  echo "test quay::ships_are_counted ... ok" ;;
+  echo "test quay::$(cat "$0.ships" 2> /dev/null || echo ships_are_counted) ... ok" ;;
 "build -p ade-ui -p ade-host --features ade-ui/driver") ;;
 *) echo "error: nobody asked for cargo $*" >&2; exit 101 ;;
 esac"#;
@@ -77,13 +78,13 @@ const MAP_FELL: &str = "test feature_map::every_id_of_a_recipe_exists ... FAILED
 thread 'feature_map::every_id_of_a_recipe_exists' panicked at crates/ade-core/tests/all/feature_map.rs:1:1:\n\
 lanterns points at wick-trim\nnote: run with `RUST_BACKTRACE=1`\n\nfailures:\n";
 
-struct Yard {
+pub(crate) struct Yard {
     room: TempDir,
-    first: String,
+    pub(crate) first: String,
 }
 
 impl Yard {
-    fn with_a_change() -> Self {
+    pub(crate) fn with_a_change() -> Self {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         let mut yard = Self {
             room: tempfile::tempdir().unwrap(),
@@ -112,7 +113,15 @@ impl Yard {
         yard
     }
 
-    fn put(&self, path: &str, text: &str) {
+    pub(crate) fn settled() -> Self {
+        let mut yard = Self::with_a_change();
+        yard.git(&["add", "-A"]);
+        yard.git(&["commit", "-q", "-m", "a day of work"]);
+        yard.first = yard.git(&["rev-parse", "HEAD"]);
+        yard
+    }
+
+    pub(crate) fn put(&self, path: &str, text: &str) {
         let file = self.path(path);
         fs::create_dir_all(file.parent().unwrap()).unwrap();
         fs::write(file, text).unwrap();
@@ -123,11 +132,11 @@ impl Yard {
         script(&self.path("target/play/ade-ui"), does);
     }
 
-    fn path(&self, inside: &str) -> PathBuf {
+    pub(crate) fn path(&self, inside: &str) -> PathBuf {
         self.room.path().join(inside)
     }
 
-    fn git(&self, asked: &[&str]) -> String {
+    pub(crate) fn git(&self, asked: &[&str]) -> String {
         let mut git = Command::new("git");
         let git = git.current_dir(self.room.path());
         let git = git.args(["-c", "user.name=Ada", "-c", "user.email=ada@example.com"]);
@@ -136,14 +145,18 @@ impl Yard {
         String::from_utf8(told.stdout).unwrap().trim().to_owned()
     }
 
-    fn runs(&self, program: &str, asked: &[&str]) -> Output {
+    pub(crate) fn command(&self, program: impl AsRef<OsStr>) -> Command {
         let path = std::env::var("PATH").unwrap();
-        Command::new(self.path(program))
-            .args(asked)
+        let mut command = Command::new(program);
+        command
             .current_dir(self.room.path())
-            .env("PATH", format!("{}:{path}", self.path("bin").display()))
-            .output()
-            .unwrap()
+            .env("PATH", format!("{}:{path}", self.path("bin").display()));
+        command
+    }
+
+    pub(crate) fn runs(&self, program: &str, asked: &[&str]) -> Output {
+        let program = self.path(program);
+        self.command(program).args(asked).output().unwrap()
     }
 
     fn walks(&self, more: &[&str]) -> (Option<i32>, String) {
@@ -269,36 +282,46 @@ fn a_quick_walk_builds_nothing_and_a_walk_can_be_asked_for_one_feature() {
 }
 
 #[test]
-fn the_daily_walk_starts_only_when_beta_moved_since_its_last_green_one() {
+fn a_test_the_map_names_that_did_not_run_is_a_disagreement() {
     let yard = Yard::with_a_change();
-    yard.git(&["add", "-A"]);
-    yard.git(&["commit", "-q", "-m", "a day of work"]);
-    let now = yard.git(&["rev-parse", "HEAD"]);
-    script(
-        &yard.path("bin/gh"),
-        r#"echo "$*" > "$0.asked"; cat "$0.last" 2> /dev/null || true"#,
-    );
-    let since = |last: &str, asked: &[&str]| {
-        yard.put("bin/gh.last", last);
-        let told = yard.runs("scripts/map-since.sh", asked);
-        assert!(told.status.success(), "{told:?}");
-        String::from_utf8(told.stdout).unwrap()
-    };
-    assert_eq!(since(&now, &[]), "since=\n");
-    assert_eq!(since(&yard.first, &[]), format!("since={}\n", yard.first));
-    assert_eq!(since("", &[]), "since=all\n");
-    assert_eq!(
-        since("0123456789012345678901234567890123456789", &[]),
-        "since=all\n"
-    );
-    assert_eq!(since(&now, &["all"]), "since=all\n");
-    let asked = fs::read_to_string(yard.path("bin/gh.asked")).unwrap();
-    for word in [
-        "run list",
-        "--workflow map",
-        "--branch beta",
-        "--status success",
-    ] {
-        assert!(asked.contains(word), "{word} in {asked}");
+    yard.put("bin/cargo.ships", "ships_are_weighed");
+    let (code, table) = yard.walks(&[]);
+    assert_eq!(code, Some(1), "{table}");
+    let harbour = row(&table, "harbour");
+    assert_eq!(harbour[4], "1 not run");
+    let says = "the map says `ships_are_counted` holds `ships-counted`, and no such test ran in \
+                `ade-host`";
+    assert_eq!(harbour[5], says);
+    assert_eq!(row(&table, "lanterns")[5], "");
+}
+
+#[test]
+fn a_change_of_the_player_touches_every_feature_that_has_a_picture() {
+    let yard = Yard::settled();
+    let (code, table) = yard.walks(&["--quick"]);
+    assert_eq!(code, Some(0), "{table}");
+    assert!(table.contains("| none | nothing of a feature changed |"));
+
+    for part in ["scripts/play.sh", "scripts/played/stage.py"] {
+        let grown = fs::read_to_string(yard.path(part)).unwrap() + "\n";
+        yard.put(part, &grown);
     }
+    let (code, table) = yard.walks(&["--quick"]);
+    assert_eq!(code, Some(0), "{table}");
+    let changed = "2: `scripts/play.sh`, `scripts/played/stage.py`";
+    assert_eq!(row(&table, "lanterns")[1], changed);
+    assert!(!table.contains("| harbour |"), "{table}");
+}
+
+#[test]
+fn a_row_of_the_sources_that_changed_touches_its_feature_and_no_other() {
+    let yard = Yard::settled();
+    let renamed = SOURCES.replace("ships_are_counted", "ships_are_weighed");
+    yard.put(&format!("{MAP}/sources.md"), &renamed);
+    let (code, table) = yard.walks(&["--quick"]);
+    assert_eq!(code, Some(0), "{table}");
+    let changed = format!("1: `{MAP}/sources.md`");
+    assert_eq!(row(&table, "harbour")[1], changed);
+    assert_eq!(row(&table, "harbour")[2], "as it was");
+    assert!(!table.contains("| lanterns |"), "{table}");
 }
