@@ -6,6 +6,7 @@ mod ink;
 mod laid;
 mod large;
 mod lit;
+mod measure;
 mod menu;
 mod paint;
 mod plate;

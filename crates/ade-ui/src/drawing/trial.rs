@@ -4,6 +4,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread;
 use std::time::Duration;
 
+use tokio::sync::watch;
+
 const ROOM_OF_THE_HAND: usize = 4 * 1024 * 1024;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -23,24 +25,34 @@ enum Bench {
 #[derive(Clone)]
 pub(super) struct Trial {
     turn: Arc<Mutex<()>>,
-    bench: Arc<Mutex<Bench>>,
+    bench: Arc<watch::Sender<Bench>>,
 }
 
 impl Default for Trial {
     fn default() -> Self {
         Self {
             turn: Arc::default(),
-            bench: Arc::new(Mutex::new(Bench::Free)),
+            bench: Arc::new(watch::Sender::new(Bench::Free)),
         }
     }
 }
 
-struct Leaves(Arc<Mutex<Bench>>);
+struct Leaves(Arc<watch::Sender<Bench>>);
 
 impl Drop for Leaves {
     fn drop(&mut self) {
-        *open(&self.0) = Bench::Free;
+        self.0.send_replace(Bench::Free);
     }
+}
+
+fn turns(bench: &watch::Sender<Bench>, from: Bench, to: Bench) -> bool {
+    bench.send_if_modified(|bench| {
+        let is_so = *bench == from;
+        if is_so {
+            *bench = to;
+        }
+        is_so
+    })
 }
 
 fn open<T>(kept: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -54,12 +66,8 @@ impl Trial {
         work: impl FnOnce() -> T + Send + 'static,
     ) -> Result<T, Slow> {
         let _turn = open(&self.turn);
-        {
-            let mut bench = open(&self.bench);
-            if *bench != Bench::Free {
-                return Err(Slow::Held);
-            }
-            *bench = Bench::Taken;
+        if !turns(&self.bench, Bench::Free, Bench::Taken) {
+            return Err(Slow::Held);
         }
         let leaves = Leaves(Arc::clone(&self.bench));
         let (done, waits) = mpsc::channel();
@@ -78,16 +86,20 @@ impl Trial {
             Ok(made) => made,
             Err(RecvTimeoutError::Disconnected) => return Err(Slow::Fell),
             Err(RecvTimeoutError::Timeout) => {
-                let mut bench = open(&self.bench);
-                if *bench == Bench::Taken {
-                    *bench = Bench::Held;
+                if turns(&self.bench, Bench::Taken, Bench::Held) {
                     return Err(Slow::TookTooLong);
                 }
-                drop(bench);
                 waits.recv().map_err(|_| Slow::Fell)?
             }
         };
         made.map_err(|_| Slow::Fell)
+    }
+
+    pub(super) fn free(&self) -> impl Future<Output = ()> + use<> {
+        let mut bench = self.bench.subscribe();
+        async move {
+            let _ = bench.wait_for(|bench| *bench == Bench::Free).await;
+        }
     }
 }
 

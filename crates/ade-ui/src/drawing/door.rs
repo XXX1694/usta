@@ -8,12 +8,12 @@ pub(crate) fn open(sheet: &Sheet, window: &mut Window, cx: &mut App) {
         Some(true) => large::show(sheet, window, cx),
         Some(false) => {}
         None => {
-            let Some(tried) = raster::painted(sheet, 1.0, cx) else {
+            let Some(tried) = raster::tried(sheet, cx) else {
                 return;
             };
             let sheet = sheet.clone();
             let shows = async move |cx: &mut AsyncWindowContext| {
-                if tried.await.is_ok() {
+                if tried.await {
                     let _ = cx.update(|window, cx| large::show(&sheet, window, cx));
                 }
             };

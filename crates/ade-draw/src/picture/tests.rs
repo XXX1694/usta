@@ -275,8 +275,83 @@ fn what_a_renderer_saw_says_how_much_of_a_picture_stands_out() {
     assert_eq!(of(600_000, 499).seen(), Seen::Hardly);
     assert_eq!(of(600_000, 500).seen(), Seen::Well);
     assert_eq!(Sight::default().seen(), Seen::Nothing);
-    assert!(of(9_000, 9_000).shows_far_more_than(of(9_000, 0)));
-    assert!(of(9_000, 9_000).shows_far_more_than(of(9_000, 4_500)));
-    assert!(!of(600_000, 520_000).shows_far_more_than(of(600_000, 500_000)));
-    assert!(!of(9_000, 300).shows_far_more_than(of(9_000, 0)));
+}
+
+#[test]
+fn none_and_transparent_on_the_root_are_no_ink_to_change() {
+    let rooted = |root: &str| {
+        let asked = format!("<svg viewBox='0 0 9 9' {root}><path d='M0 0h9'/></svg>");
+        clean(&asked).unwrap().picture
+    };
+    for root in [
+        "fill='none' stroke='#ededed'",
+        "fill='NONE' stroke='currentColor'",
+        "fill='transparent' stroke='#000'",
+        "fill=' none ' color='transparent'",
+        "fill='url(#g)'",
+        "fill='#ededed' color='#ededed'",
+        "fill='#9b9b9b' color='#2ddcc8'",
+        "stroke='#000'",
+    ] {
+        assert_eq!(rooted(root).in_the_ink_of_the_page(), None, "{root}");
+    }
+    let lit = rooted("fill='none' color='#000' stroke='currentColor'");
+    let lit = lit.in_the_ink_of_the_page().unwrap().svg;
+    assert!(
+        lit.contains(" fill=\"none\" color=\"#ededed\" stroke=\"currentColor\">"),
+        "{lit}"
+    );
+    let lit = rooted("fill='rgb(0,0,0)' fill-opacity='.5'");
+    let lit = lit.in_the_ink_of_the_page().unwrap().svg;
+    assert!(
+        lit.contains(" fill=\"#ededed\" fill-opacity=\".5\">"),
+        "{lit}"
+    );
+}
+
+#[test]
+fn the_ink_of_the_page_is_taken_only_for_what_was_black_and_hides_nothing() {
+    let of = |painted, seen| Sight {
+        all: 1_000_000,
+        painted,
+        seen,
+    };
+    let none = Change::default();
+    let (unseen, lit) = (of(200_000, 0), of(200_000, 200_000));
+    assert!(unseen.wants_the_ink_of_the_page(lit, none));
+    assert!(of(200_000, 400).wants_the_ink_of_the_page(lit, none));
+    assert!(!unseen.wants_the_ink_of_the_page(of(200_000, 400), none));
+    assert!(!of(0, 0).wants_the_ink_of_the_page(lit, none));
+
+    let outline = of(200_000, 19_000);
+    let flooded = of(200_000, 200_000);
+    assert!(!outline.wants_the_ink_of_the_page(flooded, none));
+    let logo = Change {
+        taken: 180_000,
+        unseen: 178_000,
+        edges: 1_200,
+        lost: 0,
+        gained: 4_000,
+    };
+    assert!(outline.wants_the_ink_of_the_page(flooded, logo));
+    let words_lost = Change { lost: 600, ..logo };
+    assert!(!outline.wants_the_ink_of_the_page(flooded, words_lost));
+    let a_card_of_the_palette = Change {
+        unseen: 2_000,
+        ..logo
+    };
+    assert!(!outline.wants_the_ink_of_the_page(flooded, a_card_of_the_palette));
+    let little_more = Change {
+        gained: 1_100,
+        ..logo
+    };
+    assert!(!outline.wants_the_ink_of_the_page(flooded, little_more));
+    let a_speck = Change {
+        taken: 300,
+        unseen: 300,
+        edges: 40,
+        lost: 0,
+        gained: 60,
+    };
+    assert!(!outline.wants_the_ink_of_the_page(flooded, a_speck));
 }

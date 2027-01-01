@@ -4,16 +4,17 @@ use std::fmt::Write as _;
 use roxmltree::{Document, Node};
 
 use crate::model::Picture;
-use ink::{INK, INKS, brightness};
+use ink::{DARK, INK, INKS, brightness};
 use kept::{Checked, Left, checked, stays_inside};
 use limits::{DEEPEST, HEAVIEST, MOST};
 
-pub use ink::{Refusal, Seen, Sight};
+pub use ink::{Change, Judged, Refusal, Seen, Sight};
 
 mod dashes;
 mod ink;
 mod kept;
 mod limits;
+mod load;
 mod style;
 
 const USES: usize = 120;
@@ -78,7 +79,7 @@ fn no<T>(why: impl Into<String>) -> Result<T, Unclean> {
     Err(Unclean(why.into()))
 }
 
-pub fn kept(svg: &str) -> Result<(), Unclean> {
+pub fn painted_on_at_most(svg: &str) -> Result<u64, Unclean> {
     limits::kept(svg)
 }
 
@@ -312,7 +313,7 @@ impl Broom {
         let Some(bright) = brightness(value) else {
             return;
         };
-        if bright < 0.16 {
+        if bright < DARK {
             self.dark += 1;
         } else if node.is_element() {
             self.light += 1;

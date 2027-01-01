@@ -7,7 +7,7 @@ use gpui_kit::{
     Size, Task, Window, canvas, div, fill, size,
 };
 
-use super::darkroom::Darkroom;
+use super::darkroom::{Darkroom, Undrawn};
 use super::laid::Sheet;
 use super::plate::Plate;
 use crate::look::ActiveLook as _;
@@ -26,6 +26,11 @@ pub(super) struct Painted {
 impl Painted {
     pub(super) fn new(image: Arc<RenderImage>, ground: Option<Hsla>) -> Self {
         Self { image, ground }
+    }
+
+    #[cfg(test)]
+    pub(super) fn pixels(&self) -> Size<DevicePixels> {
+        self.image.size(0)
     }
 
     pub(super) fn leave(self, cx: &mut App) {
@@ -142,13 +147,45 @@ pub(super) fn pixels(picture: &Picture, scale: f32) -> Size<DevicePixels> {
     size(side(picture.width), side(picture.height))
 }
 
+pub(super) fn area(size: Size<DevicePixels>) -> u64 {
+    let side = |long: DevicePixels| u64::from(long.0.max(0).unsigned_abs());
+    side(size.width) * side(size.height)
+}
+
+pub(super) fn within(asked: Size<DevicePixels>, most: u64) -> Size<DevicePixels> {
+    let whole = area(asked);
+    if whole <= most {
+        return asked;
+    }
+    let share = (most as f64 / whole as f64).sqrt();
+    let side = |long: DevicePixels| DevicePixels(((f64::from(long.0) * share) as i32).max(1));
+    size(side(asked.width), side(asked.height))
+}
+
 pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &mut App) -> Option<Developed> {
     let Body::Picture(picture) = &sheet.drawing.body else {
         return None;
     };
     let (room, picture, look) = (Darkroom::of(cx), picture.clone(), cx.look().clone());
     let pixels = pixels(&picture, scale);
-    Some(cx.background_spawn(async move { room.develop(&look, picture, pixels) }))
+    Some(cx.background_spawn(async move {
+        loop {
+            match room.develop(&look, picture.clone(), pixels) {
+                Ok(painted) => return Ok(painted),
+                Err(Undrawn::Refused(why)) => return Err(why),
+                Err(Undrawn::Waits) => room.free().await,
+            }
+        }
+    }))
+}
+
+pub(super) fn tried(sheet: &Sheet, cx: &mut App) -> Option<Task<bool>> {
+    let Body::Picture(picture) = &sheet.drawing.body else {
+        return None;
+    };
+    let (room, picture, look) = (Darkroom::of(cx), picture.clone(), cx.look().clone());
+    let pixels = pixels(&picture, 1.0);
+    Some(cx.background_spawn(async move { room.develop(&look, picture, pixels).is_ok() }))
 }
 
 pub(super) fn shown(painted: Painted, develop: f32) -> Div {

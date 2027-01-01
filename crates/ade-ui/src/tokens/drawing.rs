@@ -12,6 +12,7 @@ pub const NEAR_LINE: f32 = 6.;
 pub const NODES: Duration = Duration::from_millis(300);
 pub const LINES: Duration = Duration::from_millis(340);
 pub const LINES_AFTER: Duration = Duration::from_millis(200);
+pub const PATIENCE: Duration = Duration::from_secs(4);
 pub const ZOOM: Range<f32> = 0.25..6.;
 pub const LARGE_EDGE: Pixels = px(24.);
 pub const LARGE_ROOM: Pixels = px(56.);

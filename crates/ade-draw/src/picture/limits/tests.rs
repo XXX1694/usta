@@ -2,6 +2,8 @@ use std::time::{Duration, Instant};
 
 use super::super::clean;
 
+mod honest;
+
 const SHAPE: &str = "<path d=\"M0 0h9\"/>";
 
 fn multiplied(levels: usize, each: usize, last: usize, base: &str, head: &str) -> String {
@@ -33,14 +35,18 @@ fn layered(kind: &str, named: &str, depth: usize, fan: usize) -> String {
     let rect = |x: usize, paint: String| {
         format!("<rect x=\"{x}\" width=\"600\" height=\"360\" stroke=\"#fff\" {paint}/>")
     };
+    let sized = match kind {
+        "pattern" => " patternUnits=\"userSpaceOnUse\" width=\"9\" height=\"9\"",
+        _ => "",
+    };
     let mut body = format!(
-        "<defs><{kind} id=\"m0\">{}</{kind}>",
+        "<defs><{kind} id=\"m0\"{sized}>{}</{kind}>",
         rect(0, String::new())
     );
     for level in 1..=depth {
         let below = format!("{named}=\"url(#m{})\"", level - 1);
         let rects: String = (0..fan).map(|x| rect(x, below.clone())).collect();
-        body.push_str(&format!("<{kind} id=\"m{level}\">{rects}</{kind}>"));
+        body.push_str(&format!("<{kind} id=\"m{level}\"{sized}>{rects}</{kind}>"));
     }
     let top = rect(0, format!("{named}=\"url(#m{depth})\""));
     format!("<svg viewBox=\"0 0 600 360\">{body}</defs>{top}</svg>")
@@ -61,7 +67,21 @@ fn heavy() -> Vec<(&'static str, String, &'static str)> {
     let lists = format!("{}a{{{}}}", "a,".repeat(3_000), "a:b;".repeat(2_000));
     let long = format!("<path d=\"M0 0{}\"/>", " 1".repeat(3_000));
     let clipped = "<rect width=\"9\" height=\"9\" clip-path=\"url(#c)\"/>".repeat(130);
-    let hatched = "<rect width=\"9\" height=\"9\"/>".repeat(130);
+    let hatched = "<rect width=\"9\" height=\"9\"/>".repeat(250);
+    let shaded = "<rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>".repeat(250);
+    let veiled = "<rect width=\"9\" height=\"9\" opacity=\".5\"/>".repeat(1_001);
+    let tile = |sized: &str, around: &str| {
+        format!(
+            "<svg viewBox=\"0 0 600 360\"><pattern id=\"p\" {sized}><rect width=\"9\" \
+             height=\"9\"/></pattern><g {around}><rect width=\"60\" height=\"36\" \
+             fill=\"url(#p)\"/></g></svg>"
+        )
+    };
+    let own = "patternUnits=\"userSpaceOnUse\"";
+    let outlined = format!(
+        "<svg viewBox=\"0 0 600 360\"><g stroke=\"#eee\" stroke-dasharray=\"1\">{}</g></svg>",
+        words(40)
+    );
     let inherited = "<defs><marker id=\"m\"><path d=\"M0 0h1\"/></marker></defs>";
     vec![
         ("one rule over thirty groups", nested(30, SHAPE, &crawl), "deeper than 16"),
@@ -120,24 +140,105 @@ fn heavy() -> Vec<(&'static str, String, &'static str)> {
         (
             "a pattern as the ink of a group",
             format!(
-                "<svg viewBox=\"0 0 9 9\"><pattern id=\"p\" width=\"3\" height=\"3\">\
+                "<svg viewBox=\"0 0 9 9\"><pattern id=\"p\" width=\"3\" height=\"3\" {own}>\
                  <rect width=\"1\" height=\"1\"/></pattern><g fill=\"url(#p)\">{hatched}</g></svg>"
             ),
-            "more than 120 times",
+            "paint more than 240 shapes",
         ),
         (
-            "four veils over one another",
+            "a gradient on 250 shapes",
+            format!(
+                "<svg viewBox=\"0 0 9 9\"><linearGradient id=\"g\"><stop offset=\"0\" \
+                 stop-color=\"#2ddcc8\"/></linearGradient>{shaded}</svg>"
+            ),
+            "paint more than 240 shapes",
+        ),
+        (
+            "a gradient from a sheet on 250 shapes",
+            format!(
+                "<svg viewBox=\"0 0 9 9\"><style>rect{{fill:url(#g)}}</style><linearGradient \
+                 id=\"g\"><stop offset=\"0\" stop-color=\"#2ddcc8\"/></linearGradient>{}</svg>",
+                "<rect width=\"9\" height=\"9\"/>".repeat(250)
+            ),
+            "paint more than 240 shapes",
+        ),
+        (
+            "a tile ten times the picture",
+            tile(&format!("{own} width=\"6000\" height=\"6000\""), ""),
+            "larger than the picture",
+        ),
+        (
+            "a tile as large as the picture, enlarged by a group",
+            tile(
+                &format!("{own} width=\"600\" height=\"360\""),
+                "transform=\"translate(4 4) scale(10)\"",
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile enlarged by a style",
+            tile(
+                &format!("{own} width=\"600\" height=\"360\""),
+                "style=\"transform:scale(3)\"",
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile enlarged by its own transform",
+            tile(
+                &format!("{own} width=\"60\" height=\"36\" patternTransform=\"scale(40)\""),
+                "",
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile in percent of the picture, enlarged",
+            tile(
+                &format!("{own} width=\"100%\" height=\"100%\""),
+                "transform=\"matrix(3 0 0 3 0 0)\"",
+            ),
+            "larger than the picture",
+        ),
+        (
+            "a tile as large as the shape it fills",
+            tile("width=\"1\" height=\"1\"", ""),
+            "patternUnits",
+        ),
+        (
+            "nine veils over one another",
             format!(
                 "<svg viewBox=\"0 0 9 9\">{}{SHAPE}{}</svg>",
-                "<g opacity=\".9\">".repeat(4),
-                "</g>".repeat(4)
+                "<g opacity=\".9\">".repeat(9),
+                "</g>".repeat(9)
             ),
-            "nested more than 3 deep",
+            "nested more than 8 deep",
         ),
         (
             "veils from a sheet over every group",
-            nested(4, SHAPE, "<style>g{opacity:.9}</style>"),
-            "nested more than 3 deep",
+            nested(9, SHAPE, "<style>g{opacity:.9}</style>"),
+            "nested more than 8 deep",
+        ),
+        (
+            "a thousand veils",
+            format!("<svg viewBox=\"0 0 9 9\">{veiled}</svg>"),
+            "shapes are seen through",
+        ),
+        ("letters with a dashed outline", outlined, "dashes"),
+        (
+            "a list of a thousand fine dashes",
+            format!(
+                "<svg viewBox=\"0 0 4000 4000\"><path d=\"M0 0H4000V4000H0z\" stroke=\"#eee\" \
+                 stroke-dasharray=\"{}\"/></svg>",
+                "0.01 ".repeat(1_000)
+            ),
+            "dashes",
+        ),
+        (
+            "dashes in a unit only the renderer knows",
+            "<svg viewBox=\"0 0 4000 4000\" font-size=\"0.001\"><path d=\"M0 0H4000\" \
+             stroke=\"#eee\" stroke-dasharray=\"1em\"/></svg>"
+                .to_owned(),
+            "dashes",
         ),
         (
             "fine dashes on long lines",
@@ -152,7 +253,7 @@ fn heavy() -> Vec<(&'static str, String, &'static str)> {
         (
             "fine dashes from a sheet",
             format!(
-                "<svg viewBox=\"0 0 4000 4000\"><style>path{{stroke-dasharray:.5 .5}}</style>{}</svg>",
+                "<svg viewBox=\"0 0 4000 4000\"><style>path{{stroke-dasharray:.2 .2}}</style>{}</svg>",
                 "<path d=\"M0 0L4000 4000L0 1L4000 4000\" stroke=\"#eee\"/>".repeat(10)
             ),
             "dashes",
@@ -254,7 +355,7 @@ fn an_infographic_three_times_the_largest_real_one_is_drawn() {
 #[test]
 fn a_picture_kept_before_the_limits_is_weighed_as_it_stands() {
     let kept = |svg: &str| super::kept(&clean(svg).unwrap().picture.svg);
-    assert!(kept(&three_times_the_largest_real_one()).is_ok());
+    assert_eq!(kept(&three_times_the_largest_real_one()), Ok(1_500_000));
     let heavy = format!(
         "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 9 9\">{}</svg>",
         words(2_500)

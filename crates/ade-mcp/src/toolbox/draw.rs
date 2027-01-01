@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use ade_bridge::Asked;
 use ade_core::{EventId, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_draw::ask::{self, Wish};
-use ade_draw::picture::{Refusal, Seen, Sight};
+use ade_draw::picture::{Judged, Refusal, Seen};
 use ade_draw::{Body, Drawing, Picture};
 
 use super::Toolbox;
@@ -20,7 +20,7 @@ const HEAVIEST: u64 = 2 * 1024 * 1024;
 const LIGHT: &str = "light strokes and fills, for example #ededed, #9b9b9b and #2ddcc8";
 const AGAIN: &str = "Correct the SVG and call the tool again.";
 
-type Judge = Box<dyn Fn(&Picture) -> Result<Sight, Refusal> + Send + Sync>;
+type Judge = Box<dyn Fn(&Picture) -> Result<Judged, Refusal> + Send + Sync>;
 
 #[derive(Default)]
 pub(super) struct Drawn {
@@ -31,7 +31,7 @@ pub(super) struct Drawn {
 impl Toolbox {
     pub fn judges_pictures(
         &self,
-        judge: impl Fn(&Picture) -> Result<Sight, Refusal> + Send + Sync + 'static,
+        judge: impl Fn(&Picture) -> Result<Judged, Refusal> + Send + Sync + 'static,
     ) {
         let _ = self.shared.drawn.judge.set(Box::new(judge));
     }
@@ -50,8 +50,8 @@ impl Drawn {
             wish.notes.extend(wish.is_dark.then(dark));
             return Ok(());
         };
-        let mut sight = match judge(picture) {
-            Ok(sight) => sight,
+        let Judged { sight, lit } = match judge(picture) {
+            Ok(judged) => judged,
             Err(Refusal { why, passes: true }) => {
                 return Err(format!(
                     "Not drawn, the user sees nothing: {}. Call the tool again in a minute.",
@@ -72,30 +72,21 @@ impl Drawn {
                  shape is empty, transparent or outside the viewBox. {AGAIN}"
             ));
         }
-        let lit = picture.in_the_ink_of_the_page();
-        let lit = lit.and_then(|lit| Some((judge(&lit).ok()?, lit)));
-        let is_lit = match lit {
-            Some((seen, lit)) if seen.shows_far_more_than(sight) => {
-                (*picture, sight) = (lit, seen);
-                true
+        match lit {
+            Some(lit) => {
+                *picture = lit;
+                wish.notes.push(format!(
+                    "The <svg> names an ink as dark as the page, which is black, so what takes \
+                     its ink from there is drawn in the ink of the page, #ededed. Name {LIGHT}."
+                ));
+                Ok(())
             }
-            _ => false,
-        };
-        if sight.seen() == Seen::Hardly {
-            return Err(format!(
+            None if sight.seen() == Seen::Hardly => Err(format!(
                 "Not drawn, the user sees nothing: nearly all of this picture is the colour of \
                  the page, which is black. Draw it again with {LIGHT}."
-            ));
+            )),
+            None => Ok(()),
         }
-        if is_lit {
-            wish.notes.push(format!(
-                "The <svg> names an ink as dark as the page, which is black, so what takes its \
-                 ink from there is drawn in the ink of the page, #ededed. Name {LIGHT}."
-            ));
-        } else {
-            wish.notes.extend(wish.is_dark.then(dark));
-        }
-        Ok(())
     }
 
     fn is_new(&self, session: SessionId, key: &str) -> bool {

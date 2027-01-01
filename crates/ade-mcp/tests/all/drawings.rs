@@ -1,5 +1,5 @@
 use ade_core::{BusEvent, BusRecv, EventBus, EventId, SessionId, TraceKind, TracePayload};
-use ade_draw::picture::{Refusal, Sight};
+use ade_draw::picture::{Judged, Refusal, Sight};
 use ade_draw::{Body, Drawing};
 use ade_mcp::{Toolbox, catalog, drawing};
 use serde_json::{Value, json};
@@ -100,7 +100,10 @@ async fn a_picture_the_renderer_refuses_is_said_to_the_agent_and_not_to_the_chat
                 why: "SVG data parsing failed cause nodes limit reached.".to_owned(),
                 passes: picture.svg.contains("<circle"),
             }),
-            false => Ok(WHOLE),
+            false => Ok(Judged {
+                sight: WHOLE,
+                lit: None,
+            }),
         });
     let picture = |inside: &str| {
         let svg = format!("<svg viewBox='0 0 9 9'><path id='a' d='M0 0h9'/>{inside}</svg>");
@@ -147,24 +150,24 @@ const WHOLE: Sight = Sight {
     seen: 40_000,
 };
 
-fn seen_on_black(picture: &ade_draw::Picture) -> Result<Sight, Refusal> {
+fn a_darkroom(picture: &ade_draw::Picture) -> Result<Judged, Refusal> {
     let svg = &picture.svg;
     let root = &svg[..svg.find('>').unwrap()];
-    let is_lit = root.contains(" fill=\"#ededed\"");
-    let (painted, seen) = match () {
-        () if svg.contains("id=\"nothing\"") => (30, 30),
-        () if svg.contains("id=\"ground\"") && is_lit => (PLATE, PLATE),
-        () if svg.contains("id=\"ground\"") => (PLATE, PLATE - 30_000),
-        () if svg.contains("id=\"own\"") => (40_000, 90),
-        () if svg.contains("id=\"cards\"") => (500_000, 40_000),
-        () if is_lit => (40_000, 40_000),
-        () => (40_000, 0),
+    let is_black = root.contains(" fill=\"#000\"") || root.contains(" color=\"#111\"");
+    let (painted, seen, is_lit) = match () {
+        () if svg.contains("id=\"nothing\"") => (30, 30, false),
+        () if svg.contains("id=\"own\"") => (40_000, 90, false),
+        () if svg.contains("id=\"outline\"") => (40_000, 4_000, false),
+        () if is_black => (40_000, 0, true),
+        () => (40_000, 40_000, false),
     };
-    Ok(Sight {
+    let sight = Sight {
         all: PLATE,
         painted,
         seen,
-    })
+    };
+    let lit = picture.in_the_ink_of_the_page().filter(|_| is_lit);
+    Ok(Judged { sight, lit })
 }
 
 fn kept_svg(told: &[(EventId, TraceKind, TracePayload)]) -> String {
@@ -179,32 +182,28 @@ fn kept_svg(told: &[(EventId, TraceKind, TracePayload)]) -> String {
 }
 
 #[tokio::test]
-async fn a_picture_as_dark_as_the_page_is_lit_or_said_to_the_agent() {
+async fn the_tool_tells_what_the_darkroom_saw_and_changes_no_ink_by_itself() {
     let mut easel = easel();
-    easel.toolbox.judges_pictures(seen_on_black);
+    easel.toolbox.judges_pictures(a_darkroom);
     let picture = |root: &str, inside: &str| {
         let svg = format!("<svg viewBox='0 0 9 9' {root}>{inside}</svg>");
         json!({ "id": "p", "title": "P", "svg": svg })
     };
     let shape = "<path d='M0 0h9'/>";
-    for root in ["fill='#000'", "fill='black'", "fill='rgb(0,0,0)'"] {
-        let (failed, said) = easel.call("draw_picture", picture(root, shape)).await;
-        assert!(
-            !failed && said.contains("drawn in the ink of the page"),
-            "{root}: {said}"
-        );
-        let kept = kept_svg(&easel.told());
-        assert!(
-            kept.contains(" fill=\"#ededed\"") && !kept.contains("#000"),
-            "{kept}"
-        );
-    }
     let (failed, said) = easel
-        .call(
-            "draw_picture",
-            picture("fill='currentColor' color='#111'", shape),
-        )
+        .call("draw_picture", picture("fill='#000'", shape))
         .await;
+    assert!(
+        !failed && said.contains("drawn in the ink of the page"),
+        "{said}"
+    );
+    let kept = kept_svg(&easel.told());
+    assert!(
+        kept.contains(" fill=\"#ededed\"") && !kept.contains("#000"),
+        "{kept}"
+    );
+    let dark = picture("fill='currentColor' color='#111'", shape);
+    let (failed, said) = easel.call("draw_picture", dark).await;
     assert!(!failed && said.contains("ink of the page"), "{said}");
     assert!(kept_svg(&easel.told()).contains(" fill=\"#ededed\" color=\"#ededed\""));
 
@@ -227,21 +226,26 @@ async fn a_picture_as_dark_as_the_page_is_lit_or_said_to_the_agent() {
     );
     assert!(easel.told().is_empty());
 
-    let cards = "<rect id='cards' width='9' height='9' fill='#141414'/><path stroke='#111' \
-                 d='M0 0'/><path stroke='black' d='M0 0'/><text fill='#ededed'>a</text>";
-    let (failed, said) = easel.call("draw_picture", picture("", cards)).await;
-    assert!(!failed && said.contains("Most of it is dark"), "{said}");
-    easel.told();
-
-    let ground = "<rect id='ground' width='9' height='9' fill='#fff'/><text>a</text>";
-    let (failed, said) = easel
-        .call("draw_picture", picture("fill='#111'", ground))
-        .await;
-    assert!(
-        !failed && !said.contains("dark") && !said.contains("ink of the page"),
-        "{said}"
-    );
-    assert!(kept_svg(&easel.told()).contains(" fill=\"#111\""));
+    let cards = "<rect id='outline' width='9' height='9'/><path stroke='#111' d='M0 0'/><path \
+                 stroke='black' d='M0 0'/><text fill='#ededed'>a</text>";
+    for root in [
+        "fill='#141414' stroke='#4a4a4a'",
+        "fill='none' stroke='#ededed'",
+        "fill='transparent' stroke='#9b9b9b'",
+        "fill='#050505' stroke='#ededed'",
+        "fill='#000'",
+    ] {
+        let (failed, said) = easel.call("draw_picture", picture(root, cards)).await;
+        let is_shown = said.starts_with("Drawn") || said.starts_with("Changed");
+        assert!(!failed && is_shown, "{root}: {said}");
+        assert!(
+            !said.contains("dark") && !said.contains("ink of the page"),
+            "{root}: {said}"
+        );
+        let kept = kept_svg(&easel.told());
+        let written = root.replace('\'', "\"");
+        assert!(kept.contains(&format!(" {written}>")), "{root}: {kept}");
+    }
 }
 
 #[tokio::test]

@@ -30,8 +30,8 @@ pub(super) fn is_veil(name: &str) -> bool {
     VEILS.contains(&name)
 }
 
-pub(super) fn veils(style: &str) -> bool {
-    DeclarationTokenizer::from(style).any(|declared| is_veil(declared.name))
+pub(super) fn said(style: &str) -> impl Iterator<Item = (&str, &str)> {
+    DeclarationTokenizer::from(style).map(|declared| (declared.name, declared.value))
 }
 
 fn ways(from: u64, take: u64) -> u64 {
@@ -95,11 +95,12 @@ impl<'a> Sheets<'a> {
         tried
     }
 
-    pub(super) fn veils(&self, node: Node<'_, '_>) -> bool {
-        let mut veiling = self.rules.iter().filter(|rule| {
-            let mut declared = rule.declarations.iter();
-            declared.any(|declared| is_veil(declared.name))
-        });
-        veiling.any(|rule| rule.selector.matches(&Element(node)))
+    pub(super) fn say_of(&self, node: Node<'_, '_>) -> impl Iterator<Item = (&'a str, &'a str)> {
+        let fitting = self
+            .rules
+            .iter()
+            .filter(move |rule| rule.selector.matches(&Element(node)));
+        let declared = fitting.flat_map(|rule| rule.declarations.iter());
+        declared.map(|declared| (declared.name, declared.value))
     }
 }

@@ -2,6 +2,7 @@ use std::collections::HashMap;
 
 use roxmltree::{Document, Node, NodeId};
 
+use super::load::Load;
 use super::{Unclean, dashes, no, style};
 
 pub(super) const HEAVIEST: usize = 256 * 1024;
@@ -12,40 +13,18 @@ const LETTERS: u64 = 20_000;
 const LINE: u64 = 2_000;
 const POINTS: u64 = 250_000;
 const LAYERS: u64 = 120;
+const SHADED: u64 = 240;
 const COPIED_DEEP: usize = 64;
-const SEEN_THROUGH: u64 = 3;
+const TEMPLATES: usize = 8;
+const SEEN_THROUGH: u64 = 8;
+const VEILS: u64 = 1_000;
 const DASHES: f64 = 200_000.0;
 const LAYERED: [&str; 3] = ["mask", "clipPath", "pattern"];
+const SHADES: [&str; 2] = ["linearGradient", "radialGradient"];
 const POINTED: [&str; 4] = ["path", "line", "polyline", "polygon"];
 const MARKS: [&str; 3] = ["marker-start", "marker-mid", "marker-end"];
-
-#[derive(Clone, Copy, Default)]
-struct Load {
-    shapes: u64,
-    letters: u64,
-    points: u64,
-    laid: u64,
-    styled: u64,
-    veiled: u64,
-    reach: f64,
-    dashes: f64,
-}
-
-impl Load {
-    fn takes(&mut self, times: u64, other: Load) {
-        let more = |own: &mut u64, theirs: u64| {
-            *own = own.saturating_add(times.saturating_mul(theirs));
-        };
-        more(&mut self.shapes, other.shapes);
-        more(&mut self.letters, other.letters);
-        more(&mut self.points, other.points);
-        more(&mut self.laid, other.laid);
-        more(&mut self.styled, other.styled);
-        self.veiled = self.veiled.max(other.veiled);
-        self.reach += times as f64 * other.reach;
-        self.dashes += times as f64 * other.dashes;
-    }
-}
+const OWN_UNITS: &str = "A pattern needs patternUnits=\"userSpaceOnUse\", with its width and \
+                         height in the units of the picture.";
 
 struct Scale<'a, 'input> {
     named: HashMap<&'a str, Node<'a, 'input>>,
@@ -53,16 +32,17 @@ struct Scale<'a, 'input> {
     open: Vec<NodeId>,
     on_every_line: u64,
     sheets: style::Sheets<'a>,
+    sides: (f64, f64),
 }
 
-pub(super) fn kept(svg: &str) -> Result<(), Unclean> {
+pub(super) fn kept(svg: &str) -> Result<u64, Unclean> {
     if svg.len() > KEPT_HEAVIEST {
         return no(format!("The SVG is over {} KB.", KEPT_HEAVIEST / 1024));
     }
     check(svg)
 }
 
-pub(super) fn check(svg: &str) -> Result<(), Unclean> {
+pub(super) fn check(svg: &str) -> Result<u64, Unclean> {
     let document = match Document::parse(svg) {
         Ok(document) => document,
         Err(error) => return no(format!("The SVG cannot be read: {error}.")),
@@ -74,6 +54,7 @@ pub(super) fn check(svg: &str) -> Result<(), Unclean> {
         open: Vec::new(),
         on_every_line: 0,
         sheets: style::Sheets::default(),
+        sides: sides(&document.root_element()),
     };
     for node in elements() {
         if let Some(id) = node.attribute("id") {
@@ -130,15 +111,20 @@ pub(super) fn check(svg: &str) -> Result<(), Unclean> {
     let whole = scale.load(document.root_element())?;
     let tried = scale.sheets.tried(whole.shapes, deepest);
     let tried = tried.saturating_add(whole.styled);
-    let in_sheets = sheets.iter().filter_map(|sheet| dashes::finest_in(sheet));
-    let dashed = in_sheets.map(|period| whole.reach / period).sum::<f64>() + whole.dashes;
+    let dashed = whole.dashes.count();
     let broken = if whole.letters > LETTERS {
         format!("The SVG holds over {LETTERS} letters of text, once every <use> is counted.")
     } else if whole.laid > LAYERS {
+        format!("Masks and clip paths are laid over shapes more than {LAYERS} times.")
+    } else if whole.shaded > SHADED {
         format!(
-            "Masks, clip paths and patterns are laid over shapes more than {LAYERS} times; a \
-             pattern as the fill of a group counts once for every shape in it."
+            "Gradients and patterns paint more than {SHADED} shapes; one that is the fill of a \
+             group counts once for every shape in it."
         )
+    } else if whole.tile > scale.sides.0 * scale.sides.1 {
+        "The tile of a pattern is larger than the picture, once the transforms around it are \
+         counted: give the pattern a small width and height."
+            .to_owned()
     } else if whole.shapes > MOST {
         format!(
             "The SVG draws over {MOST} shapes, once every <use>, marker, mask and pattern is \
@@ -149,19 +135,29 @@ pub(super) fn check(svg: &str) -> Result<(), Unclean> {
             "Shapes one sees through (opacity, mask, clip-path, filter) are nested more than \
              {SEEN_THROUGH} deep."
         )
+    } else if whole.veils > VEILS {
+        format!(
+            "Over {VEILS} shapes are seen through (opacity, mask, clip-path, filter), once \
+             every <use> is counted: use fill-opacity, or fewer of them."
+        )
     } else if dashed.is_nan() || dashed > DASHES {
         format!(
-            "The dashed lines would be cut into over {DASHES} dashes: use longer dashes, and \
-             name stroke-dasharray on the shape, not in <style> or on a group."
+            "The dashed lines would be cut into over {DASHES} dashes: use longer dashes, in \
+             plain numbers."
         )
     } else if whole.points > POINTS {
         format!("The paths hold over {POINTS} numbers, once every <use> is counted.")
     } else if tried > style::TRIED {
         heavy.to_owned()
     } else {
-        return Ok(());
+        return Ok(whole.pixels());
     };
     no(broken)
+}
+
+fn sides(root: &Node<'_, '_>) -> (f64, f64) {
+    let side = |name: &str| root.attribute(name).and_then(|it| it.parse::<f64>().ok());
+    (side("width").unwrap_or(0.0), side("height").unwrap_or(0.0))
 }
 
 fn is_layer(node: &Node<'_, '_>) -> bool {
@@ -222,6 +218,40 @@ impl<'a, 'input> Scale<'a, 'input> {
         Ok(load)
     }
 
+    fn says(&self, node: Node<'a, 'input>) -> Vec<(&'a str, &'a str)> {
+        let mut stated = Vec::new();
+        for attribute in node.attributes() {
+            match attribute.name() {
+                "style" => stated.extend(style::said(attribute.value())),
+                name => stated.push((name, attribute.value())),
+            }
+        }
+        stated.extend(self.sheets.say_of(node));
+        stated
+    }
+
+    fn tile(&self, pattern: Node<'a, 'input>) -> Result<f64, Unclean> {
+        let told = |name: &str| {
+            let mut at = Some(pattern);
+            for _ in 0..TEMPLATES {
+                let node = at?;
+                if let Some(value) = node.attribute(name) {
+                    return Some(value);
+                }
+                let link = node.attribute("href")?.strip_prefix('#')?;
+                at = self.named.get(link).copied();
+            }
+            None
+        };
+        if told("patternUnits") != Some("userSpaceOnUse") {
+            return no(OWN_UNITS);
+        }
+        let wide = told("width").map_or(0.0, |it| dashes::length(it, self.sides.0));
+        let tall = told("height").map_or(0.0, |it| dashes::length(it, self.sides.1));
+        let grown = told("patternTransform").map_or(1.0, dashes::grown);
+        Ok(wide * tall * grown * grown)
+    }
+
     fn weigh(&mut self, node: Node<'a, 'input>) -> Result<Load, Unclean> {
         let name = node.tag_name().name();
         let mut load = Load {
@@ -233,8 +263,9 @@ impl<'a, 'input> Scale<'a, 'input> {
                 let inside = self.load(child)?;
                 load.takes(1, inside);
             } else if matches!(name, "text" | "tspan") {
-                let letters = child.text().unwrap_or_default().chars().count();
-                load.letters = load.letters.saturating_add(letters as u64);
+                let letters = child.text().unwrap_or_default().chars().count() as u64;
+                load.letters = load.letters.saturating_add(letters);
+                load.dashes.lays(dashes::of_text(letters));
             }
         }
         if name == "text" && load.letters > LINE {
@@ -242,6 +273,7 @@ impl<'a, 'input> Scale<'a, 'input> {
         }
         let points = points(&node);
         load.points = load.points.saturating_add(points);
+        load.dashes.lays(dashes::reach(&node, self.sides));
         let link = node
             .attribute("href")
             .and_then(|link| link.strip_prefix('#'));
@@ -250,43 +282,54 @@ impl<'a, 'input> Scale<'a, 'input> {
             copied.laid += u64::from(name != "use" && is_layer(&linked));
             load.takes(1, copied);
         }
-        for attribute in node.attributes() {
-            let (at, value) = (attribute.name(), attribute.value());
-            if at == "style" {
-                load.styled = load.styled.saturating_add(style::declared(value));
-            }
+        let stated = self.says(node);
+        load.styled = load
+            .styled
+            .saturating_add(node.attribute("style").map_or(0, style::declared));
+        let painted = load.shapes;
+        for (at, value) in &stated {
             for named in self.named_in(value) {
-                let mut inside = self.load(named)?;
-                let is_marker = named.tag_name().name() == "marker" && MARKS.contains(&at);
-                let times = match at {
+                let kind = named.tag_name().name();
+                let is_marker = kind == "marker" && MARKS.contains(at);
+                let times = match *at {
                     "marker-mid" if is_marker => points,
                     "mask" | "clip-path" => 1,
                     _ if is_marker => 1,
-                    _ => load.shapes,
+                    _ => painted,
                 };
-                if is_layer(&named) {
-                    inside.laid = inside.laid.saturating_add(1);
-                } else if !is_marker {
+                if SHADES.contains(&kind) {
+                    load.shaded = load.shaded.saturating_add(times);
                     continue;
+                }
+                if !is_marker && !is_layer(&named) {
+                    continue;
+                }
+                let mut inside = self.load(named)?;
+                match kind {
+                    "pattern" => {
+                        (inside.shaded, inside.tiled) = (inside.shaded + 1, inside.tiled + 1);
+                        inside.tile = inside.tile.max(self.tile(named)?);
+                    }
+                    "mask" | "clipPath" => inside.laid = inside.laid.saturating_add(1),
+                    _ => {}
                 }
                 load.takes(times, inside);
             }
         }
-        load.reach += dashes::reach(&node);
-        if let Some(period) = dashes::finest(&node) {
-            let letters = dashes::of_text(load.letters);
-            load.dashes += (load.reach + letters) / period;
+        if load.tile > 0.0 {
+            let turned = stated.iter().filter(|(at, _)| *at == "transform");
+            let grown: f64 = turned.map(|(_, value)| dashes::grown(value)).product();
+            load.tile *= grown * grown;
         }
-        let is_veil = node.attributes().any(|it| match it.name() {
-            "style" => style::veils(it.value()),
-            name => style::is_veil(name),
-        });
-        load.veiled += u64::from(is_veil || self.sheets.veils(node));
+        load.dashes.meets(&stated);
+        let is_veil = stated.iter().any(|(at, _)| style::is_veil(at));
+        load.veiled += u64::from(is_veil);
+        load.veils = load.veils.saturating_add(u64::from(is_veil));
         if POINTED.contains(&name) {
             let marks = (points + 2).saturating_mul(self.on_every_line);
             load.shapes = load.shapes.saturating_add(marks);
         }
-        if is_layer(&node) && load.laid > 0 {
+        if is_layer(&node) && (load.laid > 0 || load.tiled > 0) {
             return no(
                 "A mask, clip path or pattern uses another one inside it: Usta draws them one \
                  level deep.",
