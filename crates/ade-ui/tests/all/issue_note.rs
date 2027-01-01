@@ -9,7 +9,7 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::forge::{ADDRESS, Server, followed, pr_42};
 use crate::support::review::Desk;
-use crate::support::settings::click;
+use crate::support::settings::{click, typed};
 use crate::support::{frame, wait_until};
 
 const MENU: &str = "popup-menu";
@@ -17,6 +17,7 @@ const WRITE: &str = "Comment in the issue…";
 const ITS_TEXT: &str = "The work is in PR 42: Uneven splits\n\
      https://github.com/harbor/app/pull/42\n\n\
      All checks passed.";
+const A_KEY: &str = " ghp_a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2a1B2";
 
 fn link() -> IssueLink {
     IssueLink {
@@ -136,4 +137,62 @@ fn a_session_without_an_issue_is_offered_no_comment(cx: &mut TestAppContext) {
         cockpit.may_write_to_the_issue(desk.session)
     });
     assert!(!may);
+}
+
+#[gpui_kit::test]
+fn enter_in_the_draft_sends_nothing(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (_desk, _shell, cx) = from_an_issue(cx, &server);
+    opens_the_draft(cx);
+    for keys in ["enter", "cmd-enter", "tab", "enter"] {
+        cx.simulate_keystrokes(keys);
+        for _ in 0..4 {
+            frame(cx);
+        }
+    }
+    assert_eq!(server.heard("comment"), Vec::<String>::new());
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
+}
+
+#[gpui_kit::test]
+fn a_draft_opened_without_a_sign_in_offers_only_the_copy(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (desk, _shell, cx) = from_an_issue(cx, &server);
+    server.says(Err(Lack::NoSignIn));
+    desk.cockpit
+        .update(cx, |cockpit, _| cockpit.look_at_the_pr_again(desk.session));
+    wait_until(cx, "the missing sign-in to be known", |cx| {
+        desk.cockpit.read_with(cx, |cockpit, _| {
+            let known = cockpit.pr_of(desk.session);
+            known.is_some_and(|known| known.lack.is_some())
+        })
+    });
+    opens_the_draft(cx);
+    assert!(
+        told(cx).starts_with("Not signed in to GitHub."),
+        "{}",
+        told(cx)
+    );
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::ISSUE_NOTE_SEND).is_none());
+        assert!(window.find(ids::ISSUE_NOTE_COPY).visible());
+    });
+    click(ids::ISSUE_NOTE_COPY, cx);
+    let copied = cx.update(|_, cx| cx.read_from_clipboard()?.text());
+    assert_eq!(copied.as_deref(), Some(ITS_TEXT));
+    assert_eq!(server.heard("comment"), Vec::<String>::new());
+}
+
+#[gpui_kit::test]
+fn a_comment_with_a_key_in_it_is_not_sent(cx: &mut TestAppContext) {
+    let server = Server::saying(pr_42(&[("test", Outcome::Passed)]));
+    let (_desk, _shell, cx) = from_an_issue(cx, &server);
+    opens_the_draft(cx);
+    typed(ids::ISSUE_NOTE, A_KEY, cx);
+    click(ids::ISSUE_NOTE_SEND, cx);
+    wait_until(cx, "the reason", |cx| {
+        told(cx).starts_with("This looks like a key")
+    });
+    assert_eq!(server.heard("comment"), Vec::<String>::new());
+    assert!(cx.update(|window, cx| window.has_active_dialog(cx)));
 }
