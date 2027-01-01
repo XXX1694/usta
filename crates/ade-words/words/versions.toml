@@ -130,3 +130,15 @@ ru = "Обновление, которое зависло, откатится с
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"
+
+[servers_as_cards]
+en = "MCP servers as cards, not tried with a real one yet"
+ru = "MCP-серверы карточками, с настоящим ещё не пробовали"
+
+[commit_says]
+en = "A commit message says what was done"
+ru = "Сообщение коммита говорит, что сделано"
+
+[only_this_mac]
+en = "What you open is counted on this Mac alone"
+ru = "Что вы открываете, считается только на этом Mac"
