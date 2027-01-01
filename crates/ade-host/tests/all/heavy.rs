@@ -1,3 +1,4 @@
+use std::collections::BTreeSet;
 use std::process::Command;
 use std::time::Duration;
 
@@ -198,13 +199,17 @@ async fn ended_programs_keep_no_file_open_and_only_the_last_are_remembered() {
     let mut window = Window::opens(&room).await;
     let host = window.welcome.pid;
     let before = files(host);
+    let mut not_told_of_its_end = BTreeSet::new();
     for _ in 0..40 {
-        let spawn = Spawn::of(TerminalId::new(), None, &shell("echo gone"));
+        let terminal = TerminalId::new();
+        let spawn = Spawn::of(terminal, None, &shell("echo gone"));
         window.says(ToHost::Spawn(spawn)).await;
+        not_told_of_its_end.insert(terminal);
     }
-    let mut ended = 0;
-    while ended < 40 {
-        ended += usize::from(matches!(window.hears().await, ToWindow::Exited(..)));
+    while !not_told_of_its_end.is_empty() {
+        if let ToWindow::Exited(terminal, _) = window.hears().await {
+            not_told_of_its_end.remove(&terminal);
+        }
     }
     let closes = async {
         while files(host) > before + 2 {
