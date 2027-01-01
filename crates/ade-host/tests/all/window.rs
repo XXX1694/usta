@@ -9,6 +9,7 @@ use tokio::io::AsyncWriteExt as _;
 use tokio::net::UnixStream;
 
 pub const PATIENCE: Duration = Duration::from_secs(60);
+const LOOKS_AGAIN: Duration = Duration::from_secs(1);
 
 pub fn program() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_usta-host"))
@@ -153,6 +154,34 @@ impl Window {
                 screen.text()
             );
             screen.learns(self.hears().await);
+        }
+    }
+
+    pub async fn until_while(
+        &mut self,
+        screen: &mut Screen,
+        words: &str,
+        mut how_far: impl FnMut() -> u64,
+    ) {
+        let (mut far, mut moved) = (how_far(), Instant::now());
+        while !screen.text().contains(words) {
+            let mut frame = std::pin::pin!(Frame::read(&mut self.stream));
+            let said = loop {
+                let said = tokio::time::timeout(LOOKS_AGAIN, frame.as_mut()).await;
+                let now = how_far();
+                if now != far {
+                    (far, moved) = (now, Instant::now());
+                }
+                assert!(
+                    moved.elapsed() < PATIENCE,
+                    "no {words:?}, it stands at {far} in {}",
+                    screen.text()
+                );
+                if let Ok(said) = said {
+                    break said.unwrap().expect("the host is there");
+                }
+            };
+            screen.learns(ToWindow::read(&said).unwrap().unwrap());
         }
     }
 
