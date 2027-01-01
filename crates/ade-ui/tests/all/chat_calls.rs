@@ -16,12 +16,15 @@ use crate::pages::spoken;
 use crate::support::agent::settle;
 use crate::support::keys::{bind, press};
 use crate::support::pointer::bounds;
+use crate::support::settings::choose;
 use crate::support::{cockpit, feed, frame, open, open_session, project, session, wait_until};
 
 const TURNS: usize = 240;
 const OF_GITHUB: usize = 4;
 const FAILS: usize = 24;
 const OF_USTA: usize = 10;
+const OF_THE_MENU_ALL: usize = 1;
+const OF_THE_MENU_USTA: usize = 3;
 
 struct Chat<'a> {
     shell: Entity<Shell>,
@@ -189,10 +192,7 @@ fn the_feed_is_narrowed_to_a_server_and_to_what_failed(cx: &mut TestAppContext) 
     );
     let found = of("github", false, &chat.calls);
 
-    let view = chat.view.clone();
-    view.update(chat.cx, |view, cx| {
-        view.choose_the_server_of_calls(Some("usta".to_owned()), cx);
-    });
+    choose(ids::CHAT_CALLS_SERVER, OF_THE_MENU_USTA, chat.cx);
     chat.shows(usta.len());
     assert!(chat.is_there(ids::timeline_row(usta[0])));
     assert!(!chat.is_there(ids::timeline_row(found[0])));
@@ -203,9 +203,7 @@ fn the_feed_is_narrowed_to_a_server_and_to_what_failed(cx: &mut TestAppContext) 
     let none = chat.label(ids::CHAT_CALLS_NONE);
     assert!(chat.is_there(ids::CHAT_CALLS_NONE), "{none}");
 
-    view.update(chat.cx, |view, cx| {
-        view.choose_the_server_of_calls(None, cx)
-    });
+    choose(ids::CHAT_CALLS_SERVER, OF_THE_MENU_ALL, chat.cx);
     chat.shows(failed.len());
     for call in &failed {
         assert!(chat.is_there(ids::timeline_row(*call)));

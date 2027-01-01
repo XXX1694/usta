@@ -4,7 +4,7 @@ use ade_words::figures;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Selectable as _, Sizable as _, h_flex};
+use gpui_kit::component::{Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Role, SharedString, TestSupportExt, div};
 
