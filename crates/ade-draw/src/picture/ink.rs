@@ -37,6 +37,17 @@ pub struct Change {
 pub struct Judged {
     pub sight: Sight,
     pub lit: Option<Picture>,
+    pub is_black_in_parts: bool,
+}
+
+impl Judged {
+    pub fn as_written(sight: Sight) -> Self {
+        Self {
+            sight,
+            lit: None,
+            is_black_in_parts: false,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -81,6 +92,11 @@ impl Change {
         let hides_nothing = self.lost * 50 <= self.edges;
         let shows_as_much_again = self.gained >= self.edges && self.gained * HARDLY >= all;
         is_black && hides_nothing && shows_as_much_again
+    }
+
+    pub fn leaves_black_parts(self, all: usize) -> bool {
+        let is_black = self.unseen * HARDLY >= all && self.unseen * 2 >= self.taken;
+        is_black && self.gained * HARDLY >= all
     }
 }
 

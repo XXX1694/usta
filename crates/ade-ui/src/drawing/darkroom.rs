@@ -227,19 +227,20 @@ impl Darkroom {
         Ok(sight)
     }
 
-    fn lit(&self, own: &Picture, sight: Sight) -> Result<Option<Picture>, Undrawn> {
+    fn lit(&self, own: &Picture, sight: Sight) -> Result<Judged, Undrawn> {
+        let as_written = Judged::as_written(sight);
         let Some(lit) = own.in_the_ink_of_the_page() else {
-            return Ok(None);
+            return Ok(as_written);
         };
         let mark = mark(&lit.svg);
         let Ok(size) = self.fitted(mark, &lit, at_the_trial(&lit)) else {
-            return Ok(None);
+            return Ok(as_written);
         };
-        let (renderer, as_written, in_the_ink) =
+        let (renderer, written, in_the_ink) =
             (self.renderer.clone(), own.svg.clone(), lit.svg.clone());
         let tried = self.kept.trial.of(self.patience, move || {
             let page = look::page_of_the_usual();
-            let own = drawn(&renderer, &as_written, size)?;
+            let own = drawn(&renderer, &written, size)?;
             let lit = drawn(&renderer, &in_the_ink, size)?;
             Ok((seen(&lit, page), changed(&own, &lit, page)))
         });
@@ -247,20 +248,23 @@ impl Darkroom {
             Ok((shown, change)) => {
                 self.proves(mark, area(size), Some(shown));
                 let wanted = sight.wants_the_ink_of_the_page(shown, change);
-                Ok(wanted.then_some(lit))
+                Ok(Judged {
+                    sight,
+                    lit: wanted.then_some(lit),
+                    is_black_in_parts: !wanted && change.leaves_black_parts(sight.all),
+                })
             }
             Err(Undrawn::Waits) => Err(Undrawn::Waits),
-            Err(Undrawn::Refused(_)) => Ok(None),
+            Err(Undrawn::Refused(_)) => Ok(as_written),
         }
     }
 
     pub(super) fn settle(&self, picture: &Picture) -> Result<Judged, Undrawn> {
         let sight = self.judge(picture)?;
-        let lit = match sight.seen() {
-            Seen::Nothing => None,
-            Seen::Hardly | Seen::Well => self.lit(picture, sight)?,
-        };
-        Ok(Judged { sight, lit })
+        match sight.seen() {
+            Seen::Nothing => Ok(Judged::as_written(sight)),
+            Seen::Hardly | Seen::Well => self.lit(picture, sight),
+        }
     }
 
     pub(super) fn develop(

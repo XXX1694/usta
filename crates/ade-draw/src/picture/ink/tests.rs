@@ -1,5 +1,5 @@
 use crate::model::Picture;
-use crate::picture::clean;
+use crate::picture::{Change, clean};
 
 fn rooted(root: &str) -> Picture {
     let asked = format!(
@@ -65,4 +65,35 @@ fn a_light_ink_is_left_however_it_is_spelled() {
     ] {
         assert_eq!(rooted(root).in_the_ink_of_the_page(), None, "{root}");
     }
+}
+
+#[test]
+fn black_parts_are_left_when_the_ink_of_the_page_would_show_what_the_black_ink_hides() {
+    let all = 1_000_000;
+    let a_legend = Change {
+        taken: 29_000,
+        unseen: 25_000,
+        edges: 12_000,
+        lost: 8_000,
+        gained: 29_000,
+    };
+    assert!(a_legend.leaves_black_parts(all));
+    let on_a_white_sheet = Change {
+        gained: 0,
+        ..a_legend
+    };
+    assert!(!on_a_white_sheet.leaves_black_parts(all));
+    let a_tone_of_the_palette = Change {
+        unseen: 600,
+        ..a_legend
+    };
+    assert!(!a_tone_of_the_palette.leaves_black_parts(all));
+    let a_speck = Change {
+        taken: 400,
+        unseen: 400,
+        gained: 29_000,
+        ..a_legend
+    };
+    assert!(!a_speck.leaves_black_parts(all));
+    assert!(!Change::default().leaves_black_parts(all));
 }

@@ -150,6 +150,7 @@ fn a_picture_that_is_seen_is_kept_as_its_author_wrote_it(cx: &mut TestAppContext
         let judged = room.settle(&kept(&svg)).unwrap();
         assert_eq!(judged.sight.seen(), Seen::Well, "{name}");
         assert_eq!(judged.lit, None, "{name}");
+        assert!(!judged.is_black_in_parts, "{name}");
     }
 }
 

@@ -131,6 +131,16 @@ fn the_toolbox_the_window_settles_asks_the_renderer_of_the_window(cx: &mut TestA
         );
     }
 
+    let cat = "<path d=\"M180 300 L180 140 L210 80 L250 130 L350 130 L390 80 L420 140 L420 300 \
+               Z\"/><ellipse cx=\"255\" cy=\"190\" rx=\"22\" ry=\"14\" fill=\"#fff\"/><ellipse \
+               cx=\"345\" cy=\"190\" rx=\"22\" ry=\"14\" fill=\"#fff\"/>";
+    let (failed, said) = draw("fill=\"#000\"", cat);
+    assert!(!failed, "{said}");
+    assert!(
+        said.contains("Part of it cannot be seen") && !said.contains("ink of the page"),
+        "{said}"
+    );
+
     let dark = shapes.replace("<rect", "<rect fill=\"#000\"");
     let dark = dark.replace("<text", "<text fill=\"#050505\"");
     let (failed, said) = draw("fill=\"#000\"", &dark);

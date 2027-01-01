@@ -100,10 +100,7 @@ async fn a_picture_the_renderer_refuses_is_said_to_the_agent_and_not_to_the_chat
                 why: "SVG data parsing failed cause nodes limit reached.".to_owned(),
                 passes: picture.svg.contains("<circle"),
             }),
-            false => Ok(Judged {
-                sight: WHOLE,
-                lit: None,
-            }),
+            false => Ok(Judged::as_written(WHOLE)),
         });
     let picture = |inside: &str| {
         let svg = format!("<svg viewBox='0 0 9 9'><path id='a' d='M0 0h9'/>{inside}</svg>");
@@ -158,6 +155,7 @@ fn a_darkroom(picture: &ade_draw::Picture) -> Result<Judged, Refusal> {
         () if svg.contains("id=\"nothing\"") => (30, 30, false),
         () if svg.contains("id=\"own\"") => (40_000, 90, false),
         () if svg.contains("id=\"outline\"") => (40_000, 4_000, false),
+        () if svg.contains("id=\"legend\"") => (40_000, 30_000, false),
         () if is_black => (40_000, 0, true),
         () => (40_000, 40_000, false),
     };
@@ -167,7 +165,11 @@ fn a_darkroom(picture: &ade_draw::Picture) -> Result<Judged, Refusal> {
         seen,
     };
     let lit = picture.in_the_ink_of_the_page().filter(|_| is_lit);
-    Ok(Judged { sight, lit })
+    Ok(Judged {
+        sight,
+        lit,
+        is_black_in_parts: svg.contains("id=\"legend\""),
+    })
 }
 
 fn kept_svg(told: &[(EventId, TraceKind, TracePayload)]) -> String {
@@ -246,6 +248,18 @@ async fn the_tool_tells_what_the_darkroom_saw_and_changes_no_ink_by_itself() {
         let written = root.replace('\'', "\"");
         assert!(kept.contains(&format!(" {written}>")), "{root}: {kept}");
     }
+
+    let legend = "<rect id='legend' width='9' height='9' fill='#ffd400'/><path d='M0 0h9'/>";
+    let (failed, said) = easel
+        .call("draw_picture", picture("fill='#000'", legend))
+        .await;
+    assert!(!failed && said.starts_with("Changed"), "{said}");
+    assert!(
+        said.contains("Part of it cannot be seen") && said.contains("#ededed"),
+        "{said}"
+    );
+    assert!(!said.contains("ink of the page"), "{said}");
+    assert!(kept_svg(&easel.told()).contains(" fill=\"#000\">"));
 }
 
 #[tokio::test]

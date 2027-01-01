@@ -10,6 +10,7 @@ use crate::drawing::measure::seen;
 use crate::drawing::raster::pixels;
 use crate::look::{self, Placed};
 
+mod hidden;
 mod ink;
 mod sizes;
 

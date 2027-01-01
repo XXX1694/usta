@@ -50,7 +50,11 @@ impl Drawn {
             wish.notes.extend(wish.is_dark.then(dark));
             return Ok(());
         };
-        let Judged { sight, lit } = match judge(picture) {
+        let Judged {
+            sight,
+            lit,
+            is_black_in_parts,
+        } = match judge(picture) {
             Ok(judged) => judged,
             Err(Refusal { why, passes: true }) => {
                 return Err(format!(
@@ -85,7 +89,16 @@ impl Drawn {
                 "Not drawn, the user sees nothing: nearly all of this picture is the colour of \
                  the page, which is black. Draw it again with {LIGHT}."
             )),
-            None => Ok(()),
+            None => {
+                wish.notes.extend(is_black_in_parts.then(|| {
+                    format!(
+                        "Part of it cannot be seen, because it takes its ink from the <svg>, \
+                         which names one as dark as the page: if that was not meant, draw it \
+                         again with {LIGHT} there."
+                    )
+                }));
+                Ok(())
+            }
         }
     }
 
