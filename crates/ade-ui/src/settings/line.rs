@@ -1,3 +1,4 @@
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, SharedString, Stateful};
 
@@ -13,6 +14,13 @@ impl Line {
         Self {
             said: said.into().to_lowercase(),
             drawn,
+        }
+    }
+
+    pub(crate) fn under_a_rule(self, cx: &App) -> Self {
+        Self {
+            said: self.said,
+            drawn: self.drawn.border_t_1().border_color(cx.theme().border),
         }
     }
 

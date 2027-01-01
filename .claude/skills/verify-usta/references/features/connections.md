@@ -1,12 +1,14 @@
 # Connections
 
-What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, Sentry, Figma. Usta shows the command that connects the rest and keeps no sign-in.
+What Claude and Usta are connected with: GitHub, GitLab, Docker, and every MCP server of the chosen project as a card. Usta shows the command that connects the rest and keeps no sign-in.
 
 ## Sub-features
 
 - `conn-check`: asks nobody before `Check` is pressed.
 - `conn-add`: shows the whole command before it runs.
 - `conn-sentry`: Sentry only for one project.
+- `conn-cards`: after `Check` every MCP server of the project is a card under a hairline: a sign and its state in words, one of eight, with the step that helps (`Sign in…`, `Check again`, `Open terminal`); below it where it comes from (the project, mine, mine in this project, a plugin, the organization, a connector of claude.ai), how Claude reaches it (`HTTP`, `SSE`, `WebSocket`, `stdio`) and its host or program, never a key; what Claude said about an error stands under that. Linear, Jira, Sentry and Figma that are not there stay rows with `Connect…`. The server of Usta itself is always the last card, `Built in`, `Usta’s own`. Nothing is switched on or off here.
+- `conn-tools`: `Count the tools` under the cards asks Claude Code once, and only on that press. Then a card says how many tools its server has and what they weigh, and unfolds into them: the name, `reads`, `changes` or `may change` by the name alone, and its tokens. A connected server without one says so; where the list cannot be had, `The list of tools is not available`. The tools of Usta are known without a count and are told in words.
 - `conn-sign`: in the head of a session, `MCP: 3 connected` or `MCP: 1 needs a sign-in`, from the last check of its project. Without a check, after one that failed and with no servers it is not there. A click opens `Settings` > `Connections` of that project. In a narrow head it is a plug alone.
 
 ## How to get to it (user POV)
@@ -23,10 +25,12 @@ Preconditions:
 
 Steps:
 
-- **List.** Play `scripts/shots/connections.txt`, then scroll to the chapter. Each row says a state in words.
+- **List.** Play `scripts/shots/connections.txt`, then scroll to the chapter. Each row and each card says a state in words.
+- **Tools.** `click id:connection-tools-Sentry` unfolds the tools of Sentry, the same click folds them.
 - **Sign.** The same scene shows it in the head of the session, `id:session-mcp`. Click it.
 
 ## Gotchas
 
-- `Check` starts the MCP servers of the project.
+- `Check` starts the MCP servers of the project, and so does `Count the tools`. The scene is pretended: both buttons do nothing there, the count stands as if it was made.
+- The tools and their weights come from Claude Code (`claude -p "/context"`), so there is no description of a tool of others, only its name. A real count of a real server was not seen here.
 - A sign-in was never done here: Linear, Jira and Sentry are proven with a pretended `claude` only.

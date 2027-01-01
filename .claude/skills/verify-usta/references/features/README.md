@@ -134,7 +134,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, shortcuts and Usta itself.
 - [look](look.md): Six themes, own ones, an accent, a font, a density, a size of the text and three languages.
 - [notices-and-sounds](notices-and-sounds.md): Usta calls the person when a session needs them, is ready or has stopped, and only when they look elsewhere.
-- [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, Sentry, Figma.
+- [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, and every MCP server of a project as a card with its state, its source and its tools.
 - [usage](usage.md): Where the money of the last 7 or 30 days went, by project, model and session.
 - [updates](updates.md): A new version is loaded ahead, checked and put in place when Usta is closed or by one press.
 - [open-counter](open-counter.md): Usta counts one thing, how many people use it, says so first and can be switched off.

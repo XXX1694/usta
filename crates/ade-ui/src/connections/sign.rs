@@ -7,7 +7,7 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity};
 
-use super::page::OWN_SERVER;
+use super::ground::OWN_SERVER;
 use super::{Checked, Connections};
 use crate::closed::Part;
 use crate::cockpit::Cockpit;

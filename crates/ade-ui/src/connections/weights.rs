@@ -33,6 +33,10 @@ impl Weights {
         let weighing = self.weighing.as_ref();
         weighing.is_some_and(|(known, _)| *known == project)
     }
+
+    pub(super) fn pretend(&mut self, project: ProjectId, weighed: Weighed) {
+        self.known.insert(project, weighed);
+    }
 }
 
 impl Connections {

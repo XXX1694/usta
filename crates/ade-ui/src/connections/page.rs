@@ -10,8 +10,11 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Stateful, Window, div};
 
+use super::card::cards;
+use super::card_view::card;
 use super::connect::{connect, sign_in, sign_in_to};
-use super::row::{Told, Way, of_a_known, of_a_server, of_a_tool};
+use super::counting::counting;
+use super::row::{Told, Way, of_a_known, of_a_tool};
 use super::{Around, Checked, Connections, Tool};
 use crate::choice::{Hang, Options, choice};
 use crate::closed::Part;
@@ -24,7 +27,6 @@ use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-pub(super) const OWN_SERVER: &str = "usta";
 const MOST_WARNINGS: usize = 3;
 
 fn project_now(cockpit: &Cockpit, connections: &Connections) -> Option<ProjectId> {
@@ -62,10 +64,11 @@ pub(crate) fn check_in(cockpit: &Entity<Cockpit>, project: ProjectId, cx: &mut A
     let Some(root) = known.state().project(project).map(|it| it.root.clone()) else {
         return;
     };
+    let person = known.person_in(&root);
     let around = around(known, root, cx);
     let connections = known.connections().clone();
     connections.update(cx, |connections, cx| {
-        connections.check(project, around, cx);
+        connections.check_as(project, around, Some(person), cx);
     });
 }
 
@@ -76,7 +79,7 @@ pub(super) fn check_now(cockpit: &Entity<Cockpit>, cx: &mut App) {
     }
 }
 
-fn takes(
+pub(super) fn takes(
     cockpit: &Entity<Cockpit>,
     project: Option<ProjectId>,
     way: &Way,
@@ -267,22 +270,32 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
         let told = of_a_tool(tool, connections, way_in);
         rows.push(row(tool.name().to_owned(), told));
     }
-    for known in Known::ALL {
-        let told = of_a_known(known, project, connections);
-        rows.push(row(known.name().to_owned(), told));
-    }
     let checked = project.and_then(|project| connections.checked(project));
-    if let Some(servers) = checked.and_then(|checked| checked.servers.as_ref().ok()) {
-        let own = servers.servers.iter();
-        for server in own.filter(|it| it.known.is_none() && it.name != OWN_SERVER) {
-            rows.push(row(format!("mcp-{}", server.name), of_a_server(server)));
+    let servers = checked.and_then(|checked| checked.servers.as_ref().ok());
+    let mut after_the_cards = Vec::new();
+    if let Some(chosen) = project {
+        let weighed = connections.weights().of(chosen);
+        for told in cards(checked, weighed) {
+            let is_open = connections.is_unfolded(chosen, &told.key);
+            let said = format!("{}\n{}", told.spoken(), say::connections::connections());
+            rows.push(Line::told(said, card(&told, is_open, cockpit, project, cx)));
         }
+        after_the_cards.extend(counting(cockpit, chosen, connections, cx));
+    }
+    for known in Known::ALL {
+        if servers.is_some_and(|servers| servers.of_the(known).is_some()) {
+            continue;
+        }
+        let told = of_a_known(known, project, connections);
+        after_the_cards.push(row(known.name().to_owned(), told));
+    }
+    if let Some(servers) = servers {
         for line in &servers.unknown {
             let said = line.clone();
             let line = SharedString::from(line.clone());
             let strange = page::quiet_row(ids::connection(&line), line, cx);
             let strange = tipped(strange, say::connections::unknown_state());
-            rows.push(Line::told(said, strange));
+            after_the_cards.push(Line::told(said, strange));
         }
         if !servers.warnings.is_empty() {
             let shown = servers.warnings.iter().take(MOST_WARNINGS);
@@ -292,8 +305,16 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
                 say::connections::claude_warns(),
                 cx,
             );
-            rows.push(Line::told(shown.clone(), tipped(warns, shown)));
+            after_the_cards.push(Line::told(shown.clone(), tipped(warns, shown)));
         }
     }
+    let ends_the_cards = project.is_some();
+    let mut after_the_cards = after_the_cards.into_iter();
+    let first = after_the_cards.next().map(|line| match ends_the_cards {
+        true => line.under_a_rule(cx),
+        false => line,
+    });
+    rows.extend(first);
+    rows.extend(after_the_cards);
     Some(rows)
 }

@@ -1,11 +1,16 @@
+mod card;
+mod card_view;
 mod connect;
+mod counting;
 mod errand;
+mod ground;
 mod page;
 mod row;
 mod sign;
+mod tools;
 mod weights;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -17,12 +22,15 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 use serde_json::Value;
 
+use crate::cockpit::Person;
 use crate::forge::page_of_the_program;
 use crate::tokens::services::ANSWER_COMES;
 
 pub(crate) use connect::{connect, sign_in};
+pub use ground::Ground;
 pub(crate) use page::{check_in, connections};
 pub(crate) use sign::sign;
+pub(crate) use tools::weight_of_usta;
 pub(crate) use weights::weigh_in;
 pub use weights::{Weighed, Weights};
 
@@ -63,6 +71,7 @@ pub type FindsTools = Arc<dyn Fn(&Around) -> Tools + Send + Sync>;
 pub struct Checked {
     pub at: DateTime<Utc>,
     pub servers: Result<Arc<McpServers>, Lack>,
+    pub ground: Option<Arc<Ground>>,
 }
 
 #[derive(Default)]
@@ -70,6 +79,7 @@ pub struct Connections {
     finds: Option<FindsTools>,
     chosen: Option<ProjectId>,
     checked: HashMap<ProjectId, Checked>,
+    unfolded: HashSet<(ProjectId, String)>,
     tools: HashMap<Tool, Reach>,
     checking: Option<(ProjectId, Task<()>)>,
     looking: Option<Task<()>>,
@@ -197,6 +207,7 @@ impl Connections {
         let checked = Checked {
             at: time::now(),
             servers: Ok(Arc::new(McpServers::said(said, &[]))),
+            ground: None,
         };
         self.checked.insert(project, checked);
         self.chosen = Some(project);
@@ -232,20 +243,37 @@ impl Connections {
     }
 
     pub fn check(&mut self, project: ProjectId, around: Around, cx: &mut Context<Self>) {
+        self.check_as(project, around, None, cx);
+    }
+
+    pub fn check_as(
+        &mut self,
+        project: ProjectId,
+        around: Around,
+        person: Option<Person>,
+        cx: &mut Context<Self>,
+    ) {
         let Some(finds) = self.finds.clone().filter(|_| self.checking.is_none()) else {
             return;
         };
         self.chosen = Some(project);
         self.looks(around.clone(), cx);
         let lists = cx.background_spawn(async move {
-            let program = finds(&around).claude.ok_or(Lack::NoProgram)?;
-            McpServers::of(&program, &around.root).map(Arc::new)
+            let ground = person.map(|person| Arc::new(Ground::read(&around.root, &person)));
+            let program = finds(&around).claude.ok_or(Lack::NoProgram);
+            let servers = program.and_then(|program| McpServers::of(&program, &around.root));
+            (servers.map(Arc::new), ground)
         });
         let checking = cx.spawn(async move |this, cx| {
-            let servers = lists.await;
+            let (servers, ground) = lists.await;
             let _ = this.update(cx, |this, cx| {
                 let at = time::now();
-                this.checked.insert(project, Checked { at, servers });
+                let checked = Checked {
+                    at,
+                    servers,
+                    ground,
+                };
+                this.checked.insert(project, checked);
                 this.checking = None;
                 cx.notify();
             });

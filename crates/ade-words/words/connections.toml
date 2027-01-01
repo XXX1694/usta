@@ -216,3 +216,78 @@ ru = { one = "MCP: {n} ждёт входа", few = "MCP: {n} ждут входа
 [open_the_connections]
 en = "Open Connections of this project"
 ru = "Открыть подключения этого проекта"
+
+[built_in]
+en = "Built in"
+ru = "Встроен"
+
+[from_the_project]
+en = "from the project"
+ru = "из проекта"
+
+[mine]
+en = "mine"
+ru = "мой"
+
+[mine_in_this_project]
+en = "mine, in this project"
+ru = "мой, в этом проекте"
+
+[from_a_plugin]
+with = ["name"]
+en = "from the plugin {name}"
+ru = "из плагина {name}"
+
+[from_the_organization]
+en = "from your organization"
+ru = "от организации"
+
+[a_connector]
+en = "a connector of claude.ai"
+ru = "коннектор claude.ai"
+
+[of_usta_itself]
+en = "Usta’s own"
+ru = "свой сервер Usta"
+
+[so_many_tools]
+with = ["n: count"]
+en = { one = "{n} tool", other = "{n} tools" }
+ru = { one = "{n} инструмент", few = "{n} инструмента", many = "{n} инструментов" }
+
+[tokens_of_tools]
+with = ["n"]
+en = "≈ {n} tokens"
+ru = "≈ {n} токенов"
+
+[no_tools]
+en = "Connected, but it offers no tools"
+ru = "Подключён, но инструментов не даёт"
+
+[tools_are_not_available]
+en = "The list of tools is not available"
+ru = "Список инструментов недоступен"
+
+[tools_are_not_counted]
+en = "The tools of these servers are not counted yet."
+ru = "Инструменты этих серверов ещё не посчитаны."
+
+[count_the_tools]
+en = "Count the tools"
+ru = "Посчитать инструменты"
+
+[reads]
+en = "reads"
+ru = "читает"
+
+[changes]
+en = "changes"
+ru = "меняет"
+
+[may_change]
+en = "may change"
+ru = "может менять"
+
+[by_the_name_alone]
+en = "Judged by the name of the tool alone."
+ru = "Судя только по имени инструмента."
