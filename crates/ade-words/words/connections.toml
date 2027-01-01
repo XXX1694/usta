@@ -202,3 +202,17 @@ ru = "Войдите в {name}, чтобы Claude открыл ссылку."
 [jira_is_not_read_only]
 en = "Jira has no read-only way in, so Claude could change tasks too."
 ru = "У Jira нет входа только для чтения, поэтому Claude сможет и менять задачи."
+
+[so_many_connected]
+with = ["n: count"]
+en = { one = "MCP: {n} connected", other = "MCP: {n} connected" }
+ru = { one = "MCP: {n} подключён", few = "MCP: {n} подключено", many = "MCP: {n} подключено" }
+
+[so_many_need_a_sign_in]
+with = ["n: count"]
+en = { one = "MCP: {n} needs a sign-in", other = "MCP: {n} need a sign-in" }
+ru = { one = "MCP: {n} ждёт входа", few = "MCP: {n} ждут входа", many = "MCP: {n} ждут входа" }
+
+[open_the_connections]
+en = "Open Connections of this project"
+ru = "Открыть подключения этого проекта"

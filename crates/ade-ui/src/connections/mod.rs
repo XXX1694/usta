@@ -2,6 +2,7 @@ mod connect;
 mod errand;
 mod page;
 mod row;
+mod sign;
 mod weights;
 
 use std::collections::HashMap;
@@ -21,6 +22,7 @@ use crate::tokens::services::ANSWER_COMES;
 
 pub(crate) use connect::{connect, sign_in};
 pub(crate) use page::{check_in, connections};
+pub(crate) use sign::sign;
 pub(crate) use weights::weigh_in;
 pub use weights::{Weighed, Weights};
 
