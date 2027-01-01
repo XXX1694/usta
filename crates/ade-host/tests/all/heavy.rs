@@ -1,4 +1,5 @@
 use std::collections::BTreeSet;
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -22,6 +23,13 @@ fn told(what: &str, process: u32) -> String {
 
 fn weighs(host: u32) -> u64 {
     told("rss=", host).parse().unwrap()
+}
+
+fn told_in(written: &Path) -> impl FnMut() -> u64 + '_ {
+    move || {
+        let told = std::fs::read_to_string(written).unwrap_or_default();
+        told.trim().parse().unwrap_or(0)
+    }
 }
 
 fn files(host: u32) -> usize {
@@ -88,10 +96,18 @@ async fn a_program_that_asks_and_never_reads_the_answers_costs_a_megabyte() {
     let host = window.welcome.pid;
     answers(&mut window).await;
     let before = weighs(host);
-    let asks = "stty raw -echo; yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | \
-                head -c 12000000; stty sane; echo THE-END; sleep 600";
-    let mut screen = window.runs(asks).await;
-    window.until(&mut screen, "THE-END").await;
+    let beside = tempfile::tempdir().unwrap();
+    let written = beside.path().join("pieces");
+    let asks = format!(
+        "stty raw -echo; i=0; while [ $i -lt 32 ]; do \
+         yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | head -n 100000; \
+         i=$((i+1)); echo $i > '{}'; done; printf THE-END; sleep 600",
+        written.display()
+    );
+    let mut screen = window.runs(&asks).await;
+    window
+        .until_while(&mut screen, "THE-END", told_in(&written))
+        .await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
 }
@@ -112,11 +128,9 @@ async fn a_title_without_an_end_costs_nothing_and_the_terminal_goes_on() {
         written.display()
     );
     let mut screen = window.runs(&title).await;
-    let megabytes = || {
-        let told = std::fs::read_to_string(&written).unwrap_or_default();
-        told.trim().parse().unwrap_or(0)
-    };
-    window.until_while(&mut screen, "THE-END", megabytes).await;
+    window
+        .until_while(&mut screen, "THE-END", told_in(&written))
+        .await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
     assert!(screen.text().contains("before"), "{}", screen.text());

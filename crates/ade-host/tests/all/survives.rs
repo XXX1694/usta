@@ -14,7 +14,7 @@ async fn a_program_goes_on_while_no_window_looks_and_nothing_of_it_is_lost() {
     let room = Room::new();
     let mut window = Window::opens(&room).await;
     let mut screen = window.runs(COUNTS).await;
-    window.until(&mut screen, "line 5\n").await;
+    window.until(&mut screen, "line ").await;
     let (terminal, host) = (screen.shown.terminal, window.welcome.pid);
     drop(window);
     tokio::time::sleep(Duration::from_millis(500)).await;
