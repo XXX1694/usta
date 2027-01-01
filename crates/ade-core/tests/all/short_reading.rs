@@ -4,6 +4,8 @@ use std::path::{Path, PathBuf};
 const PROGRESS: &str = "docs/PROGRESS.md";
 const DESIGN: &str = "docs/DESIGN.md";
 const HISTORY: &str = "docs/history";
+const VERIFY: &str = ".claude/skills/verify-usta/SKILL.md";
+const ONE_ORDER_AT_A_TIME: [&str; 2] = ["GPUI_KIT_DRIVER=socket:", "nc -U"];
 const BESIDE_THE_DESIGN: &str = "docs/design";
 const MOST_LINES: usize = 500;
 const SHORT: [(&str, usize, &str); 2] = [
@@ -147,5 +149,16 @@ fn no_text_every_agent_reads_sends_it_into_a_file_of_the_history() {
             .filter(|name| name.ends_with(".md") && !name.contains('<') && *name != "README.md")
             .collect();
         assert_eq!(named, [""; 0], "{}", text.display());
+    }
+}
+
+#[test]
+fn how_to_send_one_order_to_a_driven_usta_stands_where_a_session_reads() {
+    let read_at_work = [read(PROGRESS), read(VERIFY)];
+    for needed in ONE_ORDER_AT_A_TIME {
+        assert!(
+            read_at_work.iter().any(|text| text.contains(needed)),
+            "`{needed}` stands only in the history: say it in {PROGRESS} or in {VERIFY}"
+        );
     }
 }
