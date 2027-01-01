@@ -322,6 +322,7 @@ mod strip_order;
 mod strip_pills;
 mod subagent_answers;
 mod support;
+mod tap_follows;
 mod task_links;
 mod team_view;
 mod terminal_paths;

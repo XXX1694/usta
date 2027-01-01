@@ -10,6 +10,7 @@ refuse()
 }
 
 told="$(gh api repos/XXX1694/usta/releases/latest --jq '[.tag_name, (.assets[] | select(.name == "Usta.dmg") | .digest)] | @tsv')"
+printf '%s\n' "${told}" | awk 'END { exit NR != 1 }' || refuse "GitHub answered in more than one line"
 tag="$(printf '%s\n' "${told}" | cut -f 1)"
 digest="$(printf '%s\n' "${told}" | cut -f 2)"
 printf '%s\n' "${tag}" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+-beta\.[1-9][0-9]*' || refuse "the newest release is named ${tag:-nothing}, not v<version>-beta.<number>"
