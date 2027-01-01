@@ -80,6 +80,8 @@ impl Plate {
             }
         })
         .detach();
+        let mut raster = raster::Raster::default();
+        raster.recalls(&sheet, cx);
         Self {
             id,
             sheet,
@@ -92,7 +94,7 @@ impl Plate {
             lit: (None, None),
             turned: None,
             stop: None,
-            raster: raster::Raster::default(),
+            raster,
             tells_why: false,
             bounds: Rc::default(),
         }
@@ -116,6 +118,7 @@ impl Plate {
         self.lit = (None, None);
         self.stop = None;
         self.raster.forget(cx);
+        self.raster.recalls(&self.sheet, cx);
         self.tells_why = false;
         self.lay_out(cx);
         cx.notify();

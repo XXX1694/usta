@@ -6,7 +6,8 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use ade_bridge::Asked;
 use ade_core::{EventId, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_draw::ask::{self, Wish};
-use ade_draw::{Body, Drawing};
+use ade_draw::picture::{Seen, Sight};
+use ade_draw::{Body, Drawing, Picture};
 
 use super::Toolbox;
 use crate::drawing::is_drawing;
@@ -16,8 +17,10 @@ const AGENT: &str = "usta";
 const NO_FOLDER: &str = "Usta does not know the project folder of this session.";
 const OUTSIDE: &str = "Only files inside the project can be drawn.";
 const HEAVIEST: u64 = 2 * 1024 * 1024;
+const LIGHT: &str = "light strokes and fills, for example #ededed, #9b9b9b and #2ddcc8";
+const AGAIN: &str = "Correct the SVG and call the tool again.";
 
-type Judge = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+type Judge = Box<dyn Fn(&Picture) -> Result<Sight, String> + Send + Sync>;
 
 #[derive(Default)]
 pub(super) struct Drawn {
@@ -28,23 +31,65 @@ pub(super) struct Drawn {
 impl Toolbox {
     pub fn judges_pictures(
         &self,
-        judge: impl Fn(&str) -> Result<(), String> + Send + Sync + 'static,
+        judge: impl Fn(&Picture) -> Result<Sight, String> + Send + Sync + 'static,
     ) {
         let _ = self.shared.drawn.judge.set(Box::new(judge));
     }
 }
 
+fn dark() -> String {
+    format!("Most of it is dark, and the page is black: draw it again with {LIGHT}.")
+}
+
 impl Drawn {
-    fn refuses(&self, drawing: &Drawing) -> Option<String> {
-        let Body::Picture(picture) = &drawing.body else {
-            return None;
+    fn settles(&self, wish: &mut Wish) -> Result<(), String> {
+        let Body::Picture(picture) = &mut wish.drawing.body else {
+            return Ok(());
         };
-        let why = self.judge.get()?(&picture.svg).err()?;
-        Some(format!(
-            "Not drawn, the user sees nothing: the renderer refuses this picture. It says: {}. \
-             Correct the SVG and call the tool again.",
-            why.trim_end_matches('.')
-        ))
+        let Some(judge) = self.judge.get() else {
+            wish.notes.extend(wish.is_dark.then(dark));
+            return Ok(());
+        };
+        let mut sight = match judge(picture) {
+            Ok(sight) => sight,
+            Err(why) => {
+                return Err(format!(
+                    "Not drawn, the user sees nothing: the renderer refuses this picture. It \
+                     says: {}. {AGAIN}",
+                    why.trim_end_matches('.')
+                ));
+            }
+        };
+        if sight.seen() == Seen::Nothing {
+            return Err(format!(
+                "Not drawn, the user sees nothing: nothing of this picture is painted. Every \
+                 shape is empty, transparent or outside the viewBox. {AGAIN}"
+            ));
+        }
+        let lit = picture.in_the_ink_of_the_page();
+        let lit = lit.and_then(|lit| Some((judge(&lit).ok()?, lit)));
+        let is_lit = match lit {
+            Some((seen, lit)) if seen.shows_far_more_than(sight) => {
+                (*picture, sight) = (lit, seen);
+                true
+            }
+            _ => false,
+        };
+        if sight.seen() == Seen::Hardly {
+            return Err(format!(
+                "Not drawn, the user sees nothing: nearly all of this picture is the colour of \
+                 the page, which is black. Draw it again with {LIGHT}."
+            ));
+        }
+        if is_lit {
+            wish.notes.push(format!(
+                "The <svg> names an ink as dark as the page, which is black, so what takes its \
+                 ink from there is drawn in the ink of the page, #ededed. Name {LIGHT}."
+            ));
+        } else {
+            wish.notes.extend(wish.is_dark.then(dark));
+        }
+        Ok(())
     }
 
     fn is_new(&self, session: SessionId, key: &str) -> bool {
@@ -59,11 +104,11 @@ pub(super) fn answer(toolbox: &Toolbox, asked: &Asked) -> Option<Reply> {
     }
     let folder = toolbox.folder(asked.session);
     let files = |path: &str| within(folder.as_deref(), path);
-    let wish = match ask::read(&asked.tool, &asked.arguments, &files) {
+    let mut wish = match ask::read(&asked.tool, &asked.arguments, &files) {
         Ok(wish) => wish,
         Err(why) => return Some(Reply::refused(why)),
     };
-    if let Some(why) = toolbox.shared.drawn.refuses(&wish.drawing) {
+    if let Err(why) = toolbox.shared.drawn.settles(&mut wish) {
         return Some(Reply::refused(why));
     }
     Some(show(toolbox, asked.session, wish))
@@ -94,6 +139,7 @@ fn show(toolbox: &Toolbox, session: SessionId, wish: Wish) -> Reply {
         key,
         drawing,
         notes,
+        ..
     } = wish;
     let Ok(value) = serde_json::to_value(&drawing) else {
         return Reply::refused("The drawing could not be kept.");

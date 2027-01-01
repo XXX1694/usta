@@ -1,19 +1,21 @@
 use std::sync::Arc;
 
-use ade_draw::Body;
+use ade_draw::{Body, Picture};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Bounds, Context, Corners, DevicePixels, Div, Hsla, Pixels, RenderImage, SharedString,
-    SvgSize, Task, Window, canvas, div, fill, size,
+    Size, Task, Window, canvas, div, fill, size,
 };
 
+use super::darkroom::Darkroom;
 use super::laid::Sheet;
 use super::plate::Plate;
-use crate::look::{self, ActiveLook as _, Placed};
+use crate::look::ActiveLook as _;
 use crate::tokens::{radius, space};
 
 const SHARPER: f32 = 1.35;
 const LARGEST: f32 = 4096.0;
+const SMALLEST: f32 = 0.125;
 
 #[derive(Clone)]
 pub(super) struct Painted {
@@ -22,6 +24,10 @@ pub(super) struct Painted {
 }
 
 impl Painted {
+    pub(super) fn new(image: Arc<RenderImage>, ground: Option<Hsla>) -> Self {
+        Self { image, ground }
+    }
+
     pub(super) fn leave(self, cx: &mut App) {
         cx.drop_image(self.image, None);
     }
@@ -51,14 +57,6 @@ pub(super) struct Raster {
     painting: Option<Task<()>>,
 }
 
-pub(crate) fn judge(cx: &App) -> impl Fn(&str) -> Result<(), String> + Send + Sync + use<> {
-    let renderer = cx.svg_renderer();
-    move |svg| match renderer.parse_svg(svg.as_bytes()) {
-        Ok(_) => Ok(()),
-        Err(error) => Err(error.to_string()),
-    }
-}
-
 impl Raster {
     pub(super) fn forget(&mut self, cx: &mut App) {
         if let Some(image) = self.image.take() {
@@ -71,6 +69,11 @@ impl Raster {
 
     pub(super) fn refused(&self) -> Option<SharedString> {
         self.refused.clone()
+    }
+
+    pub(super) fn recalls(&mut self, sheet: &Sheet, cx: &mut App) {
+        let known = Darkroom::of(cx).known(sheet);
+        self.refused = known.and_then(Result::err);
     }
 
     pub(super) fn of(
@@ -110,35 +113,42 @@ pub(super) fn wanted(sheet: &Sheet, scale: f32) -> Option<f32> {
     let Body::Picture(picture) = &sheet.drawing.body else {
         return None;
     };
+    Some(sharp(picture, scale))
+}
+
+pub(super) fn sharp(picture: &Picture, scale: f32) -> f32 {
     let mut wanted = 1.0;
     while wanted * SHARPER < scale {
         wanted *= 2.0;
     }
+    while wanted / 2.0 >= scale.max(SMALLEST) {
+        wanted /= 2.0;
+    }
     let widest = picture.width.max(picture.height).max(1.0);
-    Some(wanted.max(scale.min(1.0)).min(LARGEST / widest))
+    wanted.max(scale.min(1.0)).min(LARGEST / widest)
 }
 
-type Developed = Task<Result<Painted, SharedString>>;
+pub(super) type Developed = Task<Result<Painted, SharedString>>;
 
-pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &App) -> Option<Developed> {
+pub(super) fn drawn_before(sheet: &Sheet, cx: &mut App) -> Option<bool> {
+    let known = Darkroom::of(cx).known(sheet)?;
+    Some(known.is_ok())
+}
+
+pub(super) fn pixels(picture: &Picture, scale: f32) -> Size<DevicePixels> {
+    let widest = picture.width.max(picture.height).max(1.0);
+    let scale = scale.min(LARGEST / widest);
+    let side = |long: f32| DevicePixels((long * scale).ceil().max(1.0) as i32);
+    size(side(picture.width), side(picture.height))
+}
+
+pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &mut App) -> Option<Developed> {
     let Body::Picture(picture) = &sheet.drawing.body else {
         return None;
     };
-    let (renderer, picture, look) = (cx.svg_renderer(), picture.clone(), cx.look().clone());
-    let side = |long: f32| DevicePixels((long * scale).ceil().max(1.0) as i32);
-    let pixels = size(side(picture.width), side(picture.height));
-    Some(cx.background_spawn(async move {
-        let Placed { picture, ground } = look::place(&look, picture);
-        let read = renderer.parse_svg(picture.svg.as_bytes());
-        let drawn = read.and_then(|svg| renderer.render_parsed(&svg, SvgSize::Size(pixels)));
-        match drawn {
-            Ok(image) => Ok(Painted { image, ground }),
-            Err(error) => {
-                tracing::warn!(%error, "a picture could not be drawn");
-                Err(error.to_string().into())
-            }
-        }
-    }))
+    let (room, picture, look) = (Darkroom::of(cx), picture.clone(), cx.look().clone());
+    let pixels = pixels(&picture, scale);
+    Some(cx.background_spawn(async move { room.develop(&look, picture, pixels) }))
 }
 
 pub(super) fn shown(painted: Painted, develop: f32) -> Div {
@@ -159,4 +169,24 @@ pub(super) fn shown(painted: Painted, develop: f32) -> Div {
 }
 
 #[cfg(test)]
-mod tests;
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_wide_picture_is_painted_no_larger_than_it_is_shown() {
+        let painted = |width: f32, shown: f32| {
+            let picture = Picture {
+                svg: String::new(),
+                width,
+                height: width * 0.6,
+            };
+            sharp(&picture, shown) * width
+        };
+        assert_eq!(painted(600.0, 2.0), 1200.0);
+        assert_eq!(painted(600.0, 0.7), 600.0);
+        assert_eq!(painted(1200.0, 1.0), 1200.0);
+        assert_eq!(painted(4000.0, 0.3), 2000.0);
+        assert_eq!(painted(4000.0, 0.01), 500.0);
+        assert_eq!(painted(600.0, 40.0), 4096.0);
+    }
+}

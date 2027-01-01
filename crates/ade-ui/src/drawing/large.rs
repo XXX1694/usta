@@ -32,7 +32,7 @@ const STEP: f32 = 1.2;
 const NOTCH: f32 = 0.12;
 const PUSH: f32 = 48.0;
 
-pub(crate) fn open(sheet: &Sheet, window: &mut Window, cx: &mut App) {
+pub(super) fn show(sheet: &Sheet, window: &mut Window, cx: &mut App) {
     if window.has_active_dialog(cx) {
         return;
     }

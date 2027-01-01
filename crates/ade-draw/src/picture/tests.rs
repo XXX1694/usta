@@ -53,7 +53,7 @@ fn a_picture_has_limits_and_says_them() {
     assert!(why(&"x".repeat(HEAVIEST + 1)).contains("KB"));
     let many = format!(
         "<svg viewBox=\"0 0 9 9\">{}</svg>",
-        "<path/>".repeat(MOST + 1)
+        "<path/>".repeat(MOST as usize + 1)
     );
     assert!(why(&many).contains("elements"));
     let deep = format!(
@@ -135,6 +135,95 @@ fn a_link_written_in_both_ways_is_kept_once() {
     assert_eq!(kept.matches(" href=\"#a\"").count(), 1, "{kept}");
 }
 
+fn linked(links: &str) -> Cleaned {
+    let asked = format!(
+        "<svg viewBox=\"0 0 9 9\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\
+         <path id=\"a\" d=\"M0 0h9\"/><use {links}/></svg>"
+    );
+    let found = clean(&asked).unwrap();
+    assert!(roxmltree::Document::parse(&found.picture.svg).is_ok());
+    found
+}
+
+#[test]
+fn of_two_spellings_of_a_link_only_a_checked_one_is_kept() {
+    let outside = "http://e.example/a.svg#x";
+    let orders = [
+        format!("href=\"#a\" xlink:href=\"{outside}\""),
+        format!("xlink:href=\"{outside}\" href=\"#a\""),
+        format!("xlink:href=\"#a\" href=\"{outside}\""),
+        format!("href=\"{outside}\" xlink:href=\"#a\""),
+    ];
+    for links in orders {
+        let found = linked(&links);
+        let svg = &found.picture.svg;
+        assert!(!svg.contains("e.example"), "{links}: {svg}");
+        assert_eq!(
+            svg.matches("<use href=\"#a\"/>").count(),
+            1,
+            "{links}: {svg}"
+        );
+        assert_eq!(found.left_out, ["an outside link"], "{links}");
+    }
+    let found = linked(&format!("href=\"{outside}\" xlink:href=\"{outside}?b\""));
+    assert!(
+        found.picture.svg.contains("<use/>"),
+        "{}",
+        found.picture.svg
+    );
+    assert_eq!(found.left_out, ["an outside link ×2"]);
+}
+
+#[test]
+fn a_style_that_could_fetch_is_left_out_however_it_is_spelled() {
+    let sheets = [
+        "@\\69mport \"http://e.example/a.css\";",
+        ".a{fill:u\\72l(http://e.example/a.svg#x)}",
+        ".a{background:image-set(\"http://e.example/a.png\" 1x)}",
+        ".a{background:-webkit-image-set(\"http://e.example/a.png\" 1x)}",
+        ".a{background-image:image(\"http://e.example/a.png\")}",
+        ".a{background:cross-fade(\"http://e.example/a.png\", red)}",
+        "@font-face{font-family:x;src:src(\"http://e.example/a.woff\")}",
+    ];
+    for sheet in sheets {
+        let asked = format!(
+            "<svg viewBox='0 0 9 9'><style>{sheet}</style><path class='a' d='M0 0'/></svg>"
+        );
+        let found = clean(&asked).unwrap();
+        assert!(!found.picture.svg.contains("e.example"), "{sheet}");
+        assert!(!found.picture.svg.contains("<style"), "{sheet}");
+        assert_eq!(found.left_out.len(), 1, "{sheet}: {:?}", found.left_out);
+    }
+    let attribute = "<svg viewBox='0 0 9 9'><path d='M0 0' style='fill:u\\72l(http://e.example/#x)'/>\
+                     <path d='M1 1' style='background:image-set(\"http://e.example/a.png\" 1x)'/></svg>";
+    let found = clean(attribute).unwrap();
+    assert!(
+        !found.picture.svg.contains("e.example"),
+        "{}",
+        found.picture.svg
+    );
+    assert_eq!(found.picture.svg.matches(" style=").count(), 0);
+    let plain = "<svg viewBox='0 0 9 9'><style>.a{fill:url(#g);font-family:'SF Pro'}</style>\
+                 <linearGradient id='g'/><path class='a' d='M0 0'/></svg>";
+    let found = clean(plain).unwrap();
+    assert!(found.picture.svg.contains("<style>") && found.left_out.is_empty());
+}
+
+#[test]
+fn a_shape_inside_defs_is_not_multiplied_whatever_the_picture_says_of_its_space() {
+    let nested = "<svg viewBox=\"0 0 9 9\" data-x=\"xmlns=\"><defs><g id=\"a\"><path d=\"M0 0\"/>\
+                  <use href=\"#b\"/></g></defs><symbol id=\"b\"><use href=\"#a\"/></symbol>\
+                  <use href=\"#a\"/></svg>";
+    let found = clean(nested).unwrap();
+    assert_eq!(
+        found.picture.svg.matches("<use").count(),
+        1,
+        "{}",
+        found.picture.svg
+    );
+    assert_eq!(found.left_out, ["use ×2"]);
+}
+
 #[test]
 fn what_is_kept_of_a_picture_can_be_read_again() {
     let awkward = [
@@ -150,4 +239,44 @@ fn what_is_kept_of_a_picture_can_be_read_again() {
     for asked in awkward {
         read_again(asked);
     }
+}
+
+#[test]
+fn a_picture_can_be_drawn_again_in_the_ink_of_the_page() {
+    let asked = "<svg viewBox='0 0 9 9' fill='#000' color='black' stroke='#111'>\
+                 <rect width='9' fill='#000' aria-label='a &quot; fill=&quot;b'/></svg>";
+    let dark = clean(asked).unwrap().picture;
+    let lit = dark.in_the_ink_of_the_page().unwrap();
+    assert!(roxmltree::Document::parse(&lit.svg).is_ok());
+    assert!(
+        lit.svg
+            .contains(" fill=\"#ededed\" color=\"#ededed\" stroke=\"#111\">")
+    );
+    assert!(
+        lit.svg.contains("<rect width=\"9\" fill=\"#000\""),
+        "{}",
+        lit.svg
+    );
+    assert_eq!((lit.width, lit.height), (dark.width, dark.height));
+    assert_eq!(lit.in_the_ink_of_the_page(), None);
+    let plain = clean("<svg viewBox='0 0 9 9'><rect width='9' fill='#000'/></svg>").unwrap();
+    assert_eq!(plain.picture.in_the_ink_of_the_page(), None);
+}
+
+#[test]
+fn what_a_renderer_saw_says_how_much_of_a_picture_stands_out() {
+    let of = |painted, seen| Sight {
+        all: 1_000_000,
+        painted,
+        seen,
+    };
+    assert_eq!(of(0, 0).seen(), Seen::Nothing);
+    assert_eq!(of(499, 499).seen(), Seen::Nothing);
+    assert_eq!(of(600_000, 499).seen(), Seen::Hardly);
+    assert_eq!(of(600_000, 500).seen(), Seen::Well);
+    assert_eq!(Sight::default().seen(), Seen::Nothing);
+    assert!(of(9_000, 9_000).shows_far_more_than(of(9_000, 0)));
+    assert!(of(9_000, 9_000).shows_far_more_than(of(9_000, 4_500)));
+    assert!(!of(600_000, 520_000).shows_far_more_than(of(600_000, 500_000)));
+    assert!(!of(9_000, 300).shows_far_more_than(of(9_000, 0)));
 }

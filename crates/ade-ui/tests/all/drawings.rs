@@ -29,7 +29,7 @@ fn flow(title: &str, parts: &[&str]) -> Value {
     })
 }
 
-fn drawing(of: SessionId, key: &str, value: Value) -> TraceEvent {
+pub(crate) fn drawing(of: SessionId, key: &str, value: Value) -> TraceEvent {
     let title = value["title"].as_str().unwrap_or_default().to_owned();
     TraceEvent::new(
         of,
@@ -54,7 +54,7 @@ fn says(of: &TaskSession, text: &str) -> TraceEvent {
         .finished()
 }
 
-fn show(
+pub(crate) fn show(
     events: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
     cx: &mut TestAppContext,
 ) -> (Entity<Shell>, TaskSession, &mut VisualTestContext) {
@@ -70,7 +70,7 @@ fn show(
     (shell, running, cx)
 }
 
-fn later(cx: &mut VisualTestContext, millis: u64) {
+pub(crate) fn later(cx: &mut VisualTestContext, millis: u64) {
     cx.executor().advance_clock(Duration::from_millis(millis));
     frame(cx);
 }
@@ -87,7 +87,7 @@ fn pictures(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
-fn is_large(cx: &mut VisualTestContext) -> bool {
+pub(crate) fn is_large(cx: &mut VisualTestContext) -> bool {
     settle(cx);
     cx.update(|window, _| window.try_find(ids::LARGE).is_some())
 }
@@ -251,7 +251,7 @@ fn a_drawing_that_cannot_be_read_says_so(cx: &mut TestAppContext) {
     assert!(bounds(cx, ids::timeline_event(key)).is_some());
 }
 
-fn kept_by_an_older_usta() -> Value {
+pub(crate) fn kept_by_an_older_usta() -> Value {
     let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"90\" height=\"40\" \
                viewBox=\"0 0 90 40\" fill=\"#ededed\" fill=\"#9b9b9b\"><rect width=\"80\" \
                height=\"30\"/></svg>";
@@ -261,7 +261,7 @@ fn kept_by_an_older_usta() -> Value {
     })
 }
 
-fn label_of(cx: &mut VisualTestContext, id: gpui_kit::ElementId) -> Option<String> {
+pub(crate) fn label_of(cx: &mut VisualTestContext, id: gpui_kit::ElementId) -> Option<String> {
     settle(cx);
     cx.update(|window, _| {
         let found = window.try_find(id)?;

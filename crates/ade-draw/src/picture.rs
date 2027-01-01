@@ -4,18 +4,23 @@ use std::fmt::Write as _;
 use roxmltree::{Document, Node};
 
 use crate::model::Picture;
+use ink::{INK, INKS, brightness};
+use kept::{Checked, Left, checked, stays_inside};
+use limits::{DEEPEST, HEAVIEST, MOST};
 
-const HEAVIEST: usize = 256 * 1024;
-const MOST: usize = 4_000;
-const DEEPEST: usize = 32;
+pub use ink::{Seen, Sight};
+
+mod dashes;
+mod ink;
+mod kept;
+mod limits;
+mod style;
+
 const USES: usize = 120;
 const LARGEST: f32 = 4_000.0;
 const SPACE: &str = "http://www.w3.org/2000/svg";
 const LINKS: &str = "http://www.w3.org/1999/xlink";
-const INK: &str = "#ededed";
 const FONT: &str = "-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
-const OWN_FONT: &str = "-apple-system, '.SF NS'";
-const OWN_MONO: &str = "ui-monospace, '.SF NS Mono'";
 const OF_THE_FRAME: [&str; 8] = [
     "width",
     "height",
@@ -26,8 +31,6 @@ const OF_THE_FRAME: [&str; 8] = [
     "y",
     "font-family",
 ];
-const INKS: [&str; 2] = ["fill", "color"];
-
 const DRAWN: [&str; 23] = [
     "svg",
     "g",
@@ -75,10 +78,14 @@ fn no<T>(why: impl Into<String>) -> Result<T, Unclean> {
     Err(Unclean(why.into()))
 }
 
+pub fn kept(svg: &str) -> Result<(), Unclean> {
+    limits::kept(svg)
+}
+
 struct Broom {
     out: String,
     left_out: BTreeMap<String, usize>,
-    count: usize,
+    count: u64,
     uses: usize,
     dark: usize,
     light: usize,
@@ -138,6 +145,7 @@ pub fn clean(source: &str) -> Result<Cleaned, Unclean> {
     if broom.count == 0 {
         return no("Nothing is left to draw: use shapes, paths and text.");
     }
+    limits::check(&broom.out)?;
     Ok(Cleaned {
         picture: Picture {
             svg: broom.out,
@@ -195,19 +203,18 @@ fn safe(text: &str) -> String {
         .replace('"', "&quot;")
 }
 
-fn points_inside(value: &str) -> bool {
-    let value = value.to_ascii_lowercase();
-    let links = value.match_indices("url(");
-    let mut inside = links.map(|(at, _)| value[at + 4..].trim_start_matches(['"', '\'', ' ']));
-    inside.all(|link| link.starts_with('#'))
-        && !value.contains("@import")
-        && !value.contains("javascript:")
-        && !value.contains("data:")
-}
-
 impl Broom {
     fn leave(&mut self, what: impl Into<String>) {
         *self.left_out.entry(what.into()).or_default() += 1;
+    }
+
+    fn leave_for(&mut self, why: Left, name: &str) {
+        match why {
+            Left::Foreign => {}
+            Left::Handler => self.leave(name.chars().take(24).collect::<String>()),
+            Left::Outside => self.leave("an outside link"),
+            Left::Escaped => self.leave("a backslash escape"),
+        }
     }
 
     fn sweep(&mut self, node: Node<'_, '_>, depth: usize) -> Result<(), Unclean> {
@@ -234,16 +241,18 @@ impl Broom {
         }
         if name == "style" {
             let text = node.text().unwrap_or_default();
-            if points_inside(text) {
-                let _ = write!(self.out, "<style>{}</style>", safe(text));
-            } else {
-                self.leave("style");
+            match stays_inside(text) {
+                Ok(()) => {
+                    let _ = write!(self.out, "<style>{}</style>", safe(text));
+                }
+                Err(Left::Escaped) => self.leave("style with a backslash escape"),
+                Err(_) => self.leave("style"),
             }
             return Ok(());
         }
         if name == "use" {
             self.uses += 1;
-            let within = |name: &str| node.ancestors().any(|it| it.has_tag_name((SPACE, name)));
+            let within = |name: &str| node.ancestors().any(|it| it.tag_name().name() == name);
             if self.uses > USES || within("defs") || within("symbol") {
                 self.leave("use");
                 return Ok(());
@@ -268,54 +277,35 @@ impl Broom {
         Ok(())
     }
 
-    fn kept<'a>(&mut self, node: &Node<'a, '_>, passed: &[&str]) -> Vec<(&'a str, String)> {
-        let mut own: Vec<(&str, String)> = Vec::new();
+    fn kept<'a>(&mut self, node: &Node<'a, '_>, passed: &[&str]) -> Vec<(&'a str, Checked)> {
+        let mut own: Vec<(&str, Checked)> = Vec::new();
         for attribute in node.attributes() {
-            let name = attribute.name();
-            let is_written = own.iter().any(|(written, _)| *written == name);
-            if passed.contains(&name) || is_written {
+            let (name, value) = (attribute.name(), attribute.value());
+            if passed.contains(&name) {
                 continue;
             }
-            let space = attribute.namespace();
-            if let Some(value) = self.attribute(node, space, name, attribute.value()) {
-                own.push((name, value));
+            let checked = match checked(attribute.namespace(), name, value) {
+                Ok(checked) => checked,
+                Err(why) => {
+                    self.leave_for(why, name);
+                    continue;
+                }
+            };
+            if own.iter().any(|(written, _)| *written == name) {
+                continue;
             }
+            if matches!(name, "fill" | "stroke") {
+                self.weigh(node, value);
+            }
+            own.push((name, checked));
         }
         own
     }
 
-    fn write(&mut self, own: &[(&str, String)]) {
+    fn write(&mut self, own: &[(&str, Checked)]) {
         for (name, value) in own {
-            let _ = write!(self.out, " {name}=\"{}\"", safe(value));
+            let _ = write!(self.out, " {name}=\"{}\"", safe(value.as_str()));
         }
-    }
-
-    fn attribute(
-        &mut self,
-        node: &Node<'_, '_>,
-        space: Option<&str>,
-        name: &str,
-        value: &str,
-    ) -> Option<String> {
-        let is_link = name == "href";
-        if space.is_some_and(|space| space != LINKS) || (space.is_some() && !is_link) {
-            return None;
-        }
-        if name.to_ascii_lowercase().starts_with("on") {
-            self.leave(name.chars().take(24).collect::<String>());
-            return None;
-        }
-        if (is_link && !value.trim().starts_with('#')) || !points_inside(value) {
-            self.leave("an outside link");
-            return None;
-        }
-        if matches!(name, "fill" | "stroke") {
-            self.weigh(node, value);
-        }
-        Some(match name {
-            "font-family" => format!("{}, {value}", family(value)),
-            _ => value.to_owned(),
-        })
     }
 
     fn weigh(&mut self, node: &Node<'_, '_>, value: &str) {
@@ -328,35 +318,6 @@ impl Broom {
             self.light += 1;
         }
     }
-}
-
-fn family(asked: &str) -> &'static str {
-    let asked = asked.to_ascii_lowercase();
-    let is_mono = ["mono", "courier", "menlo", "consolas"];
-    if is_mono.iter().any(|word| asked.contains(word)) {
-        OWN_MONO
-    } else {
-        OWN_FONT
-    }
-}
-
-fn brightness(value: &str) -> Option<f32> {
-    let value = value.trim().to_ascii_lowercase();
-    if value == "black" {
-        return Some(0.0);
-    }
-    let hex = value.strip_prefix('#')?;
-    let digits: Vec<u32> = hex
-        .chars()
-        .map(|it| it.to_digit(16))
-        .collect::<Option<_>>()?;
-    let part = |ix: usize| match digits.len() {
-        3 | 4 => Some(digits[ix] * 17),
-        6 | 8 => Some(digits[ix * 2] * 16 + digits[ix * 2 + 1]),
-        _ => None,
-    };
-    let (red, green, blue) = (part(0)?, part(1)?, part(2)?);
-    Some((red as f32 * 0.3 + green as f32 * 0.59 + blue as f32 * 0.11) / 255.0)
 }
 
 #[cfg(test)]
