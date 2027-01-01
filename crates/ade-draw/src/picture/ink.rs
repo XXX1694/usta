@@ -9,6 +9,7 @@ pub(super) const INKS: [&str; 2] = ["fill", "color"];
 
 const HARDLY: usize = 2_000;
 const OF_THE_COLOUR: &str = "currentcolor";
+const NO_INK: [&str; 3] = ["none", "context-fill", "context-stroke"];
 pub(super) const DARK: f32 = 0.16;
 
 enum Ink {
@@ -102,7 +103,7 @@ impl Change {
 
 fn ink(value: &str, colour: Option<&str>) -> Ink {
     let low = value.trim().to_ascii_lowercase();
-    if low == "none" || low.starts_with("url(") {
+    if NO_INK.contains(&low.as_str()) || low.starts_with("url(") {
         return Ink::Absent;
     }
     if low == OF_THE_COLOUR {

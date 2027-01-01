@@ -24,6 +24,8 @@ fn an_ink_seen_through_wholly_is_no_ink_whatever_its_spelling() {
         "fill='rgb(0 0 0 / 0)'",
         "fill='#FFF0'",
         "fill='transparent'",
+        "fill='context-fill'",
+        "fill='context-stroke' color='#0000'",
         "fill='currentColor' color='#0000'",
         "fill='currentcolor' color='rgba(0,0,0,0)'",
         "fill='rgba(0,0,0,0)' color='hsla(0, 0%, 0%, 0)'",
