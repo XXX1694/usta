@@ -3,7 +3,7 @@ mod warm;
 use ade_core::Glass as Stop;
 
 use super::super::shade::ratio;
-use super::super::{ready, usual};
+use super::super::{held, usual};
 use super::*;
 use crate::desk::{Behind, Eyes};
 
@@ -34,7 +34,7 @@ fn the_two_drawn_looks_say_their_glass_and_the_others_get_it_by_the_rule() {
     let black = usual();
     assert_eq!(super::super::hex(black.glass.window), "#0000009e");
     assert_eq!(super::super::hex(black.glass.pane), "#050505f5");
-    for look in ready() {
+    for look in held() {
         let glass = look.glass;
         assert_eq!(glass.overlay.a, 1.0, "{} covers what it lies on", look.id);
         assert_eq!(glass.field.a, 1.0, "{} has a field of its own", look.id);
@@ -52,7 +52,7 @@ fn the_hairline_parts_an_island_from_the_field_and_from_its_own_fill() {
     let mut all = desks();
     all.push(Desk::default());
     let mut lost = Vec::new();
-    for look in ready() {
+    for look in held() {
         for desk in &all {
             let glass = seen(look, *desk).glass;
             let fields = match desk.shows_through() {
@@ -92,7 +92,7 @@ fn unread(told: &str, sheets: &[Hsla], inks: &[(&str, Hsla, f32)]) -> Vec<String
 #[test]
 fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
     let mut lost = Vec::new();
-    for look in ready() {
+    for look in held() {
         for desk in desks() {
             let seen = seen(look, desk);
             let told = format!("{} {desk:?}", look.id);
@@ -177,7 +177,7 @@ fn every_ink_reads_on_every_island_over_a_white_and_over_a_black_desktop() {
 
 #[test]
 fn without_glass_no_ink_moves_and_more_contrast_firms_the_islands() {
-    for look in ready() {
+    for look in held() {
         let plain = seen(look, Desk::default());
         assert_eq!(plain.ink, look.ink, "{}", look.id);
         assert_eq!(plain.glass, look.glass, "{}", look.id);
@@ -215,7 +215,7 @@ fn a_plate_parts_from_the_sheet_it_lies_on_over_any_desk() {
     let mut all = desks();
     all.push(Desk::default());
     let mut lost = Vec::new();
-    for look in ready() {
+    for look in held() {
         for desk in &all {
             let glass = seen(look, *desk).glass;
             let fields = match desk.shows_through() {
@@ -264,7 +264,7 @@ fn the_inks_keep_their_order_on_glass() {
         ];
         scale.map(|ink| ratio(ink, page))
     };
-    for look in ready() {
+    for look in held() {
         let page = look.ground.page;
         let before = read(&look.ink, page);
         for desk in desks() {
@@ -287,7 +287,7 @@ fn every_session_ink_and_every_pill_reads_on_every_island_and_plate_over_any_des
     let mut all = desks();
     all.push(Desk::default());
     let mut lost = Vec::new();
-    for look in ready() {
+    for look in held() {
         for desk in &all {
             let seen = seen(look, *desk);
             let told = format!("{} {desk:?}", look.id);

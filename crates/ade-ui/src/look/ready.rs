@@ -61,7 +61,9 @@ pub fn chosen(choice: &LookChoice, is_night: bool) -> &'static Look {
 
 pub fn follow(choice: &LookChoice, cx: &mut App) {
     if let Some(pretended) = offscreen::pretended_look() {
-        let look = named(&pretended).unwrap_or_else(usual);
+        let from_a_file = offscreen::pretended_theme();
+        let look = from_a_file.or_else(|| named(&pretended));
+        let look = look.unwrap_or_else(usual);
         return put_on(&with_what_was_chosen(look, choice, cx), cx);
     }
     if choice.follows_system {

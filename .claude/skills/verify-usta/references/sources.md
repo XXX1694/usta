@@ -903,13 +903,14 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 ## look
 
-Code: `ade-ui/src/look`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ade-ui/src/pill.rs`, `ade-ui/src/surface.rs`, `ade-ui/src/cockpit/worn.rs`, `ade-core/src/worn.rs`, `ade-core/src/store/worn.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
+Code: `ade-ui/src/look`, `themes`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ade-ui/src/pill.rs`, `ade-ui/src/surface.rs`, `ade-ui/src/cockpit/worn.rs`, `ade-core/src/worn.rs`, `ade-core/src/store/worn.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `look-theme` | 0.6.0 | `ade-ui/tests/all/looks.rs::a_new_look_reaches_what_is_open` |
 | `look-day-night` | 0.6.0 | `ade-ui/tests/all/looks.rs::the_look_is_the_chosen_one_or_the_one_of_the_hour` |
 | `look-own` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_theme_of_ones_own_is_worn_and_stays_when_its_file_breaks` |
+| `look-gallery` | 0.15.0 | `ade-ui/tests/all/looks.rs::settings_lead_to_the_themes_of_the_community` |
 | `look-accent` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_chosen_accent_dyes_the_look_that_is_worn` |
 | `look-font` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_font_that_this_mac_lacks_gives_way_to_the_system_one` |
 | `look-density` | 0.6.2 | `ade-ui/tests/all/text_size.rs::the_chosen_density_is_there_after_a_restart` |

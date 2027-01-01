@@ -1,7 +1,7 @@
 use gpui_kit::Hsla;
 
 use super::super::super::shade::{apart, over};
-use super::super::super::{hex, ready, usual};
+use super::super::super::{held, hex, usual};
 use super::super::{Desk, behind, seen};
 use super::desks;
 
@@ -16,7 +16,7 @@ fn glassy() -> impl Iterator<Item = Desk> {
 #[test]
 fn what_waits_is_one_warm_sheet_that_parts_from_the_pane_over_any_desk() {
     let mut least = f32::MAX;
-    for look in ready() {
+    for look in held() {
         assert_eq!(look.glass.card_lit.a, look.glass.card.a, "{}", look.id);
         assert_ne!(look.glass.card_lit, look.glass.card, "{}", look.id);
         for desk in glassy() {
@@ -50,7 +50,7 @@ fn nearest(inks: [Hsla; 6]) -> f32 {
 
 #[test]
 fn the_signs_of_sessions_keep_their_colours_on_glass() {
-    for look in ready() {
+    for look in held() {
         let written = look.sessions.inks;
         assert!(
             nearest(written) >= COLOURS_APART,
@@ -68,7 +68,7 @@ fn the_signs_of_sessions_keep_their_colours_on_glass() {
 
 #[test]
 fn the_three_levels_of_text_stay_apart_on_glass() {
-    for look in ready() {
+    for look in held() {
         for desk in glassy() {
             let ink = seen(look, desk).ink;
             let levels = [apart(ink.text, ink.soft), apart(ink.soft, ink.quiet)];

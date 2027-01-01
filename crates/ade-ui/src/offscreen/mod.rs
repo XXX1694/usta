@@ -14,6 +14,8 @@ mod platform;
 mod script;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod spacious;
+#[cfg(all(feature = "driver", debug_assertions))]
+mod theme;
 
 use std::ffi::OsStr;
 
@@ -24,6 +26,7 @@ use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
 
 use crate::desk::{Eyes, StandIn};
+use crate::look::Look;
 
 #[cfg(all(feature = "driver", debug_assertions))]
 pub use script::Script;
@@ -95,6 +98,7 @@ pub fn application() -> Result<(Application, Option<Script>)> {
     }
     #[cfg(target_os = "macos")]
     leave::as_told();
+    theme::wear(&pretended_look().unwrap_or_default())?;
     let real = gpui_kit::platform::current_platform(false);
     let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
         let platform = platform::Unseen::over(real);
@@ -154,6 +158,16 @@ pub fn pretended_crowd() -> Option<usize> {
 pub fn pretended_look() -> Option<String> {
     let id = std::env::var(LOOK).ok()?;
     is_driven().then_some(id)
+}
+
+#[cfg(all(feature = "driver", debug_assertions))]
+pub fn pretended_theme() -> Option<&'static Look> {
+    theme::worn()
+}
+
+#[cfg(not(all(feature = "driver", debug_assertions)))]
+pub fn pretended_theme() -> Option<&'static Look> {
+    None
 }
 
 pub fn pretended_text() -> Option<TextSize> {

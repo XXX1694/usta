@@ -6,6 +6,7 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{Background, Hsla, TestAppContext, VisualTestContext, px, size};
 
+use crate::support::settings::click;
 use crate::support::{cockpit, feed, frame, open, open_session, world};
 
 fn choice(theme: Option<&str>, follows_system: bool) -> LookChoice {
@@ -211,4 +212,25 @@ fn a_theme_of_ones_own_is_worn_and_stays_when_its_file_breaks(cx: &mut TestAppCo
             assert!(window.try_find(id).is_some(), "{id}");
         }
     });
+}
+
+#[gpui_kit::test]
+fn settings_lead_to_the_themes_of_the_community(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.update(|_, cx| look::wear(look::usual(), false, cx));
+    cx.simulate_resize(size(px(1000.), px(4000.)));
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    let link = cx.update(|window, _| window.find(ids::SETTINGS_COMMUNITY_THEMES));
+    assert_eq!(link.label(), Some("Community themes"));
+    assert_eq!(cx.opened_url(), None);
+    click(ids::SETTINGS_COMMUNITY_THEMES, cx);
+    let page = cx.opened_url().unwrap();
+    assert_eq!(page, look::community::PAGE);
+    let (repository, folder) = page.split_once("/tree/beta/").unwrap();
+    assert_eq!(repository, env!("CARGO_PKG_REPOSITORY"));
+    let rules = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let rules = rules.join(folder).join("README.md");
+    assert!(rules.is_file(), "{rules:?} says how to send a theme");
 }
