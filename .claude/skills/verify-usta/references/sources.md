@@ -160,7 +160,7 @@ Code: `ade-ui/src/home/queue`, `ade-ui/src/new_task`, `ade-ui/src/queue`, `ade-h
 
 ## morning
 
-Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-host/src/queue`
+Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-ui/src/home/summary.rs`, `ade-ui/src/home/night/picture.rs`, `ade-draw/src/card.rs`, `ade-host/src/queue`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -170,6 +170,7 @@ Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-host/src/queu
 | `morning-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |
 | `morning-again` | 0.7.0 | `ade-host/tests/all/same_copy.rs::a_task_done_once_more_finds_its_copy_again` |
 | `morning-summary` | 0.13.0 | `ade-ui/src/home/tests/summary.rs::the_summary_says_by_project_what_the_ladder_shows_and_no_secret` |
+| `morning-picture` | 0.15.0 | `ade-ui/src/home/tests/picture.rs::nothing_of_a_project_a_task_or_a_person_reaches_the_picture` |
 | `morning-window-killed` | 0.7.0 | `ade-ui/tests/all/far_queue.rs::sharp_a_task_put_ahead_outlives_a_killed_window_and_waits_in_the_morning` |
 
 ## schedules
@@ -519,6 +520,7 @@ Code: `ade-ui/src/panel/changes/road`, `ade-ui/src/panel/changes/next`, `ade-ui/
 | Sub-feature | Since | Test |
 | - | - | - |
 | `commit-quick` | 0.3.0 | `ade-ui/tests/all/commit_quick.rs::a_commit_takes_two_keys` |
+| `commit-described` | 0.15.0 | `ade-ui/tests/all/commit_described.rs::a_commit_nobody_named_says_what_the_agent_did` |
 | `commit-seen` | 0.3.0 | `ade-git/tests/all/commit_seen.rs::what_came_or_changed_after_the_look_stays_out` |
 | `commit-request` | 0.9.0 | `ade-ui/tests/all/commit_quick.rs::a_request_is_added_by_a_press_and_goes_as_it_stands_in_the_field` |
 | `commit-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |

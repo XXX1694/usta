@@ -108,6 +108,7 @@ ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/
 ade-draw/src/ask
+ade-draw/src/card.rs
 ade-draw/src/chart/
 ade-draw/src/diagram/
 ade-draw/src/mermaid
@@ -190,6 +191,7 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
+ade-ui/src/cockpit/git/subject/described/intent.rs
 ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/release/network.rs

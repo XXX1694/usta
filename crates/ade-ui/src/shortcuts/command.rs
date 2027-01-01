@@ -139,6 +139,13 @@ pub fn every_command() -> Vec<Command> {
         ),
         command(
             FOR_EVERYBODY,
+            say::commands::copy_the_night_picture,
+            IconName::Image,
+            say::commands::copy_the_night_picture_also,
+            || Box::new(CopyNightPicture),
+        ),
+        command(
+            FOR_EVERYBODY,
             say::commands::next_needs_you,
             IconName::Bell,
             say::commands::next_needs_you_also,

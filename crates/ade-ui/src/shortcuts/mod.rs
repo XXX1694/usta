@@ -80,7 +80,8 @@ actions!(
         DisconnectPhone,
         SaveDecision,
         CompareVariants,
-        CopyMorning
+        CopyMorning,
+        CopyNightPicture
     ]
 );
 
@@ -244,6 +245,10 @@ pub fn bind(shell: &Entity<Shell>, window: &mut Window, cx: &mut App) {
     on::<CopyMorning>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();
         home::summary::copy(&cockpit, window, cx);
+    });
+    on::<CopyNightPicture>(shell, handle, cx, |shell, window, cx| {
+        let cockpit = shell.read(cx).cockpit().clone();
+        home::night::picture::copy(&cockpit, window, cx);
     });
     on::<OpenPalette>(shell, handle, cx, |shell, window, cx| {
         let cockpit = shell.read(cx).cockpit().clone();

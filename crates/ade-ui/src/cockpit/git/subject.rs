@@ -1,6 +1,13 @@
+mod described;
+
+use std::collections::HashSet;
+use std::path::{Component, Path, PathBuf};
+
 use ade_core::stays_here::{names_a_sign_in, stays_here};
+use ade_core::timeline::target_of;
 use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
 
+use self::described::described;
 use super::GitView;
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
@@ -65,7 +72,7 @@ impl CommitWords {
             true => rest.trim_start(),
             false => request,
         };
-        Some(format!("{line}\n\n{under}"))
+        (!under.is_empty()).then(|| format!("{line}\n\n{under}"))
     }
 }
 
@@ -151,27 +158,36 @@ fn shortened(words: &[&str]) -> Option<String> {
     (kept >= FEWEST_WORDS).then(|| line.trim_end_matches(ENDS).to_owned())
 }
 
-fn whole(asked: &str) -> Option<String> {
-    let Named::Task(subject) = named(asked) else {
-        return None;
-    };
+fn lines_of(asked: &str) -> Option<Vec<&str>> {
     let lines = enclosed::opened(asked).words.lines();
     let lines: Vec<&str> = lines
         .map(|line| without_what_is_beside(line).trim_end())
         .collect();
-    let words = |text: &str| text.split_whitespace().count();
-    let all: usize = lines.iter().map(|line| words(line)).sum();
     let is_private = |line: &&str| stays_here(line) || names_a_sign_in(line);
-    if all <= words(&subject) || lines.iter().any(is_private) {
-        return None;
-    }
-    Some(lines.join("\n").trim().to_owned())
+    (!lines.iter().any(is_private)).then_some(lines)
 }
 
-fn text_of(prompt: &TraceEvent) -> &str {
-    match &prompt.payload {
+fn whole(asked: &str) -> Option<String> {
+    let Named::Task(subject) = named(asked) else {
+        return None;
+    };
+    let lines = lines_of(asked)?;
+    let words = |text: &str| text.split_whitespace().count();
+    let all: usize = lines.iter().map(|line| words(line)).sum();
+    (all > words(&subject)).then(|| lines.join("\n").trim().to_owned())
+}
+
+fn under_what_was_done(asked: &str) -> Option<String> {
+    let Named::Task(_) = named(asked) else {
+        return None;
+    };
+    lines_of(asked).map(|lines| lines.join("\n").trim().to_owned())
+}
+
+fn text_of(said: &TraceEvent) -> &str {
+    match &said.payload {
         TracePayload::Text { text } => text,
-        _ => &prompt.summary,
+        _ => &said.summary,
     }
 }
 
@@ -188,7 +204,7 @@ impl Cockpit {
         git.is_some_and(|git| git.has_a_commit())
     }
 
-    fn turn_to_commit(&self, session: &TaskSession) -> Option<Turn<'_>> {
+    fn turn_to_commit(&self, session: &TaskSession, changed: &[&str]) -> Option<Turn<'_>> {
         let git = self.git_of(session)?;
         let committed = git.snapshot.committed_at;
         let is_of_one_task = rests(session.agent_status) && self.worked_alone(session, git);
@@ -196,14 +212,22 @@ impl Cockpit {
             return None;
         }
         let items = self.state.timeline(session.id)?.items();
-        let mut turns = turns_since(items, committed);
-        let edited = turns.iter().position(|turn| turn.edits);
-        let at = edited.or(turns.len().checked_sub(1))?;
-        Some(turns.swap_remove(at))
+        let work = Work {
+            root: &git.snapshot.root,
+            opened: &session.project_root,
+        };
+        to_commit(turns_since(items, committed), changed, &work)
     }
 
     pub(in crate::cockpit) fn commit_words(&self, session: &TaskSession) -> Option<CommitWords> {
-        let turn = self.turn_to_commit(session)?;
+        let files = self.git_of(session).into_iter().flat_map(|git| &git.files);
+        let changed: Vec<&str> = files.map(|file| file.path.as_str()).collect();
+        let turn = self.turn_to_commit(session, &changed)?;
+        let told = turn.answered.and_then(|answer| described(answer, &changed));
+        if let Some(subject) = told {
+            let request = under_what_was_done(turn.asked);
+            return Some(CommitWords { subject, request });
+        }
         let task = turn.task.as_ref()?;
         let is_own = session.given_title.is_none() && turn.asked == session.prompt;
         let title = Some(&session.title).filter(|title| is_own && !title.ends_with(CUT));
@@ -241,28 +265,99 @@ fn left_work(session: &TaskSession, committed: Option<i64>) -> bool {
 struct Turn<'a> {
     asked: &'a str,
     task: Option<String>,
-    edits: bool,
+    edited: Vec<&'a str>,
+    answered: Option<&'a str>,
 }
 
-fn edits(item: &TimelineItem) -> bool {
+fn edited_by(item: &TimelineItem) -> Vec<&str> {
     match item {
-        TimelineItem::Row(row) => row.events_of(RowKind::Edit).next().is_some(),
-        TimelineItem::Subagent(subagent) => subagent.items().iter().any(edits),
-        _ => false,
+        TimelineItem::Row(row) => {
+            let edits = row.events_of(RowKind::Edit);
+            edits
+                .map(|edit| target_of(edit).unwrap_or_default())
+                .collect()
+        }
+        TimelineItem::Subagent(subagent) => subagent.items().iter().flat_map(edited_by).collect(),
+        _ => Vec::new(),
     }
+}
+
+struct Work<'a> {
+    root: &'a Path,
+    opened: &'a Path,
+}
+
+fn plain(path: &Path) -> PathBuf {
+    let mut plain = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                plain.pop();
+            }
+            other => plain.push(other),
+        }
+    }
+    plain
+}
+
+impl Work<'_> {
+    fn path_in_git(&self, edited: &str) -> Option<PathBuf> {
+        let whole = plain(&self.opened.join(edited));
+        let is_one_folder = self.opened.file_name() == self.root.file_name();
+        let as_opened = || whole.strip_prefix(self.opened).ok();
+        let under_git = whole.strip_prefix(self.root).ok();
+        let inside = under_git.or_else(|| as_opened().filter(|_| is_one_folder));
+        inside.map(Path::to_path_buf)
+    }
+}
+
+fn to_commit<'a>(mut turns: Vec<Turn<'a>>, changed: &[&str], work: &Work<'_>) -> Option<Turn<'a>> {
+    let changed: HashSet<&Path> = changed.iter().map(|file| Path::new(*file)).collect();
+    let is_in_it = |edited: &&str| {
+        let path = work.path_in_git(edited);
+        path.is_some_and(|path| changed.contains(path.as_path()))
+    };
+    let still_there = turns
+        .iter()
+        .position(|turn| turn.edited.iter().any(is_in_it));
+    if let Some(at) = still_there {
+        return Some(turns.swap_remove(at));
+    }
+    let worked = turns.iter().position(|turn| !turn.edited.is_empty());
+    let at = worked.or(turns.len().checked_sub(1))?;
+    let turn = turns.swap_remove(at);
+    Some(Turn {
+        answered: None,
+        ..turn
+    })
 }
 
 fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> {
     let mut turns = Vec::new();
-    let mut has_edits = false;
+    let mut said = None;
+    let mut closed: Option<Option<&str>> = None;
+    let mut files = Vec::new();
     for item in items.iter().rev() {
-        let TimelineItem::Prompt(prompt) = item else {
-            has_edits |= edits(item);
-            continue;
+        let prompt = match item {
+            TimelineItem::Prompt(prompt) => prompt,
+            TimelineItem::Text(answer) => {
+                said = said.or(Some(text_of(answer)));
+                continue;
+            }
+            other => {
+                let paths = edited_by(other);
+                if !paths.is_empty() {
+                    closed.get_or_insert(said);
+                    files.extend(paths);
+                }
+                continue;
+            }
         };
         if committed.is_some_and(|committed| prompt.started_at.timestamp() <= committed) {
             break;
         }
+        said = None;
         let asked = text_of(prompt);
         let task = match named(asked) {
             Named::Task(task) => Some(task),
@@ -272,7 +367,8 @@ fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> 
         turns.push(Turn {
             asked,
             task,
-            edits: std::mem::take(&mut has_edits),
+            edited: std::mem::take(&mut files),
+            answered: closed.take().flatten(),
         });
     }
     turns.reverse();

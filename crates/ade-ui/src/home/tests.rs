@@ -4,6 +4,7 @@ mod islands;
 mod night;
 mod one_word;
 mod one_word_later;
+mod picture;
 mod settles;
 mod stands;
 mod still;

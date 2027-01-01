@@ -14,7 +14,7 @@ pub struct Palette<'a> {
 const BASELINE: f32 = 0.355;
 const EDGE: f32 = 20.0;
 
-fn safe(text: &str) -> String {
+pub(crate) fn safe(text: &str) -> String {
     text.replace('&', "&amp;")
         .replace('<', "&lt;")
         .replace('>', "&gt;")

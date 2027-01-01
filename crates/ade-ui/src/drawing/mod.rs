@@ -17,8 +17,10 @@ use std::rc::Rc;
 use gpui_kit::{App, Window};
 
 pub(crate) use blocks::{Drawn, drawn};
+pub(crate) use export::{FONT, png};
 #[cfg(test)]
 pub(crate) use ink::ink;
+pub(crate) use ink::written;
 pub(crate) use laid::{Sheet, is_laid, room_for};
 pub(crate) use large::open as open_large;
 pub(crate) use paint::trimmed;

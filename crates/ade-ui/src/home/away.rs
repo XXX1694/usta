@@ -10,6 +10,7 @@ use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Entity, Window};
 
+use super::night::picture;
 use super::{Entry, summary};
 use crate::cockpit::{Absence, Cockpit, HomeKey};
 use crate::ids;
@@ -115,7 +116,8 @@ impl Away {
         let tasks: Vec<QueueTaskId> = tasks.map(|task| task.id).collect();
         let has_news = !unseen.is_empty() || !tasks.is_empty();
         let has_a_summary = has_news || summary::is_in_the_queue(cockpit.read(cx));
-        has_a_summary.then(|| section_acts(cockpit.clone(), unseen, tasks))
+        let has_a_picture = picture::is_there(cockpit.read(cx));
+        has_a_summary.then(|| section_acts(cockpit.clone(), unseen, tasks, has_a_picture))
     }
 
     pub(super) fn beside_the_title(
@@ -133,6 +135,7 @@ fn section_acts(
     cockpit: Entity<Cockpit>,
     unseen: Vec<SessionId>,
     tasks: Vec<QueueTaskId>,
+    has_a_picture: bool,
 ) -> impl IntoElement {
     let has_news = !unseen.is_empty() || !tasks.is_empty();
     Button::new(ids::HOME_AWAY_MORE)
@@ -141,7 +144,7 @@ fn section_acts(
         .icon(IconName::Ellipsis)
         .tooltip(say::home::section_actions())
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {
-            let (copied, cockpit) = (cockpit.clone(), cockpit.clone());
+            let (copied, drawn, cockpit) = (cockpit.clone(), cockpit.clone(), cockpit.clone());
             let (unseen, tasks) = (unseen.clone(), tasks.clone());
             let marks = PopupMenuItem::new(say::home::mark_all_seen());
             let marks = marks.on_click(move |_, _, cx| {
@@ -156,6 +159,12 @@ fn section_acts(
             let copies = copies.on_click(move |_, window, cx| {
                 summary::copy(&copied, window, cx);
             });
-            menu.when(has_news, |menu| menu.item(marks)).item(copies)
+            let draws = PopupMenuItem::new(say::home::copy_picture());
+            let draws = draws.on_click(move |_, window, cx| {
+                picture::copy(&drawn, window, cx);
+            });
+            menu.when(has_news, |menu| menu.item(marks))
+                .item(copies)
+                .when(has_a_picture, |menu| menu.item(draws))
         })
 }

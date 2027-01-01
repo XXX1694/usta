@@ -19,6 +19,7 @@ use gpui_kit::{
 
 use crate::tokens::mix;
 use shape::{FEATHERS, Frame, HIGH, PUPIL, Spot, Stance, inside, span};
+pub(crate) use shape::{FIELD, written};
 pub use small::small_sign;
 pub use turn::{Blink, Shown, Turn};
 pub use wing::{LASTS as WING_LASTS, wing};

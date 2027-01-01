@@ -65,12 +65,15 @@ fn is_told(task: &QueuedTask, away: &Away) -> bool {
     task.step.is_over() && (is_news || task.ended_at.is_some_and(ended_lately))
 }
 
-fn over<'a>(cockpit: &'a Cockpit, away: &Away) -> impl Iterator<Item = &'a Arc<QueuedTask>> {
+pub(super) fn over<'a>(
+    cockpit: &'a Cockpit,
+    away: &Away,
+) -> impl Iterator<Item = &'a Arc<QueuedTask>> {
     let tasks = cockpit.state().queue().tasks().iter();
     tasks.filter(move |task| is_told(task, away))
 }
 
-fn when(cockpit: &Cockpit, away: &Away) -> When {
+pub(super) fn when(cockpit: &Cockpit, away: &Away) -> When {
     let was_seen_before = |task: &Arc<QueuedTask>| {
         let is_covered = task.ended_at.is_some_and(|at| away.covers(at));
         task.seen_at.is_some() && !is_covered
