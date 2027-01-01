@@ -35,7 +35,18 @@ const WAYS_OUT: [&str; 26] = [
     "hyper",
 ];
 
-const NAMES_OF_THE_REST: [(&str, &[&str]); 5] = [
+const THE_PEN: &str = "ade-ui/src/pen.rs";
+const NAMES_OF_THE_REST: [(&str, &[&str]); 6] = [
+    (
+        THE_PEN,
+        &[
+            "ade_core",
+            "ade_git",
+            "ade_host",
+            "std::sync",
+            "tokio::sync",
+        ],
+    ),
     (
         "ade-ui/src/settings/here.rs",
         &[
@@ -111,7 +122,8 @@ const NAMES_OF_THE_REST: [(&str, &[&str]); 5] = [
         &["ade_core", "ade_words", "chrono", "gpui_kit"],
     ),
 ];
-const LEAVES_BY: [(&str, &[&str]); 5] = [
+const LEAVES_BY: [(&str, &[&str]); 6] = [
+    (THE_PEN, &[]),
     ("ade-ui/src/settings/here.rs", &["write_to_clipboard"]),
     ("ade-ui/src/stage/memory.rs", &[]),
     ("ade-ui/src/week/card.rs", &[]),
@@ -210,7 +222,9 @@ fn leaves_by(tokens: &[Token]) -> Vec<&str> {
 fn what_holds_a_week_in_the_window_names_no_more_of_the_rest_than_is_written_here() {
     let files = every_file();
     let pinned: Vec<&str> = NAMES_OF_THE_REST.iter().map(|(file, _)| *file).collect();
-    assert_eq!(pinned, holds_a_week_in_the_window());
+    let mut carry = vec![THE_PEN];
+    carry.extend(holds_a_week_in_the_window());
+    assert_eq!(pinned, carry, "the pen every ask goes through and the five");
     for (file, rest) in NAMES_OF_THE_REST {
         let tokens = files.iter().find(|(name, _)| name == file);
         let (_, tokens) = tokens.unwrap_or_else(|| panic!("{file} is gone"));
@@ -236,6 +250,10 @@ fn the_guard_of_the_week_sees_a_hand_over_and_a_way_out() {
     assert_eq!(
         rest("crate::release::count::hears(told.opened.clone(), told.answered.clone());"),
         ["crate::release"]
+    );
+    assert_eq!(
+        rest("crate::release::count::hears(serde_json::to_string(&ask).unwrap_or_default());"),
+        ["crate::release", "serde_json"]
     );
     assert_eq!(
         rest("use crate::{ids, about::report::{self, Report}};\nuse super::{line::Line, switch};"),
