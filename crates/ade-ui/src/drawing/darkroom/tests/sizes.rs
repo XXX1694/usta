@@ -48,7 +48,7 @@ fn the_large_view_paints_a_veiled_picture_on_no_more_pixels_than_its_veils_allow
     cx: &mut TestAppContext,
 ) {
     let heavy = kept(BEHIND_THREE_VEILS);
-    assert_eq!(picture::painted_on_at_most(&heavy.svg), Ok(8_000_000 / 3));
+    assert_eq!(picture::painted_on_at_most(&heavy.svg), Ok(8_000_000 / 5));
     let room = cx.update(Darkroom::of);
     let look = look::usual().clone();
     let plain = inked("fill=\"#9b9b9b\"");
@@ -56,7 +56,7 @@ fn the_large_view_paints_a_veiled_picture_on_no_more_pixels_than_its_veils_allow
     assert_eq!(painted_on(in_the_chat), 1200 * 720);
     let whole = painted_on(room.develop(&look, plain.clone(), pixels(&plain, LARGEST)));
     assert!(is_the_proven_size(whole, 4096 * 2458), "{whole}");
-    for (deep, most) in [(1, 8_000_000), (3, 8_000_000 / 3), (8, 1_000_000)] {
+    for (deep, most) in [(1, 8_000_000 / 3), (3, 8_000_000 / 5), (8, 800_000)] {
         let picture = dimmed(deep);
         let in_the_chat = room.develop(&look, picture.clone(), pixels(&picture, 1.0));
         assert_eq!(painted_on(in_the_chat), 600 * 600);

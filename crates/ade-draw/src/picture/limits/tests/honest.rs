@@ -136,8 +136,14 @@ fn a_heavy_picture_is_painted_on_fewer_pixels_not_on_none() {
     };
     assert_eq!(
         [1, 2, 3, 4, 8].map(veils),
-        [8_000_000, 4_000_000, 2_666_666, 2_000_000, 1_000_000]
+        [2_666_666, 2_000_000, 1_600_000, 1_333_333, 800_000]
     );
+    let behind_one_veil = "<defs><mask id=\"m\"><rect x=\"-1200\" y=\"-1200\" width=\"3000\" \
+                           height=\"3000\" fill=\"#fff\"/></mask><clipPath id=\"c\"><rect \
+                           x=\"-1200\" y=\"-1200\" width=\"3000\" height=\"3000\"/></clipPath>\
+                           </defs><g opacity=\"0.9\" mask=\"url(#m)\" clip-path=\"url(#c)\"><rect \
+                           x=\"60\" y=\"60\" width=\"300\" height=\"200\"/></g>";
+    assert_eq!(most(behind_one_veil), 2_666_666);
     let dimmed = "<rect width=\"9\" height=\"9\" opacity=\".5\"/>".repeat(360);
     assert_eq!(most(&dimmed), 520_000_000 / 360);
     let shaded = "<rect width=\"9\" height=\"9\" fill=\"url(#g)\"/>".repeat(130);

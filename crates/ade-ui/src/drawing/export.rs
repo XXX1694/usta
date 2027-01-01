@@ -223,7 +223,7 @@ mod tests {
         };
         assert_eq!(sharp(&veiled(600)), 1.0);
         let painted = |side: f32| (side * 2.0 * sharp(&veiled(side as u32))).powi(2);
-        let most = 8_000_000.0 / 3.0;
+        let most = 8_000_000.0 / 5.0;
         assert!(painted(4000.0) <= most && painted(4000.0) > most * 0.99);
     }
 

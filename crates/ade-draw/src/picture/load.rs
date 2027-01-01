@@ -1,6 +1,7 @@
 use super::dashes::Dashes;
 
 const VEILED_DEEP: u64 = 8_000_000;
+const BESIDE_THE_LAYERS: u64 = 2;
 const VEILED: u64 = 520_000_000;
 const SHADED: u64 = 120_000_000;
 const SHAPES: u64 = 6_000_000_000;
@@ -40,7 +41,11 @@ impl Load {
 
     pub(super) fn pixels(&self) -> u64 {
         let within = |budget: u64, by: u64| budget.checked_div(by).unwrap_or(u64::MAX);
-        let deep = within(VEILED_DEEP, self.veiled);
+        let layers = match self.veiled {
+            0 => 0,
+            deep => deep.saturating_add(BESIDE_THE_LAYERS),
+        };
+        let deep = within(VEILED_DEEP, layers);
         let many = within(VEILED, self.veils);
         let shaded = within(SHADED, self.shaded);
         deep.min(many).min(shaded).min(within(SHAPES, self.shapes))
