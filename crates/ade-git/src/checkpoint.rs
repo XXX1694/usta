@@ -1,3 +1,4 @@
+mod alone;
 mod apart;
 mod by_hand;
 mod edits;
@@ -25,6 +26,7 @@ use files::{Seen, ignored_by_git, seen_by_git};
 use points::About;
 use shadow::Shadow;
 
+pub use alone::{EarlierStates, StatesStay, earlier_states, forgets_earlier_states};
 pub use apart::Apart;
 pub(crate) use heirs::hand_over;
 pub use keepsake::Keepsake;

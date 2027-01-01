@@ -62,7 +62,10 @@ pub mod why;
 
 pub use actions::{commit, commit_limit, commit_within, exclude, stage, unstage};
 pub use begin::{begin, introduce, introduces_everywhere};
-pub use checkpoint::{Apart, Checkpoints, Keepsake, Stand, TextThen};
+pub use checkpoint::{
+    Apart, Checkpoints, EarlierStates, Keepsake, Stand, StatesStay, TextThen, earlier_states,
+    forgets_earlier_states,
+};
 pub use collect::{Collected, Fate};
 pub use collide::{Held, Met, Trial, commits_sent_nowhere};
 pub use committed::{LineChange, committed_bytes, committed_text, line_changes};
