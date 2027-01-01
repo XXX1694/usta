@@ -24,7 +24,7 @@ KEPT = Path(sys.argv[1])
 RELEASES = "https://github.com/XXX1694/usta/releases"
 BEFORE = os.environ.get("USTA_BEFORE", "v0.6.0-beta.30")
 STARTS = 5
-SETTLES, LASTS, TURNS = 8, 10, 2
+SETTLES, LASTS, TURNS = 5, 10, 2
 TASK = "Watch the tide"
 WEIGHTS = ("*.tzf*", "*.onnx*", "tinylid*")
 SERVER = "WindowServer"
@@ -131,7 +131,7 @@ class Stage:
         self.world.stands()
         self.world.claude_is("in")
         self.data.parent.mkdir()
-        self.process = None
+        self.process, self.is_solid = None, False
         known = {str(self.world.project): {"hasTrustDialogAccepted": True}}
         greeted = {"hasCompletedOnboarding": True, "projects": known}
         (self.home / ".claude.json").write_text(json.dumps(greeted))
@@ -153,6 +153,7 @@ class Stage:
         log = open(KEPT / "window.log", "a")
         self.process = subprocess.Popen(words, cwd=self.home, env=environment, stdout=log, stderr=log)
         said = told(helper("seen"), self.process.pid)
+        self.is_solid |= "LESS transparency true" in said
         print(glass, " ".join(said.split()), flush=True)
 
     def closes(self):
@@ -283,6 +284,8 @@ def glass(app):
         cells = [f"{median(one[at] for one in heard):.1f}" for at in range(4)]
         behind = "; ".join(one[4] for one in heard)
         lines.append(f"| {state} | {chosen} | {' | '.join(cells)} | {behind} |")
+    if stage.is_solid:
+        lines += ["", "macOS reduces transparency here, so nothing was glass: these numbers say nothing."]
     return lines
 
 

@@ -104,7 +104,7 @@ class Person:
         self.world = pretended.World(self.home, self.project)
         self.page = pretended.Page(VERSION, OFFERED)
         self.window = Window(self.room / "door")
-        self.silent, self.seen = [], 0
+        self.silent, self.seen, self.process = [], 0, None
 
     def settles(self):
         self.world.stands()
@@ -280,6 +280,10 @@ class Person:
         cell = self.of("id:bar-version")
         self.asks("update", cell, rf"\({OFFERED}\), New version", 60)
 
+    def works_by_night(self):
+        night.Night(self).goes()
+        start.Start(self).goes()
+
     def goes(self, only):
         parts = {
             "claude": self.signs_in,
@@ -289,17 +293,19 @@ class Person:
             "servers": self.asks_for_servers,
             "page": self.asks_for_the_page,
             "language": self.asks_the_language_server,
-            "night": night.Night(self).goes,
-            "start": start.Start(self).goes,
+            "night": self.works_by_night,
         }
+        if unknown := set(only) - set(parts):
+            sys.exit(f"FAILED: no part {', '.join(unknown)}, there are {', '.join(parts)}")
         for name, goes in parts.items():
             if not only or name in only:
                 goes()
 
     def closes(self):
-        with contextlib.suppress(OSError, ValueError):
-            self.window.says("quit")
-        self.until("Usta is gone", lambda: self.process.poll() is not None, 10)
+        if self.process:
+            with contextlib.suppress(OSError, ValueError):
+                self.window.says("quit")
+            self.until("Usta is gone", lambda: self.process.poll() is not None, 10)
         for own in self.runs(self.room):
             with contextlib.suppress(ProcessLookupError):
                 os.kill(own, signal.SIGTERM)

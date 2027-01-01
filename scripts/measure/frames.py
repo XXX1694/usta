@@ -5,6 +5,7 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+from statistics import median
 
 KEPT = Path(sys.argv[1])
 LOOKS = os.environ.get("USTA_LOOKS", "black light graphite contrast dala kiiz").split()
@@ -19,7 +20,7 @@ SPENT = re.compile(r"(\d+)\s+instructions retired")
 
 class Kept:
     def __init__(self):
-        self.frames, self.work, self.fell = {}, {}, set()
+        self.frames, self.work, self.fell, self.every = {}, {}, set(), {}
 
     def runs(self, name, test, look):
         words = ["/usr/bin/time", "-l", KEPT / f"perf-{name}", test]
@@ -30,6 +31,7 @@ class Kept:
             log.write(f"== {name} {look} {test}: {ran.returncode}\n{ran.stdout}{ran.stderr}\n")
         for scenario, *times in LINE.findall(ran.stdout):
             self.keeps(self.frames, (scenario, look, name), tuple(map(float, times)))
+            self.every.setdefault((scenario, look, name), []).append(float(times[0]))
         spent = SPENT.search(ran.stderr)
         if spent and int(spent.group(1)):
             self.keeps(self.work, (test, look, name), int(spent.group(1)) / 1e9)
@@ -38,6 +40,27 @@ class Kept:
 
     def keeps(self, where, key, value):
         where[key] = min(where.get(key, value), value)
+
+
+def pairs(every, at):
+    shares = {}
+    for (scenario, look, name), now in every.items():
+        was = every.get((scenario, look, "before"), [])
+        if name == "now" and look in LOOKS:
+            found = shares.setdefault((scenario, look)[at], [])
+            found += [late / early - 1 for early, late in zip(was, now) if early]
+    return {what: found for what, found in shares.items() if len(found) > 2}
+
+
+def together(every):
+    sways = [max(took) / min(took) - 1 for took in every.values() if len(took) > 1 and min(took)]
+    lines = []
+    for at, what in ((1, "look"), (0, "scenario")):
+        told = [f"{name} {median(found):+.0%}" for name, found in pairs(every, at).items()]
+        lines += [f"The median run of now beside the run before it, by {what}: {', '.join(told)}.", ""] if told else []
+    if sways:
+        lines += [f"The same program again differed by {median(sways):.0%}, at worst by {max(sways):.0%}.", ""]
+    return lines
 
 
 def compared(of, says):
@@ -86,6 +109,7 @@ def main():
         said = "Work of a whole measurement in billions of instructions; a busy machine does not change it."
         told += table(said, kept.work, lambda work: f"{work:.2f}", against)
     told += table(title, kept.frames, of_a_frame, against)
+    told += together(kept.every)
     told.append(f"Over a limit of its own: {', '.join(sorted(kept.fell)) or 'nothing'}.")
     (KEPT / "frames.md").write_text("\n".join(told) + "\n")
     print("\n".join(told))
