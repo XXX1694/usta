@@ -319,7 +319,7 @@ impl Cockpit {
         cx.notify();
     }
 
-    fn say_unread(&mut self, error: &StoreError, cx: &mut Context<Self>) {
+    pub(super) fn say_unread(&mut self, error: &StoreError, cx: &mut Context<Self>) {
         self.store_failed(
             error,
             Trouble::new(
