@@ -115,6 +115,18 @@ ru = "Слова появляются, пока вы ещё говорите"
 en = "English, Russian and Kazakh are told apart by ear"
 ru = "Русский, казахский и английский узнаёт на слух"
 
+[phone_screens]
+en = "The screen of your phone, not tried with a real one yet"
+ru = "Экран вашего телефона, с настоящим ещё не пробовали"
+
+[night_is_kept]
+en = "A night task is not lost, and ⌘Q asks before it stops one"
+ru = "Ночная задача не теряется, а ⌘Q сначала спросит"
+
+[goes_back]
+en = "An update that hangs goes back by itself"
+ru = "Обновление, которое зависло, откатится само"
+
 [not_tried]
 en = "Not tried yet with a real phone or a real Gemini: tell us"
 ru = "С настоящим телефоном и Gemini ещё не пробовали: скажите нам"
