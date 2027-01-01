@@ -137,6 +137,3 @@ shadow = "#0000006b"
 plate = "#ffffff10"
 plate_lit = "#ffffff1c"
 plate_down = "#ffffff23"
-
-[pace]
-density = "usual"

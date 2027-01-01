@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use ade_core::{Density, LookChoice};
 use ade_ui::look::{self, ActiveLook as _, Look, shelf};
 use ade_ui::prefs::{self, Loaded};
@@ -235,4 +237,67 @@ fn settings_lead_to_the_themes_of_the_community(cx: &mut TestAppContext) {
     let rules = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rules = rules.join(folder).join("README.md");
     assert!(rules.is_file(), "{rules:?} says how to send a theme");
+}
+
+fn gallery() -> Vec<PathBuf> {
+    let folder = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../themes");
+    let files = std::fs::read_dir(folder).unwrap().flatten();
+    let files = files.map(|entry| entry.path());
+    let mut themes: Vec<PathBuf> = files
+        .filter(|file| file.extension().is_some_and(|kind| kind == "toml"))
+        .collect();
+    themes.sort();
+    themes
+}
+
+fn with_tight_rows(home: &std::path::Path, cx: &mut VisualTestContext) {
+    let settings = home.join("settings.json");
+    cx.update(|_, cx| {
+        look::wear(look::usual(), false, cx);
+        prefs::install(Loaded::read(Some(settings)), cx);
+        prefs::change(cx, |prefs| prefs.density = Density::Tight);
+    });
+}
+
+fn added(theme: PathBuf, cx: &mut VisualTestContext) -> (String, usize, Density) {
+    cx.update(|_, cx| shelf::add(theme, cx, |added, _| assert_eq!(added, Ok(()))));
+    cx.run_until_parked();
+    cx.update(|_, cx| {
+        let look = cx.look();
+        let fonts = look.fonts.asked().count();
+        (look.id.clone(), fonts, prefs::read(cx).density)
+    })
+}
+
+#[gpui_kit::test]
+fn a_theme_of_the_gallery_brings_colours_and_leaves_the_density_and_the_font(
+    cx: &mut TestAppContext,
+) {
+    let home = tempfile::tempdir().unwrap();
+    let (_shell, cx) = open(cx, None);
+    with_tight_rows(home.path(), cx);
+    let themes = gallery();
+    assert!(themes.len() >= 3, "{themes:?}");
+    for theme in themes {
+        let stem = theme.file_stem().unwrap().to_string_lossy().into_owned();
+        let worn = added(theme, cx);
+        let asked = (format!("own:{stem}"), 0, Density::Tight);
+        assert_eq!(worn, asked, "worn at once, no font, the rows as they were");
+    }
+}
+
+#[gpui_kit::test]
+fn a_theme_of_ones_own_brings_the_density_it_names_and_another_leaves_it(cx: &mut TestAppContext) {
+    let home = tempfile::tempdir().unwrap();
+    let given = tempfile::tempdir().unwrap();
+    let plain = given.path().join("plain.toml");
+    let airy = given.path().join("airy.toml");
+    std::fs::write(&plain, "name = \"Plain\"\nbase = \"light\"\n").unwrap();
+    std::fs::write(&airy, "name = \"Airy\"\n[pace]\ndensity = \"roomy\"\n").unwrap();
+    let (_shell, cx) = open(cx, None);
+    with_tight_rows(home.path(), cx);
+    let worn = added(plain, cx);
+    assert_eq!(worn, ("own:plain".to_owned(), 0, Density::Tight));
+    let worn = added(airy, cx);
+    assert_eq!(worn, ("own:airy".to_owned(), 0, Density::Roomy));
 }
