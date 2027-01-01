@@ -177,7 +177,8 @@ impl Says {
         if !roll.says_something() {
             return Self::default();
         }
-        let waiting = roll.waiting();
+        let rests = |waits: &&Waits| waits.card.is_none() && waits.session.waits_for_time(now);
+        let waiting = roll.waiting() - roll.waits.iter().filter(rests).count();
         let works = (roll.works > 0).then(|| say::menu_bar::at_work(roll.works));
         let waits = (waiting > 0).then(|| say::menu_bar::wait(waiting));
         let mut lines: Vec<Line> = works.iter().cloned().map(said).collect();

@@ -1,4 +1,4 @@
-use ade_core::{Stage, TraceKind, TracePayload};
+use ade_core::{ProjectId, QueueDraft, QueuedTask, Stage, TraceKind, TracePayload, time};
 use chrono::TimeDelta;
 
 use super::*;
@@ -173,8 +173,54 @@ fn a_card_too_long_for_a_menu_comes_without_its_words() {
     assert_eq!(roll.cards().count(), 0);
 }
 
+fn task_in(step: QueueStep, session: Option<&TaskSession>) -> QueuedTask {
+    let draft = QueueDraft::new(ProjectId::new(), "Fix it");
+    let mut task = QueuedTask::new(draft, 0, time::now());
+    (task.step, task.session_id) = (step, session.map(|session| session.id));
+    task
+}
+
 #[test]
-fn only_sessions_and_cards_are_heard() {
+fn a_task_of_the_queue_is_at_work_from_its_start_to_its_check_and_counts_once() {
+    let now_in = |task: &QueuedTask, step| {
+        let mut moved = task.clone();
+        moved.step = step;
+        BusEvent::QueueTask(Arc::new(moved))
+    };
+    for step in QueueStep::ALL {
+        let mut known = Known::default();
+        known.learns(&BusEvent::QueueTask(Arc::new(task_in(step, None))));
+        let at_work = matches!(
+            step,
+            QueueStep::Preparing | QueueStep::Starting | QueueStep::Working | QueueStep::Checking
+        );
+        assert_eq!(told(&known).works, usize::from(at_work), "{step:?}");
+    }
+    let mut known = Known::default();
+    let totals = session("Totals", AgentStatus::Idle);
+    let task = task_in(QueueStep::Preparing, Some(&totals));
+    known.learns(&BusEvent::Session(Arc::clone(&totals)));
+    known.learns(&BusEvent::QueueTask(Arc::new(task.clone())));
+    assert_eq!(told(&known).works, 1, "its agent has not begun yet");
+    known.learns(&now_as(&totals, AgentStatus::Working));
+    known.learns(&now_in(&task, QueueStep::Working));
+    assert_eq!(told(&known).works, 1, "the task and its session are one");
+    known.learns(&now_as(&totals, AgentStatus::NeedsYou));
+    known.learns(&now_in(&task, QueueStep::Asked));
+    let roll = told(&known);
+    assert_eq!((roll.works, names(&roll)), (0, vec!["Totals"]));
+    known.learns(&now_as(&totals, AgentStatus::Idle));
+    known.learns(&now_in(&task, QueueStep::Checking));
+    assert_eq!(told(&known).works, 1, "its check runs");
+    known.learns(&now_in(&task, QueueStep::Done));
+    assert!(!told(&known).says_something());
+    known.learns(&now_in(&task, QueueStep::Starting));
+    known.learns(&BusEvent::QueueTaskRemoved(task.id));
+    assert!(known.has_nobody());
+}
+
+#[test]
+fn only_sessions_cards_and_tasks_of_the_queue_are_heard() {
     let totals = session("Totals", AgentStatus::Working);
     assert!(Known::is_about(&BusEvent::Session(Arc::clone(&totals))));
     assert!(Known::is_about(&BusEvent::SessionDeleted(totals.id)));
@@ -182,4 +228,7 @@ fn only_sessions_and_cards_are_heard() {
     assert!(Known::is_about(&BusEvent::Trace(Arc::new(card))));
     let said = TraceEvent::new(totals.id, Stage::Direct, "claude", TraceKind::Message, "hi");
     assert!(!Known::is_about(&BusEvent::Trace(Arc::new(said))));
+    let task = task_in(QueueStep::Working, None);
+    assert!(Known::is_about(&BusEvent::QueueTaskRemoved(task.id)));
+    assert!(Known::is_about(&BusEvent::QueueTask(Arc::new(task))));
 }

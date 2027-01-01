@@ -1,7 +1,7 @@
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession, TraceEvent};
+use ade_core::{AgentStatus, BusEvent, QueueStep, QueueTaskId, SessionId, TaskSession, TraceEvent};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -46,6 +46,14 @@ impl Roll {
 pub(crate) struct Known {
     sessions: HashMap<SessionId, Arc<TaskSession>>,
     cards: BTreeMap<String, Arc<TraceEvent>>,
+    tasks: HashMap<QueueTaskId, Option<SessionId>>,
+}
+
+fn is_at_work(step: QueueStep) -> bool {
+    matches!(
+        step,
+        QueueStep::Preparing | QueueStep::Starting | QueueStep::Working | QueueStep::Checking
+    )
 }
 
 fn is_told_whole(card: &TraceEvent) -> bool {
@@ -55,14 +63,17 @@ fn is_told_whole(card: &TraceEvent) -> bool {
 impl Known {
     pub(crate) fn is_about(event: &BusEvent) -> bool {
         match event {
-            BusEvent::Session(_) | BusEvent::SessionDeleted(_) => true,
+            BusEvent::Session(_)
+            | BusEvent::SessionDeleted(_)
+            | BusEvent::QueueTask(_)
+            | BusEvent::QueueTaskRemoved(_) => true,
             BusEvent::Trace(row) => row.is_a_card(),
             _ => false,
         }
     }
 
     pub(crate) fn has_nobody(&self) -> bool {
-        self.sessions.is_empty() && self.cards.is_empty()
+        self.sessions.is_empty() && self.cards.is_empty() && self.tasks.is_empty()
     }
 
     pub(crate) fn learns(&mut self, event: &BusEvent) {
@@ -81,6 +92,11 @@ impl Known {
                 self.sessions.remove(gone);
                 self.cards.retain(|_, card| card.session_id != *gone);
             }
+            BusEvent::QueueTask(task) => match is_at_work(task.step) {
+                true => drop(self.tasks.insert(task.id, task.session_id)),
+                false => drop(self.tasks.remove(&task.id)),
+            },
+            BusEvent::QueueTaskRemoved(gone) => drop(self.tasks.remove(gone)),
             BusEvent::Trace(row) => match number_of(row) {
                 Some((number, true)) => drop(self.cards.insert(number.to_owned(), Arc::clone(row))),
                 Some((number, false)) => drop(self.cards.remove(number)),
@@ -99,15 +115,15 @@ impl Known {
     }
 
     pub(crate) fn roll(&self, has_lost_its_agent: impl Fn(SessionId) -> bool) -> Roll {
-        let mut works = 0;
+        let mut counted = HashSet::new();
         let mut waits: Vec<(DateTime<Utc>, Waits)> = Vec::new();
         for session in self.sessions.values() {
             if has_lost_its_agent(session.id) {
                 continue;
             }
+            counted.insert(session.id);
             let card = self.first_card_of(session.id);
             if card.is_none() && session.agent_status == AgentStatus::Working {
-                works += 1;
                 continue;
             }
             let since = card.map_or(session.updated_at, |card| card.started_at);
@@ -115,6 +131,10 @@ impl Known {
             let session = Arc::clone(session);
             waits.push((since, Waits { session, card }));
         }
+        let of_the_queue = self.tasks.values();
+        let only_tasks =
+            of_the_queue.filter(|session| !session.is_some_and(|it| counted.contains(&it)));
+        let works = counted.len() - waits.len() + only_tasks.count();
         waits.sort_by_key(|(since, waits)| (*since, waits.session.id));
         let more = waits.len().saturating_sub(MOST_TOLD);
         waits.truncate(MOST_TOLD);

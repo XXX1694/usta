@@ -1,12 +1,13 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, Asked, AskedKind, PermissionDecision, Picks, QuestionAnswer, Stage, TaskSession,
-    TraceEvent, TraceKind, TracePayload, UserReply, time,
+    AgentStatus, Asked, AskedKind, Cause, Limit, PermissionDecision, Picks, QuestionAnswer, Stage,
+    TaskSession, TraceEvent, TraceKind, TracePayload, Trouble, UserReply, time,
 };
 use ade_host::{Roll, Waits};
 use ade_ui::menu_bar::says::{Line, Press, Says, last_phrase};
 use ade_ui::menu_bar::unseen::Drawn;
+use chrono::TimeDelta;
 
 pub fn session(title: &str, status: AgentStatus) -> Arc<TaskSession> {
     Arc::new(TaskSession::new(title, "", "/work/shop").with_agent_status(status))
@@ -256,6 +257,33 @@ fn who_waits_without_a_card_says_what_it_said_or_that_it_needs_the_person() {
         "> Prices: Which currency should the totals use?"
     );
     assert_eq!(replies(&says), []);
+}
+
+#[test]
+fn who_only_waits_for_the_limit_is_named_and_not_counted_as_waiting_for_the_person() {
+    let now = time::now();
+    let mut rests = TaskSession::new("Prices", "", "/work/shop");
+    rests.agent_status = AgentStatus::NeedsYou;
+    let limit = Trouble::new(Cause::Limit(Limit::FiveHour));
+    rests.trouble = Some(limit.resetting(Some(now + TimeDelta::minutes(90))));
+    let says = Says::of(&one(0, waits(&Arc::new(rests.clone()), None)), now);
+    let lines = drawn(&says);
+    assert!(lines[0].starts_with("> Prices: "), "{lines:?}");
+    assert!(
+        !lines[0].ends_with("Needs you"),
+        "it says when the limit resets"
+    );
+    assert_eq!((says.count().as_str(), says.tip.as_str()), ("", ""));
+    assert!(!says.is_dark(), "the sign stays, without a number");
+    let later = Says::of(
+        &one(0, waits(&Arc::new(rests), None)),
+        now + TimeDelta::minutes(91),
+    );
+    assert_eq!(
+        later.count(),
+        "1",
+        "the limit is back and the person is needed"
+    );
 }
 
 #[test]
