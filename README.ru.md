@@ -6,7 +6,7 @@
 
 <h1 align="center">Usta</h1>
 
-<p align="center"><b>Вы ставите задачи. Агенты делают. Usta зовёт, когда нужны вы.</b></p>
+<p align="center"><b>Вечером ставите задачи. Утром читаете, что сделано и что проверено.</b></p>
 
 <p align="center">
   <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Скачать последнюю версию"></a>
@@ -15,11 +15,11 @@
   <a href="https://github.com/XXX1694/usta/tree/stats"><img src="https://raw.githubusercontent.com/XXX1694/usta/stats/today.svg" alt="Сколько людей сегодня в Usta"></a>
 </p>
 
-<p align="center">Приложение для Mac вокруг вашего Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Скачайте</a>, откройте и нажмите <i>Открыть демо</i>: одна минута, без аккаунта.</p>
+<p align="center">Приложение для Mac вокруг вашего Claude Code. Очередь работает без вас и без окна; днём в том же окне чат, правки и путь до слияния. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Скачайте</a>, откройте и нажмите <i>Открыть демо</i>: одна минута, без аккаунта.</p>
 
 ![Вечером полная очередь, утром видно, что сделано, что проверено и что упало](docs/screens/night.gif)
 
-**Ночь и утро.** Поставьте задачи в очередь и уходите. Утром Главная говорит, что сделано, что проверено и что не вышло.
+**Ночь и утро.** Поставьте задачи в очередь и уходите: агенты делают их по двое сразу, каждый в своей копии проекта, и оставляют вам пятую часть лимита. Утром на Главной каждая задача это полоса от вечера до этой минуты: что сделано, что проверено, что нет и почему что-то остановилось.
 
 ![Правки в четырёх файлах читают и коммитят](docs/screens/commit.gif)
 

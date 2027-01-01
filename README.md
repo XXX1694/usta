@@ -6,7 +6,7 @@
 
 <h1 align="center">Usta</h1>
 
-<p align="center"><b>You give the tasks. Agents do them. Usta calls you when it needs you.</b></p>
+<p align="center"><b>Give the tasks in the evening. In the morning read what is done and what was checked.</b></p>
 
 <p align="center">
   <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Download the latest version"></a>
@@ -15,11 +15,11 @@
   <a href="https://github.com/XXX1694/usta/tree/stats"><img src="https://raw.githubusercontent.com/XXX1694/usta/stats/today.svg" alt="How many people use Usta today"></a>
 </p>
 
-<p align="center">A Mac app around your own Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
+<p align="center">A Mac app around your own Claude Code. The queue works without you and without the window; by day the same window holds the chat, the diff and the way to the merge. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
 
 ![A full queue in the evening, then the morning: what is done, what was checked and what fell](docs/screens/night.gif)
 
-**The night and the morning.** Put tasks in a queue and go. In the morning Home says what is done, what was checked and what failed.
+**The night and the morning.** Put tasks in a queue and go: agents do them two at a time, each in its own copy of the project, and leave a fifth of your plan to you. In the morning Home shows every task as a bar from the evening to now: what is done, what was checked, what was not and why something stopped.
 
 ![The diff of four files is read and committed](docs/screens/commit.gif)
 
