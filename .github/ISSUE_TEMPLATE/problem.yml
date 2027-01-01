@@ -27,7 +27,7 @@ body:
     id: version
     attributes:
       label: "Version of Usta and of macOS · Версия Usta и macOS"
-      placeholder: "0.13.1, macOS 15.2"
+      description: "`About Usta` in the menu says the first · Первую говорит «О программе Usta» в меню"
     validations:
       required: true
   - type: textarea
