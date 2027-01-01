@@ -273,6 +273,32 @@ fn a_run_of_tests(store: &Store, session: &TaskSession) {
 }
 
 #[test]
+fn an_agent_writes_on_while_a_forgetting_waits_for_whoever_reads_the_log() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let store = written_open(&file);
+    let session = TaskSession::new("Shop", "", "/work/shop");
+    store.upsert_session(&session).unwrap();
+    let reader = reads_on(&file);
+    let one = WeekAsk::ForgetAnswer { at: noon(14) };
+    thread::scope(|scope| {
+        let forgetting = scope.spawn(|| store.keeps_of_the_week(&one));
+        while rows_seen_anew(&file) == 3 {
+            thread::yield_now();
+        }
+        for _ in 0..3 {
+            a_run_of_tests(&store, &session);
+        }
+        reader.execute_batch("ROLLBACK").unwrap();
+        let told = forgetting.join().unwrap();
+        let told = told.map_err(|refused| refused.trouble());
+        assert_eq!(told, Ok(()), "it still tried when the agent was answered");
+    });
+    assert_eq!(holding(folder.path(), SHORT), [""; 0]);
+    assert_eq!(length_of_the_log(folder.path()), 0);
+}
+
+#[test]
 #[ignore = "holds a speed"]
 fn sharp_a_forgetting_holds_a_grown_history_with_a_full_log_for_a_moment_only() {
     let folder = tempfile::tempdir().unwrap();

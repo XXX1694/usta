@@ -11,6 +11,9 @@ use crate::store::{Store, copies};
 use crate::time;
 use crate::week::WeekAsk;
 
+#[cfg(test)]
+mod tests;
+
 const A_COPY_ANSWERS_WITHIN: Duration = Duration::from_millis(250);
 const TRIES: u32 = 40;
 const PAUSE: Duration = Duration::from_millis(50);
