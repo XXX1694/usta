@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_release::{Arrival, Back, came_back};
+use ade_release::{Arrival, Back, Pulse, came_back};
 use gpui_kit::{App, AppContext as _, Context, Entity, Task, Window};
 
 use super::ahead::hears_what_came_of_it;
@@ -12,6 +12,7 @@ use crate::cockpit::Cockpit;
 use crate::toasts::{self, Toast};
 
 pub const PROVES_ITSELF: Duration = Duration::from_secs(5);
+pub const BEATS_EVERY: Duration = Duration::from_secs(5);
 const KEY: &str = "update-came-back";
 
 #[derive(Default)]
@@ -20,6 +21,7 @@ pub(crate) struct Stays {
     has_its_history: bool,
     proves: Option<Task<()>>,
     has_to_tidy: bool,
+    pulse: Option<Task<()>>,
 }
 
 impl Stays {
@@ -30,6 +32,16 @@ impl Stays {
 
 pub(crate) fn has_to_tidy_first(cx: &mut App) {
     update(cx).update(cx, |update, _| update.stays.has_to_tidy = true);
+}
+
+pub fn shows_that_it_lives(pulse: Pulse, cx: &mut App) {
+    let beats = cx.spawn(async move |cx| {
+        loop {
+            pulse.beats();
+            cx.background_executor().timer(BEATS_EVERY).await;
+        }
+    });
+    update(cx).update(cx, |update, _| update.stays.pulse = Some(beats));
 }
 
 pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back>> {
@@ -58,7 +70,8 @@ pub fn begins(program: PathBuf, room: PathBuf, cx: &mut App) -> Task<Option<Back
         .detach();
         update.update(cx, |update, cx| {
             update.stays.arrival = arrival;
-            hears_what_came_of_it(back.is_some(), cx);
+            let is_condemned = back.as_ref().is_some_and(Back::speaks_against_the_version);
+            hears_what_came_of_it(is_condemned, cx);
             if let Some(back) = back.clone() {
                 update.is_back(back, cx);
             }
@@ -117,7 +130,7 @@ impl Update {
         if !self.stays.has_its_history || self.stays.proves.is_some() {
             return;
         }
-        self.stays.proves = Some(cx.spawn(async move |_, cx| {
+        self.stays.proves = Some(cx.spawn(async move |this, cx| {
             cx.background_executor().timer(PROVES_ITSELF).await;
             let stays = cx.background_spawn(async move {
                 let is_new = arrival.stays();
@@ -129,6 +142,7 @@ impl Update {
             if stays.await {
                 tracing::info!("the new version stands in its place");
             }
+            this.update(cx, |update, _| update.stays.pulse = None).ok();
         }));
     }
 }

@@ -11,7 +11,7 @@ use ade_ui::{ids, toasts};
 use gpui_kit::TestAppContext;
 use gpui_kit::test::{TestQueryExt, TestWindowExt};
 
-use crate::support::stand::{asked, later, stand};
+use crate::support::stand::{allow, asked, later, stand};
 use crate::support::{cockpit, feed, frame, open_on, use_fake_agent, wait_until};
 
 const THEIRS: &str = "{ \"model\": \"opus\" }";
@@ -192,4 +192,31 @@ fn a_link_the_person_replaced_by_a_file_is_told_no_more(cx: &mut TestAppContext)
         later(cx);
     }
     assert_eq!(stand.said(shop, cx), None);
+}
+
+#[gpui_kit::test]
+fn settings_that_may_only_be_read_are_named_and_left_alone(cx: &mut TestAppContext) {
+    let (stand, _shell, cx) = stand(cx);
+    let root = stand.folder("shop");
+    let file = settings_file(&root);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, THEIRS).unwrap();
+    allow(&file, 0o444);
+    let shop = stand.add(&root, cx);
+    later(cx);
+
+    let said = cx.update(|_, cx| toasts::shown(cx).len());
+    assert_eq!(said, 0, "it is no reason to stop a person");
+    let (told, _) = stand
+        .said(shop, cx)
+        .expect("the page of the project says why");
+    assert_eq!(told, "Claude settings here may only be read");
+    assert_eq!(stand.health(shop, cx), Some(Health::Missing));
+    assert_eq!(fs::read_to_string(&file).unwrap(), THEIRS);
+
+    allow(&file, 0o644);
+    for _ in 0..5 {
+        later(cx);
+    }
+    assert_eq!(stand.said(shop, cx), None, "it is looked at again");
 }

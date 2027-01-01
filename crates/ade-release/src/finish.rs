@@ -8,12 +8,14 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use crate::arrival::{self, Arrival, has_arrived, is_taken_back, marked_as_new};
-use crate::back::{self, Back};
+use crate::back::{self, Back, QUIT};
+use crate::begins::begins;
 use crate::bundle::{Info, program_in};
 use crate::fault::Fault;
 use crate::hold::{Hold, alone_with};
 use crate::place::Place;
 use crate::proof::Signer;
+use crate::pulse::{Life, Watch};
 use crate::running::is_running;
 use crate::stage::Staged;
 use crate::swap::exchange;
@@ -23,6 +25,7 @@ pub const FLAG: &str = "--finish-update";
 const OPEN: &str = "/usr/bin/open";
 const LOOKS_EVERY: Duration = Duration::from_millis(50);
 const WATCHES_EVERY: Duration = Duration::from_millis(250);
+const PROVES: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Opens {
@@ -54,6 +57,8 @@ pub struct Patience {
     pub quits: Duration,
     pub lets_go: Duration,
     pub starts: Duration,
+    pub begins: Duration,
+    pub hangs: Duration,
 }
 
 impl Default for Patience {
@@ -62,6 +67,8 @@ impl Default for Patience {
             quits: Duration::from_secs(120),
             lets_go: Duration::from_secs(10),
             starts: Duration::from_secs(60),
+            begins: Duration::from_secs(10),
+            hangs: Duration::from_secs(180),
         }
     }
 }
@@ -148,28 +155,49 @@ pub fn finish_within(
         return looks_after(plan, signer, opens, patience);
     }
     if !waits(patience.quits, || has_ended(plan.pid)) {
-        return Err(Fault::Tool { tool: "quit" });
+        return Err(refused(plan, Fault::Tool { tool: QUIT }));
     }
     let Some(alone) = alone_with(&plan.lock, patience.lets_go) else {
-        return Err(Fault::Taken {
+        let taken = Fault::Taken {
             folder: plan.folder(),
+        };
+        return Err(match plan.errand {
+            Errand::Restarts => refused(plan, taken),
+            Errand::Leaves | Errand::LooksAfter => taken,
         });
     };
-    let replaced = replace(plan, signer);
-    if let Err(fault) = &replaced {
-        Back::Refused(fault.clone()).tells(&plan.room);
-    }
+    let replaced = replace(plan, signer).map_err(|fault| refused(plan, fault));
     if plan.errand == Errand::Leaves {
+        let stays = replaced.and_then(|old| begins_there(plan, &old, signer, patience));
         drop(held);
-        return replaced.map(|_| true);
+        return stays;
     }
     drop(alone);
     let is_open = open(plan, opens);
     let old = replaced?;
-    if is_open && lives(plan, patience.starts) {
+    if is_open && lives(plan, patience) {
         return Ok(true);
     }
     gives_back(plan, &old, signer, opens, patience)
+}
+
+fn refused(plan: &Plan, fault: Fault) -> Fault {
+    Back::Refused(fault.clone()).tells(&plan.room);
+    fault
+}
+
+fn begins_there(
+    plan: &Plan,
+    old: &str,
+    signer: &Signer,
+    patience: Patience,
+) -> Result<bool, Fault> {
+    let falls = || begins(&plan.place, patience.begins) == Err(Fault::DoesNotBegin);
+    if !falls() || !falls() {
+        return Ok(true);
+    }
+    restores(plan, old, signer)?;
+    Ok(false)
 }
 
 fn looks_after(
@@ -183,8 +211,9 @@ fn looks_after(
         return Err(Fault::AnotherVersion);
     }
     let old = signer.knows(&plan.staged)?;
+    let mut watch = Watch::over(&plan.room, patience.hangs);
     while !has_arrived(&plan.room) {
-        let is_over = has_ended(plan.pid);
+        let is_over = has_ended(plan.pid) || is_ended_when_it_hangs(plan, &mut watch, patience);
         thread::sleep(WATCHES_EVERY);
         if is_over && !has_arrived(&plan.room) {
             return gives_back(plan, &old, signer, opens, patience);
@@ -203,13 +232,43 @@ fn gives_back(
     let Some(alone) = alone_with(&plan.lock, patience.lets_go) else {
         return Ok(true);
     };
-    signer.proves_again(&plan.staged, old)?;
-    exchanged(plan)?;
-    is_taken_back(&plan.room);
-    Back::DidNotStart.tells(&plan.room);
+    restores(plan, old, signer)?;
     drop(alone);
     open(plan, opens);
     Ok(false)
+}
+
+fn restores(plan: &Plan, old: &str, signer: &Signer) -> Result<(), Fault> {
+    is_proven_at_last(|| signer.proves_again(&plan.staged, old))?;
+    exchanged(plan)?;
+    is_taken_back(&plan.room);
+    Back::DidNotStart.tells(&plan.room);
+    Ok(())
+}
+
+fn is_proven_at_last(proves: impl Fn() -> Result<(), Fault>) -> Result<(), Fault> {
+    let mut proven = proves();
+    for _ in 1..PROVES {
+        if !matches!(proven, Err(Fault::Tool { .. })) {
+            break;
+        }
+        thread::sleep(WATCHES_EVERY);
+        proven = proves();
+    }
+    proven
+}
+
+fn is_ended_when_it_hangs(plan: &Plan, watch: &mut Watch, patience: Patience) -> bool {
+    let Life::StandsStill(pid) = watch.looks() else {
+        return false;
+    };
+    if has_arrived(&plan.room) {
+        return false;
+    }
+    [libc::SIGTERM, libc::SIGKILL].into_iter().any(|signal| {
+        unsafe { libc::kill(pid, signal) };
+        waits(patience.lets_go, || watch.is_over())
+    })
 }
 
 fn replace(plan: &Plan, signer: &Signer) -> Result<String, Fault> {
@@ -266,20 +325,53 @@ fn open(plan: &Plan, opens: Opens) -> bool {
     }
 }
 
-fn lives(plan: &Plan, patience: Duration) -> bool {
+fn lives(plan: &Plan, patience: Patience) -> bool {
     let program = program_in(&plan.place);
-    let until = Instant::now() + patience;
+    let until = Instant::now() + patience.starts;
+    let mut watch = Watch::over(&plan.room, patience.hangs);
     let mut was_seen = false;
     loop {
         if has_arrived(&plan.room) {
             return true;
         }
-        let runs = is_running(&program);
+        if is_ended_when_it_hangs(plan, &mut watch, patience) {
+            return has_arrived(&plan.room);
+        }
+        let runs = !watch.is_over() || is_running(&program);
         was_seen |= runs;
         if !runs && (was_seen || Instant::now() >= until) {
             thread::sleep(WATCHES_EVERY);
             return has_arrived(&plan.room);
         }
         thread::sleep(WATCHES_EVERY);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::cell::Cell;
+
+    use super::*;
+
+    #[test]
+    fn an_old_copy_is_asked_about_again_only_when_the_asking_itself_failed() {
+        let asked = Cell::new(0);
+        let answers = |fault: Fault, fails: usize| {
+            asked.set(0);
+            is_proven_at_last(|| {
+                asked.set(asked.get() + 1);
+                match asked.get() <= fails {
+                    true => Err(fault.clone()),
+                    false => Ok(()),
+                }
+            })
+        };
+        let silent = Fault::Tool { tool: "codesign" };
+        assert_eq!(answers(silent.clone(), 2), Ok(()));
+        assert_eq!(answers(silent.clone(), 9), Err(silent));
+        assert_eq!(asked.get(), PROVES);
+        let forged = answers(Fault::WrongSignature, 1);
+        assert_eq!(forged, Err(Fault::WrongSignature), "a no is a no");
+        assert_eq!(asked.get(), 1);
     }
 }

@@ -37,7 +37,7 @@ pub(crate) use self::offered::{
     place_of_the_sign, setting, sign, takes, words,
 };
 pub(crate) use self::stays::begins_here;
-pub use self::stays::{PROVES_ITSELF, begins, has_its_history};
+pub use self::stays::{BEATS_EVERY, PROVES_ITSELF, begins, has_its_history, shows_that_it_lives};
 pub(crate) use self::turn::claimed_in_turn;
 pub(crate) use self::update::update;
 pub use self::update::watch;

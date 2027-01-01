@@ -10,6 +10,11 @@ use super::plans::is_a_link;
 use super::steps::{Does, Steps};
 use super::trees::Trees;
 
+pub(super) const UNMARKED: Excluded = Excluded {
+    made: false,
+    gap: false,
+};
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Line {
     Taken,
@@ -75,6 +80,10 @@ pub(super) fn lets_go(
     let left = Some(without).filter(|left| !(excluded.made && left.is_empty()));
     steps.lets_the_line_go(trees.exclude.clone(), left);
     Line::Taken
+}
+
+pub(super) fn could_go(trees: &Trees, a_tree_needs_it: bool) -> bool {
+    !a_tree_needs_it && holds_the_line(trees) && !is_not_ours_to_write(trees)
 }
 
 pub(super) fn holds_the_line(trees: &Trees) -> bool {

@@ -42,6 +42,7 @@ mod killed;
 mod known_results;
 mod leave_rest;
 mod leave_truth;
+mod left_alone;
 mod leftovers;
 mod loaded;
 mod long_gone;

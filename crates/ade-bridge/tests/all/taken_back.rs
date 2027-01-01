@@ -108,21 +108,6 @@ fn what_stood_there_before_usta_stands_there_again_byte_for_byte() {
 }
 
 #[test]
-fn a_file_nobody_may_write_keeps_its_bytes_and_its_rights() {
-    let home = tempfile::tempdir().unwrap();
-    let project = project_with(&[(SETTINGS, ON_ONE_LINE)]);
-    let path = Installer::settings_path(project.path());
-    fs::set_permissions(&path, fs::Permissions::from_mode(0o444)).unwrap();
-    let before = tree(project.path());
-    let installer = installer(home.path());
-
-    installer.install(project.path()).unwrap();
-    installer.remove(project.path()).unwrap();
-
-    assert_eq!(tree(project.path()), before);
-}
-
-#[test]
 fn a_folder_nobody_may_write_and_a_file_with_a_mistake_are_never_touched() {
     let home = tempfile::tempdir().unwrap();
     let installer = installer(home.path());
