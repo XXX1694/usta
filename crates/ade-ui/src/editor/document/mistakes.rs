@@ -28,10 +28,18 @@ pub(super) fn carried(place: &Range<usize>, old: &Range<usize>, now: usize) -> R
     start..end.max(start)
 }
 
+fn not_grown(place: &Range<usize>, old: &Range<usize>, now: usize) -> Range<usize> {
+    let is_put_in_behind_it = old.is_empty() && old.start == place.end && !place.is_empty();
+    match is_put_in_behind_it {
+        true => place.clone(),
+        false => carried(place, old, now),
+    }
+}
+
 impl Mistakes {
     pub(super) fn follow(&mut self, old: Range<usize>, now: usize) {
         for mistake in &mut self.all {
-            mistake.place = carried(&mistake.place, &old, now);
+            mistake.place = not_grown(&mistake.place, &old, now);
         }
     }
 }
@@ -85,8 +93,7 @@ impl Document {
             let edits = Spans::between(&of, &now.to_string());
             let mut all = all;
             for mistake in &mut all {
-                let place = &mistake.place;
-                mistake.place = edits.carry(place.start)..edits.carry(place.end);
+                mistake.place = edits.carry_range(&mistake.place);
             }
             all
         });
@@ -218,5 +225,15 @@ mod tests {
         assert_eq!(carried(&(10..14), &(20..21), 20), 10..14, "after it");
         assert_eq!(carried(&(10..14), &(11..12), 11), 10..13, "inside of it");
         assert_eq!(carried(&(10..14), &(8..16), 9), 8..8, "with it");
+    }
+
+    #[test]
+    fn a_mistake_does_not_grow_by_what_is_typed_at_its_ends() {
+        assert_eq!(not_grown(&(10..14), &(14..14), 15), 10..14, "behind it");
+        assert_eq!(not_grown(&(10..14), &(10..10), 11), 11..15, "before it");
+        assert_eq!(not_grown(&(10..14), &(12..12), 13), 10..15, "inside of it");
+        assert_eq!(not_grown(&(10..14), &(12..14), 15), 10..15, "its end anew");
+        assert_eq!(not_grown(&(10..10), &(10..10), 11), 11..11, "an empty one");
+        assert_eq!(carried(&(10..14), &(14..14), 15), 10..15, "a stop does");
     }
 }

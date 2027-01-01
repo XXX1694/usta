@@ -74,6 +74,17 @@ fn mistakes_are_told_by_the_server_and_asked_for() {
 }
 
 #[test]
+fn mistakes_that_come_late_are_told_with_the_text_they_were_counted_on() {
+    let desk = Desk::new("lags");
+    desk.opens("fine\n");
+    assert!(desk.mistakes(0).is_empty());
+    desk.changes("fine\n\u{1f389} bad bad\n");
+    assert!(desk.mistakes(0).is_empty(), "counted before the change");
+    desk.changes("bad\n");
+    assert_eq!(desk.mistakes(2), ["bad", "bad"], "the text is another now");
+}
+
+#[test]
 fn offers_renames_and_a_form_are_told_in_the_places_of_the_text() {
     let desk = Desk::new("knows-all");
     let text = "\u{1f389}  total  total Has";
