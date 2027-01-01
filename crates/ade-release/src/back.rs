@@ -2,9 +2,11 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::fault::{Elsewhere, Fault};
+use crate::note::notes;
 
 const CAME_BACK: &str = "came-back";
 const TOOL: &str = "exchange";
+pub(crate) const QUIT: &str = "quit";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Back {
@@ -13,6 +15,15 @@ pub enum Back {
 }
 
 impl Back {
+    pub fn speaks_against_the_version(&self) -> bool {
+        match self {
+            Self::DidNotStart => true,
+            Self::Refused(fault) => {
+                !matches!(fault, Fault::Taken { .. } | Fault::Tool { tool: QUIT })
+            }
+        }
+    }
+
     pub(crate) fn tells(&self, room: &Path) {
         let words = match self {
             Self::DidNotStart => String::new(),
@@ -21,7 +32,7 @@ impl Back {
                 format!("{}\n{}", fault.kind(), folder.display())
             }
         };
-        fs::write(room.join(CAME_BACK), words).ok();
+        notes(room, CAME_BACK, &words).ok();
     }
 
     fn read(words: &str) -> Self {
@@ -40,6 +51,7 @@ impl Back {
             Fault::Elsewhere(Elsewhere::NoApp),
             Fault::Elsewhere(Elsewhere::Image),
             Fault::Elsewhere(Elsewhere::Moved),
+            Fault::Tool { tool: QUIT },
         ];
         if kind.trim().is_empty() {
             return Self::DidNotStart;
@@ -79,6 +91,7 @@ mod tests {
             Back::Refused(Fault::WrongSignature),
             Back::Refused(Fault::AnotherVersion),
             Back::Refused(Fault::Elsewhere(Elsewhere::Moved)),
+            Back::Refused(Fault::Tool { tool: QUIT }),
         ] {
             back.tells(room.path());
             assert_eq!(came_back(room.path()), Some(back));
@@ -87,5 +100,19 @@ mod tests {
         Back::Refused(Fault::Damaged).tells(room.path());
         let other = Back::Refused(Fault::Tool { tool: TOOL });
         assert_eq!(came_back(room.path()), Some(other));
+    }
+
+    #[test]
+    fn what_only_stood_in_the_way_says_nothing_against_the_version() {
+        let folder = PathBuf::from("/Applications");
+        for (back, speaks) in [
+            (Back::DidNotStart, true),
+            (Back::Refused(Fault::WrongSignature), true),
+            (Back::Refused(Fault::Tool { tool: TOOL }), true),
+            (Back::Refused(Fault::Tool { tool: QUIT }), false),
+            (Back::Refused(Fault::Taken { folder }), false),
+        ] {
+            assert_eq!(back.speaks_against_the_version(), speaks, "{back:?}");
+        }
     }
 }
