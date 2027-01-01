@@ -1,3 +1,4 @@
+mod asks;
 mod scenes;
 mod strangers;
 mod touches;

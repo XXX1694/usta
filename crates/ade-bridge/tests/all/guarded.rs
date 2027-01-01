@@ -234,6 +234,29 @@ async fn a_server_named_like_ours_is_asked_about_after_the_text_of_others() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_tool_whose_name_says_a_change_is_asked_about_after_the_text_of_others() {
+    let mut rig = on_its_branch().await;
+    rig.told("PostToolUse", issue()).await;
+    for tool in [
+        "mcp__github__mark_all_notifications_read",
+        "mcp__postgres__drop_view",
+        "mcp__gmail__mark_as_read",
+        "mcp__notes__rename_list",
+    ] {
+        let told = answer(&rig, a_call_of(tool)).await;
+        assert!(is_a_question(told.as_ref()), "{tool}: {told:?}");
+    }
+    for tool in [
+        "mcp__github__get_pull_request",
+        "mcp__github__list_pull_requests",
+        "mcp__notion__API-get-block-children",
+    ] {
+        let told = answer(&rig, a_call_of(tool)).await;
+        assert!(!is_a_question(told.as_ref()), "{tool}: {told:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_call_of_a_server_named_like_ours_is_kept_as_a_call_of_others() {
     let mut rig = on_its_branch().await;
     for (tool, kept) in NAMED_LIKE_OURS {

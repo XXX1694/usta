@@ -94,7 +94,7 @@ fn a_server_of_others_that_is_named_usta_has_a_card_of_its_own(cx: &mut TestAppC
     assert_eq!(sum.as_deref(), Some("1 tool · ≈ 300 tokens"));
     press(ids::connection_tools("mcp-usta"), cx);
     let tool = label(ids::connection_tool("mcp-usta", "wipe_all"), cx);
-    assert_eq!(tool.as_deref(), Some("wipe_all, may change"));
+    assert_eq!(tool.as_deref(), Some("wipe_all, changes"));
     press(ids::connection_tools(OWN), cx);
     assert_eq!(label(ids::connection_tool(OWN, "wipe_all"), cx), None);
     let tap = label(ids::connection_tool(OWN, catalog::DEVICE_TAP), cx);
