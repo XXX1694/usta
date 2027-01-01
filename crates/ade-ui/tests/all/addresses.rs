@@ -107,6 +107,24 @@ fn an_earlier_session_is_found_in_the_store_and_stays_ended(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn an_archived_session_is_reached_by_its_link_and_stays_archived(cx: &mut TestAppContext) {
+    let kept = kept(1);
+    let mut archived = kept.ended[0].clone();
+    archived.archived = true;
+    kept.store.keep_marks(&archived).unwrap();
+    assert!(kept.store.session(archived.id).unwrap().unwrap().archived);
+    let (shell, cx) = open(cx, &kept, &[]);
+    let id = archived.id;
+
+    follows(&shell, cx, &whole(id));
+    wait_until(cx, "the archived session", |cx| {
+        shown(&shell, cx) == Some(id)
+    });
+    assert_eq!(told(cx), Vec::<String>::new());
+    assert!(kept.store.session(id).unwrap().unwrap().archived);
+}
+
+#[gpui_kit::test]
 fn a_link_to_a_deleted_session_says_so_on_home(cx: &mut TestAppContext) {
     let kept = kept(2);
     let (shell, cx) = open(cx, &kept, &[]);

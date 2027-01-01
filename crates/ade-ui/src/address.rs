@@ -7,6 +7,7 @@ use tokio::sync::mpsc::{self, Receiver};
 
 use crate::cockpit::Cockpit;
 use crate::toasts::{self, Toast};
+use crate::{offscreen, quit};
 
 const SCHEME: &str = "usta://session/";
 const QUESTION: &str = "question";
@@ -92,6 +93,8 @@ pub(crate) fn follows(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut A
         .spawn(cx, async move |cx| {
             while let Some(link) = called.recv().await {
                 let followed = cockpit.update_in(cx, |cockpit, window, cx| {
+                    quit::unfolds(window);
+                    offscreen::bring_forward(window, cx);
                     cockpit.follow_an_address(&link, window, cx);
                 });
                 if followed.is_err() {
