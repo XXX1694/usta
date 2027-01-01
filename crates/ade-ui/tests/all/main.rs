@@ -368,6 +368,7 @@ mod wired;
 mod without_a_mouse;
 mod woken_agents;
 mod workline;
+mod workline_count;
 mod workline_read;
 mod worktree_arrival;
 mod worktree_files;

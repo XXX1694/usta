@@ -5,6 +5,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 ## Sub-features
 
 - `line-signs`: a dot was answered, a ring was edited and not checked, a green disc passed, a red cut fell, a notch below is a commit. What was undone is dim.
+- `line-count`: the line says what it is before any pointer: the quiet line under the name of the chat ends with how many requests it holds, `7 requests`. A narrow head cuts that word first, and where no line stands no request is counted.
 - `line-state`: the last sign says the same as the word of the session in the list of projects and on Home. While the proof of a turn is being made (up to 3 s) both say that it is at work; a question that changed nothing is answered, whatever the turn before it came to. A chat that asks in words and rests waits for you on the line too.
 - `line-turn`: the request at work ends in a turquoise line that grows by the steps of the plan, or by every step that is done.
 - `line-hint`: the pointer brings the words of the request, its hour, its check and its files.
@@ -33,7 +34,7 @@ Preconditions:
 
 Steps:
 
-- **Look.** The line `id:line-of-work` lies on the rule under the head.
+- **Look.** The line `id:line-of-work` lies on the rule under the head, and the line under the name `id:session-name` ends with `4 requests`.
 - **Ask.** `move id:line-of-work`, `wait 900`. The hint `id:line-of-work-told` stands under the line.
 - **Go.** `click id:line-of-work`. The chat stands at the request, and `id:jump-to-latest` is there.
 - **Walk.** `key cmd-alt-up`, then `key cmd-alt-down`. The chat goes one request back and one on.
