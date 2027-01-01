@@ -154,11 +154,15 @@ def day_in_a_week(rows, today):
     return begins, share(rows, "day", "week", begins, ends, WEEK)
 
 
+def mondays(begins, ends):
+    first = begins + timedelta(days=-begins.weekday() % WEEK)
+    return len(range(first.toordinal(), ends.toordinal(), WEEK))
+
+
 def week_in_a_month(rows, today):
     ends = month(today)
     begins = month(ends - timedelta(days=1))
-    weeks = (ends - begins).days / WEEK
-    return begins, share(rows, "week", "month", begins, ends, weeks)
+    return begins, share(rows, "week", "month", begins, ends, mondays(begins, ends))
 
 
 def hours(rows, name, today, count):

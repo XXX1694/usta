@@ -54,7 +54,7 @@ These people numbers are only what the open counter received. They are not an es
 - {day_in_a_week}
 - {week_in_a_month}
 
-100% would be everybody every day, or every week. One day in a week is 14%, one week in a month about 23%. · 100% значило бы: все и каждый день или каждую неделю. Один день в неделю это 14%, одна неделя в месяц около 23%.
+100% would be everybody every day, or everybody in every week that begins in the month. One day in a week is 14%; one week in a month is 25%, or 20% when the month has five Mondays. With few people both numbers jump. · 100% значило бы: все и каждый день, или все в каждую неделю, которая начинается в этом месяце. Один день в неделю это 14%; одна неделя в месяц это 25%, а в месяце с пятью понедельниками 20%. Когда людей мало, оба числа скачут.
 
 ## When people come · Когда заходят
 
@@ -95,7 +95,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Builds of the developers and of the robots of this project are not counted.
 - Downloads before 0.9.0 are not shown, as our own cannot be told apart there. Later ones are written down in [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) and taken away.
 - The numbers are read once an hour, and GitHub is sometimes late. An hour or a day can get a little of its neighbour.
-- Whether people come back is worked out from the same three numbers, for the last week and the last month that are over: the people of a usual day by the people of the week, the people of a usual week by the people of the month. It names nobody and says nothing about one person.
+- Whether people come back is worked out from the same three numbers, for the last week and the last month that are over. A day in its week: the people counted on its seven days, by seven, by the people of the week. A week in its month: the people a week counted anew within the month, by the weeks that begin in it, by the people of the month. A week that lies across two months is counted where its people first came, so the second number is the coarser one. It names nobody and says nothing about one person.
 - Whoever works at midnight UTC is counted at that hour, as a new day begins then.
 - A faint column is not over yet.
 
@@ -110,7 +110,7 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 - Сборки разработчиков и роботов проекта не считаются.
 - Скачивания до 0.9.0 не показаны: наши среди них не отличить. Более поздние наши записаны в [ours.csv]({repository}/blob/beta/scripts/usage/ours.csv) и вычтены.
 - Числа читаются раз в час, и GitHub иногда опаздывает. Часу или дню может достаться немного от соседнего.
-- Возвращаются ли люди, видно по тем же трём числам, за последние законченные неделю и месяц: люди обычного дня делятся на людей недели, люди обычной недели на людей месяца. Никого в отдельности это не называет.
+- Возвращаются ли люди, видно по тем же трём числам, за последние законченные неделю и месяц. День в неделе: люди, посчитанные за семь её дней, делятся на семь и на людей недели. Неделя в месяце: люди, которых неделя посчитала заново внутри месяца, делятся на число недель, начавшихся в нём, и на людей месяца. Неделя на стыке двух месяцев считается там, где её люди зашли впервые, поэтому второе число грубее. Никого в отдельности это не называет.
 - Кто работает в полночь UTC, посчитан в этот час: тогда начинается новый день.
 - Неяркий столбик ещё не закончился.
 
