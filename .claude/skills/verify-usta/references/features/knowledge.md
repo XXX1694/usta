@@ -20,7 +20,7 @@ Everything Claude reads before the first word stands in one place, with its weig
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh knowledge`.
+One picture: `scripts/play.sh feature knowledge`.
 
 Preconditions:
 

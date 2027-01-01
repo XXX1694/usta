@@ -14,7 +14,7 @@ A click on a line of Changes tells the message it came from, what the agent said
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh why-this-line`.
+One picture: `scripts/play.sh feature why-this-line`.
 
 Preconditions:
 

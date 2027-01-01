@@ -17,7 +17,7 @@ A second chat stands beside the first. One of them is active, and only it hears 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh two-sessions`.
+One picture: `scripts/play.sh feature two-sessions`.
 
 Preconditions:
 

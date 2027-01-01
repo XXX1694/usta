@@ -17,7 +17,7 @@ What the person has told an agent twice becomes a rule of the project with one p
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh rules-from-messages`.
+One picture: `scripts/play.sh feature rules-from-messages`.
 
 Preconditions:
 

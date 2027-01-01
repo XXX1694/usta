@@ -14,7 +14,7 @@ What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, S
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh connections`.
+One picture: `scripts/play.sh feature connections`.
 
 Preconditions:
 

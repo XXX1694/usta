@@ -16,7 +16,7 @@ The own commands of a project run when an agent says that it has finished. A fai
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh checks`.
+One picture: `scripts/play.sh feature checks`.
 
 Preconditions:
 

@@ -17,7 +17,7 @@
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh demo`.
+One picture: `scripts/play.sh feature demo`.
 
 Preconditions:
 

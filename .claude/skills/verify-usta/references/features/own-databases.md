@@ -16,7 +16,7 @@ Two sessions of one project no longer spoil each other's data: every worktree ge
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh own-databases`.
+One picture: `scripts/play.sh feature own-databases`.
 
 Preconditions:
 

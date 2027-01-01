@@ -22,7 +22,7 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh updates`.
+One picture: `scripts/play.sh feature updates`.
 
 Preconditions:
 

@@ -211,7 +211,7 @@ fn every_feature_can_be_played_or_says_why_not() {
         let script = root().join(format!("scripts/shots/map/{feature}.txt"));
         let has_none = map.lines().any(|line| line.starts_with("No picture: "));
         assert_ne!(script.exists(), has_none, "{feature}");
-        let told = format!("`scripts/feature.sh {feature}`");
+        let told = format!("`scripts/play.sh feature {feature}`");
         assert_eq!(map.contains(&told), !has_none, "{feature}");
     }
 }

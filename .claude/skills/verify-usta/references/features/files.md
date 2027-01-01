@@ -18,7 +18,7 @@ The tree of files is a tab of the right island, with what git says of them and w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh files`.
+One picture: `scripts/play.sh feature files`.
 
 Preconditions:
 

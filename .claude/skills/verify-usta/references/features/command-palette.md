@@ -22,7 +22,7 @@ One field finds files, sessions, projects, commands, words said in old conversat
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh command-palette`.
+One picture: `scripts/play.sh feature command-palette`.
 
 Preconditions:
 

@@ -6,13 +6,13 @@ One file for one area, all with the same four headings. Where a capability lives
 
 ## Baseline preconditions
 
-- A debug build with the driver: `cargo build -p ade-ui --features driver`. Any other build or test of `ade-ui` replaces that program.
+- One command plays everything here and answers with the path of the picture: `scripts/play.sh`. `scripts/play.sh feature <name or number in this list>` plays one feature, from `scripts/shots/map/`; a feature without a picture says why after `No picture:`. `scripts/play.sh scene <name> [order]...` opens one still state of the demo and plays the orders, `scripts/play.sh steps <file>` plays a file of `scripts/shots/`.
+- It wants a debug build with the driver and says so when there is none or when the sources are newer: `cargo build -p ade-ui --features driver`, or `--build`. Any other build or test of `ade-ui` replaces that program.
 - No window on the screen. The driver draws without one and never takes the mouse, the keyboard or the foreground.
-- `--demo --scene <name>` for one still state with invented projects, `--data <file>` with a throwaway folder for real work.
+- A scene is one still state with invented projects. A recipe that begins with `# ground shop` works in a real project made for it. Each run has a home, a store and a temporary folder of its own, gone when the picture is there.
 - Never the history of a person, a real project, the installed Usta, a real server or somebody else's containers.
-- English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise.
+- English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise: `--tongue`, `--look`, `--size`.
 - A recipe starts from a fresh start of its scene.
-- `scripts/feature.sh <name or number in this list>` plays one feature and takes one picture of it, from `scripts/shots/map/`. A feature without one says why after `No picture:`.
 
 ## Driving conventions
 
@@ -20,7 +20,7 @@ One file for one area, all with the same four headings. Where a capability lives
 - Point at `id:` before `label:` or `role:`, and never at a position on the screen.
 - An id with a session in it ends with the id of that session, as `id:home-card-00000001-0000-4000-8000-000000000000`. In a recipe `…` stands for that end.
 - The clock belongs to the script. `wait 27000` passes in a moment, and pictures of one script are alike.
-- A recipe that names a file of `scripts/shots/` is played by `scripts/shots.sh`. The other steps were written from the code and the tests and wait for their first run: correct them here when they are wrong.
+- A recipe that names a file of `scripts/shots/` is played by `scripts/play.sh steps <that file>`. The other steps were written from the code and the tests and wait for their first run: correct them here when they are wrong.
 - Never weaken a recipe to make it pass. What cannot be reached goes under `Gotchas` with the reason.
 
 ## Proof and skip reporting

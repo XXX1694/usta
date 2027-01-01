@@ -15,7 +15,7 @@ A command that shows the log of a server is written once and starts only on a pr
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh server-logs`.
+One picture: `scripts/play.sh feature server-logs`.
 
 Preconditions:
 

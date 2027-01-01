@@ -22,7 +22,7 @@ One button at the foot of Changes is always the next step of the work: Commit, P
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh commit-and-push`.
+One picture: `scripts/play.sh feature commit-and-push`.
 
 Preconditions:
 

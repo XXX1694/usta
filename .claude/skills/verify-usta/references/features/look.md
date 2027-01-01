@@ -23,7 +23,7 @@ Six themes, own ones, an accent, a font, a density, a size of the text, glass an
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh look`.
+One picture: `scripts/play.sh feature look`.
 
 Preconditions:
 

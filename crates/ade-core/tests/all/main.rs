@@ -43,6 +43,7 @@ mod line_of_work;
 mod minute;
 mod open_files;
 mod phone_scenes;
+mod played;
 mod pointed;
 mod prefs;
 mod program;

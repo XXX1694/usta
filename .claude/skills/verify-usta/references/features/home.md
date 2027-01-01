@@ -23,7 +23,7 @@ The first page of every morning: one sentence says who needs the person, and eve
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh home`.
+One picture: `scripts/play.sh feature home`.
 
 Preconditions:
 

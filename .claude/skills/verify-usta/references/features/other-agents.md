@@ -18,7 +18,7 @@ Beside Claude Code a session can run Codex or a plain shell in its terminal. An 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh other-agents`.
+One picture: `scripts/play.sh feature other-agents`.
 
 Preconditions:
 

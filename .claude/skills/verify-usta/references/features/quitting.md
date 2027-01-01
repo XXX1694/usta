@@ -17,7 +17,7 @@ Leaving never loses work in silence. Usta asks when an agent, a file, a commit o
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh quitting`.
+One picture: `scripts/play.sh feature quitting`.
 
 Preconditions:
 

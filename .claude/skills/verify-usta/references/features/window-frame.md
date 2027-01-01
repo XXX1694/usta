@@ -22,7 +22,7 @@ One window of glass: a strip of capsules on top and two islands under it, a midd
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh window-frame`.
+One picture: `scripts/play.sh feature window-frame`.
 
 Preconditions:
 

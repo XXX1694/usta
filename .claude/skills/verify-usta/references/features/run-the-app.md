@@ -21,7 +21,7 @@ One press starts the project with the command Usta knows, and Preview opens at t
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh run-the-app`.
+One picture: `scripts/play.sh feature run-the-app`.
 
 Preconditions:
 

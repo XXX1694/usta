@@ -21,7 +21,7 @@ One page of islands that applies at once: a list of the chapters with a search a
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh settings`.
+One picture: `scripts/play.sh feature settings`.
 
 Preconditions:
 

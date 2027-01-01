@@ -20,7 +20,7 @@ A form that begins with the question `What should Claude do?` and starts an agen
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh new-session`.
+One picture: `scripts/play.sh feature new-session`.
 
 Preconditions:
 

@@ -16,7 +16,7 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh go-back`.
+One picture: `scripts/play.sh feature go-back`.
 
 Preconditions:
 

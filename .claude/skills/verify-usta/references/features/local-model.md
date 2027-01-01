@@ -15,7 +15,7 @@ If Ollama runs on this Mac it can name sessions, draft commits and sum up what w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh local-model`.
+One picture: `scripts/play.sh feature local-model`.
 
 Preconditions:
 
