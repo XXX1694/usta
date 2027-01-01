@@ -1,0 +1,59 @@
+# Usta design: what 0.12.0 to 0.14.0 added
+
+What these releases added for one surface, as their branches wrote it, moved out of `docs/DESIGN.md` on 2027-01-01 as it stood. It holds unless a later release or `docs/DESIGN.md` says otherwise. Grep for the surface you touch; nobody reads this file whole. A section it names without a file (Glass, Motion, Spacing and size, Column heads, Adapting to the window) is in `docs/DESIGN.md`.
+
+## Since 0.12.0
+
+The glass and its tokens are under Glass, the rules of motion under Motion. What else changed:
+
+- **The sign of a session** (`session_sign`, `tokens::sign`): nine dots, a dot is 3, the gap 2, the sign 13; an unlit dot is 22 % of its ink; a running dot dips to 25 % once in 1.6 s, and the dots run only in the head of the open session, the view that a working agent wakes anyway. A view asks `session_sign::dots_of(id, cx)`, `ink_of`, `word_of` and `signal::own`. The sign is given by `ade_core::Worn::handed_out`, the colour and the dots that were taken longest ago among the living sessions, free ones first, and is kept with the session; an old session wears what its id gives. The colour of a sign is the colour as written, in every look and on every desk; the word of a pill has an ink of its own (`Look::session_words`), moved along the hue until it reads on its fill.
+- **A state in a word is a pill**, `pill::pill(id, word, Says)`: one pale fill of its ink at `pills.share`, no edge, 20 high with 8 at its sides. `Waits 3m` on Home; `Working` in the colour of the session, `Needs you`, `Ready`, `Failed` in the head of a session, only when neither the list nor the bar says it. Pills on the rows of Home under `Working` and `Ready` come with the cards of the next step.
+- **What waits lies on the warm sheet**: on Home the open question and every other session that waits, in a session the card that waits, in a team the card of a helper. Rows on it lie on `glass.plate` (`surface::insets_of_what_waits`); what must hide text on it takes `surface::ground_of_what_waits`. Without glass only the open question on Home, and in a session the card, has the amber line.
+- **The line of work** draws its step under way in the colour of its session (`session_sign::ink_of`); green and red stay what they are.
+- **A question of several answers** is answered in its card: every option is turned on and off by a click, its digit, Enter or Space, a tick shows what is chosen, and `Reply` sends the set. Home does not offer such a question: one click there would send one answer.
+- **A failed agent of the team**: its page draws why it fell (`TEAM_WHY`, body) and what comes next (`TEAM_NEXT`, meta, quiet) under its head, and `Ask to start again` (`TEAM_AGAIN`, `.offered`) first among the ways when nobody leads it any more. The button puts a draft into the message box and sends nothing.
+- **Stopping git by hand**: after `waits::GIT_RUNS_LONG` 3 s of a commit or a push a row stands over the buttons of the foot of Changes (`CHANGES_STOPPING`, `CHANGES_STOP`), in the shape of "Bring into the project": a quiet sentence and a word button at the right.
+- **A reason and the act that answers it never part**: the line about what was merged carries its button (`Take` or `Merge`) with its reason, and it stands once, at the foot of Changes when that is in sight, else in the chat.
+- **A refusal that names who is in the way offers the way out beside it**: `Free` beside `Open the project` when sessions that only answered hold the worktrees.
+- **The card on Home of a session that asks** says the last line of the answer as it was written: marks of a heading, paired `**` and backticks are taken off, hidden signs are spelled out. A line that cannot be told whole (an item of a list, more than 240 letters) leaves the card with `Asks you`.
+- **The tooltip of a session row** says what the row says, each time it is drawn (`ids::SESSION_TOLD`).
+- **A question that has more to say than the decision needs** says the decision in two sentences and puts the rest below an empty line, one line for each kind of thing, only the kinds that occur. The note of every question is one element, `ids::QUESTION_NOTE`.
+- **A place that was shown stays in sight** in the editor: a room of another height shows the place again, until a hand ends it: a wheel or a press in the text, a cursor that moved, a text that changed.
+- **A folder that is not watched** says so in one quiet line of Changes with `Refresh` beside it; a file whose content is not on this Mac says so in the place of its diff, like a binary one.
+
+## Since 0.13.0
+
+The strip, the list of projects and the heads are under Spacing and size, Column heads and Adapting to the window, what moves is under Motion. What else changed:
+
+- **Home is islands in lanes.** `Needs you`, `Working`, `Ready` side by side under flat capsules with a name and a count; the amber dot of `Needs you` only with a number. An island says its sign and project, the mark and the pill of its state, its name, what it does now, its steps or its line of work, the lines it changed, how long, and one next act as a button. What waits lies on the warm sheet without a hairline; without glass it has that of a card, and the open question the amber one. Four islands of a section, then `N more`. What would not fit is told whole under the pointer. An empty lane keeps its room, so an island that comes moves no other lane.
+- **A lane is no parent of its islands:** it has no element id, its bounds are told by an empty child. An id there would change the path of every island with its lane and begin its hover, its sign and its words anew.
+- **The overview** says how things stand and is no list of sessions: the sentence, the branches with their lines in the colour of their session (dashes while it works), one bar for the last check of each, the limits under `Limits`, a cost under `Spend` only when there is one, the queue. It is `surface::island`, and called over the lanes `Material::Overlay`.
+- **The command island** holds no text of its own: the first letter opens the palette with it. While the palette is open the island is not drawn, it is the palette. Plain words get a door at the foot of the palette, `New session with these words` (⌘Enter); nothing goes to an agent before `Start` there.
+- **The message box is an island**, and a question of the agent stands on it: the last thing that waits, and only a question that is answered here. A permission, a plan, a question beside another chat or beside the code keep their card in the chat. The keyboard is not given to the question by itself; from an empty box ↑ goes to the last answer and ↓ to the first, choosing nothing, and the box says `↑↓ · Enter` exactly while that holds. A key that scrolls does not make the card rest again, the wheel does.
+- **Two ways out of the message box while the agent works:** the word `Send` puts the message into the queue, the flash beside it sends it into the turn. The flash is quiet, has no word and says in its tooltip what happens to the work. Over the queue the same act is the word `Send now`: muted while the turn goes on, bright when the queue is held.
+- **Find in a chat** is one quiet line over the conversation, like that of a file: the field, the count, up, down, close. Found places have the same two grounds as in the code.
+- **Saved requests** take the place of the three examples in an empty chat, at most five rows with a bookmark; the rest are in the search. With nothing saved nothing changes.
+- **The block of an issue** under a field is one component for both forms, `new_session::Shown`; in the form of a task it has one more line, the branch. The rows of a list are a small tick, the words in at most two lines and, under them, one quiet line about the issue and a second one where there is something to beware of. They take the place of the field.
+- **The forecast of the queue** is one quiet line in the muted ink under the line of the head, two in a narrow window. No second bar, no colour, no warning sign: the names say enough.
+- **A call of an MCP server** wears the plug, the sign of Connections. Its state is one quiet word with the time beside the name; only an error is red and only a wait for the person is bright.
+- **Settings lie on the glass of the window like Home:** the list of chapters is a card of 216 that is as high as its rows, the chapters are cards of at most 720, the gap of the window between them. The chosen row has the plate and the bright ink. A chapter names itself in quiet ink at its top, without a rule. There is no running head: the list says where the page stands.
+- **Voice:** a field at rest shows nothing new; only long texts have the quiet microphone at their lower right. While it listens the microphone wears the accent, and one quiet line under the field says what goes on; in a search bar of one line it stands at its right end, in the palette in its foot. A form asks `folio::blank` or `folio::lines` and hears by itself; a masked field (`Blank::secret`) and a field of code (`Blank::code`) never do.
+- **By cable.** A phone is a row: name, how it is connected, and either `Choose` or one line with what to do. No warning colour for a phone that only waits for a hand. `Hot reload` and `Hot restart` stand in a row of their own under the strip of Preview, only while `flutter run` goes. The log of a phone is folded to one line under the screen; its lines are those of the log of the services.
+- **The card of a deed on a phone** says the deed in words of a person, `remove this app from your phone`; under it stand the phone, the app and the file or the line, no JSON. `Allow always` is not there.
+- **A setting is heard whole:** `page::setting` gives the hint under its name to assistive technology as its description, and so does the heading of a section on Home with its tooltip. The switch for the closed lid is such a row and nothing new to look at.
+- **Ids for tests and the driver:** `home-command`, `home-command-send`, `palette-scrim`, `palette-tell`, `island-chat`, `island-composer`, `island-field`, `island-asked`, `composer-answer-keys`; `waiting-card` is the sheet of the island while a question stands on it.
+- **Gone:** `SIDEBAR_WIDTH` and its range, `TRAFFIC_LIGHTS_ON_A_PAGE`, the tokens of the floor of commits (`commits::LEAST`, `BESIDE`, `GRIP` and the like), `home::WHY`, `home::OF_A_PROJECT`, `home::SPENT`, `home::LINES`.
+
+## Since 0.13.1
+
+- **Voice:** the microphone is a switch. At rest quiet, "Dictate" with its key; while it is on it wears the accent and says "Finish dictation". The line under the field says what goes on: turning the microphone on, listening and in which language, a download with its percent and a way out, finishing, or the reason.
+- `Spot` names a place and a `Page`: how the text there is read, where the cursor stands, how a range is changed. `Page::unless` sends the words into the kept draft while the field shows something else.
+- Keys: ⌘D, Dictate, everywhere outside the text of the code editor; F4 the same.
+
+## Since 0.14.0
+
+- A screen that is only looked at has no buttons of the device, no `Take over`, no cursor and no tip about touches. Its one act, the picture, is an icon in the strip of Preview, between `Point` and the board.
+- **A new version proves itself in three steps**: it begins beside the old one, it begins in its place, it stays with its history open. Each failure brings the old one back, and only a program that holds the pulse may be ended for it.
+- **A question about a thing Usta cannot know** leaves it alone by its first answer and offers the other as a second button, instead of guessing.
+- The sheets of the islands fill their room at every moment of a motion; what is written on them is laid out once and slides.
+- A row of tabs that has no room gives up, in this order: its air, its numbers, its long words, the button beside it.

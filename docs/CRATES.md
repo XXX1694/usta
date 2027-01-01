@@ -35,4 +35,4 @@ cargo test --workspace
 cargo run -p ade-ui -- --smoke
 ```
 
-The rules every change follows are in [CLAUDE.md](../CLAUDE.md). The product and its look are described in [VISION.md](VISION.md), the phases in [ROADMAP.md](ROADMAP.md), the live state, decisions and measurements in [PROGRESS.md](PROGRESS.md). [SCENARIOS.md](SCENARIOS.md) lists what can go wrong and what a person sees then, [HARNESS.md](HARNESS.md) what Usta costs and gains beside bare Claude Code.
+The rules every change follows are in [CLAUDE.md](../CLAUDE.md). The product and its look are described in [VISION.md](VISION.md), the phases in [ROADMAP.md](ROADMAP.md), what is open now in [PROGRESS.md](PROGRESS.md), the decisions and measurements of every release in [history/](history/README.md). [SCENARIOS.md](SCENARIOS.md) lists what can go wrong and what a person sees then, [HARNESS.md](HARNESS.md) what Usta costs and gains beside bare Claude Code.

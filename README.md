@@ -103,7 +103,7 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 ./scripts/bundle-macos.sh
 ```
 
-The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a change in [CLAUDE.md](CLAUDE.md), the idea of the product in [docs/VISION.md](docs/VISION.md).
+How to take part is in [CONTRIBUTING.md](CONTRIBUTING.md). The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a change in [CLAUDE.md](CLAUDE.md), the idea of the product in [docs/VISION.md](docs/VISION.md).
 
 <h2 id="license">License</h2>
 

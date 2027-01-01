@@ -11,6 +11,8 @@ The person keeps correcting the same agent mistake. Change the repository so the
 
 A class counts when it has happened at least twice: review comments, reverts, `docs/notes/`, failed CI, or the same chat correction. Group by cause, not by file.
 
+What the reviews found is counted, not remembered: `./scripts/verdict.sh --findings` prints every finding of the last 30 merged pull requests, one line each with its kind, its state and its place. `./scripts/verdict.sh --findings | cut -f3 | sort | uniq -c` says which kind comes back.
+
 ## Fix at the highest level that works
 
 1. **Architecture or data.** One owner, one supported path, delete the old way agents copy.

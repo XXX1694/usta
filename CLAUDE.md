@@ -4,11 +4,12 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
-- Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction
+- Where the work stands, what only the owner can do, known issues: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction. It is short and stays so
+- What was decided and measured before, release by release: `docs/history/`. Grep it for a reason; never read it whole, and not at the start of a session
 - Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
 - **Backlog**: GitHub Issues, https://github.com/XXX1694/usta/issues, rules in `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open the issues first, before the roadmap, the journals or old branches: they hold what is left. Read and close issues; do not keep item lists in markdown. Titles keep `Б-<n>`. A finished item is closed, with a human line in `CHANGELOG.md`. Owner-only checks carry `backlog:owner`.
 - What Usta can do and how a person gets there: `.claude/skills/verify-usta/references/features/README.md`. A change of what a person can do changes its file there in the same commit
-- Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
+- Design system (roles, tokens, the rules of every screen; `--gallery` shows them): `docs/DESIGN.md`. Components and the rules of one surface lie in `docs/design/`: read the part of the surface you touch
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
 
@@ -127,6 +128,8 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
 | Overnight handoff complete | `overnight-usta` contract; decision log for morning audit |
+| `docs/PROGRESS.md` and `docs/DESIGN.md` stay short; history and single surfaces lie beside them | `ade-core` `short_reading` tests |
+| A pull request carries the verdict of a review its author did not write | `scripts/verdict.sh <pr>` fails without a verdict that read the head commit, names another reviewer than the author and leaves nothing required open (`ade-core` `verdict` tests hold the script). Nothing runs it by itself and it believes the names it is given: review-only, debt |
 
 Treat review-only rows as debt and promote them with `correct-usta` after the second failure.
 
@@ -142,8 +145,8 @@ Treat review-only rows as debt and promote them with `correct-usta` after the se
 
 - Every piece of work has its own worktree in `.claude/worktrees/`, cut from a fresh `origin/beta`. The main checkout may stand on an old branch: read and change nothing there. Remove a worktree after its merge.
 - Conventional Commits, one commit per coherent piece. Commit and push the branch often. A branch lives a day at most.
-- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
-- Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again.
+- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes and deletes them: `## Changelog` into `CHANGELOG.md`, `## Progress` into a new `docs/history/PROGRESS-<version>.md` and only what a session needs at its start into `docs/PROGRESS.md`, `## Design` into `docs/DESIGN.md` or `docs/design/` (`docs/notes/README.md`).
+- Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again. The verdict stands at the pull request in the form of `review-usta`, and `./scripts/verdict.sh <pr>` says whether it stands.
 - Never force-push, never rewrite pushed history, never `git push --tags`.
 
 ## Release
