@@ -1,4 +1,8 @@
-use ade_core::{MOST_COPIES, ProjectId, QueueTaskId, QueuedTask, copies_held};
+use std::collections::HashSet;
+
+use ade_core::{
+    MOST_COPIES, ProjectId, QueueTaskId, QueuedTask, TaskPlace, began_its_copy, copies_held,
+};
 use ade_words as say;
 
 use super::words::in_short;
@@ -37,11 +41,17 @@ fn of(project: ProjectId, state: &CockpitState) -> Copies<'_> {
     if held.unwrap_or_default() < usize::from(MOST_COPIES) {
         return Copies::SomeAreFree;
     }
-    let has_ended = |task: &&QueuedTask| task.step.is_over() && task.holds_its_copy();
-    let ended = own.iter().copied().filter(has_ended);
-    let ended: Vec<&QueuedTask> = ended
-        .filter(|task| copy_of(task, state).is_some())
+    let comes_to =
+        |task: &&&QueuedTask| matches!(task.place, TaskPlace::SameCopy(_)) && !task.step.is_over();
+    let followers = own.iter().filter(comes_to);
+    let awaited: HashSet<QueueTaskId> = followers
+        .map(|task| began_its_copy(task, &own).id)
         .collect();
+    let gives_back = |task: &&QueuedTask| {
+        let has_ended = task.step.is_over() && task.holds_its_copy();
+        has_ended && !awaited.contains(&task.id) && copy_of(task, state).is_some()
+    };
+    let ended: Vec<&QueuedTask> = own.iter().copied().filter(gives_back).collect();
     match ended.is_empty() {
         true => Copies::AreAllInUse,
         false => Copies::WaitForALook(ended),
@@ -193,6 +203,37 @@ mod tests {
         assert_eq!(
             whole(&cut, Tongue::English),
             format!("{UNTIL_SEEN}: “Trip export with one row for every expen…”")
+        );
+    }
+
+    #[test]
+    fn an_ended_task_that_a_follower_still_comes_to_is_not_named() {
+        let project = ProjectId::new();
+        let at_work = (1..MOST_COPIES).flat_map(|slot| holding(project, QueueStep::Asked, slot));
+        let mut state = CockpitState::after(at_work);
+        let draft = QueueDraft::new(project, "Owner of a copy");
+        let mut owner = QueuedTask::new(draft, 0, time::now());
+        owner.step = QueueStep::Done;
+        let its_copy = in_a_copy(&mut owner, Some(0));
+        let mut follower = task_of(project, QueueStep::Waiting);
+        follower.place = TaskPlace::SameCopy(owner.id);
+        hears(&mut state, [its_copy, told(&owner), told(&follower)]);
+        let in_use = [
+            "all 12 copies are in use",
+            "needs a free copy: all 12 are held by tasks that have not ended",
+        ];
+        assert_eq!(
+            says_in_full(&state, project, Tongue::English),
+            in_use,
+            "a look at the owner gives no copy back while its follower comes"
+        );
+
+        hears(&mut state, ended_as(project, "Receipts of the year", 12));
+        let named = format!("{UNTIL_SEEN}: “Receipts of the year”");
+        assert_eq!(
+            says_in_full(&state, project, Tongue::English),
+            [LOOK.to_owned(), named],
+            "only who gives a copy back is named and counted"
         );
     }
 
