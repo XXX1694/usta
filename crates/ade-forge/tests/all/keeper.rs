@@ -91,6 +91,10 @@ impl Door for Asked {
     fn close_issue(&self, _repo: &Repo, _number: u64) -> Result<(), Lack> {
         Err(Lack::NoProgram)
     }
+
+    fn comment(&self, _repo: &Repo, _issue: u64, _text: &str) -> Result<(), Lack> {
+        Err(Lack::NoProgram)
+    }
 }
 
 fn keeper(door: Arc<dyn Door>) -> (Keeper, Receiver<News>) {

@@ -48,6 +48,7 @@ mod tests {
                 id: IssueId { repo, number: 12 },
                 title: "Percent field accepts 120".to_owned(),
                 closed_at: None,
+                told_at: None,
             },
             author: Author {
                 login: "devon".to_owned(),

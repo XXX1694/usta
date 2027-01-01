@@ -252,11 +252,15 @@ impl Panel {
             && rules.is_some_and(|rules| rules.base != pr.branch)
             && !cockpit.has_dropped_the_branch_of(&pr.id);
         let has_an_issue = pr.state == PrState::Merged && cockpit.issue_is_still_open(session);
+        let may_tell = pr.state != PrState::Closed && cockpit.may_write_to_the_issue(session);
+        let has_told = cockpit.wrote_to_the_issue_at(session).is_some();
         let all = [
+            (may_tell && !has_told, PrOther::WriteToTheIssue),
             (runs_again, PrOther::RunAgain),
             (may_merge && may_merge_anyway(pr), PrOther::MergeAnyway),
             (has_a_branch, PrOther::DeleteTheBranch),
             (has_an_issue, PrOther::CloseTheIssue),
+            (may_tell && has_told, PrOther::WriteToTheIssue),
         ];
         let these = all
             .into_iter()

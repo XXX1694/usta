@@ -131,3 +131,110 @@ ru = "Закрыть issue {number} на {server}?"
 [closes]
 en = "Close issue"
 ru = "Закрыть issue"
+
+[write_there]
+en = "Comment in the issue…"
+ru = "Комментарий в issue…"
+
+[comment_in]
+with = ["number", "server"]
+en = "Comment in issue {number} on {server}"
+ru = "Комментарий в issue {number} на {server}"
+
+[work_is_in]
+with = ["pr", "title"]
+en = "The work is in {pr}: {title}"
+ru = "Работа в {pr}: {title}"
+
+[merged_in]
+with = ["pr", "title"]
+en = "Done and merged in {pr}: {title}"
+ru = "Сделано и влито в {pr}: {title}"
+
+[checks_passed]
+en = "All checks passed."
+ru = "Все проверки прошли."
+
+[checks_none]
+en = "The server ran no checks."
+ru = "Сервер не запускал проверок."
+
+[checks_going]
+with = ["done", "all"]
+en = "Checks are still going: {done} of {all}."
+ru = "Проверки ещё идут: {done} из {all}."
+
+[checks_partly]
+with = ["passed", "all"]
+en = "Checks passed: {passed} of {all}."
+ru = "Прошли проверки: {passed} из {all}."
+
+[checks_failed]
+with = ["names"]
+en = "Failed: {names}."
+ru = "Упали: {names}."
+
+[sends]
+en = "Send comment"
+ru = "Отправить комментарий"
+
+[copies_the_comment]
+en = "Copy"
+ru = "Скопировать"
+
+[comment_is_copied]
+en = "The comment is copied"
+ru = "Комментарий скопирован"
+
+[comment_is_there]
+with = ["number"]
+en = "The comment is in issue {number}"
+ru = "Комментарий добавлен в issue {number}"
+
+[everyone_reads_it]
+en = "Everyone who sees the issue will read it. Nothing is sent before you press the button."
+ru = "Его прочтут все, кто видит issue. До нажатия кнопки ничего не отправляется."
+
+[copy_it_instead]
+with = ["server"]
+en = "Not signed in to {server}. Copy the text and put it into the issue yourself."
+ru = "Вход в {server} не выполнен. Скопируйте текст и вставьте его в issue сами."
+
+[comment_has_a_key]
+en = "This looks like a key. Take it out before you send the comment."
+ru = "Похоже на ключ. Уберите его перед отправкой."
+
+[comment_may_be_there]
+with = ["server"]
+en = "{server} gave no clear answer. Look whether the comment is there before you send it again."
+ru = "{server} не дал ясного ответа. Проверьте, нет ли там комментария, прежде чем отправлять снова."
+
+[write_again]
+with = ["when"]
+en = "Comment again (sent at {when})…"
+ru = "Ещё комментарий (отправлен в {when})…"
+
+[one_went_already]
+with = ["when"]
+en = "A comment went to this issue at {when}. Everyone who sees the issue will read this one too."
+ru = "В это issue уже ушёл комментарий в {when}. Этот тоже прочтут все, кто видит issue."
+
+[comment_refused]
+with = ["server", "words"]
+en = "{server} did not take the comment: {words}"
+ru = "{server} не принял комментарий: {words}"
+
+[comment_offline]
+with = ["server"]
+en = "No connection to {server}. Look whether the comment is there before you send it again."
+ru = "Нет связи с {server}. Проверьте, нет ли там комментария, прежде чем отправлять снова."
+
+[comment_limited]
+with = ["server"]
+en = "{server} takes no more requests for now. Send the comment later."
+ru = "{server} пока не принимает запросы. Отправьте комментарий позже."
+
+[comment_said]
+with = ["server", "words"]
+en = "Look whether the comment is there before you send it again. {server} answered: {words}"
+ru = "Проверьте, нет ли там комментария, прежде чем отправлять снова. Ответ {server}: {words}"

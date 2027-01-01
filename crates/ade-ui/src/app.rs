@@ -33,8 +33,8 @@ use crate::terminals;
 use crate::theme::layout;
 use crate::tongue;
 use crate::{
-    assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
-    saved, shortcuts, smoke, storage, terminal, theme, tips, tools,
+    address, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
+    release, saved, shortcuts, smoke, storage, terminal, theme, tips, tools,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -90,7 +90,7 @@ pub fn run(launch: Launch) -> Result<()> {
         None => None,
     };
     release::looks_after_a_new_version(&launch);
-    begin_the_journal(launch.journal_folder());
+    launch.begins_the_journal();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
         .thread_name("usta-background")
@@ -139,16 +139,17 @@ pub fn run(launch: Launch) -> Result<()> {
         .map_or_else(Layout::default, Layout::load);
     let (application, script) = offscreen::application()?;
     quit::stand_at_the_door();
-    application
-        .with_assets(crate::assets::FineIcons)
-        .run(move |cx| {
-            layout_memory::install(layout_file, kept, cx);
-            saved::install(launch.saved_prompts_file(), cx);
-            start(launch, feeds, chosen, cx);
-            if let Some(script) = script {
-                script.play(cx);
-            }
-        });
+    let application = application.with_assets(crate::assets::FineIcons);
+    let called = address::listens(&application);
+    application.run(move |cx| {
+        cx.set_global(called);
+        layout_memory::install(layout_file, kept, cx);
+        saved::install(launch.saved_prompts_file(), cx);
+        start(launch, feeds, chosen, cx);
+        if let Some(script) = script {
+            script.play(cx);
+        }
+    });
     drop(claimed);
     Ok(())
 }
@@ -163,19 +164,6 @@ fn init_tracing() {
         .try_init();
     if let Err(error) = installed {
         eprintln!("usta: logging is off: {error}");
-    }
-}
-
-fn begin_the_journal(folder: Option<PathBuf>) {
-    let Some(folder) = folder else {
-        return;
-    };
-    let begun = journal::begin(
-        &folder,
-        &format!("Usta {} starts", env!("CARGO_PKG_VERSION")),
-    );
-    if let Err(error) = begun {
-        tracing::warn!(%error, "there is no journal");
     }
 }
 
@@ -384,6 +372,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 window,
                 cx,
             );
+            address::follows(&cockpit, window, cx);
             if let Some(updates) = updates {
                 release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);

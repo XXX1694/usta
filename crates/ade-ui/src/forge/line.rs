@@ -35,6 +35,7 @@ pub(crate) enum PrOther {
     MergeAnyway,
     DeleteTheBranch,
     CloseTheIssue,
+    WriteToTheIssue,
     StopFixing,
 }
 

@@ -12,6 +12,7 @@ use gpui_kit::{
 
 use super::answers::{Act, Shown};
 use super::drafting::sends;
+use super::issue_note::when_a_comment_went;
 use super::next::{Foot, Next, Other};
 use crate::choice::menu_of;
 use crate::closed::Part;
@@ -39,12 +40,13 @@ struct Doer {
     sends: Sends,
     base: String,
     pr: Option<PrId>,
+    told: Option<String>,
 }
 
 impl Doer {
     fn label(&self, other: Other) -> String {
-        let server = self.pr.as_ref().map_or("", |pr| pr.repo.kind.name());
-        other.label(&self.sends, &self.base, server)
+        let told = self.told.as_deref();
+        other.label(&self.sends, &self.base, self.pr.as_ref(), told)
     }
 
     fn sending(&self) -> Deed {
@@ -143,6 +145,7 @@ impl Doer {
                         panel.ask_to_delete_the_branch(session, window, cx);
                     }
                     PrOther::CloseTheIssue => panel.ask_to_close_the_issue(session, window, cx),
+                    PrOther::WriteToTheIssue => panel.drafts_a_comment(session, window, cx),
                     PrOther::StopFixing => panel
                         .cockpit
                         .update(cx, |cockpit, _| cockpit.stops_mending(session)),
@@ -186,6 +189,7 @@ impl Steps<'_> {
             sends: Sends::of(self.view),
             base: self.view.base.clone().unwrap_or_default(),
             pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
+            told: when_a_comment_went(self.panel.cockpit.read(cx), self.session.id),
         }
     }
 

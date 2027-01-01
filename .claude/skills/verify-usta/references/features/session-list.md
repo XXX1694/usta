@@ -17,6 +17,7 @@ Every living session is a pill in the strip at the top of the window: who needs 
 - `list-end`: ends the agent, the conversation stays.
 - `list-resume`: resumes an ended or an earlier session.
 - `list-earlier`: earlier sessions unfold under each project.
+- `list-link`: `Copy link` in the menu of a session, `Copy link to the question` while a card waits in it and `Copy link to the PR` when its branch has one. Such a `usta://session/…` opened anywhere on this Mac brings Usta to the front and leads to the place: the session, also an earlier or an archived one, the session with its question, or Changes. It opens and nothing more: no answer, no message, no agent is started. A deleted session, or one of another Mac, says so and shows Home; a question that was answered and a PR that is not the one of now say so in the session; a link Usta does not know changes nothing and is told in one line.
 - `list-back`: what was open yesterday stands in its place.
 
 ## How to get to it (user POV)
@@ -41,6 +42,7 @@ Steps:
 
 ## Gotchas
 
+- macOS hands a `usta://` link only to a bundle that it knows (`CFBundleURLTypes`): `cargo run` never gets one, and a driven window hears none. What comes after the link is held by the tests `addresses::`.
 - A session that works is neither archived nor deleted; the menu does not offer it.
 - The order is held while the pointer moves over the list or `cmd` is down. Move the pointer away before judging it.
 - A `click` on a pill leaves the pointer over the pills, and the clock of the script stands until a `wait`. While the pointer rests there the list keeps its order for five seconds after its last move: a pill that already is ready keeps its place that long and then goes to its own. Held by `strip_order::a_pointer_left_over_the_list_holds_it_for_five_seconds_only`. A pill that is held wears its new state at once: its sign stops running and its words say what came of the turn, held by `strip_order::a_pill_held_in_its_place_wears_its_new_state_at_once`. A picture taken with no `wait 5300` after such a click shows the kept order for ever: third walk, pictures 15, 16 and 33.
