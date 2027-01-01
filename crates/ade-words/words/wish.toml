@@ -1029,8 +1029,8 @@ ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{na
 
 [reads_from_a_server]
 with = ["server"]
-en = "Only reads from the MCP server {server}."
-ru = "Только читает с MCP-сервера {server}."
+en = "By its name it only reads from the MCP server {server}."
+ru = "Судя по названию, только читает с MCP-сервера {server}."
 
 [changes_on_a_server]
 with = ["server"]

@@ -1,3 +1,5 @@
+mod reads;
+
 use serde::{Deserialize, Serialize};
 
 use super::unwrapped::{begin, called};
@@ -165,10 +167,10 @@ pub(crate) fn is_where_people_write(server: &str) -> bool {
 }
 
 pub fn touch_of(name: &str) -> Touch {
-    if only_looks(name) {
+    let words = reads::spelled(name);
+    if reads::only_reads(name, &words) {
         return Touch::Reads;
     }
-    let words = words_of(name);
     let has = |known: &[&str]| words.iter().any(|word| known.contains(&word.as_str()));
     let changes = words.iter().any(|word| {
         let word = word.as_str();

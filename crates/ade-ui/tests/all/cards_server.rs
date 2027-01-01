@@ -5,12 +5,18 @@ use ade_core::{AgentStatus, Asked, AskedKind, BusEvent, EventBus, TraceKind, Tra
 use ade_ui::ids;
 use ade_words::{Tongue, here};
 use gpui_kit::TestAppContext;
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 
 use crate::support::pointer::bounds;
 use crate::support::{feed, open, open_session, project, session, trace};
 
-fn card(cx: &mut TestAppContext, tool: &str) -> String {
+struct Card {
+    label: String,
+    drawn: Vec<String>,
+}
+
+fn card(cx: &mut TestAppContext, tool: &str) -> Card {
     let (shell, cx) = open(cx, Some(EventBus::new(64)));
     let harbor = project("harbor_app");
     let waiting = session(&harbor, "Receipts", AgentStatus::NeedsYou);
@@ -39,7 +45,18 @@ fn card(cx: &mut TestAppContext, tool: &str) -> String {
         assert!(bounds(cx, button).is_some(), "{tool}: {answer}");
     }
     let card = ids::permission_card(id);
-    cx.update(|window, _| window.find(card).label().unwrap_or_default().to_owned())
+    cx.update(|window, _| {
+        let drawn = texts(window).into_iter();
+        let drawn = drawn.filter(|text| text.path().contains(&card) && text.visible());
+        Card {
+            label: window
+                .find(card.clone())
+                .label()
+                .unwrap_or_default()
+                .to_owned(),
+            drawn: drawn.map(|text| text.text().to_owned()).collect(),
+        }
+    })
 }
 
 #[gpui_kit::test]
@@ -48,34 +65,59 @@ fn a_call_of_a_server_says_where_it_goes_and_whether_it_changes(cx: &mut TestApp
         (
             Tongue::English,
             "mcp__linear__create_comment",
-            "Linear: create comment. Changes data on the MCP server Linear. Other people can read it there",
+            "Changes data on the MCP server Linear. Other people can read it there.",
         ),
         (
             Tongue::Russian,
             "mcp__linear__create_comment",
-            "Меняет данные на MCP-сервере Linear. Это смогут прочитать другие люди",
+            "Меняет данные на MCP-сервере Linear. Это смогут прочитать другие люди.",
         ),
         (
             Tongue::English,
             "mcp__linear__get_issue",
-            "Linear: get issue. Only reads from the MCP server Linear",
+            "By its name it only reads from the MCP server Linear.",
+        ),
+        (
+            Tongue::Russian,
+            "mcp__linear__get_issue",
+            "Судя по названию, только читает с MCP-сервера Linear.",
+        ),
+        (
+            Tongue::Kazakh,
+            "mcp__linear__get_issue",
+            "Атауына қарағанда, Linear MCP серверінен деректерді тек оқиды.",
         ),
         (
             Tongue::English,
             "mcp__postgres__query",
-            "May change data on the MCP server Postgres",
+            "May change data on the MCP server Postgres.",
+        ),
+        (
+            Tongue::English,
+            "mcp__github__mark_all_notifications_read",
+            "May change data on the MCP server GitHub. Other people can read it there.",
         ),
     ] {
         let _here = here(tongue);
-        let label = card(cx, tool);
-        assert!(label.contains(told), "{tool}: {label}");
+        let Card { label, drawn } = card(cx, tool);
+        assert!(
+            label.contains(told.trim_end_matches('.')),
+            "{tool}: {label}"
+        );
+        let lines = drawn.iter().filter(|line| line.as_str() == told).count();
+        assert_eq!(lines, 1, "{tool}: the card draws {drawn:?}");
         let is_open = label.contains("Other people") || label.contains("другие люди");
-        assert_eq!(is_open, tool.ends_with("create_comment"), "{label}");
+        assert_eq!(
+            is_open,
+            !tool.ends_with("get_issue") && !tool.ends_with("query")
+        );
     }
 }
 
 #[gpui_kit::test]
 fn a_call_of_usta_itself_says_nothing_of_a_server(cx: &mut TestAppContext) {
-    let label = card(cx, "mcp__usta__device_tap");
+    let Card { label, drawn } = card(cx, "mcp__usta__device_tap");
     assert!(!label.contains("MCP"), "{label}");
+    let of_a_server = drawn.iter().find(|line| line.contains("MCP"));
+    assert_eq!(of_a_server, None, "{drawn:?}");
 }
