@@ -136,6 +136,8 @@ ade-git/src/undo.rs
 ade-host/src/awake/
 ade-host/src/files.rs
 ade-host/src/frame.rs
+ade-host/src/lamp.rs
+ade-host/src/lamp/offer.rs
 ade-host/src/launch/
 ade-host/src/ledger.rs
 ade-host/src/link/
