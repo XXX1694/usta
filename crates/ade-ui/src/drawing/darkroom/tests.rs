@@ -1,4 +1,3 @@
-use std::thread;
 use std::time::Duration;
 
 use ade_draw::picture::{Seen, Sight};
@@ -122,16 +121,14 @@ fn a_light_ink_stands_out_on_the_page_of_every_look(cx: &mut TestAppContext) {
 fn a_picture_that_takes_too_long_is_refused_and_never_begun_again(cx: &mut TestAppContext) {
     let room = cx.update(Darkroom::of);
     let hasty = room.clone().waiting(Duration::ZERO);
-    let (slow, quick) = (inked("fill=\"#9b9b9b\""), inked("fill=\"#2ddcc8\""));
+    let (slow, quick) = (
+        laid_over("clipPath", "clip-path", 24),
+        inked("fill=\"#2ddcc8\""),
+    );
     let why = hasty.judge(&slow).unwrap_err();
     assert!(why.contains("took longer than 0 seconds"), "{why}");
-    let seen = loop {
-        match room.judge(&quick) {
-            Err(why) if why.contains("still being drawn") => thread::yield_now(),
-            other => break other,
-        }
-    };
-    assert_eq!(seen.map(Sight::seen), Ok(Seen::Well));
+    let beside = room.judge(&quick).unwrap_err();
+    assert!(beside.contains("still being drawn"), "{beside}");
     assert_eq!(room.judge(&slow), Err(why.clone()));
     let sheet = crate::drawing::Sheet::of(ade_draw::Drawing {
         title: String::new(),
@@ -171,8 +168,8 @@ fn a_picture_kept_beyond_the_limits_is_refused_in_the_window_too(cx: &mut TestAp
     );
 }
 
-fn laid_over(kind: &str, named: &str) -> Picture {
-    let shapes: String = (0..118)
+fn laid_over(kind: &str, named: &str, times: usize) -> Picture {
+    let shapes: String = (0..times)
         .map(|x| format!("<rect x=\"{x}\" width=\"3900\" height=\"3900\" {named}=\"url(#c)\"/>"))
         .collect();
     kept(&format!(
@@ -183,21 +180,21 @@ fn laid_over(kind: &str, named: &str) -> Picture {
 
 #[gpui_kit::test]
 #[ignore = "a speed: run alone"]
-fn sharp_a_picture_of_many_seconds_is_left_after_four_and_none_begins_beside_it(
+fn sharp_a_picture_of_many_seconds_is_left_when_the_patience_ends_and_none_begins_beside_it(
     cx: &mut TestAppContext,
 ) {
     use std::time::Instant;
-    let room = cx.update(Darkroom::of);
+    let patience = Duration::from_millis(300);
+    let room = cx.update(Darkroom::of).waiting(patience);
     let begun = Instant::now();
-    let why = room.judge(&laid_over("clipPath", "clip-path")).unwrap_err();
+    let why = room
+        .judge(&laid_over("clipPath", "clip-path", 118))
+        .unwrap_err();
     let waited = begun.elapsed();
-    assert!(why.contains("took longer than 4 seconds"), "{why}");
-    assert!(
-        waited < super::PATIENCE + Duration::from_secs(1),
-        "{waited:?}"
-    );
+    assert!(why.contains("took longer than"), "{why}");
+    assert!(waited >= patience && waited < patience * 3, "{waited:?}");
     let begun = Instant::now();
-    let beside = room.judge(&laid_over("mask", "mask")).unwrap_err();
+    let beside = room.judge(&laid_over("mask", "mask", 118)).unwrap_err();
     let at_once = begun.elapsed();
     assert!(beside.contains("still being drawn"), "{beside}");
     assert!(at_once < Duration::from_millis(100), "{at_once:?}");
