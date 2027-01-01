@@ -33,5 +33,4 @@ for tongue in "$root"/assets/tongues/*.lproj; do
   fi
 done
 plutil -lint "$app/Contents/Info.plist" >/dev/null
-"$root/scripts/release/names.sh" "$app" "$out/Usta-names.txt.gz" >/dev/null
 exec "$root/scripts/release/wrap.sh" "$app"

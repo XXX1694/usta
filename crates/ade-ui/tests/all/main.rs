@@ -267,7 +267,6 @@ mod quit_question;
 mod quit_system;
 mod readiness;
 mod readiness_steps;
-mod release_names;
 mod release_scripts;
 mod release_signing;
 mod report;

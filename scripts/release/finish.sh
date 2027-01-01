@@ -46,8 +46,6 @@ case "$app" in
   *) refuse "unexpected bundle path" ;;
 esac
 mkdir -p "$root/target/bundle"
-rm -f "$root/target/bundle/Usta-names.txt.gz"
-gh run download "$made" --name Usta-names --dir "$root/target/bundle" || echo "the run $made holds no names of the functions" >&2
 ditto "$room/disk/Usta.app" "$app"
 hdiutil detach -quiet "$room/disk"
 

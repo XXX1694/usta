@@ -241,3 +241,43 @@ fn a_check_and_an_image_are_built_in_the_folder_of_their_own_copy() {
     }
     assert!(!elsewhere.exists());
 }
+
+#[test]
+fn a_file_that_the_program_holds_twice_stops_the_image() {
+    let yard = Yard::with(&[]);
+    let picture: Vec<u8> = (0..40_000_u32)
+        .flat_map(|n| n.wrapping_mul(2_654_435_761).to_le_bytes())
+        .collect();
+    fs::create_dir_all(yard.path("crates/ade-devices/assets/harbor")).unwrap();
+    fs::write(
+        yard.path("crates/ade-devices/assets/harbor/trips.png"),
+        &picture,
+    )
+    .unwrap();
+    fs::write(yard.path("crates/ade-devices/assets/small.svg"), "small").unwrap();
+    let looks = |held: usize| {
+        let program = [
+            b"code".to_vec(),
+            picture.repeat(held),
+            b"small small".to_vec(),
+        ]
+        .concat();
+        fs::write(yard.path("Usta"), program).unwrap();
+        let (program, crates) = (yard.path("Usta"), yard.path("crates"));
+        let told = Command::new("python3")
+            .arg(yard.path("scripts/release/once.py"))
+            .args([program, crates])
+            .output();
+        told.unwrap()
+    };
+    assert!(looks(0).status.success());
+    assert!(looks(1).status.success());
+    let told = looks(2);
+    assert!(!told.status.success(), "{told:?}");
+    let why = String::from_utf8_lossy(&told.stderr).into_owned();
+    assert!(
+        why.contains("ade-devices/assets/harbor/trips.png stands 2 times in Usta"),
+        "{why}"
+    );
+    assert!(why.contains("hold it in a static"), "{why}");
+}
