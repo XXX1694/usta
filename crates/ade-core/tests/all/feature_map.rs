@@ -99,6 +99,34 @@ fn literals(line: &str) -> impl Iterator<Item = &str> {
     line.split('"').skip(1).step_by(2)
 }
 
+struct Ids {
+    whole: BTreeSet<String>,
+    begun: BTreeSet<String>,
+}
+
+impl Ids {
+    fn of_the_window() -> Self {
+        let ids = all_text_in("crates/ade-ui/src/ids");
+        let named = |line: &&str| !line.starts_with("pub const");
+        let owned = |line: &str| literals(line).map(str::to_owned).collect::<Vec<_>>();
+        Self {
+            whole: ids.lines().flat_map(owned).collect(),
+            begun: ids.lines().filter(named).flat_map(owned).collect(),
+        }
+    }
+
+    fn has(&self, id: &str) -> bool {
+        let grows = |begin: &String| id.starts_with(&format!("{begin}-"));
+        self.whole.contains(id) || self.begun.iter().any(grows)
+    }
+}
+
+fn pointed_at(said: &str) -> impl Iterator<Item = &str> {
+    let ends = |it: char| !(it.is_ascii_alphanumeric() || it == '-');
+    let ids = said.split("id:").skip(1);
+    ids.filter_map(move |id| id.split(ends).next())
+}
+
 #[test]
 fn the_list_of_the_map_names_every_file_once_and_nothing_else() {
     let list = map_of("README");
@@ -175,19 +203,12 @@ fn a_door_is_told_as_shut_exactly_while_it_is() {
 fn every_scene_script_and_id_of_a_recipe_exists() {
     let scenes = read("crates/ade-core/src/demo/scene/mod.rs");
     let scripts = names_in("scripts/shots", ".txt");
-    let ids = all_text_in("crates/ade-ui/src/ids");
-    let whole: BTreeSet<_> = ids.lines().flat_map(literals).collect();
-    let made = ids.lines().filter(|line| !line.starts_with("pub const"));
-    let begun: BTreeSet<_> = made.flat_map(literals).collect();
+    let ids = Ids::of_the_window();
     for feature in features() {
         let map = map_of(&feature);
         for said in quoted(&map) {
-            for id in said.split("id:").skip(1) {
-                let ends = |it: char| !(it.is_ascii_alphanumeric() || it == '-');
-                let id = id.split(ends).next().unwrap();
-                let grows = |begin: &&str| id.starts_with(&format!("{begin}-"));
-                let is_there = whole.contains(id) || begun.iter().any(grows);
-                assert!(is_there, "{feature} points at {id}");
+            for id in pointed_at(said) {
+                assert!(ids.has(id), "{feature} points at {id}");
             }
             if let Some(script) = said.strip_suffix(".txt") {
                 let script = script.trim_start_matches("scripts/shots/");
@@ -200,6 +221,20 @@ fn every_scene_script_and_id_of_a_recipe_exists() {
             let scene = of_a_line.split('`').next().unwrap();
             let is_there = scenes.contains(&format!("\"{scene}\"")) || scene == "minute";
             assert!(is_there, "{feature} opens {scene}");
+        }
+    }
+}
+
+#[test]
+fn every_id_an_order_of_a_picture_points_at_exists() {
+    let ids = Ids::of_the_window();
+    for folder in ["scripts/shots", "scripts/shots/map", "scripts/shots/first"] {
+        for name in names_in(folder, ".txt") {
+            let script = read(&format!("{folder}/{name}.txt"));
+            let orders = script.lines().filter(|line| !line.starts_with('#'));
+            for id in orders.flat_map(pointed_at) {
+                assert!(ids.has(id), "{folder}/{name}.txt points at {id}");
+            }
         }
     }
 }

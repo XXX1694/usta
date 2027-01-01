@@ -155,4 +155,4 @@ Every feature file begins with its name and one paragraph. Four headings follow,
 3. `Driving it with the driver`
 4. `Gotchas`
 
-Whoever changes what a person can do changes the file of that feature in the same commit, and its rows in [sources.md](../sources.md). `crates/ade-core/tests/all/feature_map.rs` finds a file that is not in this list, a test, an id, a scene or a folder that is gone, and a door that was opened or shut.
+Whoever changes what a person can do changes the file of that feature in the same commit, and its rows in [sources.md](../sources.md). `crates/ade-core/tests/all/feature_map.rs` finds a file that is not in this list, a test, an id, a scene or a folder that is gone, an order of a picture that points at an id that is gone, and a door that was opened or shut.
