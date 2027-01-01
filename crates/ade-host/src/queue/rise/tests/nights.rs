@@ -4,7 +4,7 @@ use ade_core::{
 };
 use chrono::{DateTime, TimeDelta, Utc};
 
-use super::{Rise, rises};
+use super::super::{Rise, rises};
 use crate::queue::talk::{Knows, last_of, what_it_knows};
 
 const NIGHTS: u64 = 600;
