@@ -21,23 +21,22 @@ use super::door::{Door, Shut};
 use super::grpc::{Channel, Fault, in_time};
 use super::keys::Keys;
 use super::link::Link;
-use super::phone;
-use crate::live::{Button, Feed, Grip, Live, Pace, Source, State, Turn, polled, standing_in};
+use super::mirror;
+use crate::live::{Button, Feed, Grip, Live, Pace, Source, State, Turn, standing_in};
 
 const NAME: &str = "Emulator stream";
 const THREAD: &str = "usta-android";
 const PATIENCE: Duration = Duration::from_secs(6);
 const NOT_LET_IN: u32 = 16;
 const UNKNOWN_CALL: u32 = 12;
-const INSTEAD: &str = "screenshots instead";
-const FOR_NOW: &str = "screenshots for now";
-const NO_STREAM: &str = "A phone has no live stream here";
+pub(super) const INSTEAD: &str = "screenshots instead";
+pub(super) const FOR_NOW: &str = "screenshots for now";
 const STILL_STARTING: &str = "Android is still starting";
 const BUTTONS: [Button; 4] = [Button::Back, Button::Home, Button::Recents, Button::Lock];
 
 pub(super) fn over(link: &Link) -> Live {
     if link.is_a_phone() {
-        return of_a_phone(link);
+        return mirror::of_a_phone(link);
     }
     let door = Door::of(link);
     let avd = door
@@ -114,17 +113,6 @@ fn pictured(link: &Link, shut: &Shut, avd: &Avd) -> Live {
     live
 }
 
-fn of_a_phone(link: &Link) -> Live {
-    let device = AndroidDevice::over(link.clone()).in_a_hand();
-    let phone = phone::described(link);
-    let why = format!("{NO_STREAM}, {INSTEAD}");
-    let live = polled(Arc::new(Mutex::new(Box::new(device))), &phone.model, &why);
-    match phone.shape {
-        Some(shape) => live.shaped(shape),
-        None => live,
-    }
-}
-
 fn best() -> Source {
     let grip = Grip {
         fingers: 2,
@@ -174,7 +162,7 @@ fn is_lost(feed: &Feed, error: &std::io::Error) {
     });
 }
 
-fn works_on_its_own(feed: &Feed, work: impl FnOnce() + Send + 'static) {
+pub(super) fn works_on_its_own(feed: &Feed, work: impl FnOnce() + Send + 'static) {
     let working = thread::Builder::new().name(THREAD.to_owned()).spawn(work);
     if let Err(error) = working {
         is_lost(feed, &error);
