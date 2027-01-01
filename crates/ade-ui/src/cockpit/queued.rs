@@ -83,12 +83,20 @@ impl Queued {
     }
 
     pub fn goes_on_by_itself(&self) -> usize {
-        let goes_on =
-            |task: &&Arc<QueuedTask>| matches!(task.step, QueueStep::Waiting | QueueStep::Limited);
-        match self.rules.paused {
-            true => 0,
-            false => self.tasks.iter().filter(goes_on).count(),
-        }
+        let goes_on = |task: &&Arc<QueuedTask>| match task.step {
+            QueueStep::Waiting | QueueStep::Limited => !self.rules.paused,
+            QueueStep::Preparing => task.session_id.is_none(),
+            _ => false,
+        };
+        self.tasks.iter().filter(goes_on).count()
+    }
+
+    pub fn has_at_work(&self, session: SessionId) -> bool {
+        let is_its = |task: &Arc<QueuedTask>| {
+            let has_an_agent = task.step.holds_a_place() || task.step == QueueStep::Asked;
+            task.session_id == Some(session) && has_an_agent
+        };
+        self.tasks.iter().any(is_its)
     }
 
     pub(super) fn place_beside(&self, id: QueueTaskId, by: isize) -> Option<Option<QueueTaskId>> {

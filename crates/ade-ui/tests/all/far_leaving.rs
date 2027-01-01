@@ -4,12 +4,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, QueueDo, QueueDraft, RoutineDays, RoutineDo, RoutineDraft, SessionId, Store,
-    TaskAfter, time,
+    AgentStatus, BusEvent, QueueDo, QueueDraft, QueueStep, QueuedTask, RoutineDays, RoutineDo,
+    RoutineDraft, SessionId, Store, TaskAfter, time,
 };
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
-use ade_ui::quit::{self, Staying, Why};
+use ade_ui::quit::{self, Holding, Staying, Why};
 use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -18,7 +18,7 @@ use crate::far_reopen::{begins_a_turn, ends_its_turn, starts_an_agent};
 use crate::quit_system::{asked, told};
 use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
-use crate::support::{agent_screen, frame, project, use_fake_agent, wait_until};
+use crate::support::{agent_screen, feed, frame, project, session, use_fake_agent, wait_until};
 
 pub fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
@@ -259,6 +259,48 @@ fn a_queue_that_waits_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
     });
     assert!(!asks_to_quit(&stand, cx));
     assert!(is_asked(cx), "the queue has work for the night");
+}
+
+#[gpui_kit::test]
+fn a_task_of_the_queue_nobody_opened_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let shop = project("shop");
+    let mut at_work = session(&shop, "Watch the tide", AgentStatus::Working);
+    let mut task = QueuedTask::new(QueueDraft::new(shop.id, "Watch the tide"), 0, time::now());
+    task.session_id = Some(at_work.id);
+    let mut tells = |step, status, cx: &mut VisualTestContext| {
+        task.step = step;
+        at_work.agent_status = status;
+        at_work.touch();
+        let told = vec![
+            BusEvent::Project(Arc::new(shop.clone())),
+            BusEvent::Session(Arc::new(at_work.clone())),
+            BusEvent::QueueTask(Arc::new(task.clone())),
+        ];
+        feed(&stand.shell, cx, told);
+    };
+    let at_a_log_out = |cx: &mut VisualTestContext| {
+        cx.update(|_, cx| quit::parting_of(&stand.cockpit, Why::LogOut, cx))
+    };
+    for (step, status) in [
+        (QueueStep::Starting, AgentStatus::Idle),
+        (QueueStep::Working, AgentStatus::Working),
+        (QueueStep::Checking, AgentStatus::Idle),
+        (QueueStep::Asked, AgentStatus::NeedsYou),
+    ] {
+        tells(step, status, cx);
+        assert!(!asks_to_quit(&stand, cx), "{step:?}: Usta left at once");
+        assert!(is_asked(cx), "{step:?}: nobody asked");
+        click(ids::QUESTION_CANCEL, cx);
+        let holding = cx.update(|_, cx| Holding::by(&stand.cockpit, cx));
+        assert_eq!(holding.agents, 1, "{step:?}: an update waits for it");
+        assert!(at_a_log_out(cx).is_some(), "{step:?}: the Mac waits too");
+    }
+    tells(QueueStep::Done, AgentStatus::ReadyForReview, cx);
+    assert!(at_a_log_out(cx).is_none(), "what is done holds nobody");
+    asks_to_quit(&stand, cx);
+    assert!(!is_asked(cx));
 }
 
 #[gpui_kit::test]
