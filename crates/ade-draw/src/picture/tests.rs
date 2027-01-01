@@ -94,3 +94,60 @@ fn dark_ink_on_the_black_page_is_noticed() {
     let light = dark.replace("#111", "#eee").replace("black", "#2ddcc8");
     assert!(!clean(&light).unwrap().is_dark);
 }
+
+fn read_again(asked: &str) -> String {
+    let kept = clean(asked).unwrap().picture.svg;
+    let read = roxmltree::Document::parse(&kept);
+    assert!(read.is_ok(), "{:?} in {kept}", read.err());
+    kept
+}
+
+#[test]
+fn the_ink_the_picture_names_for_itself_is_written_once() {
+    let asked = "<svg viewBox=\"0 0 600 90\" font-size=\"12\" fill=\"#9b9b9b\" color=\"#2ddcc8\">\
+                 <rect width=\"9\" height=\"9\"/><text y=\"30\">a</text></svg>";
+    let kept = read_again(asked);
+    assert_eq!(kept.matches(" fill=").count(), 1, "{kept}");
+    assert_eq!(kept.matches(" color=").count(), 1, "{kept}");
+    assert!(kept.contains(" fill=\"#9b9b9b\"") && kept.contains(" color=\"#2ddcc8\""));
+    let only_fill =
+        read_again("<svg viewBox=\"0 0 9 9\" fill=\"#9b9b9b\"><rect width=\"9\"/></svg>");
+    assert!(only_fill.contains(" color=\"#ededed\"") && !only_fill.contains(" fill=\"#ededed\""));
+    let plain = read_again("<svg viewBox=\"0 0 9 9\"><rect width=\"9\" height=\"9\"/></svg>");
+    assert!(plain.contains(" fill=\"#ededed\" color=\"#ededed\""));
+}
+
+#[test]
+fn an_ink_that_is_left_out_leaves_the_ink_of_the_page() {
+    let asked =
+        "<svg viewBox=\"0 0 9 9\" fill=\"url(https://example.com/#a)\"><rect width=\"9\"/></svg>";
+    let found = clean(asked).unwrap();
+    assert_eq!(found.left_out, ["an outside link"]);
+    assert_eq!(found.picture.svg.matches(" fill=\"#ededed\"").count(), 1);
+    assert!(roxmltree::Document::parse(&found.picture.svg).is_ok());
+}
+
+#[test]
+fn a_link_written_in_both_ways_is_kept_once() {
+    let asked = "<svg viewBox=\"0 0 9 9\" xmlns:xlink=\"http://www.w3.org/1999/xlink\">\
+                 <defs><path id=\"a\" d=\"M0 0h9\"/></defs><use href=\"#a\" xlink:href=\"#a\"/></svg>";
+    let kept = read_again(asked);
+    assert_eq!(kept.matches(" href=\"#a\"").count(), 1, "{kept}");
+}
+
+#[test]
+fn what_is_kept_of_a_picture_can_be_read_again() {
+    let awkward = [
+        "<svg viewBox='0 0 9 9' fill='#111' stroke='#eee' color='red' font-size='9'><path d='M0 0'/></svg>",
+        "<svg viewBox='0 0 9 9' FILL='#111' fill='#222'><path d='M0 0'/></svg>",
+        "<svg viewBox='0 0 9 9' xml:space='preserve' xmlns:a='urn:a' a:fill='x' fill='#222'><path a:d='M0 0' d='M1 1'/></svg>",
+        "<svg viewBox='0 0 9 9'><text x='1' X='2'>a &amp; b &lt; c \" d ' e</text><title>]]&gt;</title></svg>",
+        "<svg viewBox='0 0 9 9'><style>.a{fill:#eee} /* &lt;b&gt; \" */</style><path class='a' d='M0 0'/></svg>",
+        "<svg viewBox='0 0 9 9'><path d='M0 0' fill='&quot;&lt;&amp;&#9;&#10;'/><text>&#9;&#10;&#13;</text></svg>",
+        "<svg viewBox='0 0 9 9' xmlns:xlink='http://www.w3.org/1999/xlink'><linearGradient id='g' xlink:href='#h' href='#h'/>\
+         <linearGradient id='h'/><rect fill='url(#g)'/></svg>",
+    ];
+    for asked in awkward {
+        read_again(asked);
+    }
+}

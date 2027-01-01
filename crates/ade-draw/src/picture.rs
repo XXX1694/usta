@@ -16,6 +16,17 @@ const INK: &str = "#ededed";
 const FONT: &str = "-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
 const OWN_FONT: &str = "-apple-system, '.SF NS'";
 const OWN_MONO: &str = "ui-monospace, '.SF NS Mono'";
+const OF_THE_FRAME: [&str; 8] = [
+    "width",
+    "height",
+    "viewBox",
+    "class",
+    "id",
+    "x",
+    "y",
+    "font-family",
+];
+const INKS: [&str; 2] = ["fill", "color"];
 
 const DRAWN: [&str; 23] = [
     "svg",
@@ -109,19 +120,16 @@ pub fn clean(source: &str) -> Result<Cleaned, Unclean> {
     let _ = write!(
         broom.out,
         "<svg xmlns=\"{SPACE}\" width=\"{width}\" height=\"{height}\" viewBox=\"{left} {top} \
-         {width} {height}\" fill=\"{INK}\" color=\"{INK}\" font-family=\"{FONT}\""
+         {width} {height}\""
     );
-    for attribute in root.attributes() {
-        let known = ["width", "height", "viewBox", "class", "id", "x", "y"];
-        if !known.contains(&attribute.name()) && attribute.name() != "font-family" {
-            broom.attribute(
-                &root,
-                attribute.namespace(),
-                attribute.name(),
-                attribute.value(),
-            );
+    let own = broom.kept(&root, &OF_THE_FRAME);
+    for ink in INKS {
+        if !own.iter().any(|(name, _)| *name == ink) {
+            let _ = write!(broom.out, " {ink}=\"{INK}\"");
         }
     }
+    let _ = write!(broom.out, " font-family=\"{FONT}\"");
+    broom.write(&own);
     broom.out.push('>');
     for child in root.children() {
         broom.sweep(child, 1)?;
@@ -246,14 +254,8 @@ impl Broom {
             return no(format!("The SVG has over {MOST} elements."));
         }
         let _ = write!(self.out, "<{name}");
-        for attribute in node.attributes() {
-            self.attribute(
-                &node,
-                attribute.namespace(),
-                attribute.name(),
-                attribute.value(),
-            );
-        }
+        let own = self.kept(&node, &[]);
+        self.write(&own);
         if !node.has_children() {
             self.out.push_str("/>");
             return Ok(());
@@ -266,29 +268,54 @@ impl Broom {
         Ok(())
     }
 
-    fn attribute(&mut self, node: &Node<'_, '_>, space: Option<&str>, name: &str, value: &str) {
+    fn kept<'a>(&mut self, node: &Node<'a, '_>, passed: &[&str]) -> Vec<(&'a str, String)> {
+        let mut own: Vec<(&str, String)> = Vec::new();
+        for attribute in node.attributes() {
+            let name = attribute.name();
+            let is_written = own.iter().any(|(written, _)| *written == name);
+            if passed.contains(&name) || is_written {
+                continue;
+            }
+            let space = attribute.namespace();
+            if let Some(value) = self.attribute(node, space, name, attribute.value()) {
+                own.push((name, value));
+            }
+        }
+        own
+    }
+
+    fn write(&mut self, own: &[(&str, String)]) {
+        for (name, value) in own {
+            let _ = write!(self.out, " {name}=\"{}\"", safe(value));
+        }
+    }
+
+    fn attribute(
+        &mut self,
+        node: &Node<'_, '_>,
+        space: Option<&str>,
+        name: &str,
+        value: &str,
+    ) -> Option<String> {
         let is_link = name == "href";
         if space.is_some_and(|space| space != LINKS) || (space.is_some() && !is_link) {
-            return;
+            return None;
         }
         if name.to_ascii_lowercase().starts_with("on") {
             self.leave(name.chars().take(24).collect::<String>());
-            return;
+            return None;
         }
         if (is_link && !value.trim().starts_with('#')) || !points_inside(value) {
             self.leave("an outside link");
-            return;
+            return None;
         }
         if matches!(name, "fill" | "stroke") {
             self.weigh(node, value);
         }
-        let own;
-        let mut value = value;
-        if name == "font-family" {
-            own = format!("{}, {value}", family(value));
-            value = &own;
-        }
-        let _ = write!(self.out, " {name}=\"{}\"", safe(value));
+        Some(match name {
+            "font-family" => format!("{}, {value}", family(value)),
+            _ => value.to_owned(),
+        })
     }
 
     fn weigh(&mut self, node: &Node<'_, '_>, value: &str) {
