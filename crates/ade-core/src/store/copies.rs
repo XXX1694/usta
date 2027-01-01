@@ -240,6 +240,12 @@ pub(super) fn forget_a_talk(connection: &Connection, now: DateTime<Utc>) -> io::
     })
 }
 
+pub(super) fn kept_beside(connection: &Connection) -> Vec<PathBuf> {
+    let copies = file_of(connection).map(|file| Named::beside(&file));
+    let copies = copies.into_iter().flatten();
+    copies.map(|copy| copy.file).collect()
+}
+
 fn file_of(connection: &Connection) -> Option<PathBuf> {
     let file = connection.path().filter(|file| !file.is_empty())?;
     Some(PathBuf::from(file))
@@ -282,7 +288,7 @@ fn folder_of(file: &Path) -> PathBuf {
     file.with_file_name(FOLDER)
 }
 
-fn remove(file: &Path) -> io::Result<()> {
+pub(super) fn remove(file: &Path) -> io::Result<()> {
     match fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

@@ -93,13 +93,13 @@ fn an_answer_is_kept_with_its_date_and_counts_as_asked() {
         (first, "  The panel jumps when I change the tab.\n"),
         (second, "Nothing this week"),
     ] {
-        let words = words.to_owned();
+        let words = words.into();
         let ask = WeekAsk::Answered { at, words };
         store.keeps_of_the_week(&ask).unwrap();
     }
     let answer = |at, words: &str| Answer {
         at,
-        words: words.to_owned(),
+        words: words.into(),
     };
     assert_eq!(
         store.answers_of_the_weeks().unwrap(),
@@ -125,7 +125,7 @@ fn not_now_keeps_no_words_and_counts_as_asked() {
         .unwrap();
     let blank = WeekAsk::Answered {
         at: now + TimeDelta::minutes(1),
-        words: " \n ".to_owned(),
+        words: " \n ".into(),
     };
     store.keeps_of_the_week(&blank).unwrap();
     assert!(store.answers_of_the_weeks().unwrap().is_empty());
@@ -133,11 +133,12 @@ fn not_now_keeps_no_words_and_counts_as_asked() {
     assert_eq!(asked.last, Some(now + TimeDelta::minutes(1)));
     let long = WeekAsk::Answered {
         at: now,
-        words: "я".repeat(LONGEST_ANSWER + 40),
+        words: "я".repeat(LONGEST_ANSWER + 40).into(),
     };
     store.keeps_of_the_week(&long).unwrap();
     let kept = store.answers_of_the_weeks().unwrap();
-    assert_eq!(kept[0].words.chars().count(), LONGEST_ANSWER);
+    let kept = kept[0].words.in_the_clear();
+    assert_eq!(kept.chars().count(), LONGEST_ANSWER);
 }
 
 #[test]
@@ -215,7 +216,7 @@ fn the_week_is_kept_beside_the_history_and_the_schema_keeps_its_number() {
 }
 
 fn answers(store: &Store, at: DateTime<Utc>, words: &str) {
-    let words = words.to_owned();
+    let words = words.into();
     let ask = WeekAsk::Answered { at, words };
     store.keeps_of_the_week(&ask).unwrap();
 }
@@ -256,7 +257,7 @@ fn one_answer_is_forgotten_and_its_words_leave_the_file() {
         let heard: StoreAsk = serde_json::from_str(&sent).unwrap();
         store.does(&heard).unwrap();
         let kept = store.answers_of_the_weeks().unwrap();
-        let kept: Vec<&str> = kept.iter().map(|one| one.words.as_str()).collect();
+        let kept: Vec<&str> = kept.iter().map(|one| one.words.in_the_clear()).collect();
         assert_eq!(kept, [stays]);
         let asked = store.asked_what_was_in_the_way().unwrap();
         assert_eq!(asked.last, Some(second), "the week stays asked");

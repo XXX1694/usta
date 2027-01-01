@@ -12,8 +12,8 @@ Two things Usta keeps for the person alone and sends nowhere: how many times a w
 - `here-held`: a card whose field holds the keyboard or words stays, whoever begins to work or to ask meanwhile and whatever the hour. A number typed into the field answers no question on Home.
 - `here-later`: `Not now` asks again in seven days, `Don't ask again` switches the question off for good, and the switch `Ask once a week what was in the way` brings it back.
 - `here-answers`: an answer is kept with its day, stands in the chapter with the newest first, and `Copy the answers` puts the lines on the clipboard. The field of the card hears a voice like any plain field.
-- `here-forgets`: `Forget` at the end of an answer's row drops that answer at once; `Forget the answers` asks first and then drops them all. The last 52 answers are kept, an older one leaves by itself, and the words under the switch of the question say so.
-- `here-nowhere`: the numbers and the answers live in the history file of this Mac and nothing reads them but the chapter and the card; the open counter knows none of it. A test holds the list of every file of every crate that names them.
+- `here-forgets`: `Forget` at the end of an answer's row drops that answer at once; `Forget the answers` asks first and then drops them all. The last 52 answers are kept, an older one leaves by itself, and the words under the switch of the question say so. What is forgotten stands in no file afterwards: not in the history, not in the log beside it, not in a copy of it.
+- `here-nowhere`: the numbers and the answers live in the history file of this Mac and nothing reads them but the chapter and the card; the open counter knows none of it. A test holds the list of every file of every crate that names them, and for the five files of the window that hold them what else they name and their one way out, the clipboard of `Copy`. The words of an answer tell a log only how long they are.
 
 ## How to get to it (user POV)
 
@@ -44,5 +44,6 @@ Steps:
 - While agents still run in the host of an earlier Usta nothing is counted and the card stays away, because that host keeps neither. The history keeps the number of its schema: the three tables are made by the first write.
 - Without words and without the keyboard the card leaves when an agent begins, when somebody asks or when the night comes, and comes back when the hour is right again.
 - Nothing else guards a number: Home reached from a chat answers `1` to `9` as soon as the question has stood, as it always did. Only the card's own field keeps a number for itself.
-- `Forget the numbers` empties all weeks at once. Forgetting also drops the copies of the history that may hold what was forgotten, as the deletion of a session does.
+- `Forget the numbers` empties all weeks at once. A forgetting of numbers or answers drops the copies of the history as the deletion of a session does, takes what was forgotten out of the one copy that stays for the way back (a copy that cannot be opened for that goes too) and empties the log beside the history before it answers.
+- While somebody still reads the history the log cannot be emptied: the forgetting waits up to two seconds, then says `Could not be forgotten`, and the next press ends it.
 - A demo never asks by itself: its first start is the moment it was opened.

@@ -194,6 +194,7 @@ impl Question {
             return;
         }
         let at = time::now();
+        let words = words.into();
         let written = kept(WeekAsk::Answered { at, words }, cockpit.read(cx).pen(), cx);
         let cockpit = cockpit.clone();
         self._keeping = cx.spawn_in(window, async move |this, cx| {

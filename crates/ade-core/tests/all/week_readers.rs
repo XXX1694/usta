@@ -4,11 +4,12 @@ use std::path::Path;
 
 use crate::source::{self, Kind, Token};
 
-const KEPT_BY_NAME: [&str; 5] = [
+const KEPT_BY_NAME: [&str; 6] = [
     "opened_by_week",
     "answers_of_the_weeks",
     "asked_what_was_in_the_way",
     "keeps_of_the_week",
+    "in_the_clear",
     "WeekAsk",
 ];
 const TABLES: [&str; 3] = ["week_opens", "week_answers", "week_marks"];
@@ -31,7 +32,7 @@ const DOORS: [&str; 10] = [
     "ade-ui/src/new_task/mod.rs",
     "ade-ui/src/voice/press.rs",
 ];
-const HOLDS_IT: [(&str, &[&str]); 10] = [
+const HOLDS_IT: [(&str, &[&str]); 11] = [
     (
         "ade-core/src/store/asks.rs",
         &["WeekAsk", "keeps_of_the_week", "week::WeekAsk"],
@@ -42,6 +43,7 @@ const HOLDS_IT: [(&str, &[&str]); 10] = [
             "WeekAsk",
             "answers_of_the_weeks",
             "asked_what_was_in_the_way",
+            "in_the_clear",
             "keeps_of_the_week",
             "opened_by_week",
             THE_TABLES,
@@ -56,7 +58,11 @@ const HOLDS_IT: [(&str, &[&str]); 10] = [
             "week::WeekAsk",
         ],
     ),
-    ("ade-core/src/week.rs", &["WeekAsk"]),
+    (
+        "ade-core/src/store/week/forgets.rs",
+        &["WeekAsk", "week::WeekAsk"],
+    ),
+    ("ade-core/src/week.rs", &["WeekAsk", "in_the_clear"]),
     ("ade-ui/src/home/choice.rs", &["week::takes_the_keys"]),
     ("ade-ui/src/home/mod.rs", &["week::card"]),
     (
@@ -103,6 +109,7 @@ const HOLDS_IT: [(&str, &[&str]); 10] = [
     (
         "ade-ui/src/week/told.rs",
         &[
+            "in_the_clear",
             "week::Answer",
             "week::Opened",
             "week::Times",
@@ -140,6 +147,10 @@ const LETS_OUT: [(&str, &[&str]); 5] = [
         ],
     ),
 ];
+
+pub(crate) fn holds_a_week_in_the_window() -> Vec<&'static str> {
+    LETS_OUT.iter().map(|(file, _)| *file).collect()
+}
 
 fn is_the_path(tokens: &[Token], at: usize) -> bool {
     let next = |by: usize| tokens.get(at + by).is_some_and(|token| token.is(":"));
@@ -232,7 +243,7 @@ fn told_to_the_log(tokens: &[Token]) -> Vec<String> {
     told
 }
 
-fn every_file() -> Vec<(String, Vec<Token>)> {
+pub(crate) fn every_file() -> Vec<(String, Vec<Token>)> {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     let crates = fs::canonicalize(crates).unwrap();
     let mut homes: Vec<_> = fs::read_dir(&crates).unwrap().flatten().collect();
@@ -247,7 +258,7 @@ fn every_file() -> Vec<(String, Vec<Token>)> {
     all
 }
 
-fn written<'a>(pinned: &'a [(&str, &[&str])], file: &str) -> Option<&'a [&'a str]> {
+pub(crate) fn written<'a>(pinned: &'a [(&str, &[&str])], file: &str) -> Option<&'a [&'a str]> {
     let found = pinned.iter().find(|(name, _)| *name == file);
     found.map(|(_, names)| *names)
 }

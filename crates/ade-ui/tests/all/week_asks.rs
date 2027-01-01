@@ -299,7 +299,7 @@ fn an_answer_is_kept_with_its_date_listed_in_settings_and_copied(cx: &mut TestAp
     click(ids::HOME_IN_THE_WAY_SAVE, cx);
     let answer = Answer {
         at: noon(28),
-        words: WORDS.to_owned(),
+        words: WORDS.into(),
     };
     wait_until(cx, "the answer to be kept", |cx| {
         kept.store.answers_of_the_weeks().unwrap() == [answer.clone()] && !is_asked(cx)
@@ -337,7 +337,8 @@ fn the_field_of_the_question_hears_a_voice_as_any_plain_field(cx: &mut TestAppCo
     click(ids::HOME_IN_THE_WAY_SAVE, cx);
     wait_until(cx, "what was said to be kept", |_| {
         let kept = kept.store.answers_of_the_weeks().unwrap();
-        kept.first().is_some_and(|answer| answer.words == WORDS)
+        let kept = kept.first().map(|answer| answer.words.in_the_clear());
+        kept == Some(WORDS)
     });
     let this = Week::of(time::now(), &Local);
     let counted = kept.store.opened_by_week().unwrap();

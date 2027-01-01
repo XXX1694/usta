@@ -84,11 +84,12 @@ fn answers_told(all: &[Answer]) -> (Vec<AnswerTold>, String) {
     let told = all.iter().map(|answer| {
         let day = answer.at.with_timezone(&Local).date_naive();
         let day = say::figures::day_in_full(day.month0() as usize, day.day());
-        text.push_str(&format!("\n{day}: {}", answer.words));
+        let words = answer.words.in_the_clear();
+        text.push_str(&format!("\n{day}: {words}"));
         AnswerTold {
             at: answer.at.timestamp_millis(),
             day: day.into(),
-            words: answer.words.clone().into(),
+            words: words.to_owned().into(),
         }
     });
     (told.collect(), text)

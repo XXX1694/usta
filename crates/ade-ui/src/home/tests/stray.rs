@@ -78,7 +78,8 @@ fn the_card_of_the_week_stays_under_the_hands_and_its_number_answers_nobody(
     desk.click(ids::HOME_IN_THE_WAY_SAVE);
     desk.pass(RESTED);
     let answers = store.answers_of_the_weeks().unwrap();
-    let written: Vec<&str> = answers.iter().map(|it| it.words.as_str()).collect();
+    let written = answers.iter().map(|it| it.words.in_the_clear());
+    let written: Vec<&str> = written.collect();
     assert_eq!(written, ["2"]);
     assert!(!desk.sees(ids::HOME_IN_THE_WAY), "it was answered");
     let cockpit = desk.shell.read_with(desk.cx, |it, _| it.cockpit().clone());

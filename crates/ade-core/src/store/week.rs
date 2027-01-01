@@ -9,6 +9,8 @@ use crate::week::{
     Answer, Asked, KEPT_ANSWERS, KEPT_WEEKS, LONGEST_ANSWER, Opened, Times, Week, WeekAsk,
 };
 
+mod forgets;
+
 const TABLES: &str = "CREATE TABLE IF NOT EXISTS week_opens (
         week TEXT NOT NULL,
         what TEXT NOT NULL,
@@ -97,6 +99,21 @@ fn answer(connection: &Connection, at: DateTime<Utc>, words: &str) -> Result<(),
     mark(connection, ASKED, at)
 }
 
+fn forgotten(connection: &Connection, ask: &WeekAsk) -> Result<(), StoreError> {
+    match ask {
+        WeekAsk::ForgetOpened => connection.execute("DELETE FROM week_opens", [])?,
+        WeekAsk::ForgetAnswer { at } => {
+            connection.execute("DELETE FROM week_answers WHERE at = ?1", [millis(*at)])?
+        }
+        WeekAsk::ForgetAnswers => connection.execute("DELETE FROM week_answers", [])?,
+        WeekAsk::Opened { .. }
+        | WeekAsk::Began { .. }
+        | WeekAsk::Answered { .. }
+        | WeekAsk::PutOff { .. } => 0,
+    };
+    Ok(())
+}
+
 fn marked(connection: &Connection, name: &str) -> Result<Option<DateTime<Utc>>, StoreError> {
     let at = connection
         .query_row(
@@ -137,30 +154,30 @@ fn answered(connection: &Connection) -> Result<Vec<(i64, String)>, StoreError> {
 
 impl Store {
     pub fn keeps_of_the_week(&self, ask: &WeekAsk) -> Result<(), StoreError> {
-        let mut connection = self.lock()?;
-        let change = connection.transaction()?;
-        change.execute_batch(TABLES)?;
-        match ask {
-            WeekAsk::Opened { week, opened } => count(&change, *week, *opened)?,
-            WeekAsk::Began { at } => begin(&change, *at)?,
-            WeekAsk::Answered { at, words } => answer(&change, *at, words)?,
-            WeekAsk::PutOff { at } => mark(&change, ASKED, *at)?,
-            WeekAsk::ForgetOpened => {
-                change.execute("DELETE FROM week_opens", [])?;
+        {
+            let mut connection = self.lock()?;
+            let change = connection.transaction()?;
+            change.execute_batch(TABLES)?;
+            match ask {
+                WeekAsk::Opened { week, opened } => count(&change, *week, *opened)?,
+                WeekAsk::Began { at } => begin(&change, *at)?,
+                WeekAsk::Answered { at, words } => answer(&change, *at, words.in_the_clear())?,
+                WeekAsk::PutOff { at } => mark(&change, ASKED, *at)?,
+                WeekAsk::ForgetOpened | WeekAsk::ForgetAnswer { .. } | WeekAsk::ForgetAnswers => {
+                    forgotten(&change, ask)?;
+                }
             }
-            WeekAsk::ForgetAnswer { at } => {
-                change.execute("DELETE FROM week_answers WHERE at = ?1", [millis(*at)])?;
-            }
-            WeekAsk::ForgetAnswers => {
-                change.execute("DELETE FROM week_answers", [])?;
+            older_leave(&change, oldest_anywhere(time::now()))?;
+            change.commit()?;
+            if ask.forgets() {
+                self.has_forgotten(&connection);
+                forgets::in_the_copies(&connection, ask);
             }
         }
-        older_leave(&change, oldest_anywhere(time::now()))?;
-        change.commit()?;
-        if ask.forgets() {
-            self.has_forgotten(&connection);
+        match ask.forgets() {
+            true => self.empties_the_log(),
+            false => Ok(()),
         }
-        Ok(())
     }
 
     pub fn opened_by_week(&self) -> Result<Vec<Times>, StoreError> {
@@ -193,7 +210,7 @@ impl Store {
         let answers = kept.map(|(at, words)| {
             Ok(Answer {
                 at: timestamp("week_answers.at", at)?,
-                words,
+                words: words.into(),
             })
         });
         answers.collect()

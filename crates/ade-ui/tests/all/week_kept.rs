@@ -30,7 +30,7 @@ const PARTS: [&str; 14] = [
 ];
 
 fn answered(kept: &Kept, at: DateTime<Utc>, words: &str) {
-    let words = words.to_owned();
+    let words = words.into();
     let ask = WeekAsk::Answered { at, words };
     kept.store.keeps_of_the_week(&ask).unwrap();
 }
@@ -41,7 +41,8 @@ fn row_of(at: DateTime<Utc>) -> ElementId {
 
 fn kept_words(kept: &Kept) -> Vec<String> {
     let answers = kept.store.answers_of_the_weeks().unwrap();
-    answers.into_iter().map(|answer| answer.words).collect()
+    let words = answers.iter().map(|answer| answer.words.in_the_clear());
+    words.map(str::to_owned).collect()
 }
 
 fn said_under(cx: &mut VisualTestContext, setting: &str) -> String {

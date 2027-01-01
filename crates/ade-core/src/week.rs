@@ -1,3 +1,5 @@
+use std::fmt;
+
 use chrono::{DateTime, Datelike, Days, NaiveDate, TimeDelta, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
 
@@ -114,10 +116,41 @@ impl Asked {
     }
 }
 
+#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Said(String);
+
+impl Said {
+    pub fn in_the_clear(&self) -> &str {
+        &self.0
+    }
+}
+
+impl fmt::Debug for Said {
+    fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let letters = self.0.chars().count();
+        let mut told = out.debug_map();
+        told.entry(&format_args!("letters"), &letters);
+        told.finish()
+    }
+}
+
+impl From<String> for Said {
+    fn from(words: String) -> Self {
+        Self(words)
+    }
+}
+
+impl From<&str> for Said {
+    fn from(words: &str) -> Self {
+        Self(words.to_owned())
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Answer {
     pub at: DateTime<Utc>,
-    pub words: String,
+    pub words: Said,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -126,7 +159,7 @@ pub enum WeekAsk {
     Opened { week: Week, opened: Opened },
     ForgetOpened,
     Began { at: DateTime<Utc> },
-    Answered { at: DateTime<Utc>, words: String },
+    Answered { at: DateTime<Utc>, words: Said },
     PutOff { at: DateTime<Utc> },
     ForgetAnswer { at: DateTime<Utc> },
     ForgetAnswers,

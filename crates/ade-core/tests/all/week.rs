@@ -1,13 +1,21 @@
 use std::fs;
+use std::io::{self, Write};
 use std::path::Path;
+use std::sync::{Arc, Mutex};
 
-use ade_core::time;
-use ade_core::week::{ASKS_EVERY, Asked, Opened, Times, Week, by_week};
+use ade_core::week::{ASKS_EVERY, Answer, Asked, Opened, Times, Week, WeekAsk, by_week};
+use ade_core::{StoreAsk, time};
 use chrono::{DateTime, FixedOffset, NaiveDate, TimeDelta, TimeZone, Utc};
+use tracing_subscriber::fmt::MakeWriter;
 
 use crate::source::{self, Kind};
 
-const KEPT_HERE: [&str; 3] = ["src/week.rs", "src/night.rs", "src/store/week.rs"];
+const KEPT_HERE: [&str; 4] = [
+    "src/week.rs",
+    "src/night.rs",
+    "src/store/week.rs",
+    "src/store/week/forgets.rs",
+];
 const WAYS_OUT: [&str; 10] = [
     "net",
     "Command",
@@ -190,5 +198,66 @@ fn what_is_kept_of_a_week_has_no_way_out_of_this_mac() {
     let manifest = fs::read_to_string(root.join("Cargo.toml")).unwrap();
     for client in ["reqwest", "ureq", "hyper", "curl"] {
         assert!(!manifest.contains(client), "ade-core got {client}");
+    }
+}
+
+#[derive(Clone, Default)]
+struct Log(Arc<Mutex<Vec<u8>>>);
+
+impl Write for Log {
+    fn write(&mut self, told: &[u8]) -> io::Result<usize> {
+        self.0.lock().unwrap().extend_from_slice(told);
+        Ok(told.len())
+    }
+
+    fn flush(&mut self) -> io::Result<()> {
+        Ok(())
+    }
+}
+
+impl MakeWriter<'_> for Log {
+    type Writer = Self;
+
+    fn make_writer(&self) -> Self {
+        self.clone()
+    }
+}
+
+fn logged(tells: impl FnOnce()) -> String {
+    let log = Log::default();
+    let hears = tracing_subscriber::fmt()
+        .with_writer(log.clone())
+        .with_max_level(tracing::Level::TRACE)
+        .with_ansi(false)
+        .finish();
+    tracing::subscriber::with_default(hears, tells);
+    let told = log.0.lock().unwrap().clone();
+    String::from_utf8(told).unwrap()
+}
+
+#[test]
+fn an_ask_and_an_answer_tell_a_log_how_long_the_words_are_and_none_of_them() {
+    const WORDS: &str = "Tabs jumped whenever Totals finished";
+    let at = at(28, 12, 0);
+    let words = || WORDS.into();
+    let answer = Answer { at, words: words() };
+    let ask = WeekAsk::Answered { at, words: words() };
+    let asked = StoreAsk::Week { ask: ask.clone() };
+    let every_ask = logged(|| tracing::debug!(?asked, ask = ?ask, "a store ask"));
+    assert!(every_ask.contains("a store ask"), "the log is read");
+    let told = [
+        format!("{:?}", answer.words),
+        format!("{answer:?}"),
+        format!("{answer:#?}"),
+        format!("{ask:?}"),
+        format!("{asked:#?}"),
+        every_ask,
+    ];
+    for told in told {
+        for word in WORDS.split(' ') {
+            assert!(!told.contains(word), "{word} stands in {told}");
+        }
+        let long = format!("letters: {}", WORDS.chars().count());
+        assert!(told.contains(&long), "{told}");
     }
 }
