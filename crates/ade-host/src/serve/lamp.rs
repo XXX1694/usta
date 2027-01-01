@@ -99,7 +99,7 @@ async fn lights_when_needed(host: Arc<Host>, lamp: Lamp, mut looks: Looks) {
     let mut falls = 0;
     loop {
         looks.is_needed_as(true).await;
-        let mut child = match lamp.lights() {
+        let mut child = match lamp.lights().await {
             Ok(child) => child,
             Err(error) => {
                 tracing::warn!(%error, "the sign in the menu bar does not start");
