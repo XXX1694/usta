@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, EventBus, EventId, PermissionDecision, SessionId, TaskSession,
-    TraceEvent, TraceKind, TracePayload,
+    AgentStatus, BusEvent, EventBus, EventId, PermissionDecision, Project, SessionId, Store,
+    TaskSession, TraceEvent, TraceKind, TracePayload, time,
 };
 use ade_ui::address::{Address, Place};
 use ade_ui::cockpit::{CenterView, PanelTab};
@@ -13,8 +13,8 @@ use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 use crate::support::forge::{Server, followed, pr_42};
 use crate::support::kept::{COPY_LINK, choose, kept, open};
 use crate::support::{
-    asked_with_a_rule, cockpit, feed, frame, open_on, open_session, session, trace, wait_until,
-    world,
+    asked_with_a_rule, cockpit, feed, frame, open_on, open_session, session, trace, use_fake_agent,
+    wait_until, world,
 };
 
 const AFTER_IT: usize = COPY_LINK + 1;
@@ -99,11 +99,56 @@ fn an_earlier_session_is_found_in_the_store_and_stays_ended(cx: &mut TestAppCont
     wait_until(cx, "the earlier session", |cx| {
         shown(&shell, cx) == Some(id)
     });
-    view.read_with(cx, |view, cx| {
+    view.read_with(cx, |view, _| {
         let status = view.state().session(id).map(|it| it.agent_status);
         assert_eq!(status, Some(AgentStatus::Done));
-        assert!(!view.is_running(id, cx), "a link starts nothing");
     });
+}
+
+#[gpui_kit::test]
+fn a_link_to_a_session_that_could_go_on_starts_no_agent(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let store = Arc::new(Store::open(&folder.path().join("usta.db")).unwrap());
+    let harbor = Project::new("harbor_app", folder.path().join("harbor_app"));
+    std::fs::create_dir_all(&harbor.root).unwrap();
+    store.upsert_project(&harbor).unwrap();
+    let ended: Vec<SessionId> = (0..12)
+        .map(|age| {
+            let mut ended = session(&harbor, &format!("Old task {age}"), AgentStatus::Done);
+            ended.updated_at = time::now() - chrono::Duration::hours(age + 1);
+            ended.agent_session = Some(format!("6020c294-1a2b-4c3d-8e9f-0011223344{age:02}"));
+            store.upsert_session(&ended).unwrap();
+            ended.id
+        })
+        .collect();
+    let (shell, cx) = open_on(cx, &EventBus::new(64));
+    let agent = use_fake_agent(&shell, folder.path(), cx);
+    let view = cockpit(&shell, cx);
+    feed(&shell, cx, vec![BusEvent::Project(Arc::new(harbor))]);
+    view.update(cx, |view, cx| view.use_store(store, cx));
+    frame(cx);
+    let (in_the_store, at_hand) = (ended[9], ended[0]);
+    view.read_with(cx, |view, _| {
+        assert!(view.known_session(in_the_store).is_none())
+    });
+
+    for id in [in_the_store, at_hand] {
+        follows(&shell, cx, &whole(id));
+        wait_until(cx, "the earlier session", |cx| {
+            shown(&shell, cx) == Some(id)
+        });
+        for _ in 0..8 {
+            frame(cx);
+        }
+        view.read_with(cx, |view, cx| {
+            let status = view.state().session(id).map(|it| it.agent_status);
+            assert_eq!(status, Some(AgentStatus::Done));
+            let runs = view.terminals().read(cx).running_agent(id, cx).is_some();
+            assert!(!runs && !view.is_running(id, cx), "a link starts nothing");
+        });
+        assert_eq!(told(cx), Vec::<String>::new());
+    }
+    assert_eq!(agent.process(), "", "no agent was called");
 }
 
 #[gpui_kit::test]
