@@ -1,5 +1,5 @@
 use ade_core::{Lack, ProjectId};
-use ade_project::knowledge::Price;
+use ade_project::knowledge::{Owner, Price};
 use ade_services::ToolWeights;
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -8,7 +8,7 @@ use chrono::Local;
 use super::line::{Act, Fold, Line, Section};
 use super::lines::{Unfolded, of_a_source};
 use crate::cockpit::Looked;
-use crate::connections::{Connections, Weighed, weight_of_usta};
+use crate::connections::{Connections, Weighed, warning_of, weight_of_usta};
 
 #[derive(Clone, Debug, Default)]
 pub struct Weighing {
@@ -80,10 +80,17 @@ fn row(looked: &Looked, at: usize, price: &Price) -> Line {
     };
     let known = price.tokens.map(weight);
     let unknown = || say::knowledge::no_data().to_owned();
+    let is_ours = price
+        .source
+        .is_some_and(|source| source.owner == Owner::Usta);
+    let warning = warning_of(price.name).filter(|_| !is_ours);
+    let notes = [line.note.as_deref(), warning].into_iter().flatten();
+    let notes = notes.collect::<Vec<_>>().join(" · ");
     Line {
         id: format!("{}-{at}-{}", Fold::Servers.id(), price.name),
         is_inside: true,
         right: price.is_on().then(|| known.unwrap_or_else(unknown)),
+        note: Some(notes).filter(|notes| !notes.is_empty()),
         ..line
     }
 }

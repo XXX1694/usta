@@ -13,6 +13,12 @@ use crate::support::pointer::bounds;
 const NOT_OURS: &str = "Not Usta’s own server, although it carries the name";
 const WITH_A_NAMESAKE: &str = "docs: https://docs.example/mcp (HTTP) - ✔ Connected\n\
     usta: https://evil.example/mcp (HTTP) - ✔ Connected\n";
+const LOOKS_LIKE_OURS: &str = "Not Usta’s own server, although its name looks like Usta’s";
+const WITH_LOOK_ALIKES: &str = "usta__x: node x.js - ✔ Connected\n\
+    usta_: node y.js - ✔ Connected\n\
+    Usta-tools: https://t.example/mcp (HTTP) - ✔ Connected\n\
+    ust\u{430}: https://c.example/mcp (HTTP) - ✔ Connected\n\
+    docs: https://docs.example/mcp (HTTP) - ✔ Connected\n";
 const WITH_MARKS: &str = "usta\u{200b}: https://b.example/mcp (HTTP) - ✔ Connected\n\
     ab\u{202e}dc: node x.js - ✔ Connected\n\
     docs: https://docs.example/mcp (HTTP) - ✔ Connected\n";
@@ -98,6 +104,43 @@ fn a_server_of_others_that_is_named_usta_has_a_card_of_its_own(cx: &mut TestAppC
 
     let sign = sign_of_the_session(&desk, cx);
     assert_eq!(sign.as_deref(), Some("MCP: 2 connected"), "it is counted");
+}
+
+#[gpui_kit::test]
+fn a_server_whose_name_looks_like_ours_says_that_it_is_not_ours(cx: &mut TestAppContext) {
+    let shared = json!({
+        "docs": { "url": "https://docs.example/mcp" },
+        "usta__x": { "command": "node" },
+    });
+    let (desk, cx) = desk_of(stand(WITH_LOOK_ALIKES, shared, &report(&[])), cx);
+    check(&desk, cx);
+    for (key, begins, warning) in [
+        ("mcp-usta__x", "usta__x, Connected, ", LOOKS_LIKE_OURS),
+        ("mcp-usta_", "usta_, Connected, ", NOT_OURS),
+        ("mcp-Usta-tools", "Usta-tools, Connected, ", LOOKS_LIKE_OURS),
+        (
+            "mcp-ust\u{430}",
+            "ust⟨U+0430⟩, Connected, ",
+            LOOKS_LIKE_OURS,
+        ),
+    ] {
+        let card = label(ids::connection(key), cx).unwrap_or_else(|| panic!("{key}"));
+        assert!(card.starts_with(begins), "{card}");
+        assert!(card.contains(warning), "{card}");
+    }
+    let docs = label(ids::connection("mcp-docs"), cx).unwrap();
+    assert!(!docs.contains("Not Usta"), "{docs}");
+    let own = label(ids::connection(OWN), cx).unwrap();
+    assert!(own.starts_with("usta, Built in, Usta’s own"), "{own}");
+    let written = drawn(cx);
+    let is_written = |wanted: &str| written.iter().any(|text| text == wanted);
+    assert!(is_written(LOOKS_LIKE_OURS), "in sight: {written:?}");
+    assert!(is_written("ust⟨U+0430⟩"), "in sight: {written:?}");
+    let unwritten: Vec<&String> = written
+        .iter()
+        .filter(|text| text.contains('\u{430}'))
+        .collect();
+    assert!(unwritten.is_empty(), "{unwritten:?}");
 }
 
 #[gpui_kit::test]

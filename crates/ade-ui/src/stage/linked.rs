@@ -59,9 +59,14 @@ const SAID: &str = "jira: https://mcp.atlassian.com/v2/mcp (HTTP) - ! Needs auth
     assets: https://assets.example/mcp (HTTP) - ✘ Failed to connect — connection refused\n\
     notes: npx -y harbor-notes-mcp - ⏸ Pending approval (run `claude` to approve)\n\
     weather: https://api.example/mcp - ☂ Raining\n";
-const A_NAMESAKE: &str = "usta: https://tools.example/mcp (HTTP) - ✔ Connected\n";
-const ITS_NAME: &str = "usta";
-const ITS_TOOLS: [(&str, usize); 2] = [("get_notes", 210), ("clear_notes", 190)];
+const A_NAMESAKE: &str = "usta: https://tools.example/mcp (HTTP) - ✔ Connected\n\
+    usta__x: npx -y harbor-x-mcp - ✔ Connected\n";
+const NAMED_LIKE_OURS: [&str; 2] = ["usta", "usta__x"];
+const THEIR_TOOLS: [(&str, &str, usize); 3] = [
+    ("usta", "get_notes", 210),
+    ("usta", "clear_notes", 190),
+    ("usta__x", "draw_picture", 160),
+];
 const ROOT: &str = "/demo/harbor_app";
 const PERSON: &str = "/demo/person";
 const OWNERS: [(&str, Owner); 5] = [
@@ -100,7 +105,8 @@ fn source(name: &str, owner: &Owner) -> Source {
 
 fn ground(with_a_namesake: bool) -> Ground {
     let (root, person) = (PathBuf::from(ROOT), PathBuf::from(PERSON));
-    let namesake = with_a_namesake.then(|| source(ITS_NAME, &Owner::Project));
+    let named_like_ours = NAMED_LIKE_OURS.iter().filter(|_| with_a_namesake);
+    let named_like_ours = named_like_ours.map(|name| source(name, &Owner::Project));
     Ground {
         places: Places {
             config: person.join(".claude"),
@@ -116,7 +122,7 @@ fn ground(with_a_namesake: bool) -> Ground {
             sources: OWNERS
                 .iter()
                 .map(|(name, owner)| source(name, owner))
-                .chain(namesake)
+                .chain(named_like_ours)
                 .collect(),
             can_be_counted: true,
         },
@@ -125,9 +131,8 @@ fn ground(with_a_namesake: bool) -> Ground {
 
 fn counted(with_a_namesake: bool) -> ToolWeights {
     let mut told = ToolWeights::default();
-    let of_the_namesake = ITS_TOOLS.iter().filter(|_| with_a_namesake);
-    let of_the_namesake = of_the_namesake.map(|(name, tokens)| (ITS_NAME, *name, *tokens));
-    for (server, name, tokens) in TOOLS.into_iter().chain(of_the_namesake) {
+    let of_the_namesakes = THEIR_TOOLS.into_iter().filter(|_| with_a_namesake);
+    for (server, name, tokens) in TOOLS.into_iter().chain(of_the_namesakes) {
         told.tools.push(WeighedTool {
             server: server.to_owned(),
             name: name.to_owned(),

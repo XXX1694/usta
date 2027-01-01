@@ -28,6 +28,7 @@ use crate::tokens::services::ANSWER_COMES;
 
 pub(crate) use connect::{connect, sign_in};
 pub use ground::Ground;
+pub(crate) use ground::warning_of;
 pub(crate) use page::{check_in, connections};
 pub(crate) use sign::sign;
 pub(crate) use tools::weight_of_usta;

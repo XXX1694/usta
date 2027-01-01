@@ -1,10 +1,11 @@
 use ade_core::asked::revealed;
+use ade_core::deeds;
 use ade_project::knowledge::Owner;
 use ade_services::{Known, McpServer, Standing, Transport};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 
-use super::ground::{Ground, OWN_CARD, OWN_SERVER, Origin, carries_our_name};
+use super::ground::{Ground, OWN_CARD, OWN_SERVER, Origin, warning_of};
 use super::row::{Way, stands};
 use super::tools::{self, Tools};
 use super::{Checked, Weighed, weight_of_usta};
@@ -86,8 +87,8 @@ impl Card {
         let place = Some(server.place.clone()).filter(|place| !place.is_empty());
         let wire = server.transport.map(|transport| wire(transport).to_owned());
         let (tools, tokens) = tools::of_a_server(server, weighed);
-        let is_a_namesake = carries_our_name(&server.name);
-        let known = known.filter(|_| !is_a_namesake);
+        let warning = warning_of(&server.name);
+        let known = known.filter(|_| warning.is_none());
         let facts = [from(&origin), wire, place].into_iter().flatten();
         Self {
             key: match known {
@@ -96,13 +97,14 @@ impl Card {
             },
             name: match known {
                 Some(known) => known.name().to_owned(),
+                None if warning.is_some() => deeds::spelled_out(&server.name),
                 None => shown(&server.name),
             },
             icon,
             tone,
             state,
             way,
-            warning: is_a_namesake.then(say::connections::only_carries_our_name),
+            warning,
             facts: facts.map(|fact| shown(&fact)).collect(),
             detail: server.detail.as_deref().map(shown),
             tools,

@@ -1,9 +1,11 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use ade_core::deeds::{self, Namesake};
 use ade_core::{ProjectId, time};
 use ade_project::knowledge::{Owner, Places, ServersHere, servers_here};
 use ade_services::ToolWeights;
+use ade_words as say;
 use gpui_kit::Context;
 
 use super::{Connections, Weighed};
@@ -12,6 +14,7 @@ use crate::cockpit::Person;
 pub(super) const OWN_SERVER: &str = "usta";
 pub(super) const OWN_CARD: &str = "built-in";
 const CONNECTOR: &str = "claude.ai ";
+const OF_A_PLUGIN: &str = "plugin:";
 
 #[derive(Clone, Debug)]
 pub struct Ground {
@@ -26,9 +29,18 @@ pub(super) enum Origin {
     Unknown,
 }
 
-pub(super) fn carries_our_name(listed: &str) -> bool {
-    let letters = listed.chars().filter(|letter| letter.is_alphanumeric());
-    letters.flat_map(char::to_lowercase).eq(OWN_SERVER.chars())
+fn namesake_of(listed: &str) -> Option<Namesake> {
+    let own = listed.strip_prefix(CONNECTOR).unwrap_or(listed);
+    let of_a_plugin = own.strip_prefix(OF_A_PLUGIN);
+    let own = of_a_plugin.map_or(own, |named| named.rsplit(':').next().unwrap_or(named));
+    deeds::namesake(own)
+}
+
+pub(crate) fn warning_of(listed: &str) -> Option<&'static str> {
+    namesake_of(listed).map(|namesake| match namesake {
+        Namesake::Same => say::connections::only_carries_our_name(),
+        Namesake::Alike => say::connections::looks_like_our_name(),
+    })
 }
 
 impl Ground {

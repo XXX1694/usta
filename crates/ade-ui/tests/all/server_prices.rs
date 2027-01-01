@@ -19,12 +19,25 @@ const REPORT: &str = "## Context Usage\n\n\
     | mcp__clock__now | clock | 1,100 |\n| mcp__clock__zone | clock | 100 |\n\
     | mcp__board__draw | board | 235 |\n";
 
+const OF_A_NAMESAKE: &str = "| mcp__usta__wipe_all | usta | 700 |\n\
+    | mcp__usta__x__get_notes | usta__x | 90 |\n";
+const NOT_OURS: &str = "Not Usta’s own server, although it carries the name";
+const LOOKS_LIKE_OURS: &str = "Not Usta’s own server, although its name looks like Usta’s";
+
 fn desk(is_trusted: bool, cx: &mut TestAppContext) -> (Reader, Pretend, &mut VisualTestContext) {
+    desk_told(REPORT, is_trusted, cx)
+}
+
+fn desk_told<'a>(
+    report: &str,
+    is_trusted: bool,
+    cx: &'a mut TestAppContext,
+) -> (Reader, Pretend, &'a mut VisualTestContext) {
     let room = TempDir::new().unwrap().keep();
     let pretend = Pretend::within(&room);
     let claude: PathBuf = pretend
         .tool("claude")
-        .on(&["-p", "/context"], Says::printed(REPORT))
+        .on(&["-p", "/context"], Says::printed(report))
         .ready();
     let (reader, cx) = reader(
         |project, home| {
@@ -115,6 +128,38 @@ fn the_page_counts_the_tools_of_servers_only_when_asked(cx: &mut TestAppContext)
     assert!(later.unwrap().name.contains("1,400"));
     assert_eq!(pretend.lines().len(), 1);
     assert!(pretend.lines()[0].contains(r#""disabledMcpjsonServers":["off"]"#));
+}
+
+#[gpui_kit::test]
+fn a_counted_server_named_like_ours_is_a_row_of_its_own_and_says_so(cx: &mut TestAppContext) {
+    let report = format!("{REPORT}{OF_A_NAMESAKE}");
+    let (reader, _pretend, cx) = desk_told(&report, true, cx);
+    reader.press("Count the tokens", cx);
+    wait_until(cx, "the count", |cx| {
+        let lines = reader.lines(cx);
+        lines.iter().any(|line| line.id == "servers-counted")
+    });
+    let lines = reader.lines(cx);
+    let named = |name: &str| -> Vec<&Line> {
+        let inside = lines.iter().filter(|line| line.id.starts_with("servers-"));
+        inside.filter(|line| line.name == name).collect()
+    };
+    let [own, theirs] = named("usta")[..] else {
+        panic!("two rows carry the name: {:?}", named("usta"));
+    };
+    assert!(figure(own.right.as_deref()) > 1_000, "{own:?}");
+    assert_eq!(own.note, None, "our own one is warned of nothing");
+    assert_eq!(theirs.right.as_deref(), Some("≈ 700"));
+    assert_eq!(theirs.note.as_deref(), Some(NOT_OURS));
+    let [alike] = named("usta__x")[..] else {
+        panic!("{:?}", named("usta__x"));
+    };
+    assert_eq!(alike.right.as_deref(), Some("≈ 90"));
+    assert_eq!(alike.note.as_deref(), Some(LOOKS_LIKE_OURS));
+    let [board] = named("board")[..] else {
+        panic!("{:?}", named("board"));
+    };
+    assert_eq!(board.note, None);
 }
 
 #[gpui_kit::test]

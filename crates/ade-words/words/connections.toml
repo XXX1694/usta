@@ -259,6 +259,10 @@ ru = "свой сервер Usta"
 en = "Not Usta’s own server, although it carries the name"
 ru = "Это не сервер самой Usta, хотя и назван так же"
 
+[looks_like_our_name]
+en = "Not Usta’s own server, although its name looks like Usta’s"
+ru = "Это не сервер самой Usta, хотя название похоже"
+
 [so_many_tools]
 with = ["n: count"]
 en = { one = "{n} tool", other = "{n} tools" }

@@ -1,4 +1,4 @@
-use ade_project::knowledge::{Price, servers_not_to_start, tokens};
+use ade_project::knowledge::{Owner, Price, servers_not_to_start, tokens};
 use serde_json::{Value, json};
 
 use super::home::Home;
@@ -70,6 +70,49 @@ fn the_whole_is_the_sum_of_the_servers_that_are_on() {
     );
     assert_eq!(prices.whole(), Some(board + mail));
     assert_eq!(prices.without_data(), 1);
+}
+
+#[test]
+fn a_counted_server_that_carries_our_name_is_not_taken_for_ours() {
+    let home = Home::new();
+    trusted(&home, json!({ "enabledMcpjsonServers": ["usta"] }));
+    let known = home.knows_with(&["usta"]);
+    let counted = [("usta".to_owned(), 700), ("clock".to_owned(), 50)];
+    let prices = known.prices(&counted, OWN);
+    assert_eq!(
+        told(&prices.servers),
+        [
+            ("usta".to_owned(), Some(OWN), true),
+            ("usta".to_owned(), Some(700), true),
+            ("clock".to_owned(), Some(50), true),
+            ("docs".to_owned(), None, true),
+        ]
+    );
+    let owners: Vec<Option<&Owner>> = prices
+        .servers
+        .iter()
+        .map(|price| price.source.map(|source| &source.owner))
+        .collect();
+    assert_eq!(owners[..2], [Some(&Owner::Usta), None]);
+    assert_eq!(prices.whole(), Some(OWN + 700 + 50));
+
+    of_the_project(&home, &["usta"]);
+    let known = home.knows_with(&["usta"]);
+    let prices = known.prices(&counted, OWN);
+    let named: Vec<_> = prices
+        .servers
+        .iter()
+        .filter(|price| price.name == "usta")
+        .map(|price| (price.source.map(|source| &source.owner), price.tokens))
+        .collect();
+    assert_eq!(
+        named,
+        [
+            (Some(&Owner::Usta), Some(OWN)),
+            (Some(&Owner::Project), Some(700)),
+        ],
+        "the one of the project has its own row and its own weight"
+    );
 }
 
 #[test]
