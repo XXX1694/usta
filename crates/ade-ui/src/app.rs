@@ -76,7 +76,7 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Err(error) = allow_many_files() {
         tracing::warn!(%error, "the limit of open files stays as it was");
     }
-    if launch.scene.is_some() {
+    if offscreen::holds_the_clock(launch.scene.is_some(), launch.demo) {
         time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
