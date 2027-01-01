@@ -1,8 +1,8 @@
 use gpui_kit::{Context, ModifiersChangedEvent, Subscription, Window};
 
 use super::Shell;
+use crate::layout_memory;
 use crate::look::shelf;
-use crate::{layout_memory, stray};
 
 impl Shell {
     pub(super) fn holds_a_key(
@@ -38,7 +38,6 @@ impl Shell {
 
     pub(super) fn keeps_the_keyboard(window: &mut Window, cx: &mut Context<Self>) -> Subscription {
         cx.on_focus_lost(window, |this, window, cx| {
-            stray::the_keyboard_lost_its_place(cx);
             let page = this.cockpit.read(cx).page_focus().clone();
             window.focus(&page, cx);
         })

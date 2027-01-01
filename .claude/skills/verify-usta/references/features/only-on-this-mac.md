@@ -43,6 +43,6 @@ Steps:
 - With a settings file that cannot be read nothing is counted and nothing is asked: nobody could switch it off.
 - While agents still run in the host of an earlier Usta nothing is counted and the card stays away, because that host keeps neither. The history keeps the number of its schema: the three tables are made by the first write.
 - Without words and without the keyboard the card leaves when an agent begins, when somebody asks or when the night comes, and comes back when the hour is right again.
-- When a field that held the keyboard leaves the window by itself, a number typed next answers no question on Home: it counts again two seconds after the field left or after the last letter that followed. A number pressed again meanwhile does not prolong that. It holds for every field, not only for the card.
+- Nothing else guards a number: Home reached from a chat answers `1` to `9` as soon as the question has stood, as it always did. Only the card's own field keeps a number for itself.
 - `Forget the numbers` empties all weeks at once. Forgetting also drops the copies of the history that may hold what was forgotten, as the deletion of a session does.
 - A demo never asks by itself: its first start is the moment it was opened.

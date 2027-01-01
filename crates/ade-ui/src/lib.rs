@@ -106,7 +106,6 @@ mod status;
 mod steady;
 mod steps;
 pub mod storage;
-mod stray;
 mod strip;
 pub(crate) mod surface;
 pub mod syntax;

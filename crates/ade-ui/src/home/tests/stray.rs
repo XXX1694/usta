@@ -1,15 +1,16 @@
 use std::sync::Arc;
 
 use ade_core::week::WeekAsk;
-use ade_core::{AgentStatus, Store, time};
+use ade_core::{AgentStatus, Store, TaskSession, time};
 use chrono::{Local, TimeDelta, TimeZone as _, Utc};
 use gpui_kit::TestAppContext;
 
-use super::{Desk, RESTED, chosen, desk, question, told};
-use crate::{ids, prefs};
+use super::{Desk, RESTED, TICK, chosen, desk, question, told};
+use crate::ids;
+use crate::tokens::motion;
 
-const HANDS_GO_ON: usize = 30;
-const HANDS_ARE_STILL: usize = 130;
+const HOME_COMES_IN: usize = 8;
+const FAR_TOO_LATE: usize = 200;
 
 fn asked_at_noon(cx: &mut TestAppContext) -> (Desk<'_>, Arc<Store>) {
     let noon = Local.with_ymd_and_hms(2026, 12, 28, 12, 0, 0).unwrap();
@@ -32,10 +33,29 @@ fn asked_at_noon(cx: &mut TestAppContext) -> (Desk<'_>, Arc<Store>) {
 }
 
 impl Desk<'_> {
-    fn looks_again(&mut self) {
+    fn writes_in_the_chat_of(&mut self, session: &TaskSession) {
+        let id = session.id;
         let cockpit = self.shell.read_with(self.cx, |it, _| it.cockpit().clone());
-        cockpit.update(self.cx, |_, cx| cx.notify());
-        self.pass(1);
+        cockpit.update(self.cx, |cockpit, cx| cockpit.open_session(id, cx));
+        self.pass(RESTED);
+        let page = cockpit.read_with(self.cx, |cockpit, _| cockpit.page_focus().clone());
+        let is_in_a_field = self
+            .cx
+            .update(|window, cx| window.focused(cx).is_some() && !page.is_focused(window));
+        assert!(is_in_a_field, "the chat gives the keyboard to its composer");
+    }
+
+    fn frames_until_a_number_answers(&mut self) -> usize {
+        let mut frames = 0;
+        while frames < FAR_TOO_LATE {
+            self.press("2");
+            frames += 1;
+            if let Some(reply) = self.told() {
+                assert!(chosen(Some(reply)).is_some(), "the number answered");
+                return frames;
+            }
+        }
+        frames
     }
 }
 
@@ -56,7 +76,7 @@ fn the_card_of_the_week_stays_under_the_hands_and_its_number_answers_nobody(
         "the card stays while its field holds the keyboard"
     );
     desk.click(ids::HOME_IN_THE_WAY_SAVE);
-    desk.pass(HANDS_ARE_STILL);
+    desk.pass(RESTED);
     let answers = store.answers_of_the_weeks().unwrap();
     let written: Vec<&str> = answers.iter().map(|it| it.words.as_str()).collect();
     assert_eq!(written, ["2"]);
@@ -73,53 +93,22 @@ fn the_card_of_the_week_stays_under_the_hands_and_its_number_answers_nobody(
 }
 
 #[gpui_kit::test]
-fn a_number_typed_right_after_its_field_left_answers_nobody(cx: &mut TestAppContext) {
-    let (mut desk, _store) = asked_at_noon(cx);
-    desk.click(ids::HOME_IN_THE_WAY_WORDS);
+fn home_reached_from_a_chat_answers_a_number_as_soon_as_the_question_has_stood(
+    cx: &mut TestAppContext,
+) {
+    let mut desk = desk(cx);
     let port = desk.session("Choose a port", AgentStatus::NeedsYou);
-    desk.hears(vec![told(&port), question(&port)]);
+    let rests = desk.session("Coupons", AgentStatus::Idle);
+    desk.hears(vec![told(&port), question(&port), told(&rests)]);
     desk.pass(RESTED);
-    desk.cx.update(|_, cx| {
-        prefs::change(cx, |prefs| prefs.asks_what_was_in_the_way = false);
-    });
-    desk.looks_again();
+    desk.writes_in_the_chat_of(&rests);
+    let cockpit = desk.shell.read_with(desk.cx, |it, _| it.cockpit().clone());
+    cockpit.update(desk.cx, |cockpit, cx| cockpit.show_home(cx));
+    let stands = motion::REST.as_millis().div_ceil(TICK.as_millis());
+    let stands = usize::try_from(stands).unwrap() + HOME_COMES_IN;
+    let frames = desk.frames_until_a_number_answers();
     assert!(
-        !desk.sees(ids::HOME_IN_THE_WAY),
-        "the question was switched off under the hands"
+        frames <= stands,
+        "{frames} frames until a number answered, a question stands after {stands}"
     );
-    desk.press("2");
-    assert_eq!(desk.told(), None, "it was typed for the field that left");
-    for key in ["a", "shift-b"] {
-        desk.pass(HANDS_GO_ON);
-        desk.press(key);
-        assert_eq!(desk.told(), None, "{key}");
-    }
-    for again in 1..=3 {
-        desk.pass(HANDS_GO_ON);
-        desk.press("2");
-        assert_eq!(desk.told(), None, "the hands wrote a moment ago: {again}");
-    }
-    desk.pass(HANDS_GO_ON);
-    desk.press("2");
-    assert_eq!(
-        chosen(desk.told()),
-        Some((port.id, 1)),
-        "two seconds after the last letter, whatever numbers were pressed meanwhile"
-    );
-}
-
-#[gpui_kit::test]
-fn a_number_answers_as_ever_once_the_hands_were_still(cx: &mut TestAppContext) {
-    let (mut desk, _store) = asked_at_noon(cx);
-    desk.click(ids::HOME_IN_THE_WAY_WORDS);
-    let port = desk.session("Choose a port", AgentStatus::NeedsYou);
-    desk.hears(vec![told(&port), question(&port)]);
-    desk.pass(RESTED);
-    desk.cx.update(|_, cx| {
-        prefs::change(cx, |prefs| prefs.asks_what_was_in_the_way = false);
-    });
-    desk.looks_again();
-    desk.pass(HANDS_ARE_STILL);
-    desk.press("2");
-    assert_eq!(chosen(desk.told()), Some((port.id, 1)));
 }
