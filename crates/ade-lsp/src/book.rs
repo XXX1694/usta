@@ -32,7 +32,7 @@ impl Page {
             return Some(Arc::clone(&self.text));
         };
         let mut before = self.before.iter();
-        let (_, text) = before.find(|(known, _)| *known == earlier)?;
+        let (_, text) = before.find(|(known, _)| *known >= earlier)?;
         Some(Arc::clone(text))
     }
 
@@ -199,7 +199,8 @@ mod tests {
         let page = book.page(path).unwrap();
         let oldest = text_of(page, Some(6));
         assert_eq!(oldest.as_deref(), Some("two\n"), "the oldest that is kept");
-        assert_eq!(text_of(page, Some(5)), None, "no other text stands for it");
+        let forgotten = text_of(page, Some(1));
+        assert_eq!(forgotten.as_deref(), Some("two\n"), "it stands for it");
         assert!(book.closes(path).is_some() && book.page(path).is_none());
     }
 }

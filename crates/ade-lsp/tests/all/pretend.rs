@@ -154,6 +154,7 @@ fn serves() {
     let mut address = Value::Null;
     let mut is_first_question = true;
     let mut earlier = Value::Null;
+    let mut said = Value::Null;
     writeln!(log, "began {}", std::process::id()).unwrap();
     if is("refuses") {
         eprintln!("the toolchain is not there");
@@ -322,7 +323,15 @@ fn serves() {
                 true => counted_before,
                 false => told,
             };
-            says.tells("textDocument/publishDiagnostics", &told);
+            let is_said_already = is("once") && told["diagnostics"] == said;
+            if !is_said_already {
+                if is("once") {
+                    let count = told["diagnostics"].as_array().map_or(0, Vec::len);
+                    writeln!(log, "said {count} of version {}", told["version"]).unwrap();
+                }
+                said = told["diagnostics"].clone();
+                says.tells("textDocument/publishDiagnostics", &told);
+            }
             if is("reads") {
                 says.tells("experimental/serverStatus", &json!({ "quiescent": true }));
             }

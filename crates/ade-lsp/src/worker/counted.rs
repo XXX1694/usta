@@ -85,7 +85,8 @@ mod tests {
         for turn in 0..9 {
             book.changes(path, format!("{turn}\n").into(), false);
         }
-        let forgotten = Counted::on(book.page(path), Some(1), told);
-        assert!(forgotten.is_none(), "no other text stands for its own");
+        let forgotten = Counted::on(book.page(path), Some(1), told).unwrap();
+        let oldest = forgotten.text();
+        assert_eq!(oldest.as_deref(), Some("0\n"), "the oldest that is kept");
     }
 }
