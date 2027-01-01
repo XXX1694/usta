@@ -118,8 +118,14 @@ impl Desk {
 
     pub fn mistakes(&self, wanted: usize) -> Vec<String> {
         until("the mistakes", || {
+            Some(self.next_mistakes()).filter(|words| words.len() == wanted)
+        })
+    }
+
+    pub fn next_mistakes(&self) -> Vec<String> {
+        until("a word about mistakes", || {
             match self.told.recv_timeout(HANGS).unwrap() {
-                Event::Mistakes { of, mistakes, .. } if mistakes.len() == wanted => {
+                Event::Mistakes { of, mistakes, .. } => {
                     let words = mistakes.iter().map(|one| of[one.place.clone()].to_owned());
                     Some(words.collect())
                 }

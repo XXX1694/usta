@@ -10,8 +10,9 @@ use crate::recipe::Tongue;
 use crate::uri;
 
 const MOST_PIECES: usize = 200;
-const MOST_COMPARED: usize = 4 * 1024 * 1024;
+pub(crate) const MOST_COMPARED: usize = 4 * 1024 * 1024;
 const PAST_TEXTS: usize = 8;
+const FIRST: i64 = 1;
 const LARGE: usize = 1024 * 1024;
 
 #[derive(Clone, Debug)]
@@ -25,11 +26,14 @@ pub(crate) struct Page {
 pub(crate) struct Book(BTreeMap<PathBuf, Page>);
 
 impl Page {
-    pub(crate) fn text_of(&self, version: Option<i64>) -> Arc<str> {
-        let is_not_older = |known: i64| version.is_some_and(|version| version <= known);
+    pub(crate) fn text_of(&self, version: Option<i64>) -> Option<Arc<str>> {
+        let earlier = version.filter(|version| (FIRST..self.version).contains(version));
+        let Some(earlier) = earlier else {
+            return Some(Arc::clone(&self.text));
+        };
         let mut before = self.before.iter();
-        let before = before.find(|(known, _)| is_not_older(*known));
-        before.map_or(&self.text, |(_, text)| text).clone()
+        let (_, text) = before.find(|(known, _)| *known == earlier)?;
+        Some(Arc::clone(text))
     }
 
     fn turns(&mut self, text: Arc<str>) {
@@ -92,7 +96,7 @@ impl Book {
         }
         let page = Page {
             text,
-            version: 1,
+            version: FIRST,
             before: VecDeque::new(),
         };
         let told = page.opened(path);
@@ -177,16 +181,25 @@ mod tests {
         let whole = book.changes(path, "two\n".into(), true).unwrap();
         assert!(whole["contentChanges"][0].get("range").is_none());
         let page = book.page(path).unwrap();
-        assert_eq!(&*page.text_of(Some(5)), "one\n");
-        assert_eq!(&*page.text_of(None), "two\n");
-        assert_eq!(&*page.text_of(Some(6)), "two\n");
-        assert_eq!(&*page.text_of(Some(2)), texts[1], "a slow server is late");
+        let text_of = |page: &Page, version| page.text_of(version).map(|text| text.to_string());
+        assert_eq!(text_of(page, Some(5)).as_deref(), Some("one\n"));
+        assert_eq!(text_of(page, None).as_deref(), Some("two\n"));
+        assert_eq!(text_of(page, Some(6)).as_deref(), Some("two\n"));
+        assert_eq!(
+            text_of(page, Some(0)).as_deref(),
+            Some("two\n"),
+            "none of ours"
+        );
+        let late = text_of(page, Some(2));
+        assert_eq!(late.as_deref(), Some(texts[1]), "a slow server is late");
         for turn in 0..PAST_TEXTS {
             book.changes(path, format!("{turn}\n").into(), false)
                 .unwrap();
         }
         let page = book.page(path).unwrap();
-        assert_eq!(&*page.text_of(Some(1)), "two\n", "the oldest that is kept");
+        let oldest = text_of(page, Some(6));
+        assert_eq!(oldest.as_deref(), Some("two\n"), "the oldest that is kept");
+        assert_eq!(text_of(page, Some(5)), None, "no other text stands for it");
         assert!(book.closes(path).is_some() && book.page(path).is_none());
     }
 }

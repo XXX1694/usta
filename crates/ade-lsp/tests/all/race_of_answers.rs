@@ -85,6 +85,20 @@ fn mistakes_that_come_late_are_told_with_the_text_they_were_counted_on() {
 }
 
 #[test]
+fn what_was_asked_for_keeps_its_words_when_the_server_tells_of_a_newer_text() {
+    let desk = Desk::new("pulls");
+    desk.opens("bad\nwrong\n");
+    assert_eq!(desk.mistakes(2), ["bad", "wrong"]);
+    desk.changes("fine\nfine\nbad\nwrong\n");
+    assert_eq!(
+        desk.next_mistakes(),
+        ["bad", "wrong"],
+        "not asked again yet"
+    );
+    assert_eq!(desk.next_mistakes(), ["bad", "wrong"], "asked again");
+}
+
+#[test]
 fn offers_renames_and_a_form_are_told_in_the_places_of_the_text() {
     let desk = Desk::new("knows-all");
     let text = "\u{1f389}  total  total Has";
