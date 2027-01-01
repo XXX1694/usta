@@ -103,7 +103,7 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 ./scripts/bundle-macos.sh
 ```
 
-Бағдарламаның бөліктері [docs/CRATES.md](docs/CRATES.md) ішінде, өзгеріс ережелері [CLAUDE.md](CLAUDE.md) ішінде, өнімнің ойы [docs/VISION.md](docs/VISION.md) ішінде.
+Қалай көмектесуге болатыны [CONTRIBUTING.md](CONTRIBUTING.md) ішінде. Бағдарламаның бөліктері [docs/CRATES.md](docs/CRATES.md) ішінде, өзгеріс ережелері [CLAUDE.md](CLAUDE.md) ішінде, өнімнің ойы [docs/VISION.md](docs/VISION.md) ішінде.
 
 <h2 id="license">Лицензия</h2>
 
