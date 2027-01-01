@@ -8,6 +8,7 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 - Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
 - **Backlog**: GitHub Issues, https://github.com/XXX1694/usta/issues, rules in `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open the issues first, before the roadmap, the journals or old branches: they hold what is left. Read and close issues; do not keep item lists in markdown. Titles keep `Б-<n>`. A finished item is closed, with a human line in `CHANGELOG.md`. Owner-only checks carry `backlog:owner`.
 - What Usta can do and how a person gets there: `.claude/skills/verify-usta/references/features/README.md`. A change of what a person can do changes its file there in the same commit
+- Night of the queue, the way of a word to an agent, the line between window and host: `docs/NIGHT.md`, drawn and held by tests
 - Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
