@@ -100,7 +100,7 @@ fn fine_as_written() -> Vec<(&'static str, String)> {
                 "fill=\"#9b9b9b\" font-size=\"18\"",
                 "<rect x=\"40\" y=\"60\" width=\"200\" height=\"90\" fill=\"#141414\"/><text \
                  x=\"60\" y=\"112\">Queue</text><text x=\"60\" y=\"250\" fill=\"#ededed\">a grey \
-                 root</text>",
+                 root</text><path d=\"M40 200H300\" stroke=\"#9b9b9b\" stroke-width=\"4\"/>",
             ),
         ),
         (
@@ -128,7 +128,8 @@ fn fine_as_written() -> Vec<(&'static str, String)> {
                 "<rect x=\"40\" y=\"60\" width=\"240\" height=\"200\" rx=\"10\"/><rect x=\"320\" \
                  y=\"60\" width=\"240\" height=\"200\" rx=\"10\"/><text x=\"70\" y=\"120\" \
                  fill=\"#ededed\" fill-opacity=\"1\">Day</text><text x=\"350\" y=\"120\" \
-                 fill=\"#ededed\" fill-opacity=\"1\">Night</text>",
+                 fill=\"#ededed\" fill-opacity=\"1\">Night</text><circle cx=\"56\" cy=\"114\" \
+                 r=\"8\" fill=\"#ededed\" fill-opacity=\"1\"/>",
             ),
         ),
         (
@@ -152,7 +153,6 @@ fn a_picture_that_is_seen_is_kept_as_its_author_wrote_it(cx: &mut TestAppContext
 fn what_is_black_on_the_black_page_is_drawn_in_the_ink_of_the_page(cx: &mut TestAppContext) {
     let room = cx.update(Darkroom::of);
     let roots = [
-        ("fill=\"#000\"", Seen::Well),
         ("fill=\"#000\" color=\"#000\"", Seen::Hardly),
         ("fill=\"black\" color=\"black\"", Seen::Hardly),
         ("fill=\"rgb(0,0,0)\" color=\"rgb(0,0,0)\"", Seen::Hardly),
@@ -165,6 +165,17 @@ fn what_is_black_on_the_black_page_is_drawn_in_the_ink_of_the_page(cx: &mut Test
         .map(|(root, stands_out)| (*root, inked(root), *stands_out))
         .collect();
     dark.push(("a black mark and an orange dot", kept(LOGO), Seen::Well));
+    let beside = framed(
+        "fill=\"#000\"",
+        "<rect x=\"20\" y=\"20\" width=\"200\" height=\"90\"/><circle cx=\"400\" cy=\"80\" \
+         r=\"50\"/><rect x=\"300\" y=\"200\" width=\"200\" height=\"90\"/><path d=\"M20 200H160\" \
+         stroke=\"#ededed\" stroke-width=\"6\"/>",
+    );
+    dark.push((
+        "black shapes beside a light line",
+        kept(&beside),
+        Seen::Well,
+    ));
     for (name, picture, stands_out) in dark {
         let judged = room.settle(&picture).unwrap();
         assert_eq!(judged.sight.seen(), stands_out, "{name}");
