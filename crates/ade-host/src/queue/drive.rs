@@ -19,6 +19,7 @@ use super::line::{Halt, Signs, is_a_sign};
 use super::mends::Mends;
 use super::network::Network;
 use super::rise::{Rise, rises, waits_for_the_person};
+use super::talk::last_of;
 use super::variants::Variants;
 use super::{Grounds, Word};
 use crate::wire::Outfit;
@@ -179,12 +180,8 @@ impl Drive {
     }
 
     async fn rises(&mut self, sends: &[QueueSend]) {
-        let send_of = |task: &QueuedTask| {
-            let own = sends.iter().filter(|send| send.task_id == Some(task.id));
-            own.max_by_key(|send| send.planned_at)
-        };
         let all = self.tasks.iter();
-        let rising = all.map(|task| (task.id, rises(task, send_of(task))));
+        let rising = all.map(|task| (task.id, rises(task, last_of(task, sends))));
         self.rising = rising.filter(|(_, rise)| *rise != Rise::Stays).collect();
         let is_unfinished = self.tasks.iter().any(|task| !task.step.is_over());
         let last_sign = self.last_sign().await;

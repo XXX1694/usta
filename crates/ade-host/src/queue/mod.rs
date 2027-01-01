@@ -19,6 +19,7 @@ mod round;
 mod routines;
 mod said;
 mod sight;
+mod talk;
 mod tells;
 mod variants;
 
