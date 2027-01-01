@@ -166,24 +166,46 @@ async fn tells(mut rolls: watch::Receiver<Roll>, outbox: &Outbox) {
     std::future::pending::<()>().await;
 }
 
+struct Served<'a> {
+    host: &'a Host,
+    lamp: WindowId,
+    outbox: Arc<Outbox>,
+}
+
+impl<'a> Served<'a> {
+    fn by(host: &'a Host) -> Self {
+        let (outbox, lamp) = (Arc::<Outbox>::default(), WindowId::new());
+        let ledger = host.clerk.ledger();
+        host.known
+            .welcomes(lamp, &outbox, ledger, |heard, refused, ledger| {
+                host.welcome(heard, refused, ledger)
+            });
+        Self { host, lamp, outbox }
+    }
+}
+
+impl Drop for Served<'_> {
+    fn drop(&mut self) {
+        self.host.known.forgets(self.lamp);
+    }
+}
+
 pub(super) async fn serves(
     host: &Host,
     reads: impl AsyncRead + Unpin,
     writes: impl AsyncWrite + Unpin,
     rolls: watch::Receiver<Roll>,
 ) {
-    let (outbox, lamp) = (Arc::<Outbox>::default(), WindowId::new());
-    let ledger = host.clerk.ledger();
-    host.known
-        .welcomes(lamp, &outbox, ledger, |heard, refused, ledger| {
-            host.welcome(heard, refused, ledger)
-        });
+    let served = Served::by(host);
+    let (lamp, outbox) = (served.lamp, &served.outbox);
     tokio::select! {
-        () = hears(host, lamp, reads, &outbox) => {}
-        _ = says(host, writes, &outbox) => {}
-        () = tells(rolls, &outbox) => {}
-        () = leaves(host, &outbox) => {}
+        () = hears(host, lamp, reads, outbox) => {}
+        _ = says(host, writes, outbox) => {}
+        () = tells(rolls, outbox) => {}
+        () = leaves(host, outbox) => {}
         () = outbox.lets_go() => {}
     }
-    host.known.goes(lamp, &outbox);
 }
+
+#[cfg(test)]
+mod tests;

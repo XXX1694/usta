@@ -288,6 +288,22 @@ impl Windows {
         }
     }
 
+    pub(crate) fn forgets(&self, lamp: WindowId) {
+        held(&self.all).known.remove(&lamp);
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bridges(&self) -> usize {
+        let all = held(&self.all);
+        let stand = all.known.values().filter(|known| known.bridge.is_some());
+        stand.count()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn remembered(&self) -> usize {
+        held(&self.all).known.len()
+    }
+
     pub(crate) fn goes(&self, window: WindowId, outbox: &Arc<Outbox>) {
         if let Some(known) = held(&self.all).known.get_mut(&window) {
             let is_this = |bridge: &mut Bridge| Arc::ptr_eq(&bridge.outbox, outbox);
