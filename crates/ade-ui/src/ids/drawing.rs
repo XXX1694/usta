@@ -10,6 +10,9 @@ pub const LARGE: &str = "large-drawing";
 pub const LARGE_FIT: &str = "large-drawing-fit";
 pub const LARGE_CLOSE: &str = "large-drawing-close";
 pub const LARGE_MORE: &str = "large-drawing-more";
+pub const NOT_DRAWN: &str = "not-drawn";
+pub const NOT_DRAWN_DETAILS: &str = "not-drawn-details";
+pub const NOT_DRAWN_WHY: &str = "not-drawn-why";
 
 pub fn drawing(id: EventId) -> ElementId {
     scoped(DRAWING, id.to_string())

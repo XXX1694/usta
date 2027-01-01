@@ -210,7 +210,7 @@ impl Large {
             self.wanted = Some((sharp, look));
             let painted = raster::painted(&self.sheet, sharp, cx)?;
             self.painting = Some(cx.spawn(async move |this, cx| {
-                let Some(image) = painted.await else {
+                let Ok(image) = painted.await else {
                     return;
                 };
                 let _ = this.update(cx, |large, cx| {

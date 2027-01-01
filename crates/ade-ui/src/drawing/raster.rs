@@ -3,8 +3,8 @@ use std::sync::Arc;
 use ade_draw::Body;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Corners, DevicePixels, Div, Hsla, Pixels, RenderImage, SvgSize, Task,
-    Window, canvas, div, fill, size,
+    App, Bounds, Context, Corners, DevicePixels, Div, Hsla, Pixels, RenderImage, SharedString,
+    SvgSize, Task, Window, canvas, div, fill, size,
 };
 
 use super::laid::Sheet;
@@ -46,8 +46,17 @@ impl Painted {
 #[derive(Default)]
 pub(super) struct Raster {
     image: Option<Painted>,
+    refused: Option<SharedString>,
     wanted: Option<(f32, u32)>,
     painting: Option<Task<()>>,
+}
+
+pub(crate) fn judge(cx: &App) -> impl Fn(&str) -> Result<(), String> + Send + Sync + use<> {
+    let renderer = cx.svg_renderer();
+    move |svg| match renderer.parse_svg(svg.as_bytes()) {
+        Ok(_) => Ok(()),
+        Err(error) => Err(error.to_string()),
+    }
 }
 
 impl Raster {
@@ -55,8 +64,13 @@ impl Raster {
         if let Some(image) = self.image.take() {
             image.leave(cx);
         }
+        self.refused = None;
         self.wanted = None;
         self.painting = None;
+    }
+
+    pub(super) fn refused(&self) -> Option<SharedString> {
+        self.refused.clone()
     }
 
     pub(super) fn of(
@@ -72,11 +86,12 @@ impl Raster {
             self.wanted = Some(wanted);
             let painted = painted(sheet, scale, cx)?;
             self.painting = Some(cx.spawn(async move |plate, cx| {
-                let Some(image) = painted.await else {
-                    return;
-                };
+                let painted = painted.await;
                 let _ = plate.update(cx, |plate, cx| {
-                    plate.raster().take(image, cx);
+                    match painted {
+                        Ok(image) => plate.raster().take(image, cx),
+                        Err(why) => plate.raster().refused = Some(why),
+                    }
                     cx.notify();
                 });
             }));
@@ -103,7 +118,9 @@ pub(super) fn wanted(sheet: &Sheet, scale: f32) -> Option<f32> {
     Some(wanted.max(scale.min(1.0)).min(LARGEST / widest))
 }
 
-pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &App) -> Option<Task<Option<Painted>>> {
+type Developed = Task<Result<Painted, SharedString>>;
+
+pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &App) -> Option<Developed> {
     let Body::Picture(picture) = &sheet.drawing.body else {
         return None;
     };
@@ -115,10 +132,10 @@ pub(super) fn painted(sheet: &Sheet, scale: f32, cx: &App) -> Option<Task<Option
         let read = renderer.parse_svg(picture.svg.as_bytes());
         let drawn = read.and_then(|svg| renderer.render_parsed(&svg, SvgSize::Size(pixels)));
         match drawn {
-            Ok(image) => Some(Painted { image, ground }),
+            Ok(image) => Ok(Painted { image, ground }),
             Err(error) => {
                 tracing::warn!(%error, "a picture could not be drawn");
-                None
+                Err(error.to_string().into())
             }
         }
     }))
@@ -140,3 +157,6 @@ pub(super) fn shown(painted: Painted, develop: f32) -> Div {
     let paints = move |bounds, (), window: &mut Window, _: &mut App| painted.paint(bounds, window);
     plate.child(canvas(|_, _, _| (), paints).size_full())
 }
+
+#[cfg(test)]
+mod tests;

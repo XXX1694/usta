@@ -90,6 +90,42 @@ async fn what_cannot_be_drawn_is_said_to_the_agent_and_not_to_the_chat() {
 }
 
 #[tokio::test]
+async fn a_picture_the_renderer_refuses_is_said_to_the_agent_and_not_to_the_chat() {
+    let mut easel = easel();
+    easel
+        .toolbox
+        .judges_pictures(|svg| match svg.contains("<use") {
+            true => Err("SVG data parsing failed cause nodes limit reached.".to_owned()),
+            false => Ok(()),
+        });
+    let picture = |inside: &str| {
+        let svg = format!("<svg viewBox='0 0 9 9'><path id='a' d='M0 0h9'/>{inside}</svg>");
+        json!({ "id": "p", "title": "P", "svg": svg })
+    };
+    let (failed, said) = easel
+        .call("draw_picture", picture("<use href='#a'/>"))
+        .await;
+    assert!(failed, "{said}");
+    assert!(
+        said.starts_with("Not drawn, the user sees nothing"),
+        "{said}"
+    );
+    assert!(
+        said.contains("It says: SVG data parsing failed cause nodes limit reached. Correct"),
+        "{said}"
+    );
+    assert!(easel.told().is_empty());
+    let (failed, said) = easel.call("draw_picture", picture("")).await;
+    assert!(
+        !failed && said.starts_with("Drawn: the user sees it now."),
+        "{said}"
+    );
+    let (failed, said) = easel.call("draw_diagram", plan("Plan")).await;
+    assert!(!failed && said.starts_with("Drawn:"), "{said}");
+    assert_eq!(easel.told().len(), 2);
+}
+
+#[tokio::test]
 async fn a_chart_reads_a_file_of_the_project_and_nothing_outside_it() {
     let easel = easel();
     std::fs::write(

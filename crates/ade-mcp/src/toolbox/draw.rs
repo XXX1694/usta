@@ -1,7 +1,7 @@
 use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::sync::{Mutex, PoisonError};
+use std::sync::{Mutex, OnceLock, PoisonError};
 
 use ade_bridge::Asked;
 use ade_core::{EventId, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
@@ -17,12 +17,36 @@ const NO_FOLDER: &str = "Usta does not know the project folder of this session."
 const OUTSIDE: &str = "Only files inside the project can be drawn.";
 const HEAVIEST: u64 = 2 * 1024 * 1024;
 
+type Judge = Box<dyn Fn(&str) -> Result<(), String> + Send + Sync>;
+
 #[derive(Default)]
 pub(super) struct Drawn {
     known: Mutex<HashSet<(SessionId, String)>>,
+    judge: OnceLock<Judge>,
+}
+
+impl Toolbox {
+    pub fn judges_pictures(
+        &self,
+        judge: impl Fn(&str) -> Result<(), String> + Send + Sync + 'static,
+    ) {
+        let _ = self.shared.drawn.judge.set(Box::new(judge));
+    }
 }
 
 impl Drawn {
+    fn refuses(&self, drawing: &Drawing) -> Option<String> {
+        let Body::Picture(picture) = &drawing.body else {
+            return None;
+        };
+        let why = self.judge.get()?(&picture.svg).err()?;
+        Some(format!(
+            "Not drawn, the user sees nothing: the renderer refuses this picture. It says: {}. \
+             Correct the SVG and call the tool again.",
+            why.trim_end_matches('.')
+        ))
+    }
+
     fn is_new(&self, session: SessionId, key: &str) -> bool {
         let mut known = self.known.lock().unwrap_or_else(PoisonError::into_inner);
         known.insert((session, key.to_owned()))
@@ -39,6 +63,9 @@ pub(super) fn answer(toolbox: &Toolbox, asked: &Asked) -> Option<Reply> {
         Ok(wish) => wish,
         Err(why) => return Some(Reply::refused(why)),
     };
+    if let Some(why) = toolbox.shared.drawn.refuses(&wish.drawing) {
+        return Some(Reply::refused(why));
+    }
     Some(show(toolbox, asked.session, wish))
 }
 

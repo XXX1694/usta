@@ -9,6 +9,7 @@ mod paint;
 mod plate;
 mod raster;
 mod reading;
+mod refused;
 mod ruler;
 mod view;
 
@@ -23,5 +24,6 @@ pub(crate) use laid::{Sheet, is_laid, room_for};
 pub(crate) use large::open as open_large;
 pub(crate) use paint::trimmed;
 pub(crate) use plate::{Grown, Plate};
+pub(crate) use raster::judge;
 
 pub(crate) type Opens = Rc<dyn Fn(&str, &mut Window, &mut App)>;
