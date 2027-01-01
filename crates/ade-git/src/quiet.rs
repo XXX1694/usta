@@ -55,7 +55,6 @@ pub(crate) struct Quiet {
     theirs: String,
     act: String,
     stood_at: Place,
-    began_at: Option<u64>,
     index: PathBuf,
     written: Option<Print>,
     sign: PathBuf,
@@ -95,7 +94,6 @@ impl Quiet {
             theirs: theirs.to_owned(),
             act: format!("\tmerge {named}: "),
             stood_at: Default::default(),
-            began_at: None,
             index: folder.join("index"),
             written: None,
             sign: folder.join("AUTO_MERGE"),
@@ -117,7 +115,6 @@ impl Quiet {
             is_done: false,
         };
         quiet.stood_at = quiet.stands_at();
-        quiet.began_at = quiet.stood_at.1;
         quiet.written = quiet.print_of_the_index();
         if quiet.shows_the_sign() {
             quiet.foretold = None;
@@ -296,15 +293,6 @@ impl Quiet {
     fn last_written_by_the_check(&self) -> Option<u64> {
         let told = fs::read_to_string(self.beside_the_gate(OWN)?).ok()?;
         told.split_whitespace().next()?.parse().ok()
-    }
-
-    pub(crate) fn was_reset_by_another(&mut self) -> bool {
-        let _ = self.has_moved();
-        self.is_reset_by_another
-    }
-
-    pub(crate) fn began_at(&self) -> Option<u64> {
-        self.began_at
     }
 
     pub(crate) fn writes(&self) -> bool {

@@ -28,11 +28,6 @@ const NEVER_FORWARDS: &str = "no-ff";
 
 static LOOKS: AtomicU32 = AtomicU32::new(0);
 
-pub(crate) struct Meanwhile {
-    pub(crate) was_reset_by_another: bool,
-    pub(crate) log_began_at: Option<u64>,
-}
-
 pub(crate) struct Before {
     branch: Option<String>,
     head: String,
@@ -128,12 +123,7 @@ impl Before {
         leftover::clears_locks(root, self.branch.as_deref(), since)
     }
 
-    pub(crate) fn restore(
-        self,
-        root: &Path,
-        stopped: GitError,
-        meanwhile: &Meanwhile,
-    ) -> Result<Joined, GitError> {
+    pub(crate) fn restore(self, root: &Path, stopped: GitError) -> Result<Joined, GitError> {
         let git = Git::at(root);
         clears_an_empty_mark(root)?;
         if self.has_arrived(&git)? {
@@ -142,8 +132,7 @@ impl Before {
         }
         let merging = merging(&git)?;
         let is_here = branch(&git)? == self.branch;
-        let is_begun_here = is_here && merging.as_deref() == Some(self.theirs.as_str());
-        let is_ours = is_begun_here && !meanwhile.was_reset_by_another;
+        let is_ours = is_here && merging.as_deref() == Some(self.theirs.as_str());
         match halfway(&repo::open(root)?) {
             Some(Halfway::Merge) if is_ours => {}
             Some(begun) => return Err(GitError::Unfinished(begun)),
@@ -155,7 +144,7 @@ impl Before {
             return Err(stopped);
         }
         let is_exact = !has_moved && staged.is_some() && staged == self.merged;
-        if is_exact && self.takes_back(&git, root, is_ours, meanwhile.log_began_at)? {
+        if is_exact && self.takes_back(&git, root, is_ours)? {
             return Err(stopped);
         }
         if self.merged.is_none() && is_ours && !has_moved {
@@ -180,13 +169,7 @@ impl Before {
         Err(GitError::LeftStanding(Box::new(stopped)))
     }
 
-    fn takes_back(
-        &self,
-        git: &Git<'_>,
-        root: &Path,
-        is_ours: bool,
-        log_began_at: Option<u64>,
-    ) -> Result<bool, GitError> {
+    fn takes_back(&self, git: &Git<'_>, root: &Path, is_ours: bool) -> Result<bool, GitError> {
         let Some(merged) = self.merged.as_deref() else {
             return Ok(false);
         };
@@ -198,7 +181,6 @@ impl Before {
             (merged, &self.head),
             is_ours.then_some(self.theirs.as_str()),
             &as_lines(self.brought()),
-            log_began_at,
         )
     }
 

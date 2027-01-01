@@ -1,5 +1,5 @@
 set -eu
-from=$1 bridge=$2 to=$3 theirs=$4 new=$5 outside=$6 brought=$7 mark=$8 since=$9
+from=$1 bridge=$2 to=$3 theirs=$4 new=$5 outside=$6 brought=$7 mark=$8
 lock=$(git rev-parse --git-path index.lock)
 index=$(git rev-parse --git-path index)
 draft="$index.usta"
@@ -13,11 +13,6 @@ until ln "$mark" "$lock" 2>/dev/null; do
 done
 rm -f "$draft.lock"
 
-if [ -n "$since" ] && [ -n "$(git rev-parse --quiet --verify MERGE_HEAD)" ] &&
-    tail -c +"$((since + 1))" "$(git rev-parse --git-path logs/HEAD)" 2>/dev/null |
-    grep -q "$(printf '\treset: ')"; then
-    exit 1
-fi
 if [ -n "$theirs" ] && [ "$(git rev-parse --quiet --verify MERGE_HEAD)" != "$theirs" ]; then
     exit 1
 fi
