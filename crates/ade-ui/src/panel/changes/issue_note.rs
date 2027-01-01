@@ -120,7 +120,6 @@ impl Render for IssueNote {
         v_flex()
             .w_full()
             .gap(space::S3)
-            .child(page::hint(title.clone(), cx))
             .child(lines(ids::ISSUE_NOTE, &self.text, title))
             .child(
                 page::hint(self.told(), cx)
@@ -145,6 +144,7 @@ impl Panel {
             return;
         };
         let draft = comment_about(pr);
+        let title = say::issue::comment_in(link.id.number, link.id.repo.kind.name());
         let has_no_way_in = cockpit.has_no_way_in(session, link.id.repo.kind);
         let cockpit = self.cockpit.clone();
         window.defer(cx, move |window, cx| {
@@ -166,7 +166,7 @@ impl Panel {
                 }
             });
             window.open_dialog(cx, move |dialog, window, cx| {
-                dialogs::form(dialog, say::issue::write_there(), window, cx)
+                dialogs::form(dialog, title.clone(), window, cx)
                     .on_ok(|_, _, _| false)
                     .child(note.clone())
             });
