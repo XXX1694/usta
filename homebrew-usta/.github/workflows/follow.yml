@@ -1,0 +1,33 @@
+name: follow
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: follow
+
+jobs:
+  follow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: The cask names the newest release of Usta
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(./follow.sh)"
+          if git diff --quiet; then
+            echo "the cask names $version already"
+            exit 0
+          fi
+          bot="github-actions[bot]"
+          git -c "user.name=$bot" -c "user.email=41898282+$bot@users.noreply.github.com" \
+            commit --quiet --all --message "usta $version"
+          git push --quiet

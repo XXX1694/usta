@@ -8,7 +8,7 @@ use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 8] = [
+const SCRIPTS: [&str; 9] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
@@ -17,6 +17,7 @@ const SCRIPTS: [&str; 8] = [
     "headlines.txt",
     "sign.sh",
     "finish.sh",
+    "once.py",
 ];
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
