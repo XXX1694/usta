@@ -27,6 +27,8 @@ use crate::theme::layout;
 use crate::tokens::{Type, motion, sheet, size, space, workline};
 use crate::variants::strip;
 
+const BETWEEN: &str = " · ";
+
 impl SessionView {
     pub(super) fn header(
         &self,
@@ -50,8 +52,8 @@ impl SessionView {
             true => session.shown_title().to_owned(),
             false => format!("{}\n{whole}", session.shown_title()),
         };
-        let asked = view.line_of(id).filter(|_| self.has_a_line(id, cx));
-        let place = place(session, project, asked.map(|line| line.requests().len()));
+        let asked = view.line_of(id).map(|line| line.requests().len());
+        let caption = caption(place(session, project), asked, cx);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
             false => session.rests_as(),
@@ -89,16 +91,7 @@ impl SessionView {
                 name.pb(workline::UNDER_THE_NAME)
             })
             .child(h_flex().min_w_0().gap(space::S2).child(own).child(name))
-            .when(!place.is_empty(), |name| {
-                let place = SharedString::from(place);
-                let caption = div()
-                    .truncate()
-                    .type_caption()
-                    .text_color(theme.muted_foreground)
-                    .child(place.clone())
-                    .test_text(place);
-                name.child(caption)
-            })
+            .children(caption)
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             .test_support();
         let diff = session.diff;
@@ -206,13 +199,53 @@ fn said(status: AgentStatus, session: SessionId) -> Option<Says> {
     }
 }
 
-fn place(session: &TaskSession, project: Option<&Project>, requests: Option<usize>) -> String {
+fn place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
         other_agent(session),
         session.slot.map(say::session::worktree),
-        requests.map(say::line::requests),
     ])
+}
+
+fn caption(place: String, asked: Option<usize>, cx: &App) -> Option<AnyElement> {
+    let asked = asked.map(say::line::requests);
+    let asked = asked.map(|asked| match place.is_empty() {
+        true => asked,
+        false => format!("{BETWEEN}{asked}"),
+    });
+    let place = Some(SharedString::from(place)).filter(|place| !place.is_empty());
+    if place.is_none() && asked.is_none() {
+        return None;
+    }
+    let place = place.map(|place| {
+        div()
+            .max_w_full()
+            .truncate()
+            .child(place.clone())
+            .test_text(place)
+    });
+    let asked = asked.map(SharedString::from).map(|asked| {
+        div()
+            .id(ids::SESSION_REQUESTS)
+            .flex_none()
+            .whitespace_nowrap()
+            .child(asked.clone())
+            .test_text(asked)
+            .test_support()
+    });
+    let caption = h_flex()
+        .id(ids::SESSION_PLACE)
+        .w_full()
+        .h(size::CAPTION_LINE)
+        .flex_wrap()
+        .items_start()
+        .overflow_hidden()
+        .type_caption()
+        .text_color(cx.theme().muted_foreground)
+        .children(place)
+        .children(asked)
+        .test_support();
+    Some(caption.into_any_element())
 }
 
 pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
@@ -231,7 +264,7 @@ fn other_agent(session: &TaskSession) -> Option<String> {
 
 fn joined<const MANY: usize>(parts: [Option<String>; MANY]) -> String {
     let parts: Vec<String> = parts.into_iter().flatten().collect();
-    parts.join(" · ")
+    parts.join(BETWEEN)
 }
 
 fn state(status: AgentStatus, says: Says, cx: &App) -> impl IntoElement + use<> {
@@ -251,28 +284,11 @@ mod tests {
         let mut session = TaskSession::new("Split", "Split it", "/work/harbor");
         let project = Project::new("harbor", "/work/harbor");
         session.slot = Some(3);
-        assert_eq!(place(&session, Some(&project), None), "harbor · worktree 3");
+        assert_eq!(place(&session, Some(&project)), "harbor · worktree 3");
         session.agent = AgentKind::Codex;
         assert_eq!(
-            place(&session, Some(&project), None),
+            place(&session, Some(&project)),
             "harbor · Codex · worktree 3"
         );
-    }
-
-    #[test]
-    fn the_requests_of_the_line_are_counted_last_so_a_narrow_head_cuts_them_first() {
-        let mut session = TaskSession::new("Split", "Split it", "/work/harbor");
-        let project = Project::new("harbor", "/work/harbor");
-        session.slot = Some(3);
-        assert_eq!(
-            place(&session, Some(&project), Some(7)),
-            "harbor · worktree 3 · 7 requests"
-        );
-        assert_eq!(
-            place(&session, Some(&project), Some(1)),
-            "harbor · worktree 3 · 1 request"
-        );
-        session.slot = None;
-        assert_eq!(place(&session, None, Some(2)), "2 requests");
     }
 }
