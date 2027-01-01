@@ -18,16 +18,20 @@ sys.dont_write_bytecode = True
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 
-from person import pretended
+from person import pixels, pretended
 
 KEPT = Path(sys.argv[1])
 RELEASES = "https://github.com/XXX1694/usta/releases"
 BEFORE = os.environ.get("USTA_BEFORE", "v0.6.0-beta.30")
 STARTS = 5
-SETTLES, LASTS, TURNS = 8, 10, 2
+SETTLES, LASTS, TURNS = 5, 10, 2
 TASK = "Watch the tide"
 WEIGHTS = ("*.tzf*", "*.onnx*", "tinylid*")
 SERVER = "WindowServer"
+GLASS = (
+    "| State | Glass | WindowServer, % of a core | Usta, % of a core | WindowServer, Energy Impact "
+    "| Usta, Energy Impact | The desk behind: frames a second, gaps median, 95th, worst in ms |"
+)
 
 
 def told(*words, **how):
@@ -127,7 +131,7 @@ class Stage:
         self.world.stands()
         self.world.claude_is("in")
         self.data.parent.mkdir()
-        self.process = None
+        self.process, self.is_solid = None, False
         known = {str(self.world.project): {"hasTrustDialogAccepted": True}}
         greeted = {"hasCompletedOnboarding": True, "projects": known}
         (self.home / ".claude.json").write_text(json.dumps(greeted))
@@ -148,7 +152,9 @@ class Stage:
         words = [program(self.app), "--data", self.data, self.world.project]
         log = open(KEPT / "window.log", "a")
         self.process = subprocess.Popen(words, cwd=self.home, env=environment, stdout=log, stderr=log)
-        told(helper("seen"), self.process.pid)
+        said = told(helper("seen"), self.process.pid)
+        self.is_solid |= "LESS transparency true" in said
+        print(glass, " ".join(said.split()), flush=True)
 
     def closes(self):
         if self.process and self.process.poll() is None:
@@ -212,18 +218,39 @@ class Stage:
 def watched(stage):
     own = [stage.process.pid] if stage and stage.process else []
     servers = found("-x", SERVER)
-    moving = subprocess.Popen([helper("behind"), str(LASTS + 3)], stdout=subprocess.PIPE, text=True)
+    moving = subprocess.Popen([helper("behind"), str(LASTS + 8)], stdout=subprocess.PIPE, text=True)
     time.sleep(2)
+    print(looks(), flush=True)
     words = ["sudo", "-n", "powermetrics", "--samplers", "tasks", "--show-process-energy", "-n", "1", "-i"]
     power = subprocess.Popen([*words, str(LASTS * 1000)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
     begun, before = time.monotonic(), (spent(servers), spent(own))
     time.sleep(LASTS)
     after, lasted = (spent(servers), spent(own)), time.monotonic() - begun
     seen = re.search(r"^BEHIND (.*)$", moving.communicate()[0], re.M)
+    told_of_power = power.communicate()[0]
     with open(KEPT / "power.log", "a") as log:
-        log.write(power.communicate()[0])
+        log.write(told_of_power)
     server, usta = ((late - early) / lasted * 100 for early, late in zip(before, after))
-    return server, usta, seen.group(1) if seen else "not seen"
+    behind = seen.group(1) if seen else "not seen"
+    return server, usta, impact_of(SERVER, told_of_power), impact_of("Usta", told_of_power), behind
+
+
+def impact_of(name, told_of_power):
+    line = re.search(rf"^{name} .*?([\d.]+)\s*$", told_of_power, re.M)
+    return float(line.group(1)) if line else 0.0
+
+
+def looks():
+    colours = []
+    for at in range(2):
+        picture = KEPT / f"looks-{at}.png"
+        told("screencapture", "-x", "-t", "png", picture)
+        told("sips", "-s", "format", "bmp", picture, "--out", picture.with_suffix(".bmp"))
+        colours.append(pixels.spots(picture.with_suffix(".bmp"), 24))
+        time.sleep(0.3)
+    moved = sum(max(abs(a - b) for a, b in zip(*pair)) > 3 for pair in zip(*colours))
+    said = [f"#{red:02x}{green:02x}{blue:02x}" for blue, green, red in colours[0]]
+    return f"{moved} of {len(said)} spots of the screen move, down its middle {' '.join(said[12::24][::3])}"
 
 
 def glass(app):
@@ -249,15 +276,16 @@ def glass(app):
                     stage.opens(chosen)
                     time.sleep(SETTLES)
                     rows.setdefault((state, chosen), []).append(watched(stage))
-                    told("screencapture", "-x", KEPT / f"window-{chosen}-{len(rows)}.png")
                     stage.closes()
     finally:
         stage.ends()
-    lines = ["| State | Glass | WindowServer, % of a core | Usta, % of a core | The desk behind: frames a second, gaps median, p95, worst in ms |", "| - | - | - | - | - |"]
+    lines = [GLASS, "| - |" + " - |" * 6]
     for (state, chosen), heard in rows.items():
-        server, usta = (median(one[at] for one in heard) for at in (0, 1))
-        behind = "; ".join(one[2] for one in heard)
-        lines.append(f"| {state} | {chosen} | {server:.1f} | {usta:.1f} | {behind} |")
+        cells = [f"{median(one[at] for one in heard):.1f}" for at in range(4)]
+        behind = "; ".join(one[4] for one in heard)
+        lines.append(f"| {state} | {chosen} | {' | '.join(cells)} | {behind} |")
+    if stage.is_solid:
+        lines += ["", "macOS reduces transparency here, so nothing was glass: these numbers say nothing."]
     return lines
 
 

@@ -7,7 +7,8 @@ import uuid
 from statistics import median
 
 SESSIONS, STEPS = 200, 40
-TALKED = "SELECT session_id FROM trace_events WHERE kind = 'prompt' ORDER BY started_at LIMIT 1"
+ENDED = "SELECT session_id FROM queue_tasks WHERE state = 'done' ORDER BY ended_at LIMIT 1"
+DRAWS_A_FRAME = "find id:bar-version"
 WATCHES = 12
 
 
@@ -37,7 +38,7 @@ def talk_of(talk, session, back):
 
 def fills(file):
     with contextlib.closing(sqlite3.connect(file)) as store, store:
-        (like,) = store.execute(TALKED).fetchone()
+        (like,) = store.execute(ENDED).fetchone()
         (session,) = rows_of(store, "sessions", "id", like)
         talk = rows_of(store, "trace_events", "session_id", like)
         sessions, events = [], []
@@ -60,34 +61,37 @@ class Start:
     def __init__(self, person):
         self.person, self.window = person, person.window
 
-    def listens(self, took):
+    def draws(self, took):
         end = None
         while end is None or time.monotonic() < end:
             begun = time.monotonic()
             with contextlib.suppress(OSError, ValueError):
-                self.window.says("windows")
-                took.append((time.monotonic() - begun) * 1000)
+                self.window.says(DRAWS_A_FRAME)
                 end = end or begun + WATCHES
+                since = (begun - end + WATCHES) * 1000
+                took.append(((time.monotonic() - begun) * 1000, since))
             time.sleep(0.002)
 
-    def opens_and_answers(self):
+    def opens(self, what):
         took = []
-        listening = threading.Thread(target=self.listens, args=[took], daemon=True)
-        listening.start()
+        disk = "a cold disk" if is_cold() else "a warm disk"
+        drawing = threading.Thread(target=self.draws, args=[took], daemon=True)
+        drawing.start()
         self.person.opens()
-        listening.join()
-        return sorted(took)
-
-    def tells(self, what, took):
-        late = took[int((len(took) - 1) * 0.95)]
-        said = f"median {median(took):.1f}, 95th {late:.1f}, longest {took[-1]:.0f} ms"
-        print(f"the window answers, {what}: {said}, asked {len(took)} times", flush=True)
+        drawing.join()
+        longest, since = max(took)
+        lengths = sorted(length for length, _ in took)
+        late = lengths[int((len(lengths) - 1) * 0.95)]
+        said = f"median {median(lengths):.1f}, 95th {late:.1f}, longest {longest:.0f} ms"
+        print(f"{len(took)} frames, {what}, {disk}: {said} at {since:.0f} ms", flush=True)
 
     def goes(self):
         self.person.closes()
-        self.tells("a few sessions", self.opens_and_answers())
+        self.opens("a few sessions")
         self.person.closes()
         many = fills(self.person.data)
-        disk = "a cold disk" if is_cold() else "a warm disk"
-        self.tells(f"{SESSIONS} sessions with {many} events and {disk}", self.opens_and_answers())
-        self.person.asks("two-hundred-sessions", self.window.words, r"^Lantern \d+, Ready, .* passed$", 30)
+        for _ in range(2):
+            self.opens(f"{SESSIONS} sessions with {many} events")
+            said = r"^Lantern \d+, Ready, .* passed$"
+            self.person.asks("two-hundred-sessions", self.window.words, said, 30)
+            self.person.closes()
