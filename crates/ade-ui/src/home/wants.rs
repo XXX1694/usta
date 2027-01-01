@@ -86,7 +86,7 @@ impl Wants {
                     command: (!text.is_empty()).then_some(text),
                     follows: wish.consequences(),
                     choice: None,
-                    grant: is_granted.then(|| Grant {
+                    grant: is_granted.then_some(Grant {
                         card: event.id,
                         request,
                     }),

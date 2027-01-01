@@ -9,6 +9,8 @@ use super::*;
 use crate::clerk::Clerk;
 use crate::windows::Windows;
 
+type PutsOut<'a> = Box<dyn Fn(bool) + 'a>;
+
 const PATIENCE: Duration = Duration::from_secs(60);
 const LAMP: &str =
     "#!/bin/sh\necho lit >> '@ROOT@/lit'\ncat > /dev/null\necho out >> '@ROOT@/out'\n";
@@ -65,7 +67,7 @@ async fn a_sign_put_out_three_times_leaves_no_bridge_in_the_host() {
     let (roll, rolls) = watch::channel(somebody_works.clone());
     let wanted = watch::Sender::new(true);
     let lit = keeps(Arc::clone(&host), a_lamp(&root), rolls, wanted.subscribe());
-    let puts_out: [(&str, Box<dyn Fn(bool)>); 3] = [
+    let puts_out: [(&str, PutsOut<'_>); 3] = [
         (
             "a window comes",
             Box::new(|is_out| {

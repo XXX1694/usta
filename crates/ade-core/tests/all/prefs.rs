@@ -323,8 +323,10 @@ fn the_sign_in_the_menu_bar_is_off_until_a_person_turns_it_on() {
 fn who_never_chose_about_the_sign_keeps_no_choice_when_another_setting_is_saved() {
     let folder = tempfile::tempdir().unwrap();
     let file = folder.path().join("settings.json");
-    let mut prefs = Prefs::default();
-    prefs.sounds = false;
+    let mut prefs = Prefs {
+        sounds: false,
+        ..Prefs::default()
+    };
     prefs.save(&file).unwrap();
     let kept: serde_json::Value =
         serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
