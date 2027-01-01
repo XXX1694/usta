@@ -54,7 +54,7 @@ These people numbers are only what the open counter received. They are not an es
 - {day_in_a_week}
 - {week_in_a_month}
 
-100% would be everybody every day, or everybody in every week that begins in the month. One day in a week is 14%; one week in a month is 25%, or 20% when the month has five Mondays. With few people both numbers jump. · 100% значило бы: все и каждый день, или все в каждую неделю, которая начинается в этом месяце. Один день в неделю это 14%; одна неделя в месяц это 25%, а в месяце с пятью понедельниками 20%. Когда людей мало, оба числа скачут.
+100% would be everybody every day. Everybody once in every week comes close: 100%, or 80% in a month of five Mondays when their day of its last week lies in the next month. One day in a week is 14%; one week in a month is 25%, or 20% when the month has five Mondays. With few people both numbers jump. · 100% значило бы: все и каждый день. Все по разу в каждую неделю это почти то же: 100%, а в месяце с пятью понедельниками 80%, если их день последней недели выпал на следующий месяц. Один день в неделю это 14%; одна неделя в месяц это 25%, а в месяце с пятью понедельниками 20%. Когда людей мало, оба числа скачут.
 
 ## When people come · Когда заходят
 

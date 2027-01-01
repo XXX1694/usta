@@ -181,6 +181,17 @@ class Returning(unittest.TestCase):
         december = counted.week_in_a_month(rows, date(2027, 1, 13))
         self.assertEqual(december, (date(2026, 12, 1), 25), "four Mondays")
 
+    def test_who_comes_one_day_of_every_week_is_everybody_or_four_weeks_of_five(self):
+        rows = habit(date(2026, 1, 25), 400, 20, lambda day: day.weekday() == 2)
+        november = counted.week_in_a_month(rows, date(2026, 12, 9))
+        self.assertEqual(november, (date(2026, 11, 1), 80), "its fifth Wednesday is the second of December")
+        december = counted.week_in_a_month(rows, date(2027, 1, 13))
+        self.assertEqual(december, (date(2026, 12, 1), 100), "four Mondays")
+        told = Path(page.__file__).read_text(encoding="utf-8")
+        self.assertIn("100%, or 80% in a month of five Mondays", told)
+        self.assertIn("а в месяце с пятью понедельниками 80%", told)
+        self.assertNotIn("everybody in every week that begins in the month", told)
+
     def test_three_days_of_one_week_are_one_week_of_the_month(self):
         rows = habit(date(2026, 11, 29), 60, 20, lambda day: day.day in (15, 16, 17))
         self.assertEqual(counted.week_in_a_month(rows, date(2027, 1, 13))[1], 25)
