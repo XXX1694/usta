@@ -5,17 +5,17 @@ use rusqlite::Connection;
 
 const SCHEMA_OF_0_11_0: u32 = 22;
 
-fn almaty() -> FixedOffset {
+fn five_east() -> FixedOffset {
     FixedOffset::east_opt(5 * 3_600).unwrap()
 }
 
 fn noon(day: u32) -> DateTime<Utc> {
-    let here = almaty().with_ymd_and_hms(2026, 12, day, 12, 0, 0);
+    let here = five_east().with_ymd_and_hms(2026, 12, day, 12, 0, 0);
     here.unwrap().with_timezone(&Utc)
 }
 
 fn week_of(at: DateTime<Utc>) -> Week {
-    Week::of(at, &almaty())
+    Week::of(at, &five_east())
 }
 
 fn opens(store: &Store, week: Week, opened: Opened) {

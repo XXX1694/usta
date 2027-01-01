@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_core::week::Opened;
 use ade_voice::{Door, Fail, FetchFail, Going, HearFail, Lang, SayFail, Told};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window};
@@ -11,6 +12,7 @@ use crate::tokens::motion::{VOICE_LOOKS, VOICE_TELLS};
 use crate::tokens::waits::{
     VOICE_ENDS_IN_SILENCE, VOICE_PRESS_REPEATS, VOICE_SAYS_WHY, VOICE_WAITS_FOR_THE_WINDOW,
 };
+use crate::week;
 
 fn of_the_window() -> Lang {
     Lang::of_code(ade_words::tongue().code()).unwrap_or_default()
@@ -113,6 +115,11 @@ impl Voice {
     fn begins(&mut self, spot: Spot, window: &mut Window, cx: &mut Context<Self>) {
         spot.focuses(window, cx);
         self.spot = Some(spot);
+        let pen = self
+            .cockpit
+            .upgrade()
+            .and_then(|cockpit| cockpit.read(cx).pen());
+        week::opened(Opened::Voice, pen, cx);
         let Some(speech) = self.speech(cx) else {
             return self.says_why(Reason::Unavailable, window, cx);
         };

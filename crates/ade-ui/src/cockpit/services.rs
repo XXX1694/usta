@@ -2,6 +2,7 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use ade_core::week::Opened;
 use ade_core::{AgentStatus, ProjectId, SessionId, TaskSession};
 use ade_project::Approvals;
 use ade_services::{News, Order, Page, Place, compose_file};
@@ -13,6 +14,7 @@ use crate::closed::Part;
 use crate::connections::Connections;
 use crate::sources::{Place as SourcePlace, Sources};
 use crate::terminals::{SERVICE_SHELL_TAB, SERVICES_TAB, Terminals};
+use crate::week;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 enum Chosen {
@@ -175,6 +177,9 @@ impl Cockpit {
     }
 
     pub fn show_services(&mut self, cx: &mut Context<Self>) {
+        if self.services_shown().is_none() {
+            week::opened(Opened::Services, self.pen(), cx);
+        }
         self.services.chosen = Chosen::UntilTheNextMessage;
         cx.notify();
     }

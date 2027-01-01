@@ -1,4 +1,5 @@
 use ade_core::SessionId;
+use ade_core::week::Opened;
 use ade_words as say;
 use gpui_kit::{App, Context, FocusHandle};
 
@@ -40,6 +41,18 @@ impl PanelTab {
             PanelTab::Chat => say::code::chat(),
             PanelTab::Commits => say::commands::commits(),
             PanelTab::Files => say::code::files(),
+        }
+    }
+
+    pub fn opened(self) -> Option<Opened> {
+        match self {
+            PanelTab::Changes => Some(Opened::Changes),
+            PanelTab::Preview => Some(Opened::Preview),
+            PanelTab::Terminal => Some(Opened::Terminal),
+            PanelTab::Team => Some(Opened::Team),
+            PanelTab::Chat => None,
+            PanelTab::Commits => Some(Opened::Commits),
+            PanelTab::Files => Some(Opened::Files),
         }
     }
 

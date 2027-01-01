@@ -21,12 +21,12 @@ const WAYS_OUT: [&str; 10] = [
     "https",
 ];
 
-fn almaty() -> FixedOffset {
+fn five_east() -> FixedOffset {
     FixedOffset::east_opt(5 * 3_600).unwrap()
 }
 
 fn at(day: u32, hour: u32, minute: u32) -> DateTime<Utc> {
-    let here = almaty().with_ymd_and_hms(2026, 12, day, hour, minute, 0);
+    let here = five_east().with_ymd_and_hms(2026, 12, day, hour, minute, 0);
     here.unwrap().with_timezone(&Utc)
 }
 
@@ -44,10 +44,19 @@ fn at_home_since(began: DateTime<Utc>) -> Asked {
 #[test]
 fn a_week_begins_on_monday_where_the_person_is() {
     let sunday_night = at(27, 23, 30);
-    assert_eq!(Week::of(sunday_night, &almaty()).first_day(), december(21));
-    assert_eq!(Week::of(sunday_night, &almaty()).last_day(), december(27));
+    assert_eq!(
+        Week::of(sunday_night, &five_east()).first_day(),
+        december(21)
+    );
+    assert_eq!(
+        Week::of(sunday_night, &five_east()).last_day(),
+        december(27)
+    );
     let an_hour_later = sunday_night + TimeDelta::hours(1);
-    assert_eq!(Week::of(an_hour_later, &almaty()).first_day(), december(28));
+    assert_eq!(
+        Week::of(an_hour_later, &five_east()).first_day(),
+        december(28)
+    );
     assert_eq!(
         Week::of(an_hour_later, &Utc).first_day(),
         december(21),
@@ -92,11 +101,11 @@ fn the_question_waits_out_the_first_week_after_the_first_start() {
     time::hold(at(28, 11, 0));
     let now = time::now();
     let new = at_home_since(now - ASKS_EVERY + TimeDelta::minutes(1));
-    assert!(!new.is_due(now, &almaty(), false));
+    assert!(!new.is_due(now, &five_east(), false));
     let at_home = at_home_since(now - ASKS_EVERY);
-    assert!(at_home.is_due(now, &almaty(), false));
+    assert!(at_home.is_due(now, &five_east(), false));
     assert!(
-        !Asked::default().is_due(now, &almaty(), false),
+        !Asked::default().is_due(now, &five_east(), false),
         "nobody knows when Usta began here"
     );
 }
@@ -110,10 +119,10 @@ fn the_question_comes_at_most_once_in_seven_days() {
         began: Some(long_here),
         last: Some(now - ago),
     };
-    assert!(!asked(TimeDelta::zero()).is_due(now, &almaty(), false));
-    assert!(!asked(TimeDelta::days(6)).is_due(now, &almaty(), false));
-    assert!(!asked(ASKS_EVERY - TimeDelta::seconds(1)).is_due(now, &almaty(), false));
-    assert!(asked(ASKS_EVERY).is_due(now, &almaty(), false));
+    assert!(!asked(TimeDelta::zero()).is_due(now, &five_east(), false));
+    assert!(!asked(TimeDelta::days(6)).is_due(now, &five_east(), false));
+    assert!(!asked(ASKS_EVERY - TimeDelta::seconds(1)).is_due(now, &five_east(), false));
+    assert!(asked(ASKS_EVERY).is_due(now, &five_east(), false));
 }
 
 #[test]
@@ -121,8 +130,8 @@ fn the_question_never_comes_while_an_agent_works() {
     time::hold(at(28, 11, 0));
     let now = time::now();
     let long_here = at_home_since(now - TimeDelta::days(90));
-    assert!(long_here.is_due(now, &almaty(), false));
-    assert!(!long_here.is_due(now, &almaty(), true));
+    assert!(long_here.is_due(now, &five_east(), false));
+    assert!(!long_here.is_due(now, &five_east(), true));
 }
 
 #[test]
@@ -131,12 +140,18 @@ fn the_question_never_comes_at_night() {
     for (hour, minute) in [(23, 0), (23, 40), (0, 10), (3, 0), (6, 59)] {
         time::hold(at(28, hour, minute));
         let now = time::now();
-        assert!(!long_here.is_due(now, &almaty(), false), "{hour}:{minute}");
+        assert!(
+            !long_here.is_due(now, &five_east(), false),
+            "{hour}:{minute}"
+        );
     }
     for (hour, minute) in [(7, 0), (11, 0), (18, 30), (22, 59)] {
         time::hold(at(28, hour, minute));
         let now = time::now();
-        assert!(long_here.is_due(now, &almaty(), false), "{hour}:{minute}");
+        assert!(
+            long_here.is_due(now, &five_east(), false),
+            "{hour}:{minute}"
+        );
     }
     time::hold(at(28, 11, 0));
     assert!(

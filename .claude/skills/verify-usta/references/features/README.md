@@ -131,13 +131,14 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## Settings and upkeep
 
-- [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, shortcuts and Usta itself.
+- [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, what stays on this Mac, shortcuts and Usta itself.
 - [look](look.md): Six themes, own ones, an accent, a font, a density, a size of the text and three languages.
 - [notices-and-sounds](notices-and-sounds.md): Usta calls the person when a session needs them, is ready or has stopped, and only when they look elsewhere.
 - [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, Sentry, Figma.
 - [usage](usage.md): Where the money of the last 7 or 30 days went, by project, model and session.
 - [updates](updates.md): A new version is loaded ahead, checked and put in place when Usta is closed or by one press.
 - [open-counter](open-counter.md): Usta counts one thing, how many people use it, says so first and can be switched off.
+- [only-on-this-mac](only-on-this-mac.md): How many times a week each large part was opened and what was in the way that week, kept for the person alone and sent nowhere.
 - [about-and-report](about-and-report.md): The versions of everything, and a report in the words of the person with exactly the text that goes with it.
 - [history-and-log](history-and-log.md): What is kept on this Mac, a damaged or newer history, the log.
 - [local-model](local-model.md): If Ollama runs on this Mac it can name sessions, draft commits and sum up what was done.

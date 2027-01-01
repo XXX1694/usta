@@ -1,0 +1,100 @@
+[here]
+en = "Only on this Mac"
+ru = "Только на этом Mac"
+
+[count_what_i_open]
+en = "Count what I open"
+ru = "Считать, что я открываю"
+
+[counts_stay]
+en = "How many times a week the night queue, Preview, the editor and other parts were opened. The numbers stay on this Mac, Usta sends them nowhere"
+ru = "Сколько раз за неделю открывали ночную очередь, Превью, редактор и другое. Числа остаются на этом Mac, Usta никуда их не отправляет"
+
+[forget_the_numbers]
+en = "Forget the numbers"
+ru = "Забыть числа"
+
+[nothing_counted]
+en = "Nothing is counted yet."
+ru = "Пока ничего не посчитано."
+
+[copy_the_numbers]
+en = "Copy the numbers"
+ru = "Скопировать числа"
+
+[numbers_copied]
+en = "The numbers are copied"
+ru = "Числа скопированы"
+
+[this_week]
+en = "This week"
+ru = "Эта неделя"
+
+[week_of]
+with = ["day"]
+en = "Week of {day}"
+ru = "Неделя с {day}"
+
+[opened_by_week]
+en = "Usta: what was opened on this Mac, by week"
+ru = "Usta: что открывали на этом Mac, по неделям"
+
+[night_queue]
+en = "Night queue"
+ru = "Ночная очередь"
+
+[phone]
+en = "Phone"
+ru = "Телефон"
+
+[voice]
+en = "Voice"
+ru = "Голос"
+
+[variants]
+en = "Variants"
+ru = "Варианты"
+
+[what_was_in_the_way]
+en = "What was in the way this week?"
+ru = "Что мешало на этой неделе?"
+
+[stays_here]
+en = "Your answer stays on this Mac. Usta sends it nowhere."
+ru = "Ответ останется на этом Mac. Usta никуда его не отправляет."
+
+[not_now]
+en = "Not now"
+ru = "Не сейчас"
+
+[never_ask]
+en = "Don't ask again"
+ru = "Больше не спрашивать"
+
+[ask_me]
+en = "Ask once a week what was in the way"
+ru = "Раз в неделю спрашивать, что мешало"
+
+[asks_when]
+en = "A card on Home, at most once in seven days, never while an agent works and never at night. The answers stay on this Mac"
+ru = "Карточка на Главной, не чаще раза в семь дней, не во время работы агента и не ночью. Ответы остаются на этом Mac"
+
+[no_answers]
+en = "No answers yet."
+ru = "Ответов пока нет."
+
+[copy_the_answers]
+en = "Copy the answers"
+ru = "Скопировать ответы"
+
+[answers_copied]
+en = "The answers are copied"
+ru = "Ответы скопированы"
+
+[answers_told]
+en = "Usta: what was in the way"
+ru = "Usta: что мешало"
+
+[not_read]
+en = "Could not be read. Details are in the log."
+ru = "Не удалось прочитать. Подробности в журнале."

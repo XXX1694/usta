@@ -980,6 +980,20 @@ Code: `ade-ui/src/release/count.rs`, `ade-ui/src/settings/counted.rs`, `ade-core
 | `count-off` | 0.9.0 | `ade-ui/tests/all/count.rs::switched_off_is_not_one_request` |
 | `count-numbers` | 0.9.0 | `ade-ui/tests/all/count.rs::settings_lead_to_the_open_numbers` |
 
+## only-on-this-mac
+
+Code: `ade-ui/src/week`, `ade-ui/src/settings/here.rs`, `ade-core/src/week.rs`, `ade-core/src/store/week.rs`, `ade-core/src/night.rs`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `here-opened` | 0.15.0 | `ade-ui/tests/all/week.rs::an_opening_is_counted_once_and_staying_open_adds_nothing` |
+| `here-weeks` | 0.15.0 | `ade-ui/tests/all/week.rs::the_page_shows_the_weeks_and_copies_them_as_plain_text` |
+| `here-off` | 0.15.0 | `ade-ui/tests/all/week.rs::the_switch_stops_the_counting_and_a_second_press_forgets` |
+| `here-asks` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::the_question_waits_out_the_first_week_and_then_stands_on_home` |
+| `here-later` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::not_now_asks_again_a_week_later` |
+| `here-answers` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::an_answer_is_kept_with_its_date_listed_in_settings_and_copied` |
+| `here-nowhere` | 0.15.0 | `ade-core/tests/all/week.rs::what_is_kept_of_a_week_has_no_way_out_of_this_mac` |
+
 ## about-and-report
 
 Code: `ade-ui/src/about`, `ade-ui/src/settings/usta.rs`

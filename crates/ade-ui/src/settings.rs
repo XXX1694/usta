@@ -29,6 +29,7 @@ use crate::words::Words as _;
 pub(crate) mod chapters;
 mod counted;
 mod fonts;
+mod here;
 mod history;
 mod index;
 mod isle;
@@ -313,6 +314,7 @@ fn isles(
             attention(&chosen, cx),
             projects::projects(cockpit, window, cx),
             usage::usage(cockpit, window, cx),
+            here::here(cockpit, &chosen, window, cx),
             usta::usta(cockpit, &chosen, window, cx),
             keys::isle(scroll, sought, window, cx),
         ])

@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::rc::Rc;
 use std::time::Instant;
 
+use ade_core::week::Opened;
 use gpui_kit::base::actions::Confirm;
 use gpui_kit::component::dialog::DialogEntrance;
 use gpui_kit::component::{ActiveTheme, WindowExt as _};
@@ -19,7 +20,7 @@ use crate::motion::{self, Edge, turned_at};
 use crate::text_size::within;
 use crate::theme::layout;
 use crate::tokens::{island, motion as times, radius};
-use crate::{ids, new_session, surface};
+use crate::{ids, new_session, surface, week};
 
 pub(super) struct Comes {
     from: Option<Bounds<Pixels>>,
@@ -238,5 +239,6 @@ pub(super) fn open_with(
     });
     command::grows(true, cx);
     state.update(cx, |state, cx| state.focus(window, cx));
+    week::opened(Opened::Palette, cockpit.read(cx).pen(), cx);
     Some(opened)
 }

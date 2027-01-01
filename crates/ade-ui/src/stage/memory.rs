@@ -1,12 +1,29 @@
 use std::sync::Arc;
 
-use ade_core::{BusEvent, Scene, Spent, Store, TaskSession};
+use ade_core::week::{Opened, Week, WeekAsk};
+use ade_core::{
+    AgentStatus, BusEvent, BusRecv, Scene, Spent, Store, StoreError, TaskSession, time,
+};
+use chrono::{Local, TimeDelta};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity};
+use gpui_kit::{App, Context, Entity};
 
 use crate::cockpit::Cockpit;
 
 const TOKENS_IN_A_DOLLAR: f64 = 7_300.;
+const WHICH: &str = "USTA_STAGE_WEEK";
+const ASKS: &str = "asks";
+const AT_HOME_FOR: TimeDelta = TimeDelta::days(30);
+const OPENED_IN_EARLIER_WEEKS: [(Opened, [u32; 3]); 8] = [
+    (Opened::Palette, [31, 24, 28]),
+    (Opened::Changes, [21, 17, 19]),
+    (Opened::Editor, [14, 9, 11]),
+    (Opened::Preview, [6, 4, 7]),
+    (Opened::Queue, [3, 2, 0]),
+    (Opened::Board, [2, 1, 0]),
+    (Opened::Voice, [2, 0, 1]),
+    (Opened::Phone, [1, 0, 0]),
+];
 
 fn priced(session: &TaskSession) -> TaskSession {
     let mut session = session.clone();
@@ -19,6 +36,36 @@ fn priced(session: &TaskSession) -> TaskSession {
     session
 }
 
+fn opened_before(store: &Store) -> Result<(), StoreError> {
+    let this = Week::of(time::now(), &Local);
+    for (opened, in_weeks) in OPENED_IN_EARLIER_WEEKS {
+        for (back, times) in (1..).zip(in_weeks) {
+            let week = this.earlier(back);
+            for _ in 0..times {
+                store.keeps_of_the_week(&WeekAsk::Opened { week, opened })?;
+            }
+        }
+    }
+    Ok(())
+}
+
+fn asks() -> bool {
+    std::env::var(WHICH).is_ok_and(|which| which == ASKS)
+}
+
+fn everybody_rests(cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
+    let sessions = cockpit.state().sessions().iter();
+    let working = sessions.filter(|session| session.agent_status == AgentStatus::Working);
+    let rested = working.map(|session| {
+        let mut rests = TaskSession::clone(session);
+        rests.agent_status = AgentStatus::ReadyForReview;
+        rests.touch();
+        BusRecv::Event(BusEvent::Session(rests.into()))
+    });
+    let rested = rested.collect();
+    cockpit.receive(rested, cx);
+}
+
 pub fn remembers(scene: Scene, cockpit: &Entity<Cockpit>, cx: &mut App) {
     let kept = cx.background_spawn(async move {
         let events = scene.set().events.into_iter().map(|event| match event {
@@ -27,11 +74,21 @@ pub fn remembers(scene: Scene, cockpit: &Entity<Cockpit>, cx: &mut App) {
         });
         let store = Store::open_in_memory()?;
         store.record(&events.collect::<Vec<_>>())?;
+        opened_before(&store)?;
+        if asks() {
+            let at = time::now() - AT_HOME_FOR;
+            store.keeps_of_the_week(&WeekAsk::Began { at })?;
+        }
         anyhow::Ok(store)
     });
     let cockpit = cockpit.clone();
     cx.spawn(async move |cx| match kept.await {
-        Ok(store) => cockpit.update(cx, |cockpit, cx| cockpit.use_store(Arc::new(store), cx)),
+        Ok(store) => cockpit.update(cx, |cockpit, cx| {
+            cockpit.use_store(Arc::new(store), cx);
+            if asks() {
+                everybody_rests(cockpit, cx);
+            }
+        }),
         Err(error) => tracing::warn!(%error, "the scene has no memory"),
     })
     .detach();

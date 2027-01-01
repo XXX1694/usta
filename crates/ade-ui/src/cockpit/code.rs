@@ -1,8 +1,10 @@
 use ade_core::SessionId;
+use ade_core::week::Opened;
 use gpui_kit::{Context, Pixels};
 
 use super::{CenterView, Cockpit};
 use crate::closed::Part;
+use crate::week;
 
 impl Cockpit {
     pub fn code_width(&self) -> Pixels {
@@ -38,6 +40,7 @@ impl Cockpit {
             if self.before_code == CenterView::Session {
                 self.puts_the_chat_aside();
             }
+            week::opened(Opened::Editor, self.pen(), cx);
         }
         cx.notify();
     }

@@ -1,0 +1,23 @@
+## Changelog
+
+- Settings has a chapter `Only on this Mac`. It shows how many times a week you opened the night queue, Preview, the editor, the device board, voice, variants, the phone and the other large parts of Usta, the last eight weeks a line each, and copies the lines as text. These numbers leave this Mac in no request.
+- `Count what I open` there stops the counting. After that `Forget the numbers` empties what was counted.
+- At most once in seven days a quiet card on Home asks `What was in the way this week?`: not in your first week, never while an agent works, never between 23:00 and 07:00. `Not now` asks again a week later, `Don't ask again` switches it off, and Settings switch it on again.
+- Your answers are kept with their day on this Mac only, stand in the same chapter and are copied from there. The field of the card takes dictation like any field.
+
+## Progress
+
+- 2027-01-01. **What a week holds** (Б-72 issue 153, Б-73 issue 154). `ade_core::week` has the capabilities (`Opened`, fourteen), the week of the person (`Week`, its Monday where the person is) and the rule of the question (`Asked::is_due`). `ade_core::night` holds the two figures the morning of the queue already had, the deep hour 03:00 and four hours, now shared by `Absence::is_a_night` and the question: night is four hours on each side of 03:00.
+- **No numbered step of the schema.** The brief asked for a migration. The three tables (`week_opens`, `week_answers`, `week_marks`) are made by the first write with `CREATE TABLE IF NOT EXISTS`, as `session_signs` and `queue_issues` are, and the schema stays at 22: a step would shut the history of everybody who updates while agents still run in the host of the version before (`SchemaOfAnEarlierHost`), and 0.11.0 to 0.14.0 could no longer open the file. Eight tests of `ade-core` pin the number, `store_queue` with the words "no step was added". The next numbered step has to reckon with these three tables as with the two before.
+- **One new ask of the store**, `StoreAsk::Week`, the first since 0.7.0. A host of another build does not know it, would refuse the frame, and the write would wait for ever. So the link does not send it there and answers at once (`StoreAsk::is_lost_on_an_earlier_host`, `link/speech.rs`), as it does for a list of the queue. While such a host lives nothing is counted and the card stays away: the card first writes the mark of the first start and asks only where that was kept.
+- **An opening is an act, not a sight.** Counted at the door the person goes through (`Cockpit::show_panel`, `show_code`, `show_board`, `open_variants`, `show_services`, `sends_to_the_phone`, `new_task::open`, the palette, the first press of dictation), and only when the part was not in sight already. The first changes an agent brings forward (`show_the_first_work`) go round the count. A tab that is simply still there when a session opens is not counted: counting sights would have said Preview forty times for somebody who never looked at it.
+- The first start is the earlier of a mark Usta writes once and the oldest session of the history, so who has worked here for months is not treated as new.
+- A card that holds words stays when an agent begins or the night comes; the words are the person's. An answer is written first and the card leaves after the store said yes.
+- Eight weeks are kept, older ones go with the next opening. Answers are all kept. `Forget the numbers` also drops the copies of the history that may hold them, as the deletion of a session does.
+- Not done: answers cannot be forgotten one by one (nobody asked; one ask and one button). Triage, side talk and the search of a project are not among the fourteen: they have no door of their own that opens once.
+- Known: a demo scene remembers three invented weeks, as it remembers invented spending. `USTA_STAGE_WEEK=asks` lets everybody of a scene rest and puts the first start thirty days back, for the picture of the card.
+
+## Design
+
+- The chapter `Only on this Mac` is a list of rows like every chapter: a setting, then its lines, each a name of 160 and its words, then one quiet word button at the right end (`Copy the numbers`, `Copy the answers`). No table, no bars: a week is a sentence, the same that is copied.
+- The card of the week is an island 640 wide at most, centred under the lanes and so standing right over the command island of the same width: the question in body, a field of two lines that grows to eight with the microphone of every long field, a line in meta that says where the answer stays, and three buttons at the right end in rising weight: a muted word, a word, and the one filled button that is dull while the field is empty.

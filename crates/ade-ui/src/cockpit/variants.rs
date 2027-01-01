@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ade_bridge::readiness::{Account, Method};
 use ade_core::forecast::{Forecast, Ground, PlanStep, Prices};
 use ade_core::variants::LEAST_SPACE;
+use ade_core::week::Opened;
 use ade_core::{
     DraftRefused, ModelChoice, PlanSeen, ProjectId, QueueAsk, QueueDo, SessionId, Store, Variant,
     VariantGroup, VariantGroupId, VariantsDo, VariantsDraft, time,
@@ -14,6 +15,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::ways::goes_on_again;
 use super::{CenterView, Cockpit};
+use crate::week;
 
 const COPIES: u8 = 12;
 
@@ -171,6 +173,9 @@ impl Cockpit {
             return;
         }
         self.turn_from_commit();
+        if self.view != CenterView::Variants(group) {
+            week::opened(Opened::Variants, self.pen(), cx);
+        }
         self.view = CenterView::Variants(group);
         cx.notify();
     }
