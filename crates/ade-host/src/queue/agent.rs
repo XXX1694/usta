@@ -232,8 +232,10 @@ impl Drive {
         let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) else {
             return;
         };
-        let has_begun = self.task(id).is_some_and(|task| task.started_at.is_some());
-        let conversation = session.agent_session.clone().filter(|_| has_begun);
+        let conversation = match self.task(id).cloned() {
+            Some(task) => self.talk_that_knows(&task, &session).await,
+            None => None,
+        };
         self.starts_again(id, session.id, conversation.as_deref(), Some(owes));
     }
 
@@ -298,9 +300,10 @@ impl Drive {
             let owes = moved
                 .sends
                 .or(self.live.get(&id).and_then(|live| live.owes));
-            let conversation = session.agent_session.clone().filter(|_| !is_gone);
-            let has_begun = moved.task.started_at.is_some();
-            let conversation = conversation.filter(|_| has_begun);
+            let conversation = match is_gone {
+                true => None,
+                false => self.talk_that_knows(&moved.task, &session).await,
+            };
             self.starts_again(id, session.id, conversation.as_deref(), owes);
         } else if moved.task.step.is_over() {
             self.settles(session.id, (!was_interrupted).then_some(why));
@@ -361,7 +364,7 @@ impl Drive {
         }
         let session = moved.task.session_id;
         if let Some(session) = session.and_then(|id| self.sessions.get(&id).cloned()) {
-            let conversation = session.agent_session.clone();
+            let conversation = self.talk_that_knows(&moved.task, &session).await;
             self.starts_again(id, session.id, conversation.as_deref(), moved.sends);
         }
     }
