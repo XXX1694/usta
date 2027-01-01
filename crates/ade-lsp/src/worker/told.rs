@@ -1,14 +1,16 @@
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use serde_json::{Value, json};
 
+use super::counted::Counted;
 use super::disk::watches;
 use super::{Job, Worker};
 use crate::able::Able;
 use crate::applying::Applying;
-use crate::ask::mistakes;
+use crate::ask::in_order;
 use crate::client::{Heard, Reply};
 use crate::error::LspError;
 use crate::life::Happened;
@@ -266,12 +268,13 @@ impl Worker {
         };
         let version = params.get("version").and_then(Value::as_i64);
         let told = params.get_mut("diagnostics").map(Value::take);
-        let told = told.and_then(|told| match told {
-            Value::Array(told) => Some(told),
-            _ => None,
-        });
-        server.pushed.insert(path.clone(), told.unwrap_or_default());
-        self.tells_the_mistakes(key, &path, version);
+        let counted = Counted::on(server.book.page(&path), version, told.unwrap_or_default());
+        let Some(counted) = counted else {
+            return;
+        };
+        let of = counted.text();
+        server.pushed.insert(path.clone(), counted);
+        self.tells_the_mistakes(key, &path, of);
     }
 
     pub(super) fn has_pulled(
@@ -287,9 +290,14 @@ impl Worker {
         };
         match answer {
             Ok(mut answer) => {
-                if let Some(Value::Array(told)) = answer.get_mut("items").map(Value::take) {
-                    server.pulled.insert(path.to_owned(), told);
-                    self.tells_the_mistakes(key, path, Some(version));
+                let told = answer.get_mut("items").map(Value::take);
+                let told = told.filter(Value::is_array);
+                let page = server.book.page(path);
+                let counted = told.and_then(|told| Counted::on(page, Some(version), told));
+                if let Some(counted) = counted {
+                    let of = counted.text();
+                    server.pulled.insert(path.to_owned(), counted);
+                    self.tells_the_mistakes(key, path, of);
                 }
             }
             Err(error) if error.is_to_be_asked_again() => self.looks_soon(key, path),
@@ -297,19 +305,17 @@ impl Worker {
         }
     }
 
-    fn tells_the_mistakes(&self, key: &Key, path: &Path, version: Option<i64>) {
-        let server = self.servers.get(key);
-        let Some((server, page)) = server.and_then(|it| Some((it, it.book.page(path)?))) else {
+    fn tells_the_mistakes(&self, key: &Key, path: &Path, of: Option<Arc<str>>) {
+        let (Some(server), Some(of)) = (self.servers.get(key), of) else {
             return;
         };
-        let of = page.text_of(version);
         let told = [&server.pushed, &server.pulled];
-        let told = told.into_iter().filter_map(|told| told.get(path)).flatten();
-        let mistakes = mistakes(&told.cloned().collect(), &of);
+        let told = told.into_iter().filter_map(|told| told.get(path));
+        let mistakes = told.flat_map(|told| told.mistakes_in(&of)).collect();
         (self.tells)(Event::Mistakes {
             path: path.to_owned(),
             of,
-            mistakes,
+            mistakes: in_order(mistakes),
         });
     }
 

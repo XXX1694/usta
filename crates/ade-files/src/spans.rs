@@ -127,6 +127,20 @@ impl Spans {
     }
 
     pub fn carry(&self, place: usize) -> usize {
+        self.carried(place, pushes)
+    }
+
+    pub fn carry_range(&self, place: &Range<usize>) -> Range<usize> {
+        if place.is_empty() {
+            let at = self.carry(place.start);
+            return at..at;
+        }
+        let start = self.carried(place.start, |span| span.old.is_empty());
+        let end = self.carried(place.end, |_| false);
+        start..end.max(start)
+    }
+
+    fn carried(&self, place: usize, pushes: impl Fn(&Span) -> bool) -> usize {
         let mut now = place;
         for span in &self.spans {
             let Range { start, end } = span.old;

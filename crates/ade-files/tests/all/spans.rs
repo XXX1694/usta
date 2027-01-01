@@ -78,6 +78,31 @@ fn a_place_goes_with_the_text_around_it() {
 }
 
 #[test]
+fn a_stretch_does_not_grow_by_what_is_put_in_at_its_ends() {
+    let old = "one two three\n";
+    let two = old.find("two").unwrap()..old.find(" three").unwrap();
+    for (new, wanted) in [
+        ("one two\n three\n", "two"),
+        ("one two\n\n three\n", "two"),
+        ("one twos three\n", "two"),
+        ("one a two three\n", "two"),
+        ("one\ntwo three\n", "two"),
+        ("zero\none two three\n", "two"),
+        ("one t-w-o three\n", "t-w-o"),
+        ("one too three\n", "too"),
+        ("one  three\n", ""),
+    ] {
+        let carried = Spans::between(old, new).carry_range(&two);
+        assert_eq!(&new[carried], wanted, "in {new:?}");
+    }
+    let (lines, longer) = ("one\ntwo\n", "one\nnew\ntwo\n");
+    let second = lines.find("two").unwrap()..lines.len();
+    let edits = Spans::between(lines, longer);
+    assert_eq!(&longer[edits.carry_range(&second)], "two\n");
+    assert_eq!(edits.carry_range(&(4..4)), 8..8, "one of no length too");
+}
+
+#[test]
 fn any_two_texts_become_one_another() {
     let mut dice = Dice::thrown("any_two_texts_become_one_another");
     let letters = ["a", "b", "\n", "ё", "👦", " ", "\r"];
@@ -104,6 +129,11 @@ fn any_two_texts_become_one_another() {
             assert!(
                 new.is_char_boundary(spans.carry(place)),
                 "{round}: {place} {old:?}"
+            );
+            let carried = spans.carry_range(&(place..old.len()));
+            assert!(
+                carried.start <= carried.end && new.get(carried.clone()).is_some(),
+                "{round}: {place} {old:?} {carried:?}"
             );
         }
     }

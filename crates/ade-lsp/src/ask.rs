@@ -181,7 +181,11 @@ pub(crate) fn mistakes(told: &Value, text: &str) -> Vec<Mistake> {
         })
     };
     let all = told.as_array().into_iter().flatten();
-    let mut mistakes: Vec<Mistake> = all.filter_map(mistake).take(MOST_MISTAKES).collect();
+    in_order(all.filter_map(mistake).take(MOST_MISTAKES).collect())
+}
+
+pub(crate) fn in_order(mut mistakes: Vec<Mistake>) -> Vec<Mistake> {
+    mistakes.truncate(MOST_MISTAKES);
     mistakes.sort_by_key(|one| (one.place.start, one.place.end, one.weight));
     mistakes.dedup();
     mistakes

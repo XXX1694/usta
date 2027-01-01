@@ -74,6 +74,53 @@ fn mistakes_are_told_by_the_server_and_asked_for() {
 }
 
 #[test]
+fn mistakes_that_come_late_are_told_with_the_text_they_were_counted_on() {
+    let desk = Desk::new("lags");
+    desk.opens("fine\n");
+    assert!(desk.mistakes(0).is_empty());
+    desk.changes("fine\n\u{1f389} bad bad\n");
+    assert!(desk.mistakes(0).is_empty(), "counted before the change");
+    desk.changes("bad\n");
+    assert_eq!(desk.mistakes(2), ["bad", "bad"], "the text is another now");
+}
+
+#[test]
+fn what_was_asked_for_keeps_its_words_when_the_server_tells_of_a_newer_text() {
+    let desk = Desk::new("pulls");
+    desk.opens("bad\nwrong\n");
+    assert_eq!(desk.mistakes(2), ["bad", "wrong"]);
+    desk.changes("fine\nfine\nbad\nwrong\n");
+    assert_eq!(
+        desk.next_mistakes(),
+        ["bad", "wrong"],
+        "not asked again yet"
+    );
+    assert_eq!(desk.next_mistakes(), ["bad", "wrong"], "asked again");
+}
+
+#[test]
+fn a_mistake_said_once_about_a_text_that_is_forgotten_is_told() {
+    let desk = Desk::new("lags,once");
+    desk.opens("fine\n");
+    assert!(desk.mistakes(0).is_empty());
+    let mut text = "fine\nbad\n".to_owned();
+    desk.changes(&text);
+    for turn in 0..12 {
+        text.push_str(&format!("{turn}\n"));
+        desk.changes(&text);
+    }
+    desk.has_heard_all_the_server_said();
+    let log = desk.log();
+    let said: Vec<&String> = log.iter().filter(|it| it.starts_with("said")).collect();
+    assert_eq!(said, ["said 0 of version 1", "said 1 of version 2"]);
+    assert_eq!(
+        desk.mistakes_told_by_now(),
+        [["bad"]],
+        "it is not said again"
+    );
+}
+
+#[test]
 fn offers_renames_and_a_form_are_told_in_the_places_of_the_text() {
     let desk = Desk::new("knows-all");
     let text = "\u{1f389}  total  total Has";

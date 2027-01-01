@@ -4,7 +4,9 @@ use std::time::Duration;
 
 use ade_core::{BusEvent, TraceKind, TracePayload};
 use ade_lsp::{Mistake, Weight};
+use ade_ui::ids;
 use gpui_kit::base::test_support::texts;
+use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, px, size};
 
 use crate::editor_page::{Bench, bench};
@@ -17,10 +19,22 @@ const WRONG: &str = "price";
 const SAID: &str = "The basket shows the right total now";
 const REST: Duration = Duration::from_millis(130);
 const UNTIL_IT_HAS_ENTERED: usize = 90;
+const SUM: &str = "price + rest\n";
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Answer {
+    BeforeTheKeys,
+    AfterTheKeys,
+}
 
 impl Bench<'_> {
     fn is_wrong_in_every_line(&mut self) {
-        let text: Arc<str> = self.text().into();
+        let text = self.text();
+        self.hears_the_server_about(&text);
+    }
+
+    fn hears_the_server_about(&mut self, of: &str) {
+        let text: Arc<str> = of.into();
         let found = text.match_indices(WRONG);
         let mistakes = found.map(|(at, word)| Mistake {
             place: at..at + word.len(),
@@ -46,6 +60,28 @@ impl Bench<'_> {
             let marks = field.diagnostics().unwrap().iter();
             marks.map(|mark| mark.range.clone()).collect()
         })
+    }
+
+    fn underlined(&self) -> Vec<String> {
+        let text = self.text();
+        let marks = self.marks().into_iter();
+        marks.map(|place| text[place].to_owned()).collect()
+    }
+
+    fn stands_at(&mut self, place: usize) {
+        let field = self.page.read_with(self.cx, |page, cx| {
+            page.front().unwrap().read(cx).field().cloned()
+        });
+        field.unwrap().update(self.cx, |field, cx| {
+            field.set_selected_range(place..place, cx);
+        });
+        frame(self.cx);
+    }
+
+    fn says_a_mistake_beside_the_line(&mut self) -> bool {
+        frame(self.cx);
+        self.cx
+            .update(|window, _| window.try_find(ids::CODE_SAYING).is_some())
     }
 
     fn lies_on_its_words(&self) -> usize {
@@ -118,4 +154,38 @@ fn the_chat_beside_the_code_rests_while_a_person_types(cx: &mut TestAppContext) 
     panel.update(bench.cx, |_, cx| cx.notify());
     bench.cx.run_until_parked();
     assert!(bench.has_drawn_the_chat());
+}
+
+#[gpui_kit::test]
+fn a_mark_does_not_grow_by_what_is_typed_at_its_ends(cx: &mut TestAppContext) {
+    let (_shell, mut bench) = bench(cx);
+    let (start, end) = (SUM.find(WRONG).unwrap(), WRONG.len());
+    let behind = [(end, "\n"), (end, "\nx"), (end, "s")];
+    let before = [(start, "y"), (start, "// above\n")];
+    let cases = behind.into_iter().chain(before).flat_map(|(place, typed)| {
+        let comes = [Answer::BeforeTheKeys, Answer::AfterTheKeys];
+        comes.map(|comes| (comes, place, typed))
+    });
+    let mut grown = Vec::new();
+    for (number, (comes, place, typed)) in cases.enumerate() {
+        let path = bench.file(&format!("sum{number}.rs"), SUM);
+        bench.opens(&path);
+        if comes == Answer::BeforeTheKeys {
+            bench.hears_the_server_about(SUM);
+        }
+        bench.stands_at(place);
+        bench.cx.simulate_input(typed);
+        if comes == Answer::AfterTheKeys {
+            bench.hears_the_server_about(SUM);
+        }
+        let text = bench.text();
+        assert_eq!(text, format!("{}{typed}{}", &SUM[..place], &SUM[place..]));
+        let row = |at: usize| text[..at].matches('\n').count();
+        let is_in_its_line = row(place + typed.len()) == row(text.find(WRONG).unwrap());
+        let seen = (bench.underlined(), bench.says_a_mistake_beside_the_line());
+        if seen != (vec![WRONG.to_owned()], is_in_its_line) {
+            grown.push(format!("{typed:?} at {place}, {comes:?}: {seen:?}"));
+        }
+    }
+    assert!(grown.is_empty(), "{grown:#?}");
 }

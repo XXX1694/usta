@@ -118,13 +118,31 @@ impl Desk {
 
     pub fn mistakes(&self, wanted: usize) -> Vec<String> {
         until("the mistakes", || {
-            match self.told.recv_timeout(HANGS).unwrap() {
-                Event::Mistakes { of, mistakes, .. } if mistakes.len() == wanted => {
-                    let words = mistakes.iter().map(|one| of[one.place.clone()].to_owned());
-                    Some(words.collect())
-                }
-                _ => None,
-            }
+            Some(self.next_mistakes()).filter(|words| words.len() == wanted)
         })
     }
+
+    pub fn next_mistakes(&self) -> Vec<String> {
+        until("a word about mistakes", || {
+            words_of(self.told.recv_timeout(HANGS).unwrap())
+        })
+    }
+
+    pub fn has_heard_all_the_server_said(&self) {
+        for _ in 0..2 {
+            self.servers.tells_of(&self.path, 0).wait().unwrap();
+        }
+    }
+
+    pub fn mistakes_told_by_now(&self) -> Vec<Vec<String>> {
+        self.told.try_iter().filter_map(words_of).collect()
+    }
+}
+
+fn words_of(event: Event) -> Option<Vec<String>> {
+    let Event::Mistakes { of, mistakes, .. } = event else {
+        return None;
+    };
+    let words = mistakes.iter().map(|one| of[one.place.clone()].to_owned());
+    Some(words.collect())
 }
