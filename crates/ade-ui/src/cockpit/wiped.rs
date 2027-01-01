@@ -5,6 +5,7 @@ use ade_core::{AgentKind, ProjectId, SessionId};
 use gpui_kit::{AppContext as _, Context};
 
 use super::Cockpit;
+use super::agent::Wanted;
 
 impl Cockpit {
     pub(super) fn looks_at_the_hooks_of(&mut self, id: SessionId, cx: &mut Context<Self>) {
@@ -22,9 +23,9 @@ impl Cockpit {
         match kind {
             AgentKind::Claude => {
                 self.health.remove(&project);
-                self.look_at_hooks(project, false, cx);
+                self.look_at_hooks(project, Wanted::Look, cx);
             }
-            AgentKind::Shell if !self.grounds.was_left(project) => self.install_hooks(project, cx),
+            AgentKind::Shell if !self.grounds.was_left(project) => self.keeps_hooks_up(project, cx),
             AgentKind::Shell | AgentKind::Codex | AgentKind::Acp => {}
         }
     }
@@ -49,7 +50,7 @@ impl Cockpit {
             }
             this.update(cx, |this, cx| {
                 if is_installed(this) {
-                    this.install_hooks(project, cx);
+                    this.keeps_hooks_up(project, cx);
                 }
             })
             .ok();

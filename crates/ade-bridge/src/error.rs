@@ -10,6 +10,10 @@ pub enum BridgeError {
     NotChanged { path: PathBuf, reason: String },
     #[error("what stands in the project now could not be kept aside in {path}: {reason}")]
     NotKept { path: PathBuf, reason: String },
+    #[error("{path} was not deleted: {reason}")]
+    StatesStay { path: PathBuf, reason: String },
+    #[error("{path} was not deleted: {stranger} in it was not put there by Usta")]
+    HoldsMore { path: PathBuf, stranger: PathBuf },
     #[error("another Usta works in {door} and did not let go of it in time")]
     Held { door: PathBuf },
     #[error(transparent)]
@@ -21,7 +25,9 @@ impl BridgeError {
         match self {
             Self::Settings { path, .. }
             | Self::NotChanged { path, .. }
-            | Self::NotKept { path, .. } => Some(path),
+            | Self::NotKept { path, .. }
+            | Self::StatesStay { path, .. }
+            | Self::HoldsMore { path, .. } => Some(path),
             Self::Malformed(_) | Self::Held { .. } | Self::Io(_) => None,
         }
     }

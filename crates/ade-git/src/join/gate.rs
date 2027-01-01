@@ -10,6 +10,7 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use super::back::lets_go;
 use crate::error::GitError;
 use crate::foresight::{as_lines, changed, written};
+use crate::own::Own;
 use crate::quiet::{OWN, RUNS};
 use crate::repo;
 use crate::run::Git;
@@ -19,8 +20,6 @@ use crate::undo::Before;
 const SCRIPT: &str = include_str!("gate.sh");
 const RUNNERS: &str = "usta-gates";
 const OF_USTA: [&str; 2] = ["reference-transaction", "post-index-change"];
-const HOOKS: &str = "usta/hooks";
-const STATE: &str = "usta/gate";
 const MARK: &str = "mark";
 const CAME: &str = "came";
 const REFUSED: &str = "refused";
@@ -38,8 +37,8 @@ impl Gate {
     pub(super) fn before(root: &Path, before: &Before) -> Result<Self, GitError> {
         let folder = repo::git_dir(&repo::open(root)?)?;
         let gate = Self {
-            hooks: folder.join(HOOKS),
-            state: folder.join(STATE),
+            hooks: Own::HooksOfAMerge.within(&folder),
+            state: Own::GateOfAMerge.within(&folder),
             theirs: hooks_folder(root)?,
             lock: folder.join("index.lock"),
         };

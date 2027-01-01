@@ -31,7 +31,7 @@ impl Cockpit {
                 this.track(root, cx);
                 if let Some(project) = project {
                     if this.hook_health(project) == Some(Health::Installed) {
-                        this.install_hooks(project, cx);
+                        this.keeps_hooks_up(project, cx);
                     }
                     this.review_worktrees(project, false, cx);
                 }

@@ -7,7 +7,7 @@ use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 
-use crate::cockpit::{NoPoint, hour};
+use crate::cockpit::hour;
 use crate::ids;
 use crate::session::SessionView;
 use crate::widgets::inline_icon;
@@ -19,11 +19,7 @@ pub(in crate::session) fn explained(
     at: AnyElement,
     cx: &App,
 ) -> AnyElement {
-    let why = match view.cockpit.read(cx).point_before(event) {
-        Ok(_) => None,
-        Err(NoPoint::NoGit) => Some(say::back::no_git()),
-        Err(NoPoint::NotKept) => Some(say::back::not_kept_any_more()),
-    };
+    let why = view.cockpit.read(cx).why_no_point_before(event);
     div()
         .id(ids::back_hour(event.id))
         .when_some(why, |hour, why| {

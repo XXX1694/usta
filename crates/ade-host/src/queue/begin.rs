@@ -128,7 +128,7 @@ impl Ground {
             return Err(not_ready(&GitError::Untrusted(brings)));
         }
         if let Some(hooks) = &self.yard.hooks {
-            let installed = hooks.install(&root);
+            let installed = hooks.installs_unasked(&root).map(drop);
             let installed = installed.or_else(|error| match brings_them_along(hooks, &root) {
                 true => Ok(()),
                 false => Err(error),

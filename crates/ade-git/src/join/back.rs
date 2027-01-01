@@ -7,11 +7,13 @@ use super::LIMIT;
 use crate::error::GitError;
 use crate::foresight::{changed, names_in};
 use crate::limit::Limit;
+use crate::own::{self, Own};
 use crate::repo;
 use crate::run::Git;
 
 const SCRIPT: &str = include_str!("back.sh");
 const NOT_NOW: [Option<i32>; 2] = [Some(1), Some(75)];
+const HELD_BY_GIT: &str = "index.lock";
 
 pub(crate) fn takes_back(
     git: &Git<'_>,
@@ -27,16 +29,16 @@ pub(crate) fn takes_back(
     let outside = outside_of_a_sparse_checkout(git, &new)?;
     let (outside, inside): (Vec<String>, Vec<String>) =
         new.into_iter().partition(|path| outside.contains(path));
-    let new = kept_as(git, "back.new", &listed(&inside))?;
-    let outside = kept_as(git, "back.outside", &listed(&outside))?;
-    let brought = kept_as(git, "back.brought", brought.as_bytes())?;
+    let new = kept_as(git, Own::NewOnTheWayBack, &listed(&inside))?;
+    let outside = kept_as(git, Own::OutsideOnTheWayBack, &listed(&outside))?;
+    let brought = kept_as(git, Own::BroughtOnTheWayBack, brought.as_bytes())?;
     let merging = merging.unwrap_or_default();
-    let mark = kept_as(git, "back.mark", b"held by Usta\n")?;
+    let mark = kept_as(git, Own::MarkOfTheWayBack, b"held by Usta\n")?;
     let given = [
         merged, &bridge, head, merging, &new, &outside, &brought, &mark,
     ];
     let output = git.script(SCRIPT, &given, &Limit::of(LIMIT));
-    lets_go(&own_file(git, "../index.lock")?, Path::new(&mark));
+    lets_go(&git_folder(git)?.join(HELD_BY_GIT), Path::new(&mark));
     let output = output?;
     match output.status.code() {
         Some(0) => Ok(true),
@@ -72,7 +74,7 @@ pub(super) fn outside_of_a_sparse_checkout(
 }
 
 fn without(git: &Git<'_>, tree: &str, paths: &[String]) -> Result<String, GitError> {
-    let place = own_file(git, "bridge.index")?;
+    let place = Own::BridgeOfTheWayBack.within(&git_folder(git)?);
     let _ = fs::remove_file(place.with_extension("index.lock"));
     let draft = Git::at(git.dir()).with("GIT_INDEX_FILE", repo::utf8(&place)?);
     let leaves = ["update-index", "--force-remove", "-z", "--stdin"];
@@ -91,15 +93,14 @@ fn listed(paths: &[String]) -> Vec<u8> {
         .collect()
 }
 
-fn kept_as(git: &Git<'_>, name: &str, text: &[u8]) -> Result<String, GitError> {
-    let place = own_file(git, name)?;
+fn kept_as(git: &Git<'_>, known: Own, text: &[u8]) -> Result<String, GitError> {
+    let place = known.within(&git_folder(git)?);
     fs::write(&place, text)?;
     Ok(repo::utf8(&place)?.to_owned())
 }
 
-fn own_file(git: &Git<'_>, name: &str) -> Result<PathBuf, GitError> {
-    let folder = git.text(&["rev-parse", "--absolute-git-dir"])?;
-    let folder = Path::new(&folder).join("usta");
-    fs::create_dir_all(&folder)?;
-    Ok(folder.join(name))
+fn git_folder(git: &Git<'_>) -> Result<PathBuf, GitError> {
+    let folder = PathBuf::from(git.text(&["rev-parse", "--absolute-git-dir"])?);
+    fs::create_dir_all(own::folder_in(&folder))?;
+    Ok(folder)
 }

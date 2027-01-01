@@ -23,7 +23,7 @@ const LOOKS_FIRST: &str = concat!(
     "exec cat",
 );
 
-struct Agent(PathBuf);
+pub struct Agent(PathBuf);
 
 impl Agent {
     fn note(&self, kind: &str) -> String {
@@ -31,11 +31,11 @@ impl Agent {
         fs::read_to_string(name).unwrap_or_default()
     }
 
-    fn found(&self) -> Value {
+    pub fn found(&self) -> Value {
         serde_json::from_str(&self.note(".found")).unwrap_or_default()
     }
 
-    fn given(&self) -> Value {
+    pub fn given(&self) -> Value {
         let line = self.note(".args");
         let (_, given) = line
             .split_once(" --settings '")
@@ -45,7 +45,7 @@ impl Agent {
     }
 }
 
-fn agent(stand: &Stand, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Agent {
+pub fn agent(stand: &Stand, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Agent {
     use_plain_shell(shell, cx);
     let place = stand.base.join("agent");
     script(&place, LOOKS_FIRST);
@@ -57,7 +57,7 @@ fn agent(stand: &Stand, shell: &Entity<Shell>, cx: &mut VisualTestContext) -> Ag
     Agent(place)
 }
 
-fn begins(
+pub fn begins(
     stand: &Stand,
     project: ProjectId,
     kind: AgentKind,
@@ -71,13 +71,13 @@ fn begins(
     })
 }
 
-fn is_ready(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) {
+pub fn is_ready(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) {
     wait_until(cx, "the agent to start", |cx| {
         agent_screen(shell, id, cx).contains("ready")
     });
 }
 
-fn commands(settings: &Value, event: &str) -> Vec<String> {
+pub fn commands(settings: &Value, event: &str) -> Vec<String> {
     let groups = settings["hooks"][event].as_array().into_iter().flatten();
     let handlers = groups.flat_map(|group| group["hooks"].as_array().into_iter().flatten());
     let commands = handlers.filter_map(|handler| handler["command"].as_str());

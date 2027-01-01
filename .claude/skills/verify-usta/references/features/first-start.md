@@ -8,7 +8,7 @@ From an empty Mac to the first answer. Usta looks for Claude Code, the account a
 - `start-old-claude`: names a Claude Code that is too old and offers `Update`.
 - `start-sign-in`: says what the button does and the command it runs, opens the sign-in in a terminal inside the window and closes it when the account is there.
 - `start-company`: `My company signs me in` passes over the account.
-- `start-folder`: takes the folder by a button, by `cmd-o` or by a drop on the window.
+- `start-folder`: takes the folder by a button, by `cmd-o` or by a drop on the window. What Usta wrote into it stands afterwards in one line on the page of the project (`project-wrote`).
 - `start-trust`: tells the question of Claude Code about trust in words and never types into it.
 - `start-examples`: puts a first task into the message box without sending it.
 - `start-home-asks`: the first Home of a project asks `What should Claude do in <project>?` with three tasks.

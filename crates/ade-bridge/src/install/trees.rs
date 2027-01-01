@@ -1,12 +1,17 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ade_git::EarlierStates;
+
+use super::plans::is_a_link;
+
 const LINKED: &str = "worktrees";
 const INSIDE_ANOTHER: &str = "worktree";
 const WITHOUT_FILES: &str = "bare";
-const EARLIER_STATES: &str = "usta";
+pub(super) const EARLIER_STATES: &str = "usta";
 const MOST_LOOKED_AT: usize = 1_000;
 const POINTS_TO: &str = "gitdir:";
+const MEANS_YES: [&str; 4] = ["true", "yes", "on", "1"];
 
 #[derive(Clone, Debug)]
 pub(super) struct Trees {
@@ -133,13 +138,72 @@ pub(super) fn may_have_copies_nobody_finds(root: &Path) -> bool {
     root.join(".git").is_file()
 }
 
-pub(super) fn keeps_earlier_states(root: &Path) -> bool {
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum States {
+    None,
+    Go(PathBuf),
+    Stay,
+    HoldMore { own: PathBuf, stranger: PathBuf },
+}
+
+pub(super) fn earlier_states(root: &Path) -> States {
     let own = root.join(".git");
-    let git = match own.is_dir() {
-        true => Some(own),
-        false => pointed_to_by(&own).or_else(|| git_apart(root)),
+    let Some(git) = proven_git_of(root, &own) else {
+        let named = match own.is_dir() {
+            true => Some(own),
+            false => pointed_to_by(&own),
+        };
+        let kept = named.filter(|git| !has_no_files_of_its_own(git) && holds_states(git));
+        return kept.map_or(States::None, |_| States::Stay);
     };
-    let kept = git.and_then(|git| fs::read_dir(git.join(EARLIER_STATES)).ok());
+    match ade_git::earlier_states(&git) {
+        EarlierStates::None => States::None,
+        EarlierStates::CanGo => States::Go(git),
+        EarlierStates::Stay => States::Stay,
+        EarlierStates::HoldsMore(stranger) => States::HoldMore {
+            own: git.join(EARLIER_STATES),
+            stranger,
+        },
+    }
+}
+
+fn proven_git_of(root: &Path, own: &Path) -> Option<PathBuf> {
+    let git = match (is_a_link(own), own.is_dir()) {
+        (true, _) => behind_a_link(root, own),
+        (false, true) => Some(own.to_path_buf()),
+        (false, false) => git_apart(root).or_else(|| note_of(own)),
+    };
+    git.filter(|git| is_a_git_folder(git) && !has_no_files_of_its_own(git))
+}
+
+fn is_a_git_folder(git: &Path) -> bool {
+    let holds_the_rest = git.join("objects").is_dir() || git.join("commondir").is_file();
+    git.join("HEAD").is_file() && holds_the_rest
+}
+
+fn has_no_files_of_its_own(git: &Path) -> bool {
+    let said = set_in(git, WITHOUT_FILES);
+    said.is_some_and(|bare| MEANS_YES.iter().any(|yes| bare.eq_ignore_ascii_case(yes)))
+}
+
+fn behind_a_link(root: &Path, own: &Path) -> Option<PathBuf> {
+    let git = own.canonicalize().ok()?;
+    let files = git.join(set_in(&git, INSIDE_ANOTHER)?);
+    same(&files, root).then_some(git)
+}
+
+fn note_of(own: &Path) -> Option<PathBuf> {
+    let note = pointed_to_by(own)?;
+    let back = named_in(&note)?;
+    same(&back, own).then_some(note)
+}
+
+fn holds_states(git: &Path) -> bool {
+    let own = git.join(EARLIER_STATES);
+    if !fs::symlink_metadata(&own).is_ok_and(|found| found.is_dir()) {
+        return false;
+    }
+    let kept = fs::read_dir(own).ok();
     kept.is_some_and(|kept| kept.flatten().any(|entry| entry.path().is_dir()))
 }
 
@@ -156,7 +220,7 @@ fn git_apart(root: &Path) -> Option<PathBuf> {
 
 fn holds_no_files(git: &Path) -> bool {
     let is_one = git.join("HEAD").is_file() && git.join("objects").is_dir();
-    is_one && set_in(git, WITHOUT_FILES).is_some_and(|bare| bare == "true")
+    is_one && has_no_files_of_its_own(git)
 }
 
 fn files_of(git: &Path) -> Option<PathBuf> {

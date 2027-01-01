@@ -63,6 +63,14 @@ pub(in crate::session) fn row(
     let title = SharedString::from(row.label().text);
     let leads = view.leads_back_to(key, cx);
     let is_kept = leads.is_some();
+    let stays_out = view.shown.is_some_and(|session| {
+        let cockpit = view.cockpit.read(cx);
+        cockpit.keeps_no_points_for(session)
+    });
+    let why_not = match stays_out {
+        true => say::back::taken_out(),
+        false => say::back::not_kept_any_more(),
+    };
     let is_undone_below = leads.is_some_and(|point| view.undoes_below(&point, cx));
     let sign = emblem(
         ids::emblem(key),
@@ -102,9 +110,7 @@ pub(in crate::session) fn row(
                         .child(say::back::undo()),
                 )
             }),
-        false => body.tooltip(move |window, cx| {
-            Tooltip::new(say::back::not_kept_any_more()).build(window, cx)
-        }),
+        false => body.tooltip(move |window, cx| Tooltip::new(why_not).build(window, cx)),
     };
     div()
         .relative()
