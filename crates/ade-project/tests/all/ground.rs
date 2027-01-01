@@ -124,6 +124,24 @@ fn settings_that_lead_out_of_the_project_are_named() {
 }
 
 #[test]
+fn a_settings_file_that_may_only_be_read_is_left_alone_and_keeps_nobody_deaf() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = settings_file(folder.path());
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, "{}").unwrap();
+    assert_eq!(look(folder.path()), None);
+    allow(&file, 0o444);
+    let found = look(folder.path()).unwrap();
+    assert_eq!(found, Ground::LockedSettings);
+    assert!(found.leaves_the_settings_alone() && !found.keeps_usta_deaf());
+    allow(&file, 0o644);
+    fs::write(&file, "{ oops").unwrap();
+    allow(&file, 0o444);
+    let found = look(folder.path());
+    assert!(matches!(found, Some(Ground::BrokenSettings { .. })));
+}
+
+#[test]
 fn a_settings_file_that_is_a_link_is_named_wherever_it_leads() {
     let (folder, other) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
     let root = folder.path();

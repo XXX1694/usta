@@ -67,6 +67,7 @@ pub enum Health {
 #[derive(Clone, Debug)]
 pub struct Installer {
     forwarder: Forwarder,
+    takes_unmarked_lines: bool,
 }
 
 fn own_quiet_tools() -> String {
@@ -85,7 +86,17 @@ fn all_the_rest() -> String {
 
 impl Installer {
     pub fn new(forwarder: Forwarder) -> Self {
-        Self { forwarder }
+        Self {
+            forwarder,
+            takes_unmarked_lines: false,
+        }
+    }
+
+    pub fn also_takes_unmarked_lines(self) -> Self {
+        Self {
+            takes_unmarked_lines: true,
+            ..self
+        }
     }
 
     pub fn settings_path(root: &Path) -> PathBuf {

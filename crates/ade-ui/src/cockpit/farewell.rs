@@ -3,7 +3,7 @@ mod told;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::{BridgeError, Health};
+use ade_bridge::{BridgeError, Health, Installer};
 use ade_core::{AgentKind, Project, ProjectId, TaskSession};
 use ade_words as say;
 use gpui_kit::{App, AppContext as _, Context, Task};
@@ -122,14 +122,30 @@ impl Cockpit {
     }
 
     pub fn leave_the_projects(&mut self, cx: &mut Context<Self>) {
+        self.leaves_with(self.hooks.clone(), cx);
+    }
+
+    pub fn leave_the_projects_and_unmarked_lines(&mut self, cx: &mut Context<Self>) {
+        let hooks = self.hooks.clone();
+        self.leaves_with(hooks.map(Installer::also_takes_unmarked_lines), cx);
+    }
+
+    fn leaves_with(&mut self, hooks: Option<Installer>, cx: &mut Context<Self>) {
         let projects: Vec<Arc<Project>> = self.state.projects().to_vec();
-        for project in projects {
-            self.leave(&project, cx);
+        for (project, hooks) in projects.into_iter().zip(std::iter::repeat(hooks)) {
+            if let Some(hooks) = hooks {
+                self.leave(&project, hooks, cx);
+            }
         }
     }
 
-    pub(super) fn drop_hooks(&mut self, root: PathBuf, cx: &mut Context<Self>) {
-        let Some(installer) = self.hooks.clone() else {
+    pub(super) fn drop_hooks(
+        &mut self,
+        root: PathBuf,
+        hooks: Option<Installer>,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(installer) = hooks else {
             return;
         };
         let others = self.roots_but(Some(&root));
@@ -147,10 +163,7 @@ impl Cockpit {
         .detach();
     }
 
-    fn leave(&mut self, project: &Project, cx: &mut Context<Self>) {
-        let Some(installer) = self.hooks.clone() else {
-            return;
-        };
+    fn leave(&mut self, project: &Project, installer: Installer, cx: &mut Context<Self>) {
         let (id, name, root) = (project.id, project.name.clone(), project.root.clone());
         let before = self.health.remove(&id);
         self.grounds.leaves(id);

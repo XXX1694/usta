@@ -14,10 +14,10 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-from person import pixels, pretended
+from person import night, pixels, pretended, start
 
 ROOT = Path(__file__).resolve().parent.parent
-USAGE = "usage: as-a-person.py <ade-ui with the driver> <folder for pictures>"
+USAGE = "usage: as-a-person.py <ade-ui with the driver> <folder for pictures> [part]..."
 WIDTH, HEIGHT = 1440, 900
 HERE, OFFERED = 9730, 9731
 HOST = "usta-host"
@@ -104,7 +104,7 @@ class Person:
         self.world = pretended.World(self.home, self.project)
         self.page = pretended.Page(VERSION, OFFERED)
         self.window = Window(self.room / "door")
-        self.silent, self.seen = [], 0
+        self.silent, self.seen, self.process = [], 0, None
 
     def settles(self):
         self.world.stands()
@@ -141,8 +141,9 @@ class Person:
             "USTA_NOT_COUNTED": "1",
             "USTA_TONGUE": "en",
         }
+        self.window.door.unlink(missing_ok=True)
         words = [self.app / "Contents/MacOS/Usta", "--data", self.data, self.project]
-        log = open(self.pictures / "usta.log", "w")
+        log = open(self.pictures / "usta.log", "a")
         self.process = subprocess.Popen(
             words, cwd=self.home, env=environment, stdout=log, stderr=log, start_new_session=True
         )
@@ -279,19 +280,39 @@ class Person:
         cell = self.of("id:bar-version")
         self.asks("update", cell, rf"\({OFFERED}\), New version", 60)
 
-    def goes(self):
-        self.signs_in()
-        self.asks_for_an_update()
-        self.asks_github()
-        self.asks_docker()
-        self.asks_for_servers()
-        self.asks_for_the_page()
-        self.asks_the_language_server()
+    def works_by_night(self):
+        night.Night(self).goes()
+        start.Start(self).goes()
+
+    def goes(self, only):
+        parts = {
+            "claude": self.signs_in,
+            "update": self.asks_for_an_update,
+            "github": self.asks_github,
+            "docker": self.asks_docker,
+            "servers": self.asks_for_servers,
+            "page": self.asks_for_the_page,
+            "language": self.asks_the_language_server,
+            "night": self.works_by_night,
+        }
+        if unknown := set(only) - set(parts):
+            sys.exit(f"FAILED: no part {', '.join(unknown)}, there are {', '.join(parts)}")
+        for name, goes in parts.items():
+            if not only or name in only:
+                goes()
+
+    def closes(self):
+        if self.process:
+            with contextlib.suppress(OSError, ValueError):
+                self.window.says("quit")
+            self.until("Usta is gone", lambda: self.process.poll() is not None, 10)
+        for own in self.runs(self.room):
+            with contextlib.suppress(ProcessLookupError):
+                os.kill(own, signal.SIGTERM)
+        self.until("nobody is left", lambda: not self.runs(self.room), 10)
 
     def ends(self):
-        with contextlib.suppress(OSError, ValueError):
-            self.window.says("quit")
-        time.sleep(2)
+        self.closes()
         for log in self.data.parent.glob("usta-logs/*.log"):
             shutil.copy(log, self.pictures / f"journal-{log.name}")
         if self.world.asked.exists():
@@ -318,7 +339,7 @@ def walk_report():
 
 manifest = (ROOT / "Cargo.toml").read_text()
 VERSION = re.search(r'^version = "(.*)"', manifest, re.M).group(1)
-if len(sys.argv) != 3:
+if len(sys.argv) < 3:
     sys.exit(USAGE)
 shown = Path(sys.argv[2]).resolve()
 shown.mkdir(parents=True, exist_ok=True)
@@ -330,12 +351,12 @@ person = Person(program, shown)
 try:
     person.settles()
     person.opens()
-    person.goes()
+    person.goes(sys.argv[3:])
 finally:
     person.ends()
 if person.silent:
     sys.exit(f"PERSON_SILENT {len(person.silent)} of {person.seen}: {', '.join(person.silent)}")
-if report:
+if report and not sys.argv[3:]:
     report.parent.mkdir(parents=True, exist_ok=True)
     report.write_text("result         passed\n")
 print(f"PERSON_OK {person.seen} answers seen in the window")

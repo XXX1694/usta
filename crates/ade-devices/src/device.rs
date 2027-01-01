@@ -76,6 +76,14 @@ pub trait Device: Send {
         self.screenshot().map(Some)
     }
 
+    fn still(&mut self) -> Result<Frame, DeviceError> {
+        self.screenshot()
+    }
+
+    fn is_only_shown(&self) -> bool {
+        false
+    }
+
     fn rest(&mut self) {}
 
     fn live(&self) -> Option<Live> {

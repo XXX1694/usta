@@ -66,6 +66,14 @@ impl Device for Lent {
         self.device.screenshot()
     }
 
+    fn still(&mut self) -> Result<Frame, DeviceError> {
+        self.device.still()
+    }
+
+    fn is_only_shown(&self) -> bool {
+        self.device.is_only_shown()
+    }
+
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
         self.device.frame()
     }

@@ -119,6 +119,14 @@ impl Device for Handle {
         self.looking()?.screenshot()
     }
 
+    fn still(&mut self) -> Result<Frame, DeviceError> {
+        self.looking()?.still()
+    }
+
+    fn is_only_shown(&self) -> bool {
+        self.device().is_only_shown()
+    }
+
     fn frame(&mut self) -> Result<Option<Frame>, DeviceError> {
         self.looking()?.frame()
     }

@@ -60,7 +60,7 @@ impl Screen {
                 color: theme.danger,
                 ..quiet(say::glass::not_drawn().into())
             },
-            State::Live if focused => Said {
+            State::Live if focused && self.status().source.grip.types => Said {
                 word: if self.is_narrow() || self.live().hold().is_held() {
                     say::glass::keys()
                 } else {

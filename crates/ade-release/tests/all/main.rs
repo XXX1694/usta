@@ -3,7 +3,9 @@
 #[path = "../../../ade-core/tests/shared/own_process.rs"]
 mod own_process;
 
+mod errand;
 mod finish;
+mod hangs;
 mod page;
 mod path;
 mod place;

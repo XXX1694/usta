@@ -12,7 +12,7 @@ use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
 use super::board_button::{has_room_for_the_board, several_devices};
 use super::run_control::{RunControl, strip_control};
-use super::{Panel, live, pointing, reloads, runtime, verification, wired};
+use super::{Panel, live, pointing, reloads, runtime, still, verification, wired};
 use crate::agent_look::{Sign, sign_of};
 use crate::cockpit::{TAKES_LONG, surface_of};
 use crate::fault::{Fault, Notice};
@@ -187,8 +187,11 @@ pub(super) fn preview(
     let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
     let point = pointing::button(panel, session.id, active, cx);
+    let still = still::button(panel, session.id, active, cx);
     let device = wired::chooser(panel, session.id, cx);
-    let signs = usize::from(point.is_some()) + usize::from(device.is_some());
+    let signs = [point.is_some(), still.is_some(), device.is_some()];
+    let signs = signs.into_iter().filter(|there| *there).count();
+    let is_touched = still.is_none();
     let is_named = has_room_for_the_board(panel, session, (point.is_some(), signs), window, cx);
     let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
     let has_a_strip = surfaces.is_some() || control.is_some() || board.is_some();
@@ -207,6 +210,7 @@ pub(super) fn preview(
                     .justify_end()
                     .gap(space::S1)
                     .children(point)
+                    .children(still)
                     .children(board)
                     .children(device)
                     .children(control),
@@ -221,7 +225,9 @@ pub(super) fn preview(
         .child(div().flex_1().min_h_0().child(stage.body))
         .children(wired::below(panel, session.id, active, cx))
         .children(
-            tips::line(Tip::TouchTheScreen, &panel.cockpit, cx)
+            is_touched
+                .then(|| tips::line(Tip::TouchTheScreen, &panel.cockpit, cx))
+                .flatten()
                 .map(|tip| div().flex_none().px(space::S5).child(tip)),
         )
         .when(!steps.is_empty(), |body| {

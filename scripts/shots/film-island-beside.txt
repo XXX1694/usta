@@ -1,0 +1,11 @@
+# only 1440x900-en
+# scene chat
+key cmd-j
+wait 1500
+record start @OUT@.mp4
+wait 200
+key cmd-\
+wait 900
+key cmd-shift-\
+wait 900
+record stop

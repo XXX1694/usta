@@ -11,7 +11,7 @@ Claude draws a diagram, a chart or an illustration, and Usta shows it in its own
 
 ## How to get to it (user POV)
 
-- Ask Claude how something is built or for a chart of some numbers.
+- Ask Claude how something is built, for a chart of some numbers, or for an infographic or a picture, in English, Russian or Kazakh.
 
 ## Driving it with the driver
 

@@ -208,7 +208,7 @@ fn at_the_start(
     let ground = session
         .project_id
         .and_then(|project| cockpit.ground_of(project));
-    let brings_them_along = ground == Some(&Ground::LinkedSettings);
+    let brings_them_along = ground.is_some_and(Ground::leaves_the_settings_alone);
     let health = health.filter(|_| !brings_them_along);
     if let Some(health @ (Health::Missing | Health::Outdated | Health::Unreadable)) = health {
         let fault = session

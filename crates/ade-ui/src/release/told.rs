@@ -157,6 +157,11 @@ fn failed(trouble: &Trouble) -> (String, Act, String) {
             Act::Retry,
             say::update::why_stopped().to_owned(),
         ),
+        Fault::Refused => said(
+            say::update::refused(),
+            Act::Retry,
+            say::update::why_refused(),
+        ),
         Fault::NoRoom { needs, folder } => (
             say::update::needs_room(megabytes(*needs)),
             Act::Retry,

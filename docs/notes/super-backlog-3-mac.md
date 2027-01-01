@@ -1,0 +1,31 @@
+## Changelog
+
+- `⌘Q`, a logout and an update ask before they stop a task of the queue that is at work, also when nobody opened its session in this window.
+
+## Progress
+
+- **Б-41, found by the walk: `⌘Q` stopped a night task without a word.** The question counted the agents whose terminal the window held, and a task the queue starts has none there until somebody opens its session. With nothing else waiting behind it Usta left at once and the host stopped the agent: its session stood as failed. With a task waiting it asked, but spoke of the queue only. Now `Queued::has_at_work` counts a task from its start to its check for `⌘Q`, for a logout and for the update (`quit/apart.rs`, `quit/holding.rs`); a task that is still being prepared counts among those that start later. Held by `far_leaving::a_task_of_the_queue_nobody_opened_is_not_stopped_without_a_word`, which is red without the fix.
+- **Б-41, the three paths nobody had walked** are parts of `scripts/as-a-person.py` now, with a pretended `claude` that fires the hooks Usta gives it (`scripts/person/night.py`, `night_agent.py`): a second night task, a check that stays red after three tries, `⌘Q` with two tasks at work and one waiting. The window goes, the three are finished without it, and the next window shows them. The walk before a release goes them too (about two minutes more). `as-a-person.py <program> <pictures> night` walks this part alone.
+- **Б-41, reading the last turns at the start.** 200 sessions with 8,600 events, the disk emptied with `purge`, the window drawn again and again from its first answer on for 12 s. On a Mac of GitHub (a virtual M1 with 3 cores), a debug build in a window that is not shown, from the question to the drawn frame: with a few sessions median 6.0 to 7.4, 95th 11.7 to 13.9, longest 729 to 986 ms (two runs); with 200 sessions 10.1 to 16.1, 18.4 to 27.1, 628 to 918 ms (four). The longest is the very first frame each time, with 200 sessions and without: the reading itself holds no frame. A frame with 200 sessions costs about twice one with a few. Not the Mac of the owner, and not the frames a display shows.
+- **`scripts/measure.sh`** measures on any Mac: `build` once, then `frames` (opens no window), `window` (the published image in a real window, takes the screen for about five minutes), `voice`. `measure.yml` runs it on branches `measure/**`; `…-window` and `…-frames` run one half. All numbers below are of a Mac of GitHub: macOS 26.7, a virtual M1 with 3 cores, a screen of 1024 × 768 at 60 Hz. **None is of the owner's Mac.**
+- **Macs of GitHub run with less transparency and less motion.** Until both are switched off there a glass window is drawn opaque and nothing in it moves, so a first measurement showed no cost of the glass at all. The workflow switches them off, and the script says so where macOS still reduces transparency. Whoever takes pictures of a real window on GitHub has to do the same.
+- **Б-42, the price of the glass window.** The published 0.13.1, in front, over a desk of moving bars, ten seconds each, twice in turns, on two machines (the two numbers of a cell); that the glass was glass is read from the screen (540 of 576 spots move under `Tinted`, 44 under `Off`).
+
+  | State | Glass | WindowServer, % of a core | Usta, % of a core | Energy Impact, WindowServer | Energy Impact, Usta |
+  | - | - | - | - | - | - |
+  | no window of Usta | | 9.2; 13.7 | | 10.0; 13.9 | |
+  | at rest | Tinted | 15.5; 20.2 | 0.1; 0.0 | 16.5; 21.0 | 0.1; 0.0 |
+  | at rest | Off | 14.3; 17.5 | 0.2; 0.0 | 15.2; 18.0 | 0.2; 0.0 |
+  | an agent at work | Tinted | 21.6; 20.2 | 2.2; 2.1 | 22.0; 20.7 | 2.3; 2.3 |
+  | an agent at work | Off | 18.9; 19.1 | 1.6; 2.0 | 20.1; 19.3 | 1.9; 2.0 |
+
+  `Tinted` costs the window server 8 and 15 % more CPU time at rest, 14 and 6 % with an agent at work, in Energy Impact 9 and 17, 9 and 7 %: under the quarter the item names each time. So `Tinted` stays the default. The desk behind kept its 60 frames a second in every state. Not seen here: the work of the GPU (Energy Impact is made of CPU time and wake-ups, and a virtual Mac has no other source), 120 Hz, a Retina screen, and whether moving or resizing the window jerks to the eye.
+- **Б-16, the speed.**
+  - Start to the first frame, 0.6.0 and 0.13.1 in turns, five times each (`--smoke` of the published images): after `purge` 2,622 and 2,678 ms, with a warm disk 230 and 238 ms. Four other runs: 4,450 and 4,392, 4,672 and 4,377, 4,524 and 4,027, 4,205 and 4,283 ms cold; 395 and 346, 468 and 352, 414 and 409, 288 and 277 ms warm. Within 10 % every time.
+  - Typing in a file of 10,000 lines, 95th of a key: letters 3.37, Enter 2.26, brackets and quotes 2.29 ms. The limit is 8 ms.
+  - The tree of 50,000 files, 95th: scrolling 2.57, opening and shutting a folder 4.82, a letter in the palette 11.11 ms. A letter in the filter of Files waits 7 ms at the median for its rows, one of seven waited 70: the search goes in the background and holds no frame.
+  - A large diff, 40 files with 400 lines each: redraw 7.9 ms median and 15.2 at the 95th, scrolling 8.2 and 14.8. 0.6.0 on the same machine: 7.0 and 9.7, 8.5 and 17.0.
+  - Frames by look against 0.6.0, the first version with looks (the tables above are of an M4 Pro and cannot be held against this machine): the median of 0.13.1 against 0.6.0 is black +3 %, light −7, graphite +4, contrast −4, dala +20, kiiz −3. It decides nothing: the same program measured again differed by 53 % there, so a criterion of 10 % cannot be told on such a machine. `USTA_BEFORE=v0.6.0-beta.30 scripts/measure.sh frames` is to be run on the owner's Mac.
+- **Б-75, slice 5.** `Usta.dmg` of 0.13.1 is 59,566,600 bytes, 57,649,455 before the voice, and holds no weights. Peak memory of the recognizer on recorded speech (release build, `/usr/bin/time -l`): 115 MB with one pack and the ear, 190 MB when a second language joins and both packs are loaded, 8 MB for the test program alone. A pack lies in `voice` in the folder of the data and leaves with it (`fetch::a_pack_lies_in_the_folder_of_the_data_and_leaves_with_it`).
+
+Left: the owner's own Mac for all of the above, a live microphone in Russian and Kazakh, the eye on a window that is moved and resized, a stash by hand, and three questions of Б-41 about the line of work, the limit of copies and the held row.

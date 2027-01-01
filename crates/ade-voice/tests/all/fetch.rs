@@ -140,3 +140,21 @@ fn a_finished_partial_is_not_stuck_offline() {
         "finished partial must not look offline: {fail}"
     );
 }
+
+#[test]
+fn a_pack_lies_in_the_folder_of_the_data_and_leaves_with_it() {
+    let yard = Yard::new();
+    let data = yard.path().join("usta");
+    fs::create_dir(&data).unwrap();
+    let door = Door::new(&data);
+    for pack in Pack::ALL {
+        stands(&door, pack);
+        assert!(door.has(pack), "{pack:?}");
+        assert!(pack.folder(door.folder()).starts_with(&data), "{pack:?}");
+    }
+    let beside = fs::read_dir(yard.path()).unwrap();
+    assert_eq!(beside.count(), 1, "nothing lies beside the data");
+    fs::remove_dir_all(&data).unwrap();
+    let again = Door::new(&data);
+    assert!(Pack::ALL.iter().all(|pack| !again.has(*pack)));
+}

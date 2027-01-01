@@ -7,8 +7,8 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, ScrollHandle, TestSupportExt,
-    Window, div, relative,
+    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
+    TestSupportExt, Window, div, relative,
 };
 
 use super::SessionView;
@@ -20,7 +20,7 @@ use crate::field::{self, Zone};
 use crate::ids;
 use crate::look::Material;
 use crate::motion::Edge;
-use crate::surface::{self, Seam};
+use crate::surface::{self, Seam, Stretch};
 use crate::tokens::{island, radius, space};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,6 +46,7 @@ pub(super) struct Sight {
 pub(super) struct Beside {
     zones: Vec<Zone>,
     live: bool,
+    stretch: Stretch,
     asked: Option<EventId>,
     rolls: ScrollHandle,
     sight: Sight,
@@ -60,6 +61,17 @@ impl SessionView {
             self.beside.live = live;
             cx.notify();
         }
+    }
+
+    pub(crate) fn stretches(&mut self, stretch: Stretch, cx: &mut Context<Self>) {
+        if self.beside.stretch != stretch {
+            self.beside.stretch = stretch;
+            cx.notify();
+        }
+    }
+
+    pub(crate) fn is_about_to_be(&mut self, wide: Pixels) {
+        self.room.set(wide);
     }
 
     pub(super) fn lies(&self, cx: &App) -> Lies {
@@ -82,18 +94,20 @@ impl SessionView {
         })
     }
 
-    pub(super) fn on_its_sheet(&self, lies: Lies, chat: Div, cx: &App) -> Div {
+    pub(super) fn on_its_sheet(&self, lies: Lies, inside: Div, cx: &App) -> Div {
         match lies {
-            Lies::InAnIsland => chat.flex_1().min_h_0(),
+            Lies::InAnIsland => inside.flex_1().min_h_0(),
             Lies::OnTheWindow => {
-                let chat = chat.size_full();
+                let stretch = self.beside.stretch;
+                let chat = stretch.within(div().absolute().top_0().bottom_0());
+                let chat = chat.child(inside.size_full());
                 let sheet = surface::rimmed_at(Material::Pane, self.seam(cx), chat, cx);
                 let sheet = sheet.id(ids::ISLAND_CHAT).test_support();
-                div()
-                    .relative()
-                    .flex_1()
-                    .min_h_0()
-                    .child(div().absolute().inset_0().child(sheet))
+                div().relative().flex_1().min_h_0().child(
+                    stretch
+                        .beyond(div().absolute().top_0().bottom_0())
+                        .child(sheet),
+                )
             }
         }
     }
@@ -206,6 +220,7 @@ impl SessionView {
             true => surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx),
             false => surface::beneath_a_field(ids::ISLAND_FIELD, lit, cx),
         };
+        let beneath = self.beside.stretch.beyond(beneath);
         let gap = island::gap(window.viewport_size().width);
         let ends_here = side_sheet.is_none();
         let field = sheet

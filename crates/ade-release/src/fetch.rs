@@ -23,6 +23,9 @@ const HTTP_ERROR: i32 = 22;
 const WRITE_ERROR: i32 = 23;
 const CANNOT_GO_ON: i32 = 33;
 const TOO_MUCH: i32 = 63;
+const PAST_ITS_END: u16 = 416;
+const LEAST_REFUSAL: u16 = 400;
+const LONGEST_STATUS: u64 = 3;
 const UNPACKED: u64 = 4;
 const SPARE: u64 = 64 * 1024 * 1024;
 const PIECE: usize = 256 * 1024;
@@ -205,16 +208,13 @@ fn has_room(offer: &Offer, folder: &Path, here: u64) -> Result<(), Fault> {
 
 fn comes(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<(), Fault> {
     let is_begun = length(part) > 0;
-    let code = asked(web, offer, part, going)?;
-    let code = match code {
-        Some(CANNOT_GO_ON) if is_begun => {
-            fs::remove_file(part).ok();
-            asked(web, offer, part, going)?
-        }
-        code => code,
-    };
+    let mut answer = asked(web, offer, part, going)?;
+    if is_begun && answer.gives_no_rest() {
+        fs::remove_file(part).ok();
+        answer = asked(web, offer, part, going)?;
+    }
     let here = length(part);
-    match code {
+    match answer.code {
         Some(0) if here == offer.size => Ok(()),
         Some(TOO_MUCH) => Err(Fault::Damaged),
         Some(WRITE_ERROR) => {
@@ -224,7 +224,8 @@ fn comes(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<(), Fau
                 folder: folder.to_owned(),
             })
         }
-        Some(HTTP_ERROR) | Some(_) | None => {
+        Some(HTTP_ERROR) if answer.status >= LEAST_REFUSAL => Err(Fault::Refused),
+        Some(_) | None => {
             going.came(here, offer.size);
             Err(Fault::Stopped {
                 at: going.percent().min(99),
@@ -233,7 +234,30 @@ fn comes(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<(), Fau
     }
 }
 
+struct Answer {
+    code: Option<i32>,
+    status: u16,
+}
+
+impl Answer {
+    fn gives_no_rest(&self) -> bool {
+        self.code == Some(CANNOT_GO_ON) || self.status == PAST_ITS_END
+    }
+}
+
 struct Asked(Child);
+
+impl Asked {
+    fn status(&mut self) -> u16 {
+        let mut told = String::new();
+        let said = self.0.stdout.take();
+        let read = said.map(|said| said.take(LONGEST_STATUS).read_to_string(&mut told));
+        match read {
+            Some(Ok(_)) => told.trim().parse().unwrap_or(0),
+            _ => 0,
+        }
+    }
+}
 
 impl Drop for Asked {
     fn drop(&mut self) {
@@ -242,7 +266,7 @@ impl Drop for Asked {
     }
 }
 
-fn asked(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<Option<i32>, Fault> {
+fn asked(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<Answer, Fault> {
     let mut command = Command::new(CURL);
     command
         .args(["-q", "-s", "-f", "-L", "--max-redirs", "5"])
@@ -256,11 +280,12 @@ fn asked(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<Option<
             "40",
         ])
         .args(["--max-filesize", &offer.size.to_string()])
+        .args(["-w", "%{http_code}"])
         .args(["-A", AGENT, "--continue-at", "-", "-o"])
         .arg(part)
         .arg(format!("{}{}", web.home, offer.path()))
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::null());
     let child = ade_core::takes_nothing_along(&mut command).spawn();
     let mut child = Asked(child.map_err(|_| Fault::Tool { tool: "curl" })?);
@@ -269,8 +294,18 @@ fn asked(web: &Web, offer: &Offer, part: &Path, going: &Going) -> Result<Option<
         going.came(length(part), offer.size);
         match child.0.try_wait() {
             Ok(None) => thread::sleep(LOOKS_EVERY),
-            Ok(Some(status)) => return Ok(status.code()),
-            Err(_) => return Ok(None),
+            Ok(Some(ended)) => {
+                return Ok(Answer {
+                    code: ended.code(),
+                    status: child.status(),
+                });
+            }
+            Err(_) => {
+                return Ok(Answer {
+                    code: None,
+                    status: 0,
+                });
+            }
         }
     }
 }

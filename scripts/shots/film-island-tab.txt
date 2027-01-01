@@ -1,0 +1,15 @@
+# only 1440x900-en
+# scene chat
+wait 600
+record start @OUT@.mp4 crop=960,48,480,72
+wait 200
+move role:tab label:Team
+click role:tab label:Team
+wait 700
+move role:tab label:Commits
+click role:tab label:Commits
+wait 200
+move role:tab label:Changes
+click role:tab label:Changes
+wait 700
+record stop

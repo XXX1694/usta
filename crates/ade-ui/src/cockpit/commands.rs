@@ -1,5 +1,6 @@
 use std::sync::Arc;
 
+use ade_bridge::Installer;
 use ade_core::{
     AgentKind, AgentStatus, BusEvent, BusRecv, Cause, Line, Project, ProjectId, SessionChange,
     SessionId, TaskSession, Trouble, reordered,
@@ -84,12 +85,21 @@ impl Cockpit {
     }
 
     pub fn remove_project(&mut self, id: ProjectId, cx: &mut Context<Self>) {
+        self.removes_with(self.hooks.clone(), id, cx);
+    }
+
+    pub fn remove_project_and_its_unmarked_line(&mut self, id: ProjectId, cx: &mut Context<Self>) {
+        let hooks = self.hooks.clone();
+        self.removes_with(hooks.map(Installer::also_takes_unmarked_lines), id, cx);
+    }
+
+    fn removes_with(&mut self, hooks: Option<Installer>, id: ProjectId, cx: &mut Context<Self>) {
         let Some(root) = self.state.project(id).map(|project| project.root.clone()) else {
             return;
         };
         self.dispatch(BusEvent::ProjectRemoved(id), cx);
         drop(leaving::servers_leave(&root, cx));
-        self.drop_hooks(root, cx);
+        self.drop_hooks(root, hooks, cx);
     }
 
     pub fn move_project(&mut self, id: ProjectId, to: usize, cx: &mut Context<Self>) {

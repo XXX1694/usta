@@ -1,7 +1,9 @@
 mod adb;
 mod by_cable;
 mod devicectl;
+mod screen;
 
+use std::env;
 use std::time::Duration;
 
 use ade_core::{Program, find_program};
@@ -13,8 +15,12 @@ pub(crate) use adb::is_a_serial;
 pub use adb::parse_adb_phones;
 pub(crate) use by_cable::IphoneByCable;
 pub use devicectl::parse_iphones;
+pub use screen::{IphoneScreen, SCREEN_FLAG, serve_screen};
 
 const XCRUN: &str = "xcrun";
+const ONLY_BY_CABLE: &str = "The screen of an iPhone is seen only over a cable. Run and the log \
+                             work over Wi-Fi too.";
+const NO_SCREEN: &str = "Usta cannot show the screen of an iPhone here.";
 pub(crate) const PATIENCE: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -129,6 +135,7 @@ impl Roll {
 pub struct Lookout {
     sdk: Option<Sdk>,
     xcrun: Option<Program>,
+    screen: Option<Program>,
 }
 
 impl Lookout {
@@ -136,11 +143,40 @@ impl Lookout {
         Self {
             sdk: Sdk::locate().ok(),
             xcrun: find_program(XCRUN, &[]).map(Program::at),
+            screen: env::current_exe()
+                .ok()
+                .map(|usta| Program::at(usta).with(&[SCREEN_FLAG])),
         }
     }
 
     pub fn with(sdk: Option<Sdk>, xcrun: Option<Program>) -> Self {
-        Self { sdk, xcrun }
+        Self {
+            sdk,
+            xcrun,
+            screen: None,
+        }
+    }
+
+    #[must_use]
+    pub fn screened_by(self, helper: Program) -> Self {
+        Self {
+            screen: Some(helper),
+            ..self
+        }
+    }
+
+    pub fn screen_of(&self, phone: &Phone) -> Result<IphoneScreen, DeviceError> {
+        let refused = |why: &str| Err(DeviceError::Refused(why.to_owned()));
+        if let Some(snag) = phone.stopped_by() {
+            return refused(snag.told());
+        }
+        if phone.way != Way::Cable {
+            return refused(ONLY_BY_CABLE);
+        }
+        match &self.screen {
+            Some(helper) => Ok(IphoneScreen::of(phone, helper.clone())),
+            None => refused(NO_SCREEN),
+        }
     }
 
     pub fn sdk(&self) -> Option<&Sdk> {

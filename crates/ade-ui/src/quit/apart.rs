@@ -78,18 +78,30 @@ impl Staying {
             ..Self::default()
         };
         for session in view.state().sessions() {
-            let has_its_agent = view.has_agent(session.id, cx);
+            let is_of_the_queue = queue.has_at_work(session.id);
+            let has_its_agent = view.has_agent(session.id, cx) || is_of_the_queue;
             let running = terminals.running_in(session.id, cx);
             let running = match view.has_a_guest(session.id) {
                 true => running,
                 false => running.max(usize::from(has_its_agent)),
             };
-            staying.adds(session, running, has_its_agent);
+            let status = match session.agent_status {
+                AgentStatus::NeedsYou => AgentStatus::NeedsYou,
+                _ if is_of_the_queue => AgentStatus::Working,
+                status => status,
+            };
+            staying.adds(session, status, running, has_its_agent);
         }
         staying
     }
 
-    fn adds(&mut self, session: &TaskSession, running: usize, has_its_agent: bool) {
+    fn adds(
+        &mut self,
+        session: &TaskSession,
+        status: AgentStatus,
+        running: usize,
+        has_its_agent: bool,
+    ) {
         match session.agent {
             AgentKind::Claude if has_its_agent => self.others += running - 1,
             AgentKind::Acp if session.is_active() => self.others += running,
@@ -98,7 +110,7 @@ impl Staying {
                 return;
             }
         }
-        match session.agent_status {
+        match status {
             AgentStatus::Working => {
                 self.working += 1;
                 self.in_a_turn += 1;

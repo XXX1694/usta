@@ -241,6 +241,8 @@ mod nights;
 
 #[cfg(test)]
 mod tests {
+    mod nights;
+
     use ade_core::{Base, Engine, ProjectId, QueueDraft, QueueReason};
     use ade_project::Check;
     use ade_project::gates::Outcome;

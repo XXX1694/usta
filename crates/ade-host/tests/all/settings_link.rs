@@ -1,5 +1,5 @@
 use std::fs;
-use std::os::unix::fs::symlink;
+use std::os::unix::fs::{PermissionsExt as _, symlink};
 
 use ade_core::{QueueDraft, QueueReason, QueueStep, TaskPlace};
 
@@ -38,6 +38,28 @@ async fn a_task_begins_in_a_folder_whose_settings_are_a_link_and_the_link_stays(
             .is_symlink()
     );
     assert_eq!(fs::read_to_string(&kept).unwrap(), THEIRS);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_task_begins_beside_settings_that_may_only_be_read_and_they_stay() {
+    let (folder, shop) = a_folder_with_a_shop();
+    let file = shop.root.join(".claude/settings.local.json");
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    fs::write(&file, THEIRS).unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o444)).unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    let draft = QueueDraft {
+        place: TaskPlace::Main,
+        ..yard.draft("Fix the rounding")
+    };
+
+    let id = yard.adds(draft).await;
+
+    let done = yard.is_in(id, QueueStep::Done).await;
+    assert_eq!((done.place, done.reason), (TaskPlace::Main, None));
+    assert_eq!(fs::read_to_string(&file).unwrap(), THEIRS);
+    let kept = fs::metadata(&file).unwrap().permissions();
+    assert_eq!(kept.mode() & 0o777, 0o444);
 }
 
 #[tokio::test(flavor = "multi_thread")]

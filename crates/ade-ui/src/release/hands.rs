@@ -2,9 +2,9 @@ use std::io;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_release::{Errand, Fault, Going, Offer, Phase, Place, Plan, Signer, Staged, Web};
+use ade_release::{Errand, Fault, Going, Offer, Phase, Place, Plan, Release, Signer, Staged, Web};
 
-use super::network;
+use super::{Heard, network};
 use crate::demo;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -33,6 +33,7 @@ pub struct Hands {
     pub begins: Arc<Begins>,
     pub may_load: Arc<MayLoad>,
     pub forgets: Arc<Forgets>,
+    pub room: Option<PathBuf>,
 }
 
 impl Default for Hands {
@@ -43,6 +44,7 @@ impl Default for Hands {
             begins: Arc::new(|_, _| Ok(())),
             may_load: Arc::new(|| true),
             forgets: Arc::new(|| {}),
+            room: None,
         }
     }
 }
@@ -94,6 +96,7 @@ impl Grounds {
 impl Hands {
     pub(crate) fn of(grounds: Grounds) -> Self {
         let grounds = Arc::new(grounds);
+        let room = grounds.room.clone();
         let (finds, brings) = (Arc::clone(&grounds), Arc::clone(&grounds));
         let (begins, forgets) = (Arc::clone(&grounds), grounds);
         Self {
@@ -102,6 +105,18 @@ impl Hands {
             begins: Arc::new(move |staged, errand| begins.begin(staged, errand)),
             may_load: Arc::new(network::is_free),
             forgets: Arc::new(move || ade_release::forget(&forgets.room)),
+            room: Some(room),
         }
     }
+}
+
+pub(super) fn offer_in(heard: &Heard, here: &Release) -> Result<Offer, Fault> {
+    let answer = match heard {
+        Heard::Answer(answer) => answer,
+        Heard::Refused => return Err(Fault::Refused),
+        Heard::Nobody => return Err(Fault::Stopped { at: 0 }),
+    };
+    Offer::from_answer(answer)
+        .filter(|offer| offer.release.is_newer_than(here))
+        .ok_or(Fault::AnotherVersion)
 }

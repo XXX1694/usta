@@ -7,6 +7,7 @@ use crate::bundle::Info;
 use crate::fault::Fault;
 use crate::fetch::forget;
 use crate::hold::is_held;
+use crate::note::notes;
 use crate::place::Place;
 use crate::stage::clear;
 use crate::version::Release;
@@ -77,8 +78,7 @@ pub(crate) fn marked_as_new<T>(
     release: &Release,
     exchange: impl FnOnce() -> Result<T, Fault>,
 ) -> Result<T, Fault> {
-    let marked =
-        fs::create_dir_all(room).and_then(|()| fs::write(room.join(REPLACED), release.tag()));
+    let marked = fs::create_dir_all(room).and_then(|()| notes(room, REPLACED, &release.tag()));
     if marked.is_err() {
         is_taken_back(room);
         let folder = room.to_owned();

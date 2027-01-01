@@ -6,7 +6,9 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 
 - `live-ios`: the iPhone simulator, without its window.
 - `live-android`: the Android emulator, without its window.
-- `live-by-cable`: phones on a cable or in the same Wi-Fi stand under `By cable` with their state and what to do; a chosen Android phone shows its screen as screenshots and takes touches.
+- `live-by-cable`: phones on a cable or in the same Wi-Fi stand under `By cable` with their state and what to do; a chosen Android phone shows its screen and takes touches.
+- `live-phone-stream`: with scrcpy installed on the Mac the screen of a chosen Android phone is a live video; without it, when it does not start or when it breaks off, screenshots stand there with the reason beside the name of the device, and touches go on.
+- `live-iphone`: a chosen iPhone on a cable shows its screen, slowly and only to look at; `id:preview-still` keeps a picture of it in full size beside the pictures of the simulator. Over Wi-Fi, without the camera of macOS or without an answer the reason stands there (`id:preview-no-picture` or on the screen) and Run and the log go on.
 - `live-choose`: `id:preview-device` chooses a simulator, an emulator or a phone; the choice is kept for the project. An agent may use a chosen phone only in the session where it was chosen or run. A command that has nothing to do with the device runs without it.
 - `live-log`: the log of the app on a phone under the screen, by level and by a word, crashes stand out, the chosen lines go to the agent.
 - `live-agent-phone`: on a phone the person chose, an agent runs the project, installs a build, reads the log of its app, removes it or erases its data. Everything but reading comes to the person as a card that names the phone, the app and the file or the command. The card of an install names the app inside the build and warns when it is not the one of this project. After a no, or when Usta cannot read in time what would happen, nothing is done.
@@ -44,6 +46,7 @@ Steps:
 
 - The phone of the demo is drawn, no device runs. It proves the window and nothing about Xcode.
 - Proven live with one simulator (iOS 26.4) and one emulator (API 35). Real phones were tried only against pretended `adb` and `devicectl`, never against a phone.
-- A real Android phone shows a row of screenshots, not a live stream. An iPhone shows no screen and takes no touches here, only Run, its log and its crashes. An agent uses a phone only after the person chose it, only the debug app of this project (on an iPhone only one a developer put there), and changes something on it only after a yes on a card.
+- The live video of an Android phone uses the scrcpy of the person, 2.0 to 5.x. It was proven against a pretended `adb` and a synthetic stream only, never with a phone in the hand; whoever has one looks at the rate, the turning, the lock screen and the pulled cable. Without scrcpy a real Android phone shows a row of screenshots.
+- An iPhone on a cable shows its screen to the person alone and takes no touches: no tool of an agent reads it, touches it or takes a picture of it. macOS asks for the camera the first time. The capture runs in a process of its own (`--iphone-screen`), rests while nobody looks, and was never tried with a real iPhone. An agent uses a phone only after the person chose it, only the debug app of this project (on an iPhone only one a developer put there), and changes something on it only after a yes on a card.
 - The picture of the simulator uses private parts of Xcode; a new Xcode may bring the slower one.
 - Never open the window of a simulator or an emulator.

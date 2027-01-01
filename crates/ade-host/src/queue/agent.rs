@@ -264,7 +264,10 @@ impl Drive {
             let has_another = !self.desk.seats.agents_of(session).is_empty();
             let known = self.sessions.get(&session).filter(|_| !has_another);
             if known.is_some_and(|it| it.is_active()) {
-                self.settles(session, None);
+                match cause {
+                    Some(_) => self.changes(session, &SessionChange::LetGo),
+                    None => self.settles(session, None),
+                }
             }
             return;
         }

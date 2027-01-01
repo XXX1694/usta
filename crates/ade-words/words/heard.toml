@@ -508,6 +508,10 @@ ru = "Снимки экрана"
 en = "Emulator stream"
 ru = "Поток эмулятора"
 
+[way_phone]
+en = "Phone stream"
+ru = "Поток телефона"
+
 [way_own]
 en = "The simulator's own screen"
 ru = "Экран самого симулятора"
@@ -734,9 +738,45 @@ ru = "Разблокируйте телефон."
 en = "The person has to choose it in Preview first."
 ru = "Сначала выберите его в Preview."
 
-[phone_shows_no_screen_yet]
-en = "The person runs the project on it with Run. Usta does not show its screen yet."
-ru = "Проект запускается на нём кнопкой Run. Экран Usta пока не показывает."
+[iphone_asks_for_access]
+en = "Allow Usta to use the camera: to macOS the screen of an iPhone on a cable is a camera"
+ru = "Разрешите Usta камеру: для macOS экран iPhone на кабеле и есть камера"
+
+[iphone_is_looked_for]
+en = "Looking for the screen of the iPhone"
+ru = "Ищу экран iPhone"
+
+[iphone_no_access]
+en = "macOS does not let Usta see the screen of the iPhone. Allow the camera for Usta: System Settings, Privacy & Security, Camera."
+ru = "macOS не даёт Usta видеть экран iPhone. Разрешите Usta камеру: Системные настройки, Конфиденциальность и безопасность, Камера."
+
+[iphone_is_not_seen]
+en = "This Mac does not see the screen of the iPhone. Connect it with a cable, unlock it and press Trust."
+ru = "Этот Mac не видит экран iPhone. Подключите его кабелем, разблокируйте и нажмите «Доверять»."
+
+[iphone_is_dark]
+en = "The iPhone sends no picture. Unlock it, and close other programs that show its screen."
+ru = "iPhone не присылает картинку. Разблокируйте его и закройте другие программы, которые показывают его экран."
+
+[iphone_helper_stopped]
+en = "The program that shows the screen of the iPhone stopped."
+ru = "Программа, которая показывает экран iPhone, остановилась."
+
+[iphone_only_by_cable]
+en = "The screen of an iPhone is seen only over a cable. Run and the log work over Wi-Fi too."
+ru = "Экран iPhone виден только по кабелю. Запуск и журнал работают и по Wi-Fi."
+
+[iphone_not_shown_here]
+en = "Usta cannot show the screen of an iPhone here."
+ru = "Здесь Usta не может показать экран iPhone."
+
+[iphone_gave_no_picture]
+en = "The iPhone gave no picture in time."
+ru = "iPhone не прислал картинку вовремя."
+
+[picture_was_not_written]
+en = "The picture could not be written to the disk."
+ru = "Снимок не удалось записать на диск."
 
 [phone_was_chosen]
 en = "The person chose it. Start it with device_start and open the app of this project; other apps stay with the person."
@@ -745,6 +785,30 @@ ru = "Вы его выбрали. Агент открывает на нём то
 [phone_has_no_stream]
 en = "A phone has no live stream here"
 ru = "У телефона здесь нет живого потока"
+
+[phone_has_no_scrcpy]
+en = "A phone has no live stream without scrcpy on this Mac"
+ru = "Без scrcpy на этом Mac у телефона нет живого потока"
+
+[phone_stream_is_starting]
+en = "The live stream of the phone is starting"
+ru = "Живой поток телефона запускается"
+
+[phone_stream_broke_off]
+en = "The live stream of the phone broke off"
+ru = "Живой поток телефона прервался"
+
+[scrcpy_did_not_start]
+en = "scrcpy did not start on the phone"
+ru = "scrcpy не запустился на телефоне"
+
+[scrcpy_is_too_old]
+en = "This scrcpy is too old for Usta"
+ru = "Этот scrcpy слишком старый для Usta"
+
+[scrcpy_is_too_new]
+en = "This scrcpy is newer than Usta knows"
+ru = "Этот scrcpy новее, чем знает Usta"
 
 [phone_is_offline]
 en = "The phone does not answer. Unlock it and check the cable."

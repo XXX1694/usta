@@ -52,6 +52,23 @@ fn a_page_that_gives_no_parts_gives_the_whole_again() {
 }
 
 #[test]
+fn a_page_that_has_no_rest_for_a_begun_file_is_asked_for_the_whole() {
+    let bytes = image_with(&App::default());
+    let offer = offer(&bytes, 31);
+    let page = page_of(&bytes);
+    page.changes(|serves| serves.stops_after = Some(bytes.len() / 2));
+    let folder = tempfile::tempdir().unwrap();
+    let get = || fetch(&page.web, &offer, folder.path(), &Going::default());
+    assert!(matches!(get(), Err(Fault::Stopped { .. })));
+    page.changes(|serves| {
+        serves.stops_after = None;
+        serves.refuses_the_rest = true;
+    });
+    assert_eq!(fs::read(get().unwrap()).unwrap(), bytes);
+    assert_eq!(page.asked().len(), 3);
+}
+
+#[test]
 fn a_file_that_is_not_the_published_one_is_thrown_away() {
     let bytes = image_with(&App::default());
     let offer = offer(&bytes, 31);
@@ -74,7 +91,9 @@ fn a_page_that_is_away_or_says_no_stops_the_download() {
     let page = page_of(&bytes);
     page.changes(|serves| serves.answers = Some("404 Not Found"));
     let get = |web| fetch(web, &offer, folder.path(), &Going::default());
-    assert_eq!(get(&page.web), Err(Fault::Stopped { at: 0 }));
+    assert_eq!(get(&page.web), Err(Fault::Refused));
+    page.changes(|serves| serves.answers = Some("503 Service Unavailable"));
+    assert_eq!(get(&page.web), Err(Fault::Refused));
     let mut nobody = page.web.clone();
     nobody.home = "http://127.0.0.1:9/".to_owned();
     assert_eq!(get(&nobody), Err(Fault::Stopped { at: 0 }));

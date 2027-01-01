@@ -143,6 +143,7 @@ fn what_went_wrong_is_named_and_has_a_button(cx: &mut TestAppContext) {
     for (fault, line, act) in [
         (Fault::Damaged, "File is damaged", "Retry"),
         (Fault::Stopped { at: 41 }, "Stopped at 41%", "Retry"),
+        (Fault::Refused, "GitHub said no", "Retry"),
         (
             Fault::NoRoom {
                 needs,
@@ -202,6 +203,26 @@ fn no_connection_stops_at_nothing(cx: &mut TestAppContext) {
     click(ids::BAR_VERSION, cx);
     assert_eq!(says(cx), said("Usta 0.3, Stopped at 0%", "Stopped at 0%"));
     assert!(stand.offered().is_empty());
+
+    stand.answers(Heard::Refused);
+    click(ids::BAR_VERSION, cx);
+    click(ids::QUESTION_ANSWER, cx);
+    assert_eq!(says(cx), said("Usta 0.3, GitHub said no", "GitHub said no"));
+}
+
+#[gpui_kit::test]
+fn a_version_that_is_ready_says_where_its_image_lies(cx: &mut TestAppContext) {
+    let (shell, cx) = at_home(cx);
+    bind(&shell, cx);
+    let _stand = Stand::with(Way::Itself, cx);
+    click(ids::BAR_VERSION, cx);
+    cx.update(|window, cx| window.dispatch_action(Box::new(LookForUpdate), cx));
+    cx.run_until_parked();
+    assert!(asks(cx));
+    let told = label(ids::RELEASE_NEWS, cx);
+    let wanted = "The new version is loaded and checked. Its image lies in /work/update \
+                  until it has started.";
+    assert!(told.starts_with(wanted), "{told}");
 }
 
 #[gpui_kit::test]
