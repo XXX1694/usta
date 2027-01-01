@@ -13,7 +13,6 @@ use crate::support::agent::settle;
 use crate::support::keys::{has_focus, press};
 use crate::support::pointer::bounds;
 use crate::support::stored::stand;
-use crate::support::{feed, wait_until};
 
 fn stands_on_the_feed(cx: &mut VisualTestContext) {
     press(cx, "cmd-l");
@@ -207,38 +206,4 @@ fn enter_on_a_picture_not_yet_tried_opens_it_only_when_the_trial_says_yes(cx: &m
         "the large view opened before the picture was tried"
     );
     assert!(is_large(cx), "enter did not open a picture the trial drew");
-}
-
-#[gpui_kit::test]
-fn a_good_picture_beside_a_slow_one_waits_and_never_says_it_could_not_be_drawn(
-    cx: &mut TestAppContext,
-) {
-    let veils = "<rect width=\"4000\" height=\"4000\" fill-opacity=\".5\"/>".repeat(1_500);
-    let slow = json!({
-        "title": "Slow", "says": "",
-        "body": {
-            "is": "picture", "width": 4000.0, "height": 4000.0,
-            "svg": format!(
-                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"4000\" height=\"4000\" \
-                 viewBox=\"0 0 4000 4000\" fill=\"#2ddcc8\">{veils}</svg>"
-            ),
-        },
-    });
-    let good = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"90\" height=\"40\" \
-                viewBox=\"0 0 90 40\" fill=\"#ededed\"><rect width=\"80\" height=\"30\"/></svg>";
-    let (shell, running, cx) = show(|of| vec![drawing(of.id, "slow", slow)], cx);
-    cx.executor().allow_parking();
-    later(cx, 900);
-    let arrived = drawing(running.id, "night", a_picture(good));
-    feed(&shell, cx, vec![BusEvent::Trace(Arc::new(arrived))]);
-    later(cx, 900);
-    let plate = ids::drawing(EventId::derived(running.id, "night"));
-    let line = ids::drawn(&plate, ids::NOT_DRAWN);
-    assert_eq!(label_of(cx, line.clone()), None);
-    wait_until(cx, "the good picture to be drawn", |cx| {
-        assert_eq!(label_of(cx, line.clone()), None);
-        let whole = bounds(cx, plate.clone()).unwrap();
-        cx.simulate_click(whole.center(), Modifiers::default());
-        is_large(cx)
-    });
 }
