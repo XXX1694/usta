@@ -228,8 +228,10 @@ fn settings_lead_to_the_themes_of_the_community(cx: &mut TestAppContext) {
     click(ids::SETTINGS_COMMUNITY_THEMES, cx);
     let page = cx.opened_url().unwrap();
     assert_eq!(page, look::community::PAGE);
-    let (repository, folder) = page.split_once("/tree/beta/").unwrap();
-    assert_eq!(repository, env!("CARGO_PKG_REPOSITORY"));
+    let within = page.strip_prefix(env!("CARGO_PKG_REPOSITORY")).unwrap();
+    let within = within.strip_prefix("/tree/").unwrap();
+    let (branch, folder) = within.split_once('/').unwrap();
+    assert_eq!(branch, "HEAD", "the default branch, whatever it is called");
     let rules = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let rules = rules.join(folder).join("README.md");
     assert!(rules.is_file(), "{rules:?} says how to send a theme");
