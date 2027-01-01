@@ -19,7 +19,7 @@ Errors, definitions, uses, new names and fixes from the language servers that st
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh language-servers`.
+One picture: `scripts/play.sh feature language-servers`.
 
 Preconditions:
 

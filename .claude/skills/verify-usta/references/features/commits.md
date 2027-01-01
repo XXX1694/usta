@@ -17,7 +17,7 @@ The history of the project is a tab of the right island: my branch, the branches
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh commits`.
+One picture: `scripts/play.sh feature commits`.
 
 Preconditions:
 

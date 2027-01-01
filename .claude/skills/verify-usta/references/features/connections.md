@@ -17,7 +17,7 @@ What Claude and Usta are connected with: GitHub, GitLab, Docker, and every MCP s
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh connections`.
+One picture: `scripts/play.sh feature connections`.
 
 Preconditions:
 

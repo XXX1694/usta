@@ -30,7 +30,7 @@ The iPhone simulator, the Android emulator, a web page or the requests of a back
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh preview`.
+One picture: `scripts/play.sh feature preview`.
 
 Preconditions:
 

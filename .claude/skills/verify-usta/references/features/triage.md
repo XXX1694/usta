@@ -15,7 +15,7 @@ One key leads from one matter to the next, over all projects: requests, question
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh triage`.
+One picture: `scripts/play.sh feature triage`.
 
 Preconditions:
 

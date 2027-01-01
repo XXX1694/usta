@@ -20,9 +20,9 @@ A project is a folder. Usta finds its stack, connects it with Claude Code and ke
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh projects`.
+One picture: `scripts/play.sh feature projects`.
 
-One picture: `scripts/feature.sh projects`.
+One picture: `scripts/play.sh feature projects`.
 
 Preconditions:
 

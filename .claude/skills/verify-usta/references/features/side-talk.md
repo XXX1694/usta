@@ -14,7 +14,7 @@ Asks Claude something while the agent works. The answer stands in a small sheet 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh side-talk`.
+One picture: `scripts/play.sh feature side-talk`.
 
 Preconditions:
 

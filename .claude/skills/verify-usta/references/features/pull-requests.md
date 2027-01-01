@@ -26,7 +26,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh pull-requests`.
+One picture: `scripts/play.sh feature pull-requests`.
 
 Preconditions:
 

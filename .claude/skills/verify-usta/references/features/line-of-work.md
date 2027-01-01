@@ -26,7 +26,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh line-of-work`.
+One picture: `scripts/play.sh feature line-of-work`.
 
 Preconditions:
 

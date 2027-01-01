@@ -28,7 +28,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh chat`.
+One picture: `scripts/play.sh feature chat`.
 
 Preconditions:
 

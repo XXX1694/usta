@@ -17,7 +17,7 @@ Every command with a key can get another one, and the whole window can be used w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh shortcuts`.
+One picture: `scripts/play.sh feature shortcuts`.
 
 Preconditions:
 
@@ -25,7 +25,7 @@ Preconditions:
 
 Steps:
 
-- **Search.** Play `scripts/shots/keys-search.txt`. `side` leaves the rows of the list of projects and the panel.
+- **Search.** Play `scripts/shots/keys-search.txt`. `side` leaves three rows: the side panel, a session beside and a question on the side.
 - **Record.** Play `scripts/shots/keys-recorded.txt`. The row says `Press new keys. Esc cancels, ⌫ removes.`
 - **Taken.** Play `scripts/shots/keys-taken.txt`. The row names the owner of the key and offers `Move it here`.
 

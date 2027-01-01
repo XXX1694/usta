@@ -15,7 +15,7 @@ When an agent has played a saved scenario, the end of its turn says how many scr
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh before-and-after`.
+One picture: `scripts/play.sh feature before-and-after`.
 
 Preconditions:
 

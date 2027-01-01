@@ -114,6 +114,14 @@ pub fn is_driven() -> bool {
     ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
 }
 
+pub fn holds_the_clock(is_a_scene: bool, is_a_demo: bool) -> bool {
+    held(is_a_scene, is_a_demo, is_driven())
+}
+
+fn held(is_a_scene: bool, is_a_demo: bool, is_driven: bool) -> bool {
+    is_a_scene || (is_a_demo && is_driven)
+}
+
 pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
     match is_driven() {
         true => std::env::var(BOARD).ok(),
@@ -299,6 +307,16 @@ mod tests {
         assert!(allowed(Some(socket), Some(script), true).is_ok());
         assert!(allowed(None, Some(script), true).is_err());
         assert!(allowed(None, Some(script), false).is_err());
+    }
+
+    #[test]
+    fn a_driven_story_holds_its_clock_as_a_scene_does_and_a_story_for_a_person_runs_by_the_wall() {
+        let (a_scene, a_demo, driven) = (true, true, true);
+        assert!(held(a_scene, a_demo, !driven));
+        assert!(held(a_scene, a_demo, driven));
+        assert!(held(!a_scene, a_demo, driven));
+        assert!(!held(!a_scene, a_demo, !driven));
+        assert!(!held(!a_scene, !a_demo, driven));
     }
 
     #[test]

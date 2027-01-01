@@ -24,7 +24,7 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh editor`.
+One picture: `scripts/play.sh feature editor`.
 
 Preconditions:
 

@@ -1,4 +1,4 @@
-# only 1440x900-en 880x640-ru
+# only 1440x900-en 1440x900-ru
 # scene return
 # points
 scroll id:session-timeline 0 4000

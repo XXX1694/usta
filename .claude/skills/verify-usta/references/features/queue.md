@@ -27,7 +27,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh queue`.
+One picture: `scripts/play.sh feature queue`.
 
 Preconditions:
 

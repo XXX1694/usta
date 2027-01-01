@@ -14,7 +14,7 @@ The person points at an element of a live screen, and it stands in the message a
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh point-at-element`.
+One picture: `scripts/play.sh feature point-at-element`.
 
 Preconditions:
 

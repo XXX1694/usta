@@ -15,7 +15,7 @@ The versions of everything, and a report in the words of the person with exactly
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh about-and-report`.
+One picture: `scripts/play.sh feature about-and-report`.
 
 Preconditions:
 

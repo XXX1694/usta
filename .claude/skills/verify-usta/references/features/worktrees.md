@@ -19,7 +19,7 @@ Copies of the project for agents. Usta makes them, brings the needed files along
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh worktrees`.
+One picture: `scripts/play.sh feature worktrees`.
 
 Preconditions:
 

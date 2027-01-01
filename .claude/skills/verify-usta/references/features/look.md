@@ -25,7 +25,7 @@ Six themes, own ones, the ones other people made, an accent, a font, a density, 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh look`.
+One picture: `scripts/play.sh feature look`.
 
 Preconditions:
 

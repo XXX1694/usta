@@ -22,7 +22,7 @@ From an empty Mac to the first answer. Usta looks for Claude Code, the account a
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh first-start`.
+One picture: `scripts/play.sh feature first-start`.
 
 Preconditions:
 

@@ -20,7 +20,7 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh merge-conflicts`.
+One picture: `scripts/play.sh feature merge-conflicts`.
 
 Preconditions:
 

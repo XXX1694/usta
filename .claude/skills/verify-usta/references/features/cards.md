@@ -25,7 +25,7 @@ When an agent waits, its request stands as a card in the chat, and its question 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh cards`.
+One picture: `scripts/play.sh feature cards`.
 
 Preconditions:
 

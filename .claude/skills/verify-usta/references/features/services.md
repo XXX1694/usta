@@ -18,7 +18,7 @@ The containers of the compose file of a project: what is healthy, what fell, the
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh services`.
+One picture: `scripts/play.sh feature services`.
 
 Preconditions:
 

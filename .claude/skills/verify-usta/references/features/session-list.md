@@ -27,7 +27,7 @@ Every living session is a pill in the strip at the top of the window: who needs 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh session-list`.
+One picture: `scripts/play.sh feature session-list`.
 
 Preconditions:
 
