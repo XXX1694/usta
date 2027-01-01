@@ -49,26 +49,111 @@ fn a_folder_that_is_away_for_one_start_keeps_what_stood_in_it() {
 }
 
 #[test]
-fn the_thirty_days_count_from_the_start_that_first_missed_the_folder() {
+fn the_thirty_days_are_the_days_on_which_a_start_missed_the_folder() {
     let (_room, room) = room();
     let (home, project, away) = (room.join("home"), room.join("shop"), room.join("moved"));
     theirs_in(&project);
     let installer = installer(&home);
     installer.install(&project).unwrap();
     let missed = SystemTime::now() + 100 * DAY;
-    let forgets = |after: Duration| installer.forgets_folders_long_gone(missed + after);
+    let forgets = |after: u32| installer.forgets_folders_long_gone(missed + after * DAY);
 
     fs::rename(&project, &away).unwrap();
-    assert_eq!(forgets(Duration::ZERO), 0);
-    assert_eq!(forgets(29 * DAY), 0);
+    assert_eq!(forgets(0), 0);
+    assert_eq!(forgets(29), 0);
     fs::rename(&away, &project).unwrap();
-    assert_eq!(forgets(29 * DAY), 0, "it is seen again");
+    assert_eq!(forgets(29), 0, "it is seen again");
     fs::rename(&project, &away).unwrap();
-    assert_eq!(forgets(31 * DAY), 0, "the count began anew");
-    assert_eq!(forgets(60 * DAY), 0);
+    assert_eq!(forgets(31), 0, "the count began anew");
+    let daily: Vec<usize> = (32..=61).map(forgets).collect();
+    assert_eq!(daily, [0; 30], "thirty days are not more than thirty");
     assert_eq!(kept(&home), 1);
-    assert_eq!(forgets(62 * DAY), 1, "gone for more than thirty days");
+    assert_eq!(forgets(62), 1, "gone for more than thirty days");
     assert_eq!(kept(&home), 0);
+}
+
+#[test]
+fn a_clock_that_jumps_ahead_between_two_starts_forgets_nothing() {
+    let (_room, room) = room();
+    let (home, project, away) = (room.join("home"), room.join("shop"), room.join("moved"));
+    theirs_in(&project);
+    let theirs = tree(&project);
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    let now = SystemTime::now();
+
+    fs::rename(&project, &away).unwrap();
+    assert_eq!(installer.forgets_folders_long_gone(now), 0);
+    let years_later = now + 3650 * DAY;
+    assert_eq!(installer.forgets_folders_long_gone(years_later), 0);
+    assert_eq!(kept(&home), 1, "one look counts a week at most");
+    let weekly: Vec<usize> = (1..=3)
+        .map(|week| installer.forgets_folders_long_gone(years_later + week * 7 * DAY))
+        .collect();
+    assert_eq!(weekly, [0; 3], "four weeks are not thirty days");
+    fs::rename(&away, &project).unwrap();
+
+    installer.remove(&project).unwrap();
+    assert_eq!(tree(&project), theirs, "byte for byte");
+}
+
+#[test]
+fn a_clock_that_was_ahead_and_is_put_back_counts_on_from_there() {
+    let (_room, room) = room();
+    let (home, project, away) = (room.join("home"), room.join("shop"), room.join("moved"));
+    theirs_in(&project);
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    let now = SystemTime::now();
+    let forgets = |after: u32| installer.forgets_folders_long_gone(now + after * DAY);
+
+    fs::rename(&project, &away).unwrap();
+    assert_eq!(installer.forgets_folders_long_gone(now + 3650 * DAY), 0);
+    let daily: Vec<usize> = (0..=30).map(forgets).collect();
+    assert_eq!(
+        daily, [0; 31],
+        "the look with the clock put back counts nothing"
+    );
+    assert_eq!(forgets(31), 1, "and the record does not wait ten years");
+    assert_eq!(kept(&home), 0);
+}
+
+#[test]
+fn a_record_an_earlier_usta_began_to_count_is_read_and_counted_on() {
+    let (_room, room) = room();
+    let (home, project, away) = (room.join("home"), room.join("shop"), room.join("moved"));
+    theirs_in(&project);
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    let now = SystemTime::now();
+    let since = now
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .unwrap()
+        .as_secs();
+    let shelf = home.join("bridge/before");
+    let record = fs::read_dir(&shelf)
+        .unwrap()
+        .next()
+        .unwrap()
+        .unwrap()
+        .path();
+    let mut noted: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&record).unwrap()).unwrap();
+    noted["missed_since"] = since.into();
+    fs::write(&record, noted.to_string()).unwrap();
+    fs::rename(&project, &away).unwrap();
+
+    assert_eq!(installer.forgets_folders_long_gone(now + 400 * DAY), 0);
+    let noted = fs::read_to_string(&record).unwrap();
+    assert!(!noted.contains("missed_since"), "{noted}");
+    let weekly: Vec<usize> = (1..=4)
+        .map(|week| installer.forgets_folders_long_gone(now + (400 + week * 7) * DAY))
+        .collect();
+    assert_eq!(
+        weekly,
+        [0, 0, 0, 1],
+        "five looks of a week are thirty-five days"
+    );
 }
 
 #[test]
