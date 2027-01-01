@@ -15,6 +15,7 @@ use super::browser::{PageWatch, wake};
 use super::dump::{hierarchy_in, laid_in, parse_dump};
 use super::fence::Fence;
 use super::link::Link;
+use super::mirror::Seen;
 use super::reader::Reader;
 use super::{QUICK, SLOW, input, live, phone, settings};
 
@@ -35,6 +36,7 @@ pub struct AndroidDevice {
     steady: Steady,
     reader: Reader,
     fence: Option<Fence>,
+    seen: Seen,
 }
 
 impl fmt::Debug for AndroidDevice {
@@ -59,13 +61,15 @@ impl AndroidDevice {
             live: OnceLock::new(),
             avd: OnceLock::new(),
             steady: Steady::default(),
+            seen: Seen::default(),
         }
     }
 
     #[must_use]
-    pub(super) fn in_a_hand(self) -> Self {
+    pub(super) fn in_a_hand(self, seen: Seen) -> Self {
         Self {
             fence: None,
+            seen,
             ..self
         }
     }
@@ -252,10 +256,11 @@ impl Device for AndroidDevice {
     }
 
     fn touch_size(&mut self) -> Result<(i32, i32), DeviceError> {
-        if self.size.is_none() {
+        let seen = self.seen.size();
+        if seen.or(self.size).is_none() {
             self.screenshot()?;
         }
-        self.size
+        seen.or(self.size)
             .ok_or_else(|| DeviceError::Parse("screencap gave the screen no size".to_owned()))
     }
 

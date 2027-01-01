@@ -508,6 +508,10 @@ ru = "Снимки экрана"
 en = "Emulator stream"
 ru = "Поток эмулятора"
 
+[way_phone]
+en = "Phone stream"
+ru = "Поток телефона"
+
 [way_own]
 en = "The simulator's own screen"
 ru = "Экран самого симулятора"
@@ -781,6 +785,30 @@ ru = "Вы его выбрали. Агент открывает на нём то
 [phone_has_no_stream]
 en = "A phone has no live stream here"
 ru = "У телефона здесь нет живого потока"
+
+[phone_has_no_scrcpy]
+en = "A phone has no live stream without scrcpy on this Mac"
+ru = "Без scrcpy на этом Mac у телефона нет живого потока"
+
+[phone_stream_is_starting]
+en = "The live stream of the phone is starting"
+ru = "Живой поток телефона запускается"
+
+[phone_stream_broke_off]
+en = "The live stream of the phone broke off"
+ru = "Живой поток телефона прервался"
+
+[scrcpy_did_not_start]
+en = "scrcpy did not start on the phone"
+ru = "scrcpy не запустился на телефоне"
+
+[scrcpy_is_too_old]
+en = "This scrcpy is too old for Usta"
+ru = "Этот scrcpy слишком старый для Usta"
+
+[scrcpy_is_too_new]
+en = "This scrcpy is newer than Usta knows"
+ru = "Этот scrcpy новее, чем знает Usta"
 
 [phone_is_offline]
 en = "The phone does not answer. Unlock it and check the cable."

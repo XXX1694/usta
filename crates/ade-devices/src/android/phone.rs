@@ -24,14 +24,19 @@ fn sides(size: &str) -> Option<(i32, i32)> {
     Some((width.parse().ok()?, height.parse().ok()?))
 }
 
+pub(super) fn panel(link: &Link) -> Option<(i32, i32)> {
+    let size = link.shell(&["wm", "size"], QUICK).ok()?;
+    last_after(&size, SIZE).and_then(sides)
+}
+
 pub(super) fn described(link: &Link) -> Avd {
     let asked = |words: &[&str]| link.shell(words, QUICK).unwrap_or_default();
-    let size = asked(&["wm", "size"]);
+    let panel = panel(link);
     let density = asked(&["wm", "density"]);
     Avd {
         model: asked(&["getprop", MODEL]).trim().to_owned(),
         ..avd::of_a_phone(
-            last_after(&size, SIZE).and_then(sides),
+            panel,
             last_after(&density, DENSITY).and_then(|density| density.parse().ok()),
             &asked(&["dumpsys", "display"]),
         )
