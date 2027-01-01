@@ -37,6 +37,7 @@ Steps:
 - **Form.** Play `scripts/shots/pr-form.txt`. Title and text stand filled, `id:pr-base` holds the branch.
 - **Failed.** Play `scripts/shots/pr-failed.txt`. The failed check is open with the lines around the error and `id:pr-log`.
 - **Merge.** Play `scripts/shots/pr-merge.txt`. The question `id:pr-merge-asks` says how it merges and what is left open.
+- **Comment for the issue.** Scene `pr-green` began from issue 12. `click id:changes-more`, then `click label:"Comment in the issue…"`: the draft stands in `id:issue-note`, with `id:issue-note-send`, `id:issue-note-copy` and `id:issue-note-cancel` under it. The demo sends it nowhere.
 
 ## Gotchas
 

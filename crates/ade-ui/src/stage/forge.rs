@@ -2,10 +2,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::forge::{
-    Author, Check, Gate, Issue, JobId, Joins, Kind, MendStand, Mending, Merging, Note, Outcome, Pr,
-    PrId, PrState, Repo, Review, Rules, Standing, Thread, WhyOff,
+    Author, Check, Gate, Issue, IssueId, IssueLink, JobId, Joins, Kind, MendStand, Mending,
+    Merging, Note, Outcome, Pr, PrId, PrState, Repo, Review, Rules, Standing, Thread, WhyOff,
 };
-use ade_core::{Lack, Scene};
+use ade_core::{Lack, Scene, SessionId};
 use ade_forge::{Body, Door, Doors, Draft, Marks, Read, Sought};
 use chrono::{DateTime, TimeDelta, Utc};
 use gpui_kit::Context;
@@ -19,6 +19,8 @@ const HEAD: &str = "3f9c2ab7d1e04c55";
 const BRANCH: &str = "fix/currency-picker-default";
 const RUN: u64 = 7_741;
 const COMMITS: u32 = 3;
+const ISSUE: &str = "#12";
+const ASKED_THERE: &str = "The picker forgets the last currency";
 const LOG: &str = "test\tflutter test\t2026-12-22T09:14:02.1Z 00:41 +212: test/expenses/currency_picker_test.dart
 test\tflutter test\t2026-12-22T09:14:03.4Z 00:42 +212 -1: the picker opens on the last currency [E]
 test\tflutter test\t2026-12-22T09:14:03.4Z   Expected: 'KZT'
@@ -265,4 +267,20 @@ pub(super) fn follow((scene, way): (Scene, Way), cockpit: &mut Cockpit, cx: &mut
         cockpit.stages_a_commit_sent_nowhere(cx);
     }
     cockpit.show_panel(PanelTab::Changes, cx);
+}
+
+pub(super) fn began_from_an_issue(
+    session: SessionId,
+    cockpit: &mut Cockpit,
+    cx: &mut Context<Cockpit>,
+) {
+    let Some(id) = IssueId::named(ISSUE, Repo::at(ADDRESS).as_ref()) else {
+        return;
+    };
+    let link = IssueLink {
+        id,
+        title: ASKED_THERE.to_owned(),
+        closed_at: None,
+    };
+    cockpit.links_an_issue(session, link, cx);
 }
