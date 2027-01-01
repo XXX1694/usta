@@ -208,7 +208,6 @@ fn commits_that_no_branch_holds_keep_the_copy() {
     lost.stays_for(&kept, StaysFor::LooseCommits);
 }
 
-#[cfg(target_os = "macos")]
 #[test]
 fn a_program_that_stands_in_the_copy_puts_it_off() {
     let lost = Lost::after(|copy| support::write(copy, "shared.txt", b"changed\n"));

@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::error::GitError;
-#[cfg(target_os = "macos")]
 use crate::processes;
 use crate::repo;
 use crate::run::Git;
@@ -363,26 +362,14 @@ impl Quiet {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn gits_led_by(leader: Option<u32>) -> Vec<i32> {
     let mut group = leader.map(processes::of_group).unwrap_or_default();
     group.retain(|process| processes::is_git(*process));
     group
 }
 
-#[cfg(not(target_os = "macos"))]
-fn gits_led_by(_: Option<u32>) -> Vec<i32> {
-    Vec::new()
-}
-
-#[cfg(target_os = "macos")]
 fn one_works(gits: &[i32]) -> bool {
     gits.iter().any(|git| processes::is_git(*git))
-}
-
-#[cfg(not(target_os = "macos"))]
-fn one_works(_: &[i32]) -> bool {
-    false
 }
 
 fn leads_elsewhere(line: &str) -> bool {

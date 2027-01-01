@@ -6,7 +6,6 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-#[cfg(target_os = "macos")]
 use crate::processes;
 
 const POLL: Duration = Duration::from_millis(40);
@@ -167,7 +166,6 @@ fn stop(child: &mut Child) -> io::Result<()> {
     child.wait().map(|_| ())
 }
 
-#[cfg(target_os = "macos")]
 fn goes_no_further(leader: u32) {
     let hear = |all: &[i32], signal| {
         for process in all {
@@ -191,7 +189,6 @@ fn goes_no_further(leader: u32) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn all_stand_still(leader: u32) -> Vec<i32> {
     let mut known = Vec::new();
     loop {
@@ -203,11 +200,6 @@ fn all_stand_still(leader: u32) -> Vec<i32> {
         }
         known = all;
     }
-}
-
-#[cfg(not(target_os = "macos"))]
-fn goes_no_further(leader: u32) {
-    signal(leader, libc::SIGCONT);
 }
 
 fn tell(child: &Child, signal: i32) {
