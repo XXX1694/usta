@@ -6,7 +6,7 @@ use ade_ui::connections::Tools;
 use ade_ui::{connections::Around, ids};
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::{cockpit, feed, frame, open, open_session, project, session, wait_until};
 
@@ -17,7 +17,7 @@ const WELL: &str = "linear: https://mcp.linear.app/mcp (HTTP) - ✔ Connected\n\
     docs: https://docs.example/mcp (HTTP) - ✔ Connected\n\
     assets: https://assets.example/mcp (HTTP) - ✘ Failed to connect\n\
     usta: /usr/bin/usta mcp - ✔ Connected\n";
-const OURS_ALONE: &str = "usta: /usr/bin/usta mcp - ✔ Connected\n";
+const A_NAMESAKE_ALONE: &str = "usta: /usr/bin/usta mcp - ✔ Connected\n";
 
 fn said(cx: &mut VisualTestContext) -> Option<String> {
     frame(cx);
@@ -59,9 +59,12 @@ fn the_sign_follows_the_last_check_of_its_project_and_opens_it(cx: &mut TestAppC
     checks(&cockpit, harbor.id, WAITING, cx);
     assert_eq!(said(cx).as_deref(), Some("MCP: 1 needs a sign-in"));
     checks(&cockpit, harbor.id, WELL, cx);
-    assert_eq!(said(cx).as_deref(), Some("MCP: 2 connected"));
-    checks(&cockpit, harbor.id, OURS_ALONE, cx);
-    assert_eq!(said(cx), None, "the server of Usta is no news");
+    assert_eq!(said(cx).as_deref(), Some("MCP: 3 connected"));
+    checks(&cockpit, harbor.id, A_NAMESAKE_ALONE, cx);
+    let one = said(cx);
+    assert_eq!(one.as_deref(), Some("MCP: 1 connected"), "it is of others");
+    checks(&cockpit, harbor.id, "", cx);
+    assert_eq!(said(cx), None, "no server, no sign");
     checks(&cockpit, harbor.id, WELL, cx);
 
     open_session(&shell, cx, guest.id);
@@ -69,7 +72,7 @@ fn the_sign_follows_the_last_check_of_its_project_and_opens_it(cx: &mut TestAppC
     open_session(&shell, cx, here_now.id);
 
     checks(&cockpit, other.id, WAITING, cx);
-    assert_eq!(said(cx).as_deref(), Some("MCP: 2 connected"));
+    assert_eq!(said(cx).as_deref(), Some("MCP: 3 connected"));
     cx.update(|window, cx| window.click(ids::SESSION_MCP, cx));
     frame(cx);
     cockpit.read_with(cx, |cockpit, cx| {
@@ -132,4 +135,51 @@ fn the_sign_speaks_the_language_of_the_window(cx: &mut TestAppContext) {
         checks(&cockpit, harbor.id, WAITING, cx);
         assert_eq!(said(cx).as_deref(), Some(wanted));
     }
+}
+
+struct Drawn {
+    wide: Pixels,
+    high: Pixels,
+    tooltip: Option<String>,
+}
+
+fn drawn(cx: &mut VisualTestContext) -> Drawn {
+    frame(cx);
+    cx.update(|window, _| {
+        let sign = window.find(ids::SESSION_MCP);
+        let size = sign.bounds().size;
+        Drawn {
+            wide: size.width,
+            high: size.height,
+            tooltip: sign.description().map(ToOwned::to_owned),
+        }
+    })
+}
+
+#[gpui_kit::test]
+fn in_a_narrow_head_the_sign_is_a_plug_whose_tooltip_says_the_state(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let harbor = project("harbor_app");
+    let receipts = session(&harbor, "Receipts", AgentStatus::Idle);
+    let events = vec![
+        BusEvent::Project(Arc::new(harbor.clone())),
+        BusEvent::Session(Arc::new(receipts.clone())),
+    ];
+    feed(&shell, cx, events);
+    open_session(&shell, cx, receipts.id);
+    let cockpit = cockpit(&shell, cx);
+    checks(&cockpit, harbor.id, WAITING, cx);
+    let opens = "Open Connections of this project";
+    let in_words = drawn(cx);
+    assert!(in_words.wide > in_words.high * 3., "the words are written");
+    assert_eq!(in_words.tooltip.as_deref(), Some(opens));
+
+    cx.simulate_resize(size(px(880.), px(640.)));
+    let alone = drawn(cx);
+    assert!(alone.wide <= alone.high * 1.5, "a plug alone");
+    assert!(alone.wide < in_words.wide);
+    assert_eq!(said(cx).as_deref(), Some("MCP: 1 needs a sign-in"));
+    let told = format!("MCP: 1 needs a sign-in · {opens}");
+    assert_eq!(alone.tooltip.as_deref(), Some(told.as_str()));
 }

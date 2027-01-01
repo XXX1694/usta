@@ -1,9 +1,10 @@
+use ade_core::asked::revealed;
 use ade_project::knowledge::Owner;
 use ade_services::{Known, McpServer, Standing, Transport};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 
-use super::ground::{Ground, OWN_SERVER, Origin};
+use super::ground::{Ground, OWN_CARD, OWN_SERVER, Origin, carries_our_name};
 use super::row::{Way, stands};
 use super::tools::{self, Tools};
 use super::{Checked, Weighed, weight_of_usta};
@@ -24,6 +25,7 @@ pub(super) struct Card {
     pub(super) tone: Tone,
     pub(super) state: &'static str,
     pub(super) way: Option<Way>,
+    pub(super) warning: Option<&'static str>,
     pub(super) facts: Vec<String>,
     pub(super) detail: Option<String>,
     pub(super) tools: Tools,
@@ -67,6 +69,10 @@ fn from(origin: &Origin) -> Option<String> {
     })
 }
 
+fn shown(told: &str) -> String {
+    revealed(told).into_owned()
+}
+
 impl Card {
     pub(super) fn of(
         server: &McpServer,
@@ -80,6 +86,9 @@ impl Card {
         let place = Some(server.place.clone()).filter(|place| !place.is_empty());
         let wire = server.transport.map(|transport| wire(transport).to_owned());
         let (tools, tokens) = tools::of_a_server(server, weighed);
+        let is_a_namesake = carries_our_name(&server.name);
+        let known = known.filter(|_| !is_a_namesake);
+        let facts = [from(&origin), wire, place].into_iter().flatten();
         Self {
             key: match known {
                 Some(known) => known.name().to_owned(),
@@ -87,14 +96,15 @@ impl Card {
             },
             name: match known {
                 Some(known) => known.name().to_owned(),
-                None => server.name.clone(),
+                None => shown(&server.name),
             },
             icon,
             tone,
             state,
             way,
-            facts: [from(&origin), wire, place].into_iter().flatten().collect(),
-            detail: server.detail.clone(),
+            warning: is_a_namesake.then(say::connections::only_carries_our_name),
+            facts: facts.map(|fact| shown(&fact)).collect(),
+            detail: server.detail.as_deref().map(shown),
             tools,
             tokens,
         }
@@ -102,12 +112,13 @@ impl Card {
 
     pub(super) fn of_usta() -> Self {
         Self {
-            key: format!("mcp-{OWN_SERVER}"),
+            key: OWN_CARD.to_owned(),
             name: OWN_SERVER.to_owned(),
             icon: IconName::Plug,
             tone: Tone::Well,
             state: say::connections::built_in(),
             way: None,
+            warning: None,
             facts: vec![
                 say::connections::of_usta_itself().to_owned(),
                 wire(Transport::Stdio).to_owned(),
@@ -127,7 +138,8 @@ impl Card {
         };
         let facts = self.facts.iter().map(String::as_str);
         let said = [self.name.as_str(), self.state].into_iter();
-        let said = said.chain(self.detail.as_deref()).chain(facts);
+        let said = said.chain(self.warning).chain(self.detail.as_deref());
+        let said = said.chain(facts);
         let said = said.chain(tools.as_deref());
         said.collect::<Vec<_>>().join(", ")
     }
@@ -137,13 +149,13 @@ pub(super) fn cards(checked: Option<&Checked>, weighed: Option<&Weighed>) -> Vec
     let servers = checked.and_then(|checked| checked.servers.as_ref().ok());
     let ground = checked.and_then(|checked| checked.ground.as_deref());
     let listed = servers.map_or(&[][..], |servers| &servers.servers);
-    let theirs = listed.iter().filter(|server| server.name != OWN_SERVER);
     let stands_for_its_kind = |server: &McpServer| {
         let known = server.known?;
         let first = servers.and_then(|servers| servers.of_the(known))?;
         std::ptr::eq(first, server).then_some(known)
     };
-    let mut cards: Vec<Card> = theirs
+    let mut cards: Vec<Card> = listed
+        .iter()
         .map(|server| Card::of(server, stands_for_its_kind(server), ground, weighed))
         .collect();
     let mut seen = Vec::new();

@@ -1,12 +1,12 @@
 use ade_core::{Lack, ProjectId};
 use ade_words as say;
 use chrono::Local;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, div};
 
-use super::ground::OWN_SERVER;
 use super::{Connections, weigh_in};
 use crate::cockpit::Cockpit;
 use crate::ids;
@@ -35,8 +35,7 @@ pub(super) fn told(project: ProjectId, connections: &Connections) -> Option<Coun
     let checked = connections.checked(project)?;
     let servers = checked.servers.as_ref().ok()?;
     let ground = checked.ground.as_deref()?;
-    let has_others = servers.servers.iter().any(|it| it.name != OWN_SERVER);
-    if !has_others {
+    if servers.servers.is_empty() {
         return None;
     }
     let can_count = connections.can_look_around();
@@ -64,7 +63,7 @@ pub(super) fn told(project: ProjectId, connections: &Connections) -> Option<Coun
         false => plain(say::knowledge::trust_to_count(), None),
         true => Counting {
             said: say::connections::tools_are_not_counted().to_owned(),
-            below: Some(say::knowledge::counting_starts_servers()),
+            below: Some(say::connections::a_count_starts_and_asks()),
             way: Some(say::connections::count_the_tools()),
         },
     })
@@ -96,7 +95,7 @@ pub(super) fn counting(
                 .text_color(cx.theme().muted_foreground)
                 .child(said.clone()),
         )
-        .children(below.map(|below| page::hint(below, cx)));
+        .children(below.map(|below| page::hint(below, cx).test_text(below)));
     let drawn = page::entry(ids::CONNECTIONS_TOOLS)
         .aria_label(said.clone())
         .child(words)

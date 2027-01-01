@@ -1,8 +1,10 @@
 use ade_core::ProjectId;
+use ade_core::asked::revealed;
 use ade_core::guard::foreign::Touch;
 use ade_words as say;
 use ade_words::figures::grouped;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
@@ -87,23 +89,21 @@ fn tool(key: &str, tool: &ToolTold, cx: &App) -> impl IntoElement + use<> {
             .text_color(quiet)
             .child(SharedString::from(weight(tokens)))
     });
+    let named = SharedString::from(revealed(&tool.name).into_owned());
     let spoken: Vec<String> = [
-        Some(tool.name.clone()),
+        Some(named.to_string()),
         tool.about.clone(),
         tool.touch.map(|known| touch(known).to_owned()),
     ]
     .into_iter()
     .flatten()
     .collect();
-    let name = div()
-        .min_w_0()
-        .truncate()
-        .type_code()
-        .child(SharedString::from(tool.name.clone()));
+    let name = div().min_w_0().truncate().type_code();
     let name = match about.is_some() {
         true => name.flex_none(),
         false => name.flex_1(),
     };
+    let name = name.child(named.clone()).test_text(named);
     h_flex()
         .id(ids::connection_tool(key, &tool.name))
         .w_full()
@@ -199,7 +199,8 @@ pub(super) fn card(
                 .min_w_0()
                 .truncate()
                 .type_body()
-                .child(SharedString::from(card.name.clone())),
+                .child(SharedString::from(card.name.clone()))
+                .test_text(card.name.clone()),
         )
         .child(
             div()
@@ -211,13 +212,18 @@ pub(super) fn card(
                 .test_support(),
         )
         .children(button);
+    let warning = card
+        .warning
+        .map(|warning| div().w_full().type_meta().child(warning).test_text(warning));
     let facts = (!card.facts.is_empty()).then(|| {
+        let facts = SharedString::from(card.facts.join(" · "));
         div()
             .w_full()
             .truncate()
             .type_meta()
             .text_color(quiet)
-            .child(SharedString::from(card.facts.join(" · ")))
+            .child(facts.clone())
+            .test_text(facts)
     });
     let detail = card.detail.clone().map(|detail| {
         div()
@@ -237,6 +243,7 @@ pub(super) fn card(
         .flex_1()
         .min_w_0()
         .child(head)
+        .children(warning)
         .children(facts)
         .children(detail)
         .children(about_the_tools(card, is_open, cockpit, project, cx));

@@ -19,6 +19,7 @@ use crate::sources::Place;
 const WHICH: &str = "USTA_STAGE_SERVICES";
 const FAR: &str = "far";
 const LINKED: &str = "linked";
+const NAMESAKE: &str = "namesake";
 const SERVER: &str = "harbor-web";
 const FILE: &str = "/demo/harbor_app/compose.yaml";
 const LOG: [(&str, Part); 9] = [
@@ -210,8 +211,8 @@ pub(super) fn set(
     let Some(which) = named_in(WHICH) else {
         return;
     };
-    if which == LINKED {
-        linked::set(project, cockpit, cx);
+    if which == LINKED || which == NAMESAKE {
+        linked::set(project, which == NAMESAKE, cockpit, cx);
         return;
     }
     let news = match which.as_str() {

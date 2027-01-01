@@ -10,6 +10,7 @@ use super::{Connections, Weighed};
 use crate::cockpit::Person;
 
 pub(super) const OWN_SERVER: &str = "usta";
+pub(super) const OWN_CARD: &str = "built-in";
 const CONNECTOR: &str = "claude.ai ";
 
 #[derive(Clone, Debug)]
@@ -23,6 +24,11 @@ pub(super) enum Origin {
     Written(Owner),
     Connector,
     Unknown,
+}
+
+pub(super) fn carries_our_name(listed: &str) -> bool {
+    let letters = listed.chars().filter(|letter| letter.is_alphanumeric());
+    letters.flat_map(char::to_lowercase).eq(OWN_SERVER.chars())
 }
 
 impl Ground {

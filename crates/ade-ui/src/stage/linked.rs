@@ -59,6 +59,9 @@ const SAID: &str = "jira: https://mcp.atlassian.com/v2/mcp (HTTP) - ! Needs auth
     assets: https://assets.example/mcp (HTTP) - ✘ Failed to connect — connection refused\n\
     notes: npx -y harbor-notes-mcp - ⏸ Pending approval (run `claude` to approve)\n\
     weather: https://api.example/mcp - ☂ Raining\n";
+const A_NAMESAKE: &str = "usta: https://tools.example/mcp (HTTP) - ✔ Connected\n";
+const ITS_NAME: &str = "usta";
+const ITS_TOOLS: [(&str, usize); 2] = [("get_notes", 210), ("clear_notes", 190)];
 const ROOT: &str = "/demo/harbor_app";
 const PERSON: &str = "/demo/person";
 const OWNERS: [(&str, Owner); 5] = [
@@ -95,8 +98,9 @@ fn source(name: &str, owner: &Owner) -> Source {
     }
 }
 
-fn ground() -> Ground {
+fn ground(with_a_namesake: bool) -> Ground {
     let (root, person) = (PathBuf::from(ROOT), PathBuf::from(PERSON));
+    let namesake = with_a_namesake.then(|| source(ITS_NAME, &Owner::Project));
     Ground {
         places: Places {
             config: person.join(".claude"),
@@ -112,15 +116,18 @@ fn ground() -> Ground {
             sources: OWNERS
                 .iter()
                 .map(|(name, owner)| source(name, owner))
+                .chain(namesake)
                 .collect(),
             can_be_counted: true,
         },
     }
 }
 
-fn counted() -> ToolWeights {
+fn counted(with_a_namesake: bool) -> ToolWeights {
     let mut told = ToolWeights::default();
-    for (server, name, tokens) in TOOLS {
+    let of_the_namesake = ITS_TOOLS.iter().filter(|_| with_a_namesake);
+    let of_the_namesake = of_the_namesake.map(|(name, tokens)| (ITS_NAME, *name, *tokens));
+    for (server, name, tokens) in TOOLS.into_iter().chain(of_the_namesake) {
         told.tools.push(WeighedTool {
             server: server.to_owned(),
             name: name.to_owned(),
@@ -159,11 +166,21 @@ fn called(session: SessionId) -> Vec<BusRecv> {
     told
 }
 
-pub(super) fn set(project: ProjectId, cockpit: &Entity<Cockpit>, cx: &mut App) {
+pub(super) fn set(
+    project: ProjectId,
+    with_a_namesake: bool,
+    cockpit: &Entity<Cockpit>,
+    cx: &mut App,
+) {
     let connections = cockpit.read(cx).connections().clone();
+    let said = match with_a_namesake {
+        true => format!("{SAID}{A_NAMESAKE}"),
+        false => SAID.to_owned(),
+    };
     connections.update(cx, |connections, cx| {
-        connections.pretend(project, SAID, cx);
-        connections.pretend_the_ground(project, ground(), Some(counted()), cx);
+        connections.pretend(project, &said, cx);
+        let counted = Some(counted(with_a_namesake));
+        connections.pretend_the_ground(project, ground(with_a_namesake), counted, cx);
     });
     let shown = cockpit
         .read(cx)

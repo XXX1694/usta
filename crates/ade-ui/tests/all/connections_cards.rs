@@ -2,7 +2,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, Program, Project, ProjectId};
+use ade_core::{AgentStatus, BusEvent, Program, Project, ProjectId, SessionId};
 use ade_mcp::catalog;
 use ade_ui::cockpit::{Cockpit, Person};
 use ade_ui::connections::{Around, Tools};
@@ -10,7 +10,7 @@ use ade_ui::{Shell, ids};
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
-use serde_json::json;
+use serde_json::{Value, json};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
@@ -28,19 +28,28 @@ const LISTED: &str = "Checking MCP server health…\n\
     empty:  - not configured\n\
     claude.ai Mail: https://mail.example/mcp - ✔ Connected\n\
     quiet: https://quiet.example/mcp (HTTP) - ✔ Connected\n";
+pub const OWN: &str = "built-in";
 const OF_THE_STAND_IN: [(&str, &str); 4] = [
-    ("search_docs", "reads"),
-    ("get_page", "reads"),
+    ("search_docs", "reads, by its name"),
+    ("get_page", "reads, by its name"),
     ("create_page", "changes"),
     ("query", "may change"),
 ];
 
-struct Desk {
-    cockpit: Entity<Cockpit>,
-    pretend: Pretend,
-    project: ProjectId,
-    _shell: Entity<Shell>,
+pub struct Desk {
+    pub cockpit: Entity<Cockpit>,
+    pub pretend: Pretend,
+    pub project: ProjectId,
+    pub session: SessionId,
+    pub shell: Entity<Shell>,
     _room: TempDir,
+}
+
+pub struct Stand<'a> {
+    pub listed: &'a str,
+    pub shared: Value,
+    pub is_trusted: bool,
+    pub counted: Says,
 }
 
 fn report() -> String {
@@ -56,31 +65,48 @@ fn report() -> String {
 }
 
 fn desk(counted: Says, cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext) {
-    let room = TempDir::new().unwrap();
-    let top = room.path().canonicalize().unwrap();
-    let (root, home) = (top.join("harbor"), top.join("home"));
-    fs::create_dir_all(root.join(".git")).unwrap();
-    fs::create_dir_all(&home).unwrap();
     let shared = json!({
         "docs": { "url": "https://docs.example/mcp" },
         "notes": { "command": "/opt/tools/notes" },
         "quiet": { "url": "https://quiet.example/mcp" },
     });
-    let shared = json!({ "mcpServers": shared }).to_string();
-    fs::write(root.join(".mcp.json"), shared).unwrap();
+    let stand = Stand {
+        listed: LISTED,
+        shared,
+        is_trusted: true,
+        counted,
+    };
+    desk_of(stand, cx)
+}
+
+pub fn desk_of<'a>(
+    stand: Stand<'_>,
+    cx: &'a mut TestAppContext,
+) -> (Desk, &'a mut VisualTestContext) {
+    let room = TempDir::new().unwrap();
+    let top = room.path().canonicalize().unwrap();
+    let (root, home) = (top.join("harbor"), top.join("home"));
+    fs::create_dir_all(root.join(".git")).unwrap();
+    fs::create_dir_all(&home).unwrap();
+    let enabled: Vec<&String> = match &stand.shared {
+        Value::Object(shared) => shared.keys().filter(|name| *name != "notes").collect(),
+        _ => Vec::new(),
+    };
     let here = json!({
-        "hasTrustDialogAccepted": true,
-        "enabledMcpjsonServers": ["docs", "quiet"],
+        "hasTrustDialogAccepted": stand.is_trusted,
+        "enabledMcpjsonServers": enabled,
         "mcpServers": { "assets": { "command": "npx" } },
     });
+    let shared = json!({ "mcpServers": stand.shared }).to_string();
+    fs::write(root.join(".mcp.json"), shared).unwrap();
     let mine = json!({ "linear": { "url": "https://mcp.linear.app/mcp/readonly" } });
     let state = json!({ "mcpServers": mine, "projects": { root.to_string_lossy(): here } });
     fs::write(home.join(".claude.json"), state.to_string()).unwrap();
     let pretend = Pretend::within(&top);
     let claude: PathBuf = pretend
         .tool("claude")
-        .on(&["mcp", "list"], Says::printed(LISTED))
-        .on(&["-p", "/context"], counted)
+        .on(&["mcp", "list"], Says::printed(stand.listed))
+        .on(&["-p", "/context"], stand.counted)
         .ready();
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(1440.), px(2400.)));
@@ -89,7 +115,7 @@ fn desk(counted: Says, cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext
     let running = session(&project, "Uneven splits", AgentStatus::Idle);
     let events = vec![
         BusEvent::Project(Arc::new(project.clone())),
-        BusEvent::Session(Arc::new(running)),
+        BusEvent::Session(Arc::new(running.clone())),
     ];
     feed(&shell, cx, events);
     let cockpit = cockpit(&shell, cx);
@@ -108,13 +134,14 @@ fn desk(counted: Says, cx: &mut TestAppContext) -> (Desk, &mut VisualTestContext
         cockpit,
         pretend,
         project: project.id,
-        _shell: shell,
+        session: running.id,
+        shell,
         _room: room,
     };
     (desk, cx)
 }
 
-fn label(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> Option<String> {
+pub fn label(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> Option<String> {
     let id = id.into();
     frame(cx);
     cx.update(|window, _| {
@@ -123,13 +150,13 @@ fn label(id: impl Into<ElementId>, cx: &mut VisualTestContext) -> Option<String>
     })
 }
 
-fn press(id: impl Into<ElementId>, cx: &mut VisualTestContext) {
+pub fn press(id: impl Into<ElementId>, cx: &mut VisualTestContext) {
     let id = id.into();
     cx.update(|window, cx| window.click(id, cx));
     frame(cx);
 }
 
-fn check(desk: &Desk, cx: &mut VisualTestContext) {
+pub fn check(desk: &Desk, cx: &mut VisualTestContext) {
     press(ids::CONNECTIONS_CHECK, cx);
     wait_until(cx, "the list of servers", |cx| {
         frame(cx);
@@ -140,7 +167,7 @@ fn check(desk: &Desk, cx: &mut VisualTestContext) {
     });
 }
 
-fn count(desk: &Desk, cx: &mut VisualTestContext) {
+pub fn count(desk: &Desk, cx: &mut VisualTestContext) {
     press(ids::CONNECTIONS_COUNT, cx);
     wait_until(cx, "the count of the tools", |cx| {
         frame(cx);
@@ -293,7 +320,7 @@ fn a_count_that_failed_breaks_no_card(cx: &mut TestAppContext) {
         docs.starts_with("docs, Connected, from the project"),
         "{docs}"
     );
-    assert!(label(ids::connection_tools("mcp-usta"), cx).is_some());
+    assert!(label(ids::connection_tools(OWN), cx).is_some());
     assert_eq!(
         label(ids::CONNECTIONS_COUNT, cx).as_deref(),
         Some("Count again")
@@ -303,17 +330,17 @@ fn a_count_that_failed_breaks_no_card(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn the_server_of_usta_stands_beside_the_others_as_its_own(cx: &mut TestAppContext) {
     let (desk, cx) = desk(Says::printed(&report()), cx);
-    let own = label(ids::connection("mcp-usta"), cx).unwrap();
+    let own = label(ids::connection(OWN), cx).unwrap();
     let many = catalog::entries().len();
     let wanted = format!("usta, Built in, Usta’s own, stdio, {many} tools");
     assert_eq!(own, wanted);
-    let sum = label(ids::connection_tools("mcp-usta"), cx).unwrap();
+    let sum = label(ids::connection_tools(OWN), cx).unwrap();
     assert!(sum.starts_with(&format!("{many} tools · ≈ ")), "{sum}");
-    press(ids::connection_tools("mcp-usta"), cx);
-    let tap = label(ids::connection_tool("mcp-usta", catalog::DEVICE_TAP), cx);
+    press(ids::connection_tools(OWN), cx);
+    let tap = label(ids::connection_tool(OWN, catalog::DEVICE_TAP), cx);
     assert_eq!(tap.as_deref(), Some("device_tap, Tap the screen"));
     for entry in catalog::entries() {
-        let row = label(ids::connection_tool("mcp-usta", entry.name), cx);
+        let row = label(ids::connection_tool(OWN, entry.name), cx);
         assert!(row.is_some(), "{}", entry.name);
     }
     assert!(desk.pretend.lines().is_empty(), "looking asks nobody");

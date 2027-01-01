@@ -1,0 +1,10 @@
+# scene preview
+# env USTA_STAGE_SERVICES=namesake
+key cmd-,
+wait 900
+click id:settings-to-connections
+wait 900
+scroll id:settings-scroll 0 -560 pixel
+wait 600
+click id:connection-tools-mcp-usta
+wait 600

@@ -217,6 +217,11 @@ ru = { one = "MCP: {n} ждёт входа", few = "MCP: {n} ждут входа
 en = "Open Connections of this project"
 ru = "Открыть подключения этого проекта"
 
+[state_and_what_opens]
+with = ["state", "opens"]
+en = "{state} · {opens}"
+ru = "{state} · {opens}"
+
 [built_in]
 en = "Built in"
 ru = "Встроен"
@@ -250,6 +255,10 @@ ru = "коннектор claude.ai"
 en = "Usta’s own"
 ru = "свой сервер Usta"
 
+[only_carries_our_name]
+en = "Not Usta’s own server, although it carries the name"
+ru = "Это не сервер самой Usta, хотя и назван так же"
+
 [so_many_tools]
 with = ["n: count"]
 en = { one = "{n} tool", other = "{n} tools" }
@@ -276,9 +285,13 @@ ru = "Инструменты этих серверов ещё не посчит�
 en = "Count the tools"
 ru = "Посчитать инструменты"
 
+[a_count_starts_and_asks]
+en = "Counting starts this project’s MCP servers and asks Claude once, as a session does."
+ru = "Подсчёт запускает MCP-серверы проекта и один раз обращается к Claude, как это делает сессия."
+
 [reads]
-en = "reads"
-ru = "читает"
+en = "reads, by its name"
+ru = "читает, судя по названию"
 
 [changes]
 en = "changes"

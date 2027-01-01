@@ -85,6 +85,7 @@ mod composer_stop;
 mod composer_targets;
 mod connections;
 mod connections_cards;
+mod connections_named;
 mod connections_sign;
 mod count;
 mod decided;
