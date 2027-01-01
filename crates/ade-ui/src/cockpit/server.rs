@@ -363,7 +363,7 @@ impl Cockpit {
 
 #[cfg(test)]
 mod tests {
-    use std::net::TcpListener;
+    use std::net::{TcpListener, TcpStream};
 
     use super::*;
 
@@ -385,11 +385,13 @@ mod tests {
 
     #[test]
     fn only_a_server_on_this_mac_is_knocked_at() {
+        let door_at = |port: u16| format!("http://127.0.0.1:{port}");
         let server = TcpListener::bind("127.0.0.1:0").unwrap();
-        let address = format!("http://127.0.0.1:{}", server.local_addr().unwrap().port());
-        assert_eq!(answers(&address), Some(true));
-        drop(server);
-        assert_eq!(answers(&address), Some(false));
+        let listens = server.local_addr().unwrap();
+        assert_eq!(answers(&door_at(listens.port())), Some(true));
+        let guest = TcpStream::connect(listens).unwrap();
+        let taken_where_nobody_listens = guest.local_addr().unwrap().port();
+        assert_eq!(answers(&door_at(taken_where_nobody_listens)), Some(false));
         assert_eq!(answers("https://example.com"), None);
     }
 }
