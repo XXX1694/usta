@@ -20,6 +20,7 @@ const MOST_REFUSED: usize = 64;
 const NOT_READ: &str = "the host cannot read this";
 const NOT_ITS_WORD: &str = "a window does not say this";
 const NOT_SHOWN: &str = "this card was not shown here";
+const NOT_TAKEN: &str = "this word was refused before";
 const NO_HELLO: &str = "say hello first";
 
 type Shown = Arc<Mutex<BTreeSet<String>>>;
@@ -214,8 +215,11 @@ impl Windows {
         let mut all = held(&self.all);
         let known = window.and_then(|window| all.known.get_mut(&window));
         let known = known.ok_or(NO_HELLO)?;
+        if known.refused.contains(&number) {
+            return Err(NOT_TAKEN);
+        }
         if number <= known.heard {
-            return Ok(known.heard);
+            return Ok(number);
         }
         let bridge = known.bridge.as_ref().ok_or(NO_HELLO)?;
         let read = wire::read(written).map_err(|error| {
@@ -261,3 +265,6 @@ impl All {
         }
     }
 }
+
+#[cfg(test)]
+mod tests;
