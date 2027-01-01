@@ -40,7 +40,7 @@ pub(super) fn name_of(what: Opened) -> &'static str {
         Opened::Commits => say::commands::commits(),
         Opened::Files => say::code::files(),
         Opened::Services => say::menu::services(),
-        Opened::Palette => say::commands::command_palette(),
+        Opened::Palette => say::week::palette(),
     }
 }
 

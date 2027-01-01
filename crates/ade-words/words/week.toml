@@ -9,7 +9,7 @@ ru = "Считать, что я открываю"
 [counts_stay]
 with = ["parts"]
 en = "How many times a week each of these was opened: {parts}. The numbers stay on this Mac, Usta sends them nowhere"
-ru = "Сколько раз за неделю открывали каждое из этого: {parts}. Числа остаются на этом Mac, Usta никуда их не отправляет"
+ru = "Сколько раз за неделю открывали каждую из этих частей: {parts}. Числа остаются на этом Mac, Usta никуда их не отправляет"
 
 [forget_the_numbers]
 en = "Forget the numbers"
@@ -48,6 +48,10 @@ ru = "Голос"
 en = "Variants"
 ru = "Варианты"
 
+[palette]
+en = "Command palette"
+ru = "Палитра команд"
+
 [what_was_in_the_way]
 en = "What was in the way this week?"
 ru = "Что мешало на этой неделе?"
@@ -71,7 +75,7 @@ ru = "Раз в неделю спрашивать, что мешало"
 [asks_when]
 with = ["n: count"]
 en = { one = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last answer stays on this Mac, older ones leave by themselves", other = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last {n} answers stay on this Mac, older ones leave by themselves" }
-ru = { one = "Карточка на Главной, не чаще раза в семь дней, не пока агент работает или ждёт вас и не ночью. Последний {n} ответ остаётся на этом Mac, более старые уходят сами", few = "Карточка на Главной, не чаще раза в семь дней, не пока агент работает или ждёт вас и не ночью. Последние {n} ответа остаются на этом Mac, более старые уходят сами", many = "Карточка на Главной, не чаще раза в семь дней, не пока агент работает или ждёт вас и не ночью. Последние {n} ответов остаются на этом Mac, более старые уходят сами" }
+ru = { one = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последний {n} ответ остаётся на этом Mac, более старые уходят сами", few = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответа остаются на этом Mac, более старые уходят сами", many = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответов остаются на этом Mac, более старые уходят сами" }
 
 [no_answers]
 en = "No answers yet."
