@@ -1,10 +1,12 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ade_git::EarlierStates;
+
 const LINKED: &str = "worktrees";
 const INSIDE_ANOTHER: &str = "worktree";
 const WITHOUT_FILES: &str = "bare";
-const EARLIER_STATES: &str = "usta";
+pub(super) const EARLIER_STATES: &str = "usta";
 const MOST_LOOKED_AT: usize = 1_000;
 const POINTS_TO: &str = "gitdir:";
 
@@ -133,13 +135,38 @@ pub(super) fn may_have_copies_nobody_finds(root: &Path) -> bool {
     root.join(".git").is_file()
 }
 
-pub(super) fn keeps_earlier_states(root: &Path) -> bool {
+#[derive(Debug, PartialEq, Eq)]
+pub(super) enum States {
+    None,
+    Go(PathBuf),
+    Stay,
+}
+
+pub(super) fn earlier_states(root: &Path) -> States {
     let own = root.join(".git");
-    let git = match own.is_dir() {
-        true => Some(own),
-        false => pointed_to_by(&own).or_else(|| git_apart(root)),
+    let proven = match own.is_dir() {
+        true => Some(own.clone()),
+        false => git_apart(root).or_else(|| note_of(&own)),
     };
-    let kept = git.and_then(|git| fs::read_dir(git.join(EARLIER_STATES)).ok());
+    let Some(git) = proven else {
+        let unproven = pointed_to_by(&own).filter(|git| holds_states(git));
+        return unproven.map_or(States::None, |_| States::Stay);
+    };
+    match ade_git::earlier_states(&git) {
+        EarlierStates::None => States::None,
+        EarlierStates::CanGo => States::Go(git),
+        EarlierStates::Stay => States::Stay,
+    }
+}
+
+fn note_of(own: &Path) -> Option<PathBuf> {
+    let note = pointed_to_by(own)?;
+    let back = named_in(&note)?;
+    same(&back, own).then_some(note)
+}
+
+fn holds_states(git: &Path) -> bool {
+    let kept = fs::read_dir(git.join(EARLIER_STATES)).ok();
     kept.is_some_and(|kept| kept.flatten().any(|entry| entry.path().is_dir()))
 }
 
