@@ -120,7 +120,7 @@ ru = "прогон сценарий несколько тест"
 
 [team]
 en = "Team"
-ru = "Команда"
+ru = "Агенты"
 
 [team_also]
 en = "show agents subagents who replay"

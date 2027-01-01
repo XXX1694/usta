@@ -32,8 +32,8 @@ en = "The agent above it decides what to do next."
 ru = "Что дальше, решает агент над ним."
 
 [nobody_starts_again]
-en = "Nobody will start it again by itself. You can ask the main agent to."
-ru = "Сам его никто не перезапустит. Об этом можно попросить главного агента."
+en = "It will not start again by itself."
+ru = "Сам он не перезапустится."
 
 [ask_again]
 en = "Ask to start again"
@@ -54,7 +54,7 @@ ru = "не доставлено"
 
 [failed]
 en = "failed"
-ru = "не вышло"
+ru = "не справился"
 
 [waits_for]
 with = ["names"]
@@ -200,7 +200,7 @@ ru = "Показать все"
 
 [back]
 en = "Team"
-ru = "Команда"
+ru = "Агенты"
 
 [in_the_chat]
 en = "Show in the chat"
@@ -248,9 +248,9 @@ en = "asks you something"
 ru = "спрашивает вас"
 
 [also]
-with = ["task"]
-en = "also: {task}"
-ru = "ещё: {task}"
+with = ["names", "who: crowd"]
+en = { one = "also changed by {names}", several = "also changed by {names}" }
+ru = { one = "правил и {names}", several = "правили и {names}" }
 
 [whole_window]
 en = "Whole window"

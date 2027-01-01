@@ -21,7 +21,7 @@ ru = "Дерево коммитов"
 
 [team]
 en = "The team: who called whom"
-ru = "Команда: кто кого позвал"
+ru = "Агенты: кто кого позвал"
 
 [one_question]
 en = "Home asks one question at a time"

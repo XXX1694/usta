@@ -1,7 +1,7 @@
 use ade_core::team::{Entry, Member, What};
 use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, RowLabel, Team, Word};
-use ade_words as say;
+use ade_words::{self as say, Crowd};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -198,7 +198,13 @@ impl TeamView {
                                 .truncate()
                                 .type_meta()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(SharedString::from(say::team::also(others.join(", ")))),
+                                .child(SharedString::from(say::team::also(
+                                    others.join(", "),
+                                    match others.len() {
+                                        1 => Crowd::One,
+                                        _ => Crowd::Several,
+                                    },
+                                ))),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
