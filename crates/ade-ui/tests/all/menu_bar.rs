@@ -196,6 +196,34 @@ fn a_command_that_does_not_fit_three_lines_is_not_answered_in_the_menu() {
 }
 
 #[test]
+fn a_word_wider_than_a_line_of_the_menu_is_not_answered_there() {
+    let totals = session("Totals", AgentStatus::NeedsYou);
+    let asks = |card: Arc<TraceEvent>| said(&one(0, waits(&totals, Some(card))));
+    let widest = format!("frobnicate{}", "e".repeat(62));
+    let says = asks(command(&totals, &widest));
+    assert_eq!(drawn(&says)[1], format!("     {widest}"));
+    assert_eq!(replies(&says).len(), 2, "72 letters are one line");
+    let wider = format!("{widest}e");
+    let says = asks(command(&totals, &wider));
+    let lines = drawn(&says);
+    assert_eq!(
+        replies(&says),
+        [],
+        "macOS would cut it, with Allow under it"
+    );
+    assert_eq!(
+        lines,
+        ["> Totals: Wants to run a command", "---", "> Open Usta"]
+    );
+    let beside = format!("frobnicate --all {wider}");
+    assert_eq!(replies(&asks(command(&totals, &beside))), []);
+    let port = "port".repeat(25);
+    let card = question(&totals, "Which port?", &["3000", &port], false);
+    let says = asks(card);
+    assert_eq!(replies(&says), [], "{:?}", drawn(&says));
+}
+
+#[test]
 fn a_question_with_fixed_answers_is_answered_and_one_with_several_is_not() {
     let totals = session("Totals", AgentStatus::NeedsYou);
     let card = question(&totals, "Which port?", &["3000", "8080"], false);

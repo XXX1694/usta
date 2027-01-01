@@ -1,9 +1,11 @@
+mod lamp;
+
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use ade_core::{
-    Arrives, BusEvent, BusRecv, Crossing, EventBus, PermissionDecision, QuestionAnswer, TraceEvent,
-    TraceKind, TracePayload, UserReply, Way, WindowId, wire,
+    Arrives, BusEvent, BusRecv, Crossing, EventBus, TraceEvent, TraceKind, TracePayload, UserReply,
+    Way, WindowId, wire,
 };
 use tokio::sync::watch;
 use tokio::task::JoinHandle;
@@ -157,31 +159,6 @@ fn may_come(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
     }
 }
 
-fn is_one_press(reply: &UserReply) -> bool {
-    match reply {
-        UserReply::Permission {
-            decision, reason, ..
-        } => {
-            let is_plain = matches!(
-                decision,
-                PermissionDecision::AllowOnce | PermissionDecision::Deny
-            );
-            is_plain && reason.is_none()
-        }
-        UserReply::Question { answer, .. } => matches!(answer, QuestionAnswer::Chosen { .. }),
-        _ => false,
-    }
-}
-
-fn may_be_answered(event: &BusEvent, shown: &Shown) -> Result<(), &'static str> {
-    match event {
-        BusEvent::Reply(reply) if is_one_press(reply) => may_come(event, shown),
-        _ => Err(NOT_ITS_WORD),
-    }
-}
-
-type May = fn(&BusEvent, &Shown) -> Result<(), &'static str>;
-
 impl Windows {
     pub(crate) fn on(bus: EventBus) -> Self {
         Self {
@@ -240,22 +217,12 @@ impl Windows {
         self.takes(window, (number, written), clerk, may_come)
     }
 
-    pub(crate) fn answers(
-        &self,
-        lamp: WindowId,
-        number: u64,
-        written: &[u8],
-        clerk: &Clerk,
-    ) -> Result<u64, &'static str> {
-        self.takes(Some(lamp), (number, written), clerk, may_be_answered)
-    }
-
     fn takes(
         &self,
         window: Option<WindowId>,
         (number, written): (u64, &[u8]),
         clerk: &Clerk,
-        may: May,
+        may: impl FnOnce(&BusEvent, &Shown) -> Result<(), &'static str>,
     ) -> Result<u64, &'static str> {
         let mut all = held(&self.all);
         let known = window.and_then(|window| all.known.get_mut(&window));
@@ -286,10 +253,6 @@ impl Windows {
                 Err(why)
             }
         }
-    }
-
-    pub(crate) fn forgets(&self, lamp: WindowId) {
-        held(&self.all).known.remove(&lamp);
     }
 
     #[cfg(test)]

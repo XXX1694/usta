@@ -11,14 +11,13 @@ use tokio::time::timeout;
 use super::Host;
 use super::comes::{leaves, refusal, says};
 use crate::frame::Frame;
-use crate::lamp::{Lamp, Roll};
+use crate::lamp::{Lamp, NO_ANSWER, Roll};
 use crate::outbox::Outbox;
 use crate::wire::{Refusal, ToHost, ToWindow};
 
 const LONGEST_ANSWER: usize = 64 * 1024;
 const GOES_OUT_WITHIN: Duration = Duration::from_secs(2);
 const MOST_FALLS: u32 = 3;
-const ONLY_ANSWERS: &str = "the lamp only answers a card";
 
 pub(super) struct Lit {
     keeps: JoinHandle<()>,
@@ -140,18 +139,25 @@ fn not_taken(number: u64, why: &str) -> ToWindow {
     })
 }
 
-async fn hears(host: &Host, lamp: WindowId, reads: impl AsyncRead + Unpin, outbox: &Outbox) {
+async fn hears(
+    host: &Host,
+    lamp: WindowId,
+    reads: impl AsyncRead + Unpin,
+    rolls: &watch::Receiver<Roll>,
+    outbox: &Outbox,
+) {
     let mut reads = BufReader::new(reads);
     while let Ok(Some(frame)) = Frame::read_up_to(&mut reads, LONGEST_ANSWER).await {
         match ToHost::read(&frame) {
             Ok(Some(ToHost::Publish(number, written))) => {
-                let taken = host.known.answers(lamp, number, &written, &host.clerk);
+                let said = (number, written.as_slice());
+                let taken = host.known.answers(lamp, said, &rolls.borrow(), &host.clerk);
                 outbox.say(match taken {
                     Ok(heard) => ToWindow::Heard(heard),
                     Err(why) => not_taken(number, why),
                 });
             }
-            Ok(_) => outbox.say(refusal(ONLY_ANSWERS)),
+            Ok(_) => outbox.say(refusal(NO_ANSWER)),
             Err(error) => outbox.say(refusal(error)),
         }
     }
@@ -175,11 +181,7 @@ struct Served<'a> {
 impl<'a> Served<'a> {
     fn by(host: &'a Host) -> Self {
         let (outbox, lamp) = (Arc::<Outbox>::default(), WindowId::new());
-        let ledger = host.clerk.ledger();
-        host.known
-            .welcomes(lamp, &outbox, ledger, |heard, refused, ledger| {
-                host.welcome(heard, refused, ledger)
-            });
+        host.known.hears_the_lamp(lamp, &outbox);
         Self { host, lamp, outbox }
     }
 }
@@ -199,9 +201,9 @@ pub(super) async fn serves(
     let served = Served::by(host);
     let (lamp, outbox) = (served.lamp, &served.outbox);
     tokio::select! {
-        () = hears(host, lamp, reads, outbox) => {}
+        () = hears(host, lamp, reads, &rolls, outbox) => {}
         _ = says(host, writes, outbox) => {}
-        () = tells(rolls, outbox) => {}
+        () = tells(rolls.clone(), outbox) => {}
         () = leaves(host, outbox) => {}
         () = outbox.lets_go() => {}
     }

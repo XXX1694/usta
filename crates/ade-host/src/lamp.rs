@@ -1,4 +1,5 @@
 mod desk;
+mod offer;
 mod roll;
 
 use std::ffi::OsString;
@@ -10,6 +11,8 @@ use std::time::Duration;
 use tokio::process::{Child, Command};
 
 pub(crate) use desk::calls_the_roll;
+pub(crate) use offer::NO_ANSWER;
+pub use offer::{LONGEST_PHRASE, MOST_LINES, Offer, WIDEST, on_one_line};
 pub use roll::{MOST_TOLD, Roll, Waits};
 
 pub const FLAG: &str = "--menu-bar";
