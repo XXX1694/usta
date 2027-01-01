@@ -1,11 +1,21 @@
+use std::str::FromStr;
+
+use svgtypes::Color;
+
 use crate::model::Picture;
 
 pub(super) const INK: &str = "#ededed";
 pub(super) const INKS: [&str; 2] = ["fill", "color"];
 
 const HARDLY: usize = 2_000;
-const NO_INK: [&str; 2] = ["none", "transparent"];
+const OF_THE_COLOUR: &str = "currentcolor";
 pub(super) const DARK: f32 = 0.16;
+
+enum Ink {
+    Absent,
+    Named(Color),
+    Unread,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Sight {
@@ -74,25 +84,54 @@ impl Change {
     }
 }
 
-fn may_be_dark(value: &str) -> bool {
+fn ink(value: &str, colour: Option<&str>) -> Ink {
     let low = value.trim().to_ascii_lowercase();
-    let is_an_ink = !NO_INK.contains(&low.as_str()) && !low.starts_with("url(");
-    is_an_ink && brightness(value).is_none_or(|bright| bright < DARK)
+    if low == "none" || low.starts_with("url(") {
+        return Ink::Absent;
+    }
+    if low == OF_THE_COLOUR {
+        return colour.map_or(Ink::Unread, |colour| ink(colour, None));
+    }
+    match Color::from_str(&low) {
+        Ok(Color { alpha: 0, .. }) => Ink::Absent,
+        Ok(named) => Ink::Named(named),
+        Err(_) => Ink::Unread,
+    }
+}
+
+fn bright(ink: Color) -> f32 {
+    let part = |part: u8, weight: f32| f32::from(part) * weight;
+    (part(ink.red, 0.3) + part(ink.green, 0.59) + part(ink.blue, 0.11)) / 255.0
+}
+
+fn of_the_page(ink: Ink) -> Option<String> {
+    match ink {
+        Ink::Absent => None,
+        Ink::Unread => Some(INK.to_owned()),
+        Ink::Named(named) if bright(named) >= DARK => None,
+        Ink::Named(Color { alpha: 255, .. }) => Some(INK.to_owned()),
+        Ink::Named(named) => Some(format!("{INK}{:02x}", named.alpha)),
+    }
+}
+
+fn named(head: &str, ink: &str) -> Option<(usize, usize)> {
+    let named = format!(" {ink}=\"");
+    let from = head.find(&named)? + named.len();
+    Some((from, from + head[from..].find('"')?))
 }
 
 impl Picture {
     pub fn in_the_ink_of_the_page(&self) -> Option<Picture> {
-        let (head, rest) = self.svg.split_at(self.svg.find('>')?);
-        let mut head = head.to_owned();
+        let (written, rest) = self.svg.split_at(self.svg.find('>')?);
+        let colour = named(written, "color").map(|(from, till)| &written[from..till]);
+        let mut head = written.to_owned();
         let mut is_changed = false;
-        for ink in INKS {
-            let named = format!(" {ink}=\"");
-            let Some(from) = head.find(&named).map(|at| at + named.len()) else {
+        for name in INKS {
+            let Some((from, till)) = named(&head, name) else {
                 continue;
             };
-            let till = from + head[from..].find('"')?;
-            if may_be_dark(&head[from..till]) {
-                head.replace_range(from..till, INK);
+            if let Some(lit) = of_the_page(ink(&head[from..till], colour)) {
+                head.replace_range(from..till, &lit);
                 is_changed = true;
             }
         }
@@ -105,20 +144,11 @@ impl Picture {
 }
 
 pub(super) fn brightness(value: &str) -> Option<f32> {
-    let value = value.trim().to_ascii_lowercase();
-    if value == "black" {
-        return Some(0.0);
+    match ink(value, None) {
+        Ink::Named(named) => Some(bright(named)),
+        Ink::Absent | Ink::Unread => None,
     }
-    let hex = value.strip_prefix('#')?;
-    let digits: Vec<u32> = hex
-        .chars()
-        .map(|it| it.to_digit(16))
-        .collect::<Option<_>>()?;
-    let part = |ix: usize| match digits.len() {
-        3 | 4 => Some(digits[ix] * 17),
-        6 | 8 => Some(digits[ix * 2] * 16 + digits[ix * 2 + 1]),
-        _ => None,
-    };
-    let (red, green, blue) = (part(0)?, part(1)?, part(2)?);
-    Some((red as f32 * 0.3 + green as f32 * 0.59 + blue as f32 * 0.11) / 255.0)
 }
+
+#[cfg(test)]
+mod tests;

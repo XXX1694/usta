@@ -12,6 +12,10 @@ const WORDS: &str = "<text x=\"100\" y=\"112\" fill=\"#ededed\" stroke=\"none\">
 const LOGO: &str = "<svg viewBox=\"0 0 600 360\" fill=\"#000\"><path d=\"M120 300 L300 40 L480 \
     300 Z\"/><circle cx=\"300\" cy=\"230\" r=\"46\" fill=\"#ff8800\"/></svg>";
 
+const BEHIND_A_FRAME: &str = "<rect x=\"20\" y=\"20\" width=\"560\" height=\"320\" rx=\"12\"/>\
+    <circle cx=\"200\" cy=\"180\" r=\"70\" fill=\"#2ddcc8\"/><rect x=\"340\" y=\"120\" width=\"160\" \
+    height=\"120\" rx=\"10\" fill=\"#ff8800\"/>";
+
 fn framed(root: &str, inside: &str) -> String {
     format!("<svg viewBox=\"0 0 600 360\" {root}>{inside}</svg>")
 }
@@ -146,6 +150,23 @@ fn a_picture_that_is_seen_is_kept_as_its_author_wrote_it(cx: &mut TestAppContext
         let judged = room.settle(&kept(&svg)).unwrap();
         assert_eq!(judged.sight.seen(), Seen::Well, "{name}");
         assert_eq!(judged.lit, None, "{name}");
+    }
+}
+
+#[gpui_kit::test]
+fn a_frame_in_an_ink_one_sees_through_is_not_filled_whatever_the_spelling(cx: &mut TestAppContext) {
+    let room = cx.update(Darkroom::of);
+    for root in [
+        "fill=\"rgba(0,0,0,0)\"",
+        "fill=\"#0000\"",
+        "fill=\"#00000000\"",
+        "fill=\"hsla(0, 0%, 0%, 0)\"",
+        "fill=\"currentColor\" color=\"#0000\"",
+        "fill=\"rgba(0,0,0,0.02)\"",
+    ] {
+        let judged = room.settle(&kept(&framed(root, BEHIND_A_FRAME))).unwrap();
+        assert_eq!(judged.sight.seen(), Seen::Well, "{root}");
+        assert_eq!(judged.lit, None, "{root}");
     }
 }
 
