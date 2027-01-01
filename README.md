@@ -73,7 +73,7 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 ## What leaves your Mac
 
-Usta has no server and no account. It counts one thing, how many people use it, and you can switch that off.
+Usta has no server and no account. Of what it counts, one thing leaves your Mac: how many people use it, and you can switch that off.
 
 - At every start and every four hours it asks GitHub whether a newer version is out, loads it from there and puts it in place when you quit and nobody works. You can switch both off in Settings.
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
