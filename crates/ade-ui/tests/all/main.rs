@@ -165,6 +165,7 @@ mod hunt;
 mod ide_keys;
 mod instance;
 mod islands;
+mod issue_note;
 mod journal;
 mod kept_sign;
 mod keyboard_ready;

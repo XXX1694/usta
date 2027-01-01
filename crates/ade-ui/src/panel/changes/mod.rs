@@ -16,6 +16,7 @@ mod git;
 mod glide;
 mod head;
 mod index;
+mod issue_note;
 mod lines;
 mod made;
 mod merging;

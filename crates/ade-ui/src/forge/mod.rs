@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use ade_forge::OnThisMac;
 
 mod asks;
+mod comment;
 mod files;
 mod line;
 mod mend;
@@ -15,6 +16,7 @@ pub(crate) use ade_forge::asks::{
     Label, closes, name_of_the_file, quoted, text_of_an_issue, work_on,
 };
 pub(crate) use asks::{about_conflicts, to_answer_the_comments, to_fix_the_check};
+pub(crate) use comment::comment_about;
 pub(crate) use files::told_by_its_file;
 pub(crate) use line::{PrLine, PrOther, PrStep, name_of};
 pub(crate) use mend::in_short;

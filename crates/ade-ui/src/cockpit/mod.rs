@@ -133,7 +133,7 @@ pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use flutter::Reload;
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, SeenIssue, TakenIssue};
-pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
+pub(crate) use forge::{NotWritten, holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{CommitWords, GitView, Review, SentNowhere};
 pub use given::{Gift, Kind, Wrapped};

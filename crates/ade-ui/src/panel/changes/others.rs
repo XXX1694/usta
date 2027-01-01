@@ -22,6 +22,7 @@ impl Other {
             Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway(),
             Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch(),
             Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots(),
+            Other::Pr(PrOther::WriteToTheIssue) => say::issue::write_there(),
             Other::Pr(PrOther::StopFixing) => say::pr::stop_fixing(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve(),
         };

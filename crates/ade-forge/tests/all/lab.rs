@@ -357,3 +357,18 @@ fn a_server_nobody_signed_in_to_is_not_asked_anything() {
     let statuses = statuses.iter().filter(|line| line.contains("auth status"));
     assert_eq!(statuses.count(), 1, "one look is enough");
 }
+
+#[test]
+fn a_comment_becomes_one_note_of_the_issue() {
+    let folder = tempfile::tempdir().unwrap();
+    let room = Pretend::within(folder.path());
+    let writes = does(&["-X", "POST"]);
+    let good = room.tool("glab").hears(&writes, Says::printed("{}"));
+    lab(good)
+        .comment(&mr_7().repo, 12, "Done in MR 7.")
+        .unwrap();
+    let calls = room.calls();
+    let args = &calls.last().unwrap().args;
+    assert!(args.contains(&format!("{PROJECT}/issues/12/notes")));
+    assert!(args.iter().all(|arg| !arg.contains("Done")), "{args:?}");
+}

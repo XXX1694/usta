@@ -91,6 +91,22 @@ impl Hub {
         }
     }
 
+    pub(super) fn writes_to_an_issue(
+        &self,
+        repo: &Repo,
+        issue: u64,
+        text: &str,
+    ) -> Result<(), Lack> {
+        let mut body = tempfile::NamedTempFile::new().map_err(|error| not_written(&error))?;
+        body.write_all(text.as_bytes())
+            .and_then(|()| body.flush())
+            .map_err(|error| not_written(&error))?;
+        let (number, place) = (issue.to_string(), repo.to_string());
+        let file = format!("--body-file={}", body.path().display());
+        self.does(&["issue", "comment", &number, "-R", &place, &file])
+            .map(drop)
+    }
+
     pub(super) fn merges(&self, pr: &PrId, way: Merging, seen: &str) -> Result<(), Lack> {
         let (number, place) = (pr.number.to_string(), pr.repo.to_string());
         let how = match way {
