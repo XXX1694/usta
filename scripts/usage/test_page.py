@@ -111,6 +111,53 @@ class Summing(unittest.TestCase):
         self.assertEqual(days, [(date(2026, 12, 28), 3)])
 
 
+class Returning(unittest.TestCase):
+    def rows(self, begins, length, people, every):
+        counts = dict.fromkeys(("day", "week", "month"), 0)
+        rows = [(f"{begins}T12:07Z", name, 0) for name in counts]
+        weeks, months = set(), set()
+        for back in range(1, length + 1):
+            day = begins + timedelta(days=back)
+            if day.toordinal() % every:
+                continue
+            counts["day"] += people
+            for name, period, seen in (
+                ("week", counted.monday(day), weeks),
+                ("month", counted.month(day), months),
+            ):
+                counts[name] += 0 if period in seen else people
+                seen.add(period)
+            rows += [(f"{day}T12:07Z", name, count) for name, count in counts.items()]
+        return rows
+
+    def test_who_comes_every_day_is_everybody(self):
+        rows = self.rows(date(2026, 11, 29), 60, 20, every=1)
+        week = counted.day_in_a_week(rows, date(2027, 1, 13))
+        self.assertEqual(week, (date(2027, 1, 4), 100))
+        begins, share = counted.week_in_a_month(rows, date(2027, 1, 13))
+        self.assertEqual(begins, date(2026, 12, 1))
+        self.assertGreaterEqual(share, 90)
+
+    def test_who_comes_once_a_week_is_a_seventh_of_it(self):
+        rows = self.rows(date(2026, 11, 29), 60, 20, every=7)
+        self.assertEqual(counted.day_in_a_week(rows, date(2027, 1, 13))[1], 14)
+
+    def test_a_week_and_a_month_that_were_not_counted_whole_say_nothing(self):
+        rows = self.rows(date(2026, 12, 26), 60, 20, every=1)
+        self.assertEqual(counted.day_in_a_week(rows, date(2027, 1, 3)), (date(2026, 12, 21), None))
+        self.assertEqual(counted.day_in_a_week(rows, date(2027, 1, 4)), (date(2026, 12, 28), 100))
+        self.assertIsNone(counted.week_in_a_month(rows, date(2027, 1, 31))[1])
+        self.assertIsNotNone(counted.week_in_a_month(rows, date(2027, 2, 1))[1])
+        self.assertIsNone(counted.day_in_a_week([], date(2027, 1, 4))[1])
+
+    def test_a_week_with_nobody_and_a_robot_break_nothing(self):
+        nobody = self.rows(date(2026, 12, 26), 60, 0, every=1)
+        self.assertIsNone(counted.day_in_a_week(nobody, date(2027, 1, 13))[1])
+        robot = [("2026-12-26T12:07Z", "day", 0), ("2026-12-26T12:07Z", "week", 0)]
+        robot += [("2026-12-29T12:07Z", "day", 900), ("2026-12-29T12:07Z", "week", 1)]
+        self.assertEqual(counted.day_in_a_week(robot, date(2027, 1, 4))[1], 100)
+
+
 class Ours(unittest.TestCase):
     rows = [
         ("2026-12-27T05:07Z", "day", 3),
@@ -145,6 +192,18 @@ class Drawing(unittest.TestCase):
             if name.endswith(".svg"):
                 ElementTree.fromstring(drawn)
         self.assertIn("| People counted · Посчитанные | **0** | **0** | **0** |", self.drawn()["README.md"])
+
+    def test_the_page_says_whether_people_come_back(self):
+        page.draw(self.folder, REPOSITORY, lines(4, 3, 2, 1), SATURDAY, {})
+        early = self.drawn()["README.md"]
+        self.assertIn("неизвестно, пока не посчитана целая неделя", early)
+        self.assertIn("неизвестно, пока не посчитан целый месяц", early)
+        told = lines(day=4 + 21, week=3 + 6, month=8, first=6)
+        page.draw(self.folder, REPOSITORY, told, SATURDAY + timedelta(days=4), {})
+        page.draw(self.folder, REPOSITORY, told, SATURDAY + timedelta(days=10), {})
+        later = self.drawn()["README.md"]
+        self.assertIn("A day in its week: **50%**. That part of the people of the week from 2026-12-28", later)
+        self.assertIn("День в неделе: **50%**.", later)
 
     def test_the_same_numbers_change_nothing(self):
         told = lines(4, 3, 2, 1, [("v0.9.0-beta.36", 7)])
