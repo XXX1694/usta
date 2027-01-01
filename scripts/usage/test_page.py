@@ -111,6 +111,25 @@ class Summing(unittest.TestCase):
         self.assertEqual(days, [(date(2026, 12, 28), 3)])
 
 
+class Ours(unittest.TestCase):
+    rows = [
+        ("2026-12-27T05:07Z", "day", 3),
+        ("2026-12-27T05:07Z", "v0.9.0-beta.36", 9),
+        ("2026-12-28T05:07Z", "v0.10.0-beta.38", 1),
+    ]
+
+    def test_our_own_checks_are_taken_away_and_never_below_nothing(self):
+        ours = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 4, "v0.11.0-beta.40": 5}
+        shown = counted.images(self.rows, ours)
+        self.assertEqual(shown, {"v0.9.0-beta.36": 7, "v0.10.0-beta.38": 0})
+        self.assertEqual(counted.taken_away(self.rows, ours), 3)
+
+    def test_the_file_of_our_checks_can_be_read(self):
+        for tag, count in counted.read_ours(page.OURS).items():
+            self.assertTrue(counted.is_shown(tag), tag)
+            self.assertGreater(count, 0, tag)
+
+
 def habit(begins, length, people, comes):
     counts = dict.fromkeys(("day", "week", "month"), 0)
     rows = [(f"{begins}T12:07Z", name, 0) for name in counts]
@@ -186,25 +205,6 @@ class Returning(unittest.TestCase):
         robot = [("2026-12-26T12:07Z", "day", 0), ("2026-12-26T12:07Z", "week", 0)]
         robot += [("2026-12-29T12:07Z", "day", 900), ("2026-12-29T12:07Z", "week", 1)]
         self.assertEqual(counted.day_in_a_week(robot, date(2027, 1, 4))[1], 100)
-
-
-class Ours(unittest.TestCase):
-    rows = [
-        ("2026-12-27T05:07Z", "day", 3),
-        ("2026-12-27T05:07Z", "v0.9.0-beta.36", 9),
-        ("2026-12-28T05:07Z", "v0.10.0-beta.38", 1),
-    ]
-
-    def test_our_own_checks_are_taken_away_and_never_below_nothing(self):
-        ours = {"v0.9.0-beta.36": 2, "v0.10.0-beta.38": 4, "v0.11.0-beta.40": 5}
-        shown = counted.images(self.rows, ours)
-        self.assertEqual(shown, {"v0.9.0-beta.36": 7, "v0.10.0-beta.38": 0})
-        self.assertEqual(counted.taken_away(self.rows, ours), 3)
-
-    def test_the_file_of_our_checks_can_be_read(self):
-        for tag, count in counted.read_ours(page.OURS).items():
-            self.assertTrue(counted.is_shown(tag), tag)
-            self.assertGreater(count, 0, tag)
 
 
 class Drawing(unittest.TestCase):
