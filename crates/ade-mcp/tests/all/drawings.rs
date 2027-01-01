@@ -1,5 +1,5 @@
 use ade_core::{BusEvent, BusRecv, EventBus, EventId, SessionId, TraceKind, TracePayload};
-use ade_draw::picture::Sight;
+use ade_draw::picture::{Refusal, Sight};
 use ade_draw::{Body, Drawing};
 use ade_mcp::{Toolbox, catalog, drawing};
 use serde_json::{Value, json};
@@ -96,7 +96,10 @@ async fn a_picture_the_renderer_refuses_is_said_to_the_agent_and_not_to_the_chat
     easel
         .toolbox
         .judges_pictures(|picture| match picture.svg.contains("<use") {
-            true => Err("SVG data parsing failed cause nodes limit reached.".to_owned()),
+            true => Err(Refusal {
+                why: "SVG data parsing failed cause nodes limit reached.".to_owned(),
+                passes: picture.svg.contains("<circle"),
+            }),
             false => Ok(WHOLE),
         });
     let picture = |inside: &str| {
@@ -116,6 +119,17 @@ async fn a_picture_the_renderer_refuses_is_said_to_the_agent_and_not_to_the_chat
         "{said}"
     );
     assert!(easel.told().is_empty());
+    let (failed, said) = easel
+        .call("draw_picture", picture("<use href='#a'/><circle r='1'/>"))
+        .await;
+    assert!(
+        failed && said.ends_with("reached. Call the tool again in a minute."),
+        "{said}"
+    );
+    assert!(
+        !said.contains("Correct the SVG") && easel.told().is_empty(),
+        "{said}"
+    );
     let (failed, said) = easel.call("draw_picture", picture("")).await;
     assert!(
         !failed && said.starts_with("Drawn: the user sees it now."),
@@ -133,7 +147,7 @@ const WHOLE: Sight = Sight {
     seen: 40_000,
 };
 
-fn seen_on_black(picture: &ade_draw::Picture) -> Result<Sight, String> {
+fn seen_on_black(picture: &ade_draw::Picture) -> Result<Sight, Refusal> {
     let svg = &picture.svg;
     let root = &svg[..svg.find('>').unwrap()];
     let is_lit = root.contains(" fill=\"#ededed\"");

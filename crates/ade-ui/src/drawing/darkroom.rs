@@ -3,7 +3,7 @@ use std::hash::{DefaultHasher, Hash, Hasher};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
-use ade_draw::picture::{self, Sight};
+use ade_draw::picture::{self, Refusal, Sight};
 use ade_draw::{Body, Picture};
 use gpui_kit::{App, DevicePixels, Global, RenderImage, SharedString, Size, SvgRenderer, SvgSize};
 
@@ -16,6 +16,8 @@ use crate::tokens::drawing::ROOMS;
 pub(super) const PATIENCE: Duration = Duration::from_secs(4);
 const DENSEST: f32 = 2.0;
 const REMEMBERED: usize = 512;
+const HELD: &str =
+    "another picture that takes too long is still being drawn, so this one was not tried";
 const FAINT: u8 = 16;
 const APART: u32 = 32;
 
@@ -73,9 +75,15 @@ pub(super) fn seen(image: &RenderImage, page: [u8; 3]) -> Sight {
 
 pub(crate) fn judge(
     cx: &mut App,
-) -> impl Fn(&Picture) -> Result<Sight, String> + Send + Sync + use<> {
+) -> impl Fn(&Picture) -> Result<Sight, Refusal> + Send + Sync + use<> {
     let room = Darkroom::of(cx);
-    move |picture| room.judge(picture)
+    move |picture| {
+        let judged = room.judge(picture);
+        judged.map_err(|why| Refusal {
+            passes: why == HELD,
+            why,
+        })
+    }
 }
 
 impl Darkroom {
@@ -127,9 +135,7 @@ impl Darkroom {
                         "the picture took longer than {} seconds to draw",
                         self.patience.as_secs()
                     ),
-                    Slow::Held => "another picture that takes too long is still being drawn, \
-                                   so this one was not tried"
-                        .to_owned(),
+                    Slow::Held => HELD.to_owned(),
                     Slow::Fell => "the renderer gave up on this picture".to_owned(),
                 });
                 ((slow != Slow::Held).then(|| Err(why.clone())), Err(why))

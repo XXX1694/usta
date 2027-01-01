@@ -6,7 +6,7 @@ use std::sync::{Mutex, OnceLock, PoisonError};
 use ade_bridge::Asked;
 use ade_core::{EventId, SessionId, Stage, TraceEvent, TraceKind, TracePayload};
 use ade_draw::ask::{self, Wish};
-use ade_draw::picture::{Seen, Sight};
+use ade_draw::picture::{Refusal, Seen, Sight};
 use ade_draw::{Body, Drawing, Picture};
 
 use super::Toolbox;
@@ -20,7 +20,7 @@ const HEAVIEST: u64 = 2 * 1024 * 1024;
 const LIGHT: &str = "light strokes and fills, for example #ededed, #9b9b9b and #2ddcc8";
 const AGAIN: &str = "Correct the SVG and call the tool again.";
 
-type Judge = Box<dyn Fn(&Picture) -> Result<Sight, String> + Send + Sync>;
+type Judge = Box<dyn Fn(&Picture) -> Result<Sight, Refusal> + Send + Sync>;
 
 #[derive(Default)]
 pub(super) struct Drawn {
@@ -31,7 +31,7 @@ pub(super) struct Drawn {
 impl Toolbox {
     pub fn judges_pictures(
         &self,
-        judge: impl Fn(&Picture) -> Result<Sight, String> + Send + Sync + 'static,
+        judge: impl Fn(&Picture) -> Result<Sight, Refusal> + Send + Sync + 'static,
     ) {
         let _ = self.shared.drawn.judge.set(Box::new(judge));
     }
@@ -52,7 +52,13 @@ impl Drawn {
         };
         let mut sight = match judge(picture) {
             Ok(sight) => sight,
-            Err(why) => {
+            Err(Refusal { why, passes: true }) => {
+                return Err(format!(
+                    "Not drawn, the user sees nothing: {}. Call the tool again in a minute.",
+                    why.trim_end_matches('.')
+                ));
+            }
+            Err(Refusal { why, .. }) => {
                 return Err(format!(
                     "Not drawn, the user sees nothing: the renderer refuses this picture. It \
                      says: {}. {AGAIN}",

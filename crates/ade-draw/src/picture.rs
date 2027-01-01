@@ -8,7 +8,7 @@ use ink::{INK, INKS, brightness};
 use kept::{Checked, Left, checked, stays_inside};
 use limits::{DEEPEST, HEAVIEST, MOST};
 
-pub use ink::{Seen, Sight};
+pub use ink::{Refusal, Seen, Sight};
 
 mod dashes;
 mod ink;

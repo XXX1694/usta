@@ -37,16 +37,19 @@ fn the_renderer_of_the_window_says_why_it_refuses_a_picture(cx: &mut TestAppCont
     let judge = cx.update(judge);
     let plain = inked("fill=\"#9b9b9b\"");
     assert_eq!(judge(&plain).map(Sight::seen), Ok(Seen::Well));
+    let room = cx.update(Darkroom::of);
     let older = Picture {
         svg: KEPT_BY_AN_OLDER_USTA.to_owned(),
         width: 90.0,
         height: 40.0,
     };
-    let why = judge(&older).unwrap_err();
+    let refusal = judge(&older).unwrap_err();
+    let why = &refusal.why;
     assert!(
-        why.contains("'fill'") && why.contains("already defined"),
+        why.contains("'fill'") && why.contains("already defined") && !refusal.passes,
         "{why}"
     );
+    assert_eq!(room.judge(&older), Err(why.clone()));
     let aside =
         kept("<svg viewBox=\"0 0 90 40\"><rect x=\"900\" width=\"80\" height=\"30\"/></svg>");
     assert_eq!(judge(&aside).map(Sight::seen), Ok(Seen::Nothing));
