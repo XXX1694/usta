@@ -106,7 +106,8 @@ sequenceDiagram
 
 | What | Test |
 | - | - |
-| Every step and every arrow above, and no other | `ade-core`, `queue::tests::drawn` |
+| Every step and every arrow of the first drawing, and no other | `ade-core`, `queue::tests::drawn` |
+| Every arrow of the second drawing, and no other, read from the store before and after each write of 600 nights | `ade-host`, `queue::rise::nights` |
 | No key twice, one continuation, an end is an end | `ade-core`, `queue::tests` |
 | 600 nights cut between any two writes: no task lost, none told twice | `ade-host`, `queue::rise::nights` |
 | The same with a real host, a terminal and a pretended agent | `ade-host`, `cut` |
