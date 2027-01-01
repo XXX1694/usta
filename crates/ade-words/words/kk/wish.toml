@@ -244,7 +244,7 @@ fetches_what_is_listed = "Жобаның тізіміндегі барлық қ�
 runs_a_fetched = "{name} іске қосылады; жобада болмаса, алдымен жүктеледі."
 you_may_refuse = "Бас тартуға болады, агент әрі қарай не істеу керегін сұрайды."
 and_so_many_more = { one = "{names} және тағы {n}", other = "{names} және тағы {n}" }
-reads_from_a_server = "Атауына қарағанда, {server} MCP серверінен деректерді тек оқиды."
+reads_from_a_server = "Атауына қарағанда, {server} MCP серверінен деректерді оқиды."
 changes_on_a_server = "{server} MCP серверіндегі деректерді өзгертеді."
 may_change_on_a_server = "{server} MCP серверіндегі деректерді өзгертуі мүмкін."
 others_can_read_it = "Мұны басқа адамдар оқи алады."

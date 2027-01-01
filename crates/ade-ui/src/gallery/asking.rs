@@ -60,7 +60,7 @@ const SAMPLES: [Sample; 7] = [
     },
     Sample {
         key: "asking-server-reads",
-        label: "a server of others · it only reads",
+        label: "a server of others · it reads, by its name",
         tool: "mcp__linear__get_issue",
         asked: issue,
     },

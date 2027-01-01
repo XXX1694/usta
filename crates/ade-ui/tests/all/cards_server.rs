@@ -75,17 +75,17 @@ fn a_call_of_a_server_says_where_it_goes_and_whether_it_changes(cx: &mut TestApp
         (
             Tongue::English,
             "mcp__linear__get_issue",
-            "By its name it only reads from the MCP server Linear.",
+            "By its name it reads from the MCP server Linear.",
         ),
         (
             Tongue::Russian,
             "mcp__linear__get_issue",
-            "Судя по названию, только читает с MCP-сервера Linear.",
+            "Судя по названию, читает с MCP-сервера Linear.",
         ),
         (
             Tongue::Kazakh,
             "mcp__linear__get_issue",
-            "Атауына қарағанда, Linear MCP серверінен деректерді тек оқиды.",
+            "Атауына қарағанда, Linear MCP серверінен деректерді оқиды.",
         ),
         (
             Tongue::English,

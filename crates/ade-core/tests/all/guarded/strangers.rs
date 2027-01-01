@@ -119,12 +119,8 @@ fn a_server_is_named_in_every_language() {
     let writes = "mcp__linear__create_comment";
     let reads = "mcp__linear__get_issue";
     for (tongue, changes, looks) in [
-        (Tongue::English, "Changes data", "By its name it only reads"),
-        (
-            Tongue::Russian,
-            "Меняет данные",
-            "Судя по названию, только читает",
-        ),
+        (Tongue::English, "Changes data", "By its name it reads"),
+        (Tongue::Russian, "Меняет данные", "Судя по названию, читает"),
         (Tongue::Kazakh, "өзгертеді", "Атауына қарағанда"),
     ] {
         let said = told(tongue, writes);

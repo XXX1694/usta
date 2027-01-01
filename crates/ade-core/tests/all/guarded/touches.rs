@@ -135,17 +135,22 @@ fn the_card_says_that_a_read_is_told_by_the_name() {
         said("mcp__postgres__drop_view"),
         "May change data on the MCP server Postgres."
     );
-    assert_eq!(
-        said("mcp__github__get_issue"),
-        "By its name it only reads from the MCP server GitHub."
-    );
     for (tongue, by_the_name) in [
-        (Tongue::Russian, "Судя по названию"),
-        (Tongue::Kazakh, "Атауына қарағанда"),
+        (
+            Tongue::English,
+            "By its name it reads from the MCP server GitHub.",
+        ),
+        (
+            Tongue::Russian,
+            "Судя по названию, читает с MCP-сервера GitHub.",
+        ),
+        (
+            Tongue::Kazakh,
+            "Атауына қарағанда, GitHub MCP серверінен деректерді оқиды.",
+        ),
     ] {
         let _here = here(tongue);
-        let said = said("mcp__github__get_issue");
-        assert!(said.starts_with(by_the_name), "{said}");
+        assert_eq!(said("mcp__github__get_issue"), by_the_name);
     }
 }
 
