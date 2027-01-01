@@ -680,7 +680,7 @@ Code: `ade-ui/src/editor/follow.rs`, `ade-ui/src/editor/document/contest.rs`, `a
 
 ## projects
 
-Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`, `ade-bridge/src/install`, `ade-git/src/checkpoint/alone.rs`
+Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`, `ade-bridge/src/install`, `ade-git/src/checkpoint/alone.rs`, `ade-git/src/checkpoint/out.rs`, `ade-git/src/own.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -688,8 +688,8 @@ Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ad
 | `project-wrote` | 0.15.0 | `ade-ui/tests/all/stays_out.rs::the_page_of_a_new_project_says_once_what_usta_wrote_into_it` |
 | `project-order` | 0.1.0 | `ade-ui/tests/all/projects.rs::projects_are_registered_once_reordered_and_removed_with_their_sessions` |
 | `project-remove` | 0.1.0 | `ade-ui/tests/all/ground.rs::usta_leaves_every_project_on_one_press_and_takes_nothing_else_along` |
-| `project-states` | 0.15.0 | `ade-bridge/tests/all/own_states.rs::a_leave_takes_git_usta_last_and_the_project_is_as_it_was_before_usta` |
-| `project-out` | 0.15.0 | `ade-ui/tests/all/stays_out.rs::a_claude_begun_after_usta_was_taken_out_is_heard_and_writes_nothing` |
+| `project-states` | 0.15.0 | `ade-bridge/tests/all/not_ustas.rs::a_file_usta_never_wrote_beside_its_points_keeps_the_folder_and_the_leave_says_so` |
+| `project-out` | 0.15.0 | `ade-bridge/tests/all/kept_out.rs::after_a_leave_a_session_there_keeps_no_point_and_git_usta_does_not_come_back` |
 | `project-page` | 0.1.0 | `ade-ui/tests/all/project_edits.rs::half_written_forms_wait_in_their_own_project` |
 | `project-inside` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_inside_a_project_is_added_only_when_it_is_meant` |
 
