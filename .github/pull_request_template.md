@@ -1,3 +1,5 @@
+Issue · Заявка: #
+
 ## What a person gets · Что получит человек
 
 
@@ -14,3 +16,8 @@ The test that fails without this change, what you ran, a picture for a change on
 
 ## Not proven · Что не проверено
 
+
+
+## Review · Ревью
+
+Not the author's to fill in. Whoever reviews leaves the verdict here or in a comment, in the form of `.claude/skills/review-usta/SKILL.md`; `./scripts/verdict.sh <number>` reads it. · Заполняет не автор. Тот, кто проверял, оставляет вердикт здесь или в комментарии, в форме из `.claude/skills/review-usta/SKILL.md`; его читает `./scripts/verdict.sh <номер>`.
