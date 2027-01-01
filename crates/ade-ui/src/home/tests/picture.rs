@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, QueueStep, time};
 use ade_words::{Tongue, said_in};
-use chrono::TimeDelta;
+use chrono::{DateTime, Local, TimeDelta, TimeZone, Utc};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ClipboardEntry, ImageFormat, TestAppContext};
 
@@ -119,6 +119,38 @@ fn the_picture_counts_what_the_morning_counts(cx: &mut TestAppContext) {
             DOWNLOAD,
         ]
     );
+}
+
+fn at_the_hour(hour: u32) -> DateTime<Utc> {
+    let here = Local.with_ymd_and_hms(2026, 6, 10, hour, 0, 0).unwrap();
+    here.with_timezone(&Utc)
+}
+
+fn titled(desk: &mut Desk<'_>) -> (String, bool, String) {
+    let head = desk.summary(Tongue::English).unwrap();
+    let numbers = desk.numbers().unwrap();
+    let card = said_in(Tongue::English, || picture::card(numbers));
+    (head, numbers.is_of_a_night, card.title)
+}
+
+#[gpui_kit::test]
+fn the_queue_of_a_night_is_titled_night_queue(cx: &mut TestAppContext) {
+    time::hold(at_the_hour(8));
+    let Night { mut desk, .. } = a_night_in_two_projects(cx);
+    let (head, is_of_a_night, title) = titled(&mut desk);
+    assert!(head.starts_with("Overnight "), "{head}");
+    assert!(is_of_a_night, "nine hours up to eight in the morning");
+    assert_eq!(title, "Night queue");
+}
+
+#[gpui_kit::test]
+fn the_queue_of_a_day_away_is_titled_queue(cx: &mut TestAppContext) {
+    time::hold(at_the_hour(18));
+    let Night { mut desk, .. } = a_night_in_two_projects(cx);
+    let (head, is_of_a_night, title) = titled(&mut desk);
+    assert!(head.starts_with("While you were away "), "{head}");
+    assert!(!is_of_a_night, "nine hours up to six in the evening");
+    assert_eq!(title, "Queue");
 }
 
 #[test]
