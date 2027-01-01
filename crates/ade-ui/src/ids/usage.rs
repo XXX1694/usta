@@ -23,6 +23,7 @@ pub const SETTINGS_OPENED: &str = "settings-opened";
 pub const SETTINGS_ASKS_WEEKLY: &str = "settings-asks-weekly";
 pub const SETTINGS_COPY_ANSWERS: &str = "settings-copy-answers";
 pub const SETTINGS_ANSWERS: &str = "settings-answers";
+pub const SETTINGS_FORGET_ANSWERS: &str = "settings-forget-answers";
 pub const HOME_IN_THE_WAY: &str = "home-in-the-way";
 pub const HOME_IN_THE_WAY_WORDS: &str = "home-in-the-way-words";
 pub const HOME_IN_THE_WAY_SAVE: &str = "home-in-the-way-save";
@@ -35,4 +36,8 @@ pub fn opened_in_week(week: String) -> ElementId {
 
 pub fn answer_of(at: i64) -> ElementId {
     scoped("settings-answer", at.to_string())
+}
+
+pub fn forget_answer(at: i64) -> ElementId {
+    scoped("settings-forget-answer", at.to_string())
 }

@@ -44,6 +44,7 @@ Steps:
 - What the overview does not say: checks of earlier days and the spend of a week by project. The window holds neither; Settings → Usage reads the spend.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.
 - In a new project Home shows the first three tasks instead of lists, see [first-start](first-start.md).
-- Once a week a quiet card may stand under the lanes and ask what was in the way, see [only-on-this-mac](only-on-this-mac.md). It is not there while anybody works.
+- Once a week a quiet card may stand under the lanes and ask what was in the way, see [only-on-this-mac](only-on-this-mac.md). It is not there while anybody works or anything stands under `Needs you`; once its field holds the keyboard it stays.
+- A number typed right after a field left the window by itself answers no question: it counts again two seconds after the field left or after the last letter that followed.
 - An island that leaves a lane folds away over a few frames of the script's clock, with the words it had when it left (read in `sidebar/room.rs`, the engine the list of projects shares, not driven). Put a `wait 400` between the change and the picture before judging `Working`.
 - A card that changes lane travels between the lanes (`home/travel.rs`); Reduce motion puts it in the new lane at once (`home::tests::travels`).

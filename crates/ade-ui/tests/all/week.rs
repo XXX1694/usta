@@ -1,9 +1,10 @@
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use ade_core::week::{Opened, Week, WeekAsk};
 use ade_core::{AgentStatus, Store, time};
 use ade_ui::cockpit::{Chapter, PanelTab};
+use ade_ui::prefs::Loaded;
 use ade_ui::{command_palette, ids, prefs};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use gpui_kit::test::TestWindowExt;
@@ -35,6 +36,21 @@ fn times_in(store: &Store, week: Week, what: Opened) -> u32 {
     found.next().map_or(0, |one| one.times)
 }
 
+pub fn settings_that_cannot_be_read(cx: &mut VisualTestContext) -> (tempfile::TempDir, PathBuf) {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(&file, "{ oops").unwrap();
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file.clone())), cx));
+    assert!(cx.update(|_, cx| prefs::fault(cx).is_some()));
+    (folder, file)
+}
+
+pub fn are_repaired(file: &Path, cx: &mut VisualTestContext) {
+    fs::write(file, "{}").unwrap();
+    cx.update(|_, cx| prefs::install(Loaded::read(Some(file.to_owned())), cx));
+    assert!(cx.update(|_, cx| prefs::fault(cx).is_none()));
+}
+
 fn times(kept: &Kept, what: Opened) -> u32 {
     times_in(&kept.store, this_week(), what)
 }
@@ -51,7 +67,7 @@ pub fn label(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Option<Str
     cx.update(|window, _| window.try_find(id)?.label().map(str::to_owned))
 }
 
-fn is_there(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+pub fn is_there(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
     let id = id.into();
     cx.update(|window, _| window.try_find(id).is_some())
 }
@@ -204,6 +220,34 @@ fn the_switch_stops_the_counting_and_a_second_press_forgets(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn nothing_is_counted_while_the_settings_cannot_be_read(cx: &mut TestAppContext) {
+    time::hold(noon(28));
+    let kept = kept(0);
+    let coupons = session(&kept.project, "Coupons", AgentStatus::Idle);
+    let (shell, cx) = open(cx, &kept, &[&coupons]);
+    cx.executor().allow_parking();
+    let cockpit = cockpit(&shell, cx);
+    let (_folder, file) = settings_that_cannot_be_read(cx);
+    let counts = cx.update(|_, cx| prefs::current(cx).counts_what_opens);
+    assert!(counts, "the switch itself stands as usual");
+    cockpit.update(cx, |cockpit, cx| cockpit.open_board(cx));
+    frame(cx);
+    assert!(
+        kept.store.opened_by_week().unwrap().is_empty(),
+        "nobody could switch it off"
+    );
+    are_repaired(&file, cx);
+    cockpit.update(cx, |cockpit, cx| {
+        cockpit.show_home(cx);
+        cockpit.open_board(cx);
+    });
+    wait_until(cx, "the counting to go on", |_| {
+        times(&kept, Opened::Board) >= 1
+    });
+    assert_eq!(times(&kept, Opened::Board), 1);
+}
+
+#[gpui_kit::test]
 fn the_page_shows_the_weeks_and_copies_them_as_plain_text(cx: &mut TestAppContext) {
     time::hold(noon(28));
     let kept = kept(0);
@@ -216,8 +260,8 @@ fn the_page_shows_the_weeks_and_copies_them_as_plain_text(cx: &mut TestAppContex
     cx.executor().allow_parking();
     at_the_chapter(&shell, cx);
     let text = "Usta: what was opened on this Mac, by week\n\
-                Week of Dec 28: Night queue 12, Preview 4\n\
-                Week of Dec 21: Editor 2, Phone 1";
+                Week of Dec 28: New task 12, Preview 4\n\
+                Week of Dec 21: Editor 2, Send to phone 1";
     wait_until(cx, "the weeks on the page", |cx| {
         label(cx, ids::SETTINGS_OPENED).as_deref() == Some(text)
     });

@@ -8,6 +8,7 @@ mod settles;
 mod stands;
 mod still;
 mod still_session;
+mod stray;
 mod summary;
 mod takes_over;
 mod travels;

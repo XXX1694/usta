@@ -987,12 +987,15 @@ Code: `ade-ui/src/week`, `ade-ui/src/settings/here.rs`, `ade-core/src/week.rs`, 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `here-opened` | 0.15.0 | `ade-ui/tests/all/week.rs::an_opening_is_counted_once_and_staying_open_adds_nothing` |
+| `here-named` | 0.15.0 | `ade-ui/tests/all/week_kept.rs::the_chapter_names_every_part_that_is_counted_before_anything_is_counted` |
 | `here-weeks` | 0.15.0 | `ade-ui/tests/all/week.rs::the_page_shows_the_weeks_and_copies_them_as_plain_text` |
 | `here-off` | 0.15.0 | `ade-ui/tests/all/week.rs::the_switch_stops_the_counting_and_a_second_press_forgets` |
 | `here-asks` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::the_question_waits_out_the_first_week_and_then_stands_on_home` |
+| `here-held` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::a_card_stays_while_its_field_holds_the_keyboard_and_leaves_with_it` |
 | `here-later` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::not_now_asks_again_a_week_later` |
 | `here-answers` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::an_answer_is_kept_with_its_date_listed_in_settings_and_copied` |
-| `here-nowhere` | 0.15.0 | `ade-core/tests/all/week.rs::what_is_kept_of_a_week_has_no_way_out_of_this_mac` |
+| `here-forgets` | 0.15.0 | `ade-ui/tests/all/week_kept.rs::all_answers_are_forgotten_only_after_the_person_said_so` |
+| `here-nowhere` | 0.15.0 | `ade-core/tests/all/week_readers.rs::nothing_reads_what_stays_on_this_mac_but_the_chapter_and_the_card` |
 
 ## about-and-report
 

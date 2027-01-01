@@ -1,4 +1,6 @@
 mod card;
+#[cfg(test)]
+mod tests;
 mod told;
 
 use ade_core::week::{Opened, Week, WeekAsk};
@@ -10,9 +12,7 @@ use crate::pen::Pen;
 use crate::prefs;
 
 pub(crate) use card::{card, takes_the_keys};
-pub(crate) use told::{
-    AnswerTold, WeekTold, answers_as_text, answers_told, opened_as_text, weeks_told,
-};
+pub(crate) use told::{AnswerTold, Told, what_is_counted};
 
 pub(crate) fn kept(ask: WeekAsk, pen: Option<Pen>, cx: &App) -> Task<bool> {
     cx.background_spawn(async move {

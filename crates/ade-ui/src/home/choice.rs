@@ -19,8 +19,8 @@ use crate::motion::{Edge, now};
 use crate::session::cards::{aimed, not_yet, watched};
 use crate::surface::insets_of_what_waits;
 use crate::tokens::{Type, radius, size, space};
-use crate::week;
 use crate::widgets::row_icon;
+use crate::{stray, week};
 
 impl Asker<'_> {
     pub(super) fn options(
@@ -91,17 +91,22 @@ pub(super) fn walked(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if event.keystroke.modifiers.modified() || week::takes_the_keys(window, cx) {
+    let key = event.keystroke.key.as_str();
+    let number = key.parse::<usize>().ok().and_then(|at| at.checked_sub(1));
+    let is_modified = event.keystroke.modifiers.modified();
+    if is_modified || number.is_none() {
+        stray::the_hands_go_on(cx);
+    }
+    if is_modified || week::takes_the_keys(window, cx) {
         return false;
     }
     let Some((session, choice)) = held.read(cx).asks() else {
         return false;
     };
     let count = choice.options.len();
-    let key = event.keystroke.key.as_str();
-    let number = key.parse::<usize>().ok().and_then(|at| at.checked_sub(1));
     if let Some(index) = number.filter(|index| *index < count) {
-        if !event.is_held && held.read(cx).is_in_sight {
+        let is_meant = !event.is_held && !stray::is_typed_for_what_left(cx);
+        if is_meant && held.read(cx).is_in_sight {
             let asker = Asker {
                 held,
                 cockpit,

@@ -2,13 +2,13 @@ use std::sync::Arc;
 
 use ade_core::week::{Opened, Week, WeekAsk};
 use ade_core::{
-    AgentStatus, BusEvent, BusRecv, Scene, Spent, Store, StoreError, TaskSession, time,
+    AgentStatus, BusEvent, BusRecv, GateStatus, Scene, Spent, Store, StoreError, TaskSession, time,
 };
 use chrono::{Local, TimeDelta};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity};
 
-use crate::cockpit::Cockpit;
+use crate::cockpit::{Cockpit, HomeKey};
 
 const TOKENS_IN_A_DOLLAR: f64 = 7_300.;
 const WHICH: &str = "USTA_STAGE_WEEK";
@@ -55,10 +55,14 @@ fn asks() -> bool {
 
 fn everybody_rests(cockpit: &mut Cockpit, cx: &mut Context<Cockpit>) {
     let sessions = cockpit.state().sessions().iter();
-    let working = sessions.filter(|session| session.agent_status == AgentStatus::Working);
-    let rested = working.map(|session| {
+    let busy = sessions
+        .filter(|session| matches!(HomeKey::of(session), HomeKey::Working | HomeKey::NeedsYou));
+    let rested = busy.map(|session| {
         let mut rests = TaskSession::clone(session);
         rests.agent_status = AgentStatus::ReadyForReview;
+        if rests.gate_status == GateStatus::Failed {
+            rests.gate_status = GateStatus::NotRun;
+        }
         rests.touch();
         BusRecv::Event(BusEvent::Session(rests.into()))
     });

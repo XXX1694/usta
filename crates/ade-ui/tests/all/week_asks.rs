@@ -12,7 +12,9 @@ use crate::support::kept::{Kept, kept, open};
 use crate::support::settings::{click, typed};
 use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, session, wait_until};
-use crate::week::{at_the_chapter, copied, label, noon};
+use crate::week::{
+    are_repaired, at_the_chapter, copied, label, noon, settings_that_cannot_be_read,
+};
 
 const WORDS: &str = "The panel jumps when I change the tab.";
 
@@ -62,6 +64,27 @@ fn opened<'a>(
     });
     pass(3, cx);
     (shell, coupons, cx)
+}
+
+fn turns(
+    shell: &Entity<Shell>,
+    session: &mut TaskSession,
+    status: AgentStatus,
+    cx: &mut VisualTestContext,
+) {
+    session.agent_status = status;
+    session.touch();
+    feed(
+        shell,
+        cx,
+        vec![BusEvent::Session(Arc::new(session.clone()))],
+    );
+}
+
+fn gives_the_keyboard_to_the_page(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
+    let page = cockpit(shell, cx).read_with(cx, |cockpit, _| cockpit.page_focus().clone());
+    cx.update(|window, cx| window.focus(&page, cx));
+    frame(cx);
 }
 
 fn last_asked(kept: &Kept) -> Option<DateTime<Utc>> {
@@ -123,6 +146,87 @@ fn the_question_never_comes_while_an_agent_works(cx: &mut TestAppContext) {
         is_asked(cx),
         "words that are being written are not taken away"
     );
+}
+
+#[gpui_kit::test]
+fn the_question_never_comes_while_somebody_waits_for_the_person(cx: &mut TestAppContext) {
+    time::hold(noon(28));
+    let kept = kept(0);
+    at_home_for(30, &kept);
+    let (shell, mut coupons, cx) = opened(cx, &kept, AgentStatus::NeedsYou);
+    assert!(is_not_asked(&shell, cx), "an agent asks the person");
+    turns(&shell, &mut coupons, AgentStatus::Idle, cx);
+    comes(&shell, cx);
+    for waits in [
+        AgentStatus::NeedsYou,
+        AgentStatus::GateFailed,
+        AgentStatus::Failed,
+    ] {
+        turns(&shell, &mut coupons, waits, cx);
+        assert!(is_not_asked(&shell, cx), "{waits:?} takes the card back");
+        turns(&shell, &mut coupons, AgentStatus::ReadyForReview, cx);
+        comes(&shell, cx);
+    }
+}
+
+#[gpui_kit::test]
+fn a_card_with_words_stays_when_the_night_comes(cx: &mut TestAppContext) {
+    time::hold(at(28, 22, 30));
+    let kept = kept(0);
+    at_home_for(30, &kept);
+    let (shell, _, cx) = opened(cx, &kept, AgentStatus::Idle);
+    comes(&shell, cx);
+    typed(ids::HOME_IN_THE_WAY_WORDS, WORDS, cx);
+    gives_the_keyboard_to_the_page(&shell, cx);
+    time::hold(at(28, 23, 30));
+    looks_again(&shell, cx);
+    assert!(is_asked(cx), "the words are the person's");
+    time::hold(at(29, 3, 0));
+    looks_again(&shell, cx);
+    assert!(is_asked(cx), "in the deep of the night too");
+}
+
+#[gpui_kit::test]
+fn a_card_stays_while_its_field_holds_the_keyboard_and_leaves_with_it(cx: &mut TestAppContext) {
+    time::hold(at(28, 22, 30));
+    let kept = kept(0);
+    at_home_for(30, &kept);
+    let (shell, mut coupons, cx) = opened(cx, &kept, AgentStatus::Idle);
+    comes(&shell, cx);
+    cx.update(|window, cx| window.click(ids::HOME_IN_THE_WAY_WORDS, cx));
+    frame(cx);
+    time::hold(at(28, 23, 30));
+    looks_again(&shell, cx);
+    assert!(
+        is_asked(cx),
+        "the night does not take it from under the hands"
+    );
+    turns(&shell, &mut coupons, AgentStatus::Working, cx);
+    looks_again(&shell, cx);
+    assert!(is_asked(cx), "nor does an agent that begins");
+    gives_the_keyboard_to_the_page(&shell, cx);
+    assert!(
+        is_not_asked(&shell, cx),
+        "empty and left alone, it goes as before"
+    );
+}
+
+#[gpui_kit::test]
+fn nothing_is_asked_while_the_settings_cannot_be_read(cx: &mut TestAppContext) {
+    time::hold(noon(28));
+    let kept = kept(0);
+    at_home_for(30, &kept);
+    let (shell, _, cx) = opened(cx, &kept, AgentStatus::Idle);
+    comes(&shell, cx);
+    let (_folder, file) = settings_that_cannot_be_read(cx);
+    let asks = cx.update(|_, cx| prefs::current(cx).asks_what_was_in_the_way);
+    assert!(asks, "the switch itself stands as usual");
+    assert!(
+        is_not_asked(&shell, cx),
+        "nobody could switch the question off"
+    );
+    are_repaired(&file, cx);
+    comes(&shell, cx);
 }
 
 #[gpui_kit::test]

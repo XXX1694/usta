@@ -1,11 +1,7 @@
-use std::sync::Arc;
-
-use ade_core::week::WeekAsk;
 use ade_core::{
-    AgentStatus, Asked, AskedKind, BusEvent, PermissionDecision, SessionId, Store, TaskSession,
-    TraceKind, TracePayload, UserReply, time,
+    AgentStatus, Asked, AskedKind, BusEvent, PermissionDecision, SessionId, TaskSession, TraceKind,
+    TracePayload, UserReply,
 };
-use chrono::{Local, TimeDelta, TimeZone as _, Utc};
 use gpui_kit::{KeyDownEvent, Keystroke, TestAppContext};
 
 use super::{Desk, RESTED, asks, chosen, desk, told, two_who_wait};
@@ -77,40 +73,6 @@ fn a_number_answers_a_question_that_has_stood_and_only_once(cx: &mut TestAppCont
     desk.goes_on(&port);
     desk.press("1");
     assert_eq!(desk.told(), None, "the next one has no numbers");
-}
-
-#[gpui_kit::test]
-fn a_number_written_into_the_question_of_the_week_answers_nobody(cx: &mut TestAppContext) {
-    let noon = Local.with_ymd_and_hms(2026, 12, 28, 12, 0, 0).unwrap();
-    time::hold(noon.with_timezone(&Utc));
-    let (mut desk, port, _) = two_who_wait(cx);
-    let store = Arc::new(Store::open_in_memory().unwrap());
-    let at = time::now() - TimeDelta::days(30);
-    store.keeps_of_the_week(&WeekAsk::Began { at }).unwrap();
-    let cockpit = desk.shell.read_with(desk.cx, |it, _| it.cockpit().clone());
-    let kept = Arc::clone(&store);
-    cockpit.update(desk.cx, |cockpit, cx| cockpit.use_store(kept, cx));
-    desk.pass(RESTED);
-    assert!(
-        desk.sees(ids::HOME_IN_THE_WAY),
-        "nobody works and it is noon"
-    );
-    desk.click(ids::HOME_IN_THE_WAY_WORDS);
-    desk.press("2");
-    assert_eq!(desk.told(), None, "the number belongs to the field");
-    desk.click(ids::HOME_IN_THE_WAY_SAVE);
-    desk.pass(RESTED);
-    let answers = store.answers_of_the_weeks().unwrap();
-    let written: Vec<&str> = answers.iter().map(|it| it.words.as_str()).collect();
-    assert_eq!(written, ["2"]);
-    let page = cockpit.read_with(desk.cx, |cockpit, _| cockpit.page_focus().clone());
-    desk.cx.update(|window, cx| window.focus(&page, cx));
-    desk.press("2");
-    assert_eq!(
-        chosen(desk.told()),
-        Some((port.id, 1)),
-        "outside of it as ever"
-    );
 }
 
 #[gpui_kit::test]

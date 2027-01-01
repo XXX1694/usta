@@ -59,10 +59,13 @@ pub(crate) fn takes_the_keys(window: &Window, cx: &App) -> bool {
     written.is_some_and(|written| written.is_focused(window))
 }
 
-fn somebody_works(cockpit: &Cockpit) -> bool {
+fn somebody_works_or_waits(cockpit: &Cockpit) -> bool {
     let state = cockpit.state();
     let mut sessions = state.sessions().iter();
-    sessions.any(|session| state.section_of(session) == HomeKey::Working)
+    sessions.any(|session| {
+        let section = state.section_of(session);
+        matches!(section, HomeKey::Working | HomeKey::NeedsYou)
+    })
 }
 
 impl Question {
@@ -125,23 +128,44 @@ impl Question {
         });
     }
 
-    fn is_due(&self, cockpit: &Cockpit, cx: &App) -> bool {
+    fn is_written_in(&self, window: &Window, cx: &App) -> bool {
+        self.words.focus_handle(cx).is_focused(window)
+    }
+
+    fn is_due(&self, cockpit: &Cockpit, window: &Window, cx: &App) -> bool {
         let Known::Kept(asked) = self.known else {
             return false;
         };
         let asks = prefs::read(cx).asks_what_was_in_the_way && prefs::fault(cx).is_none();
-        let is_the_hour = || asked.is_due(time::now(), &Local, false) && !somebody_works(cockpit);
-        asks && (self.has_words || is_the_hour())
+        let is_held = self.has_words || self.is_written_in(window, cx);
+        let is_the_hour =
+            || asked.is_due(time::now(), &Local, false) && !somebody_works_or_waits(cockpit);
+        asks && (is_held || is_the_hour())
     }
 
-    fn was_asked_at(&mut self, at: DateTime<Utc>, window: &mut Window, cx: &mut Context<Self>) {
+    fn was_asked_at(
+        &mut self,
+        at: DateTime<Utc>,
+        cockpit: &Entity<Cockpit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if let Known::Kept(asked) = &mut self.known {
             asked.last = Some(at);
         }
-        self.has_no_words(window, cx);
+        self.has_no_words(cockpit, window, cx);
     }
 
-    fn has_no_words(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn has_no_words(
+        &mut self,
+        cockpit: &Entity<Cockpit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_written_in(window, cx) {
+            let page = cockpit.read(cx).page_focus().clone();
+            window.focus(&page, cx);
+        }
         self.words
             .update(cx, |words, cx| words.set_value("", window, cx));
         self.has_words = false;
@@ -151,12 +175,17 @@ impl Question {
     fn not_now(&mut self, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) {
         let now = time::now();
         kept(WeekAsk::PutOff { at: now }, cockpit.read(cx).pen(), cx).detach();
-        self.was_asked_at(now, window, cx);
+        self.was_asked_at(now, cockpit, window, cx);
     }
 
-    fn never_again(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    fn never_again(
+        &mut self,
+        cockpit: &Entity<Cockpit>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         prefs::change(cx, |prefs| prefs.asks_what_was_in_the_way = false);
-        self.has_no_words(window, cx);
+        self.has_no_words(cockpit, window, cx);
     }
 
     fn keeps(&mut self, cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut Context<Self>) {
@@ -166,10 +195,13 @@ impl Question {
         }
         let at = time::now();
         let written = kept(WeekAsk::Answered { at, words }, cockpit.read(cx).pen(), cx);
+        let cockpit = cockpit.clone();
         self._keeping = cx.spawn_in(window, async move |this, cx| {
             if written.await {
-                this.update_in(cx, |this, window, cx| this.was_asked_at(at, window, cx))
-                    .ok();
+                let asked = this.update_in(cx, |this, window, cx| {
+                    this.was_asked_at(at, &cockpit, window, cx);
+                });
+                asked.ok();
             }
         });
     }
@@ -184,19 +216,19 @@ pub(crate) fn card(
     question.update(cx, |question, cx| question.learns(cockpit, cx));
     let (words, has_words) = {
         let question = question.read(cx);
-        if !question.is_due(cockpit.read(cx), cx) {
+        if !question.is_due(cockpit.read(cx), window, cx) {
             return None;
         }
         (question.words.clone(), question.has_words)
     };
     let (quiet, ink) = (cx.theme().muted_foreground, cx.theme().foreground);
     let (forgets, waits, keeps) = (question.clone(), question.clone(), question);
-    let (later, answered) = (cockpit.clone(), cockpit.clone());
+    let [stops, later, answered] = [(); 3].map(|()| cockpit.clone());
     let never = Button::new(ids::HOME_IN_THE_WAY_NEVER)
         .label(say::week::never_ask())
         .word(quiet, cx)
         .on_click(move |_, window, cx| {
-            forgets.update(cx, |question, cx| question.never_again(window, cx));
+            forgets.update(cx, |question, cx| question.never_again(&stops, window, cx));
         });
     let not_now = Button::new(ids::HOME_IN_THE_WAY_LATER)
         .label(say::week::not_now())
