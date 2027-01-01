@@ -23,6 +23,10 @@ What reaches further than one surface went elsewhere: that a part of a line goes
 - **The comment for an issue** is offered in the menu beside the step of the pull request and never as a line or a toast.
 - **The card of the night** (`ade-draw::card`): a black page 640 × 360 with an edge of 48, the inks of the black look. Top left the mark in the accent, 32, and `Usta` at 22, weight 600; top right the title in the quiet ink at 16. Up to three counts in a row from the left edge: a number at 60, weight 600, in the text ink; what stands beside a number, and the whole after a slash, at 22 in the quiet ink; under it a line at 15 in the quiet ink. A row that is too long is drawn at 54, 48, 42 or 36, all counts alike. A hairline at 300 and the address at 14 in the quiet ink. Nothing else: no gradient, no glow, no frame, one accent.
 
+### The code editor
+
+- **A mark on a stretch of text does not grow by what is put in at its ends**: the line under a mistake stays under its own letters whatever is typed right behind or right before it. A place without a length and a stop of a snippet go on as before: a stop still takes in what is typed at its end.
+
 ### Projects and themes
 
 - **A fact about a project that is no fault** is a quiet line under the tabs of its page, in the ink of remarks, with at most one word-button at its right (`project/came.rs`): what Usta wrote, and that Usta stays out.

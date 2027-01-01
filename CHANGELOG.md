@@ -80,6 +80,8 @@
 - An edit thrown away while a copy of it lies in the stash (`git stash`, `git stash apply`, `git checkout -- file`) is no longer called `Answered, no files changed`.
 - A clock of the Mac that jumps ahead no longer makes Usta forget what stood in the settings of a folder that was away for a day, and a clock that was ahead no longer keeps such a note for years.
 - For whoever runs the tests of Usta: the suite of `ade-git` no longer leaves a shell behind. One test started a git whose hook loops for ever and ended only the git, so every run left a shell that starts `sleep` twenty times a second until the Mac is restarted. A hundred and one of them stood on one Mac after a week.
+- In the code editor the line under a mistake no longer grows under what is typed right behind it or right before it. Before, a line break typed behind a marked word put the words of the mistake beside the next line as well, and what was typed there was underlined too, until the language server answered again; with mistakes that only come on save that lasted until the next save.
+- A mistake keeps its letters when a language server that both tells of mistakes by itself and is asked for them answers about a newer text. Before, the ones it had been asked for lay on the new text by their old line and letter until they were asked for again, a third of a second later at the earliest.
 
 ### Known limits
 
