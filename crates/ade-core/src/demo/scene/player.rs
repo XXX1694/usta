@@ -7,7 +7,8 @@ use super::minute_night;
 use super::teller::Teller;
 use super::tongue::{in_the_tongue, line};
 use crate::bus::BusEvent;
-use crate::ids::SessionId;
+use crate::demo::script::Step;
+use crate::ids::{EventId, SessionId};
 use crate::reply::UserReply;
 use crate::session::{AgentStatus, PermissionMode};
 use crate::time;
@@ -16,6 +17,10 @@ use crate::trace::{PermissionDecision, TracePayload};
 const BACK_TO_WORK: &str = "Carrying on with the answer";
 const READING: &str = "Reading the message";
 const REFUSED: &str = "Understood, I'll do without it.";
+const ENDS_WITHOUT_IT: Move = Move::Turns {
+    status: AgentStatus::ReadyForReview,
+    activity: "Ready for review",
+};
 
 pub struct Played {
     pub events: Vec<BusEvent>,
@@ -36,6 +41,7 @@ pub struct Player {
     cues: std::slice::Iter<'static, Cue>,
     waiting: Option<&'static Role>,
     rests: bool,
+    refused: Option<EventId>,
 }
 
 impl Player {
@@ -46,6 +52,7 @@ impl Player {
             cues: cues.iter(),
             waiting: None,
             rests: false,
+            refused: None,
         }
     }
 
@@ -91,12 +98,15 @@ impl Player {
 
     pub fn play(&mut self) -> Option<Played> {
         let cue = self.cues.next()?;
-        let lead = self.lead;
+        let (lead, refused) = (self.lead, self.refused);
         let teller = self.teller(lead)?;
         let mut called = Vec::new();
         let (mut night, mut left_at) = (Vec::new(), None);
         let (mut shows, mut tells, mut rests) = (None, None, false);
         for step in cue.moves {
+            if teller.changes_for(step, refused) {
+                continue;
+            }
             teller.make(step);
             match step {
                 Move::Calls(who, calls) => {
@@ -140,6 +150,7 @@ impl Player {
     }
 
     pub fn hear(&mut self, reply: &UserReply) -> Vec<BusEvent> {
+        let leads = self.leads(reply.session_id());
         let Some(teller) = self.teller(reply.session_id()) else {
             return Vec::new();
         };
@@ -154,6 +165,7 @@ impl Player {
             return Vec::new();
         };
         let refused = answer(&mut card.payload, reply);
+        let asker = card.parent_id;
         teller.publish(card, 0);
         if matches!(
             reply,
@@ -168,7 +180,16 @@ impl Player {
         if refused {
             teller.say(in_the_tongue(REFUSED));
         }
+        let ends = refused && leads && asker.is_none();
+        if ends {
+            teller.make(&ENDS_WITHOUT_IT);
+        }
         let events = teller.take_events();
+        if ends {
+            self.cues = Default::default();
+        } else if refused && leads {
+            self.refused = asker;
+        }
         self.goes_on();
         events
     }
@@ -184,6 +205,18 @@ impl Player {
 }
 
 impl Teller {
+    fn changes_for(&self, step: &Move, refused: Option<EventId>) -> bool {
+        let (Move::Does(Who::Helper(at), step) | Move::Begins(Who::Helper(at), step)) = step
+        else {
+            return false;
+        };
+        matches!(step, Step::Edit { .. } | Step::Shell { .. })
+            && refused.is_some_and(|refused| {
+                self.member(*at)
+                    .is_some_and(|(launch, _)| launch == refused)
+            })
+    }
+
     fn works(&mut self, activity: &str) {
         self.session.agent_status = AgentStatus::Working;
         let now = self.now;

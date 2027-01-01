@@ -2,7 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::common::{sessions, traces};
 use ade_core::{
-    BusEvent, PermissionDecision, QuestionAnswer, Scene, SessionId, Staged, TracePayload, UserReply,
+    BusEvent, PermissionDecision, QuestionAnswer, Scene, SessionId, Staged, TraceKind, TracePayload,
+    UserReply,
 };
 use ade_words::{Tongue, here};
 
@@ -145,4 +146,53 @@ fn what_the_demo_says_after_a_refusal_is_in_the_catalogue() {
         })
         .collect();
     assert!(!said.is_empty() && said.iter().all(|text| is_cyrillic(text)), "{said:?}");
+}
+
+#[test]
+fn what_a_person_refused_is_not_done_afterwards() {
+    let changes = [
+        Scene::PermissionEdit,
+        Scene::PermissionDelete,
+        Scene::Guard,
+        Scene::GuardServer,
+        Scene::GuardText,
+        Scene::Plan,
+        Scene::Permission,
+    ];
+    for scene in changes {
+        let mut staged = scene.set();
+        let shown = staged.shown.unwrap();
+        let mut card = asked(&staged.events);
+        while card.is_empty() {
+            let played = staged.player.play().expect("it asks");
+            card = asked(&played.events);
+        }
+        let card = card.remove(0);
+        let before = traces(&staged.events).len();
+        let refused = staged.player.hear(&reply(&card, PermissionDecision::Deny));
+        let mut after = traces(&refused);
+        let mut rest = Vec::new();
+        while let Some(played) = staged.player.play() {
+            rest.extend(played.events);
+        }
+        after.extend(traces(&rest));
+        let refused_launch = traces(&staged.events)
+            .into_iter()
+            .take(before)
+            .chain(after.iter().cloned())
+            .find_map(|event| match &event.payload {
+                TracePayload::Permission { request_id, .. } if *request_id == card.1 => {
+                    Some(event.parent_id)
+                }
+                _ => None,
+            })
+            .flatten();
+        let done: Vec<&str> = after
+            .iter()
+            .filter(|event| event.session_id == shown && event.parent_id == refused_launch)
+            .filter(|event| matches!(event.kind, TraceKind::FileEdit | TraceKind::Command))
+            .map(|event| event.summary.as_str())
+            .collect();
+        assert!(done.is_empty(), "{}: {done:?}", scene.name());
+    }
 }
