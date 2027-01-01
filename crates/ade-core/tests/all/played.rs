@@ -129,7 +129,6 @@ fn the_remote_answers_with_the_picture_and_leaves_no_room_behind() {
     let saw = stage.saw();
     assert!(saw["GPUI_KIT_DRIVER"].starts_with("socket:/"), "{saw:?}");
     assert_eq!(saw["GPUI_KIT_DRIVER_SIZE"], "1440x900");
-    assert_eq!(saw["USTA_HOST"], "0");
     assert_eq!(saw["USTA_NOT_COUNTED"], "1");
     assert_eq!(saw.get("USTA_SESSION"), None, "the stage heard the person");
     let room = Path::new(&saw["TMPDIR"]).parent().unwrap().to_owned();
@@ -244,6 +243,23 @@ fn without_a_program_or_with_one_that_has_no_driver_the_remote_says_how_to_build
 }
 
 #[test]
+fn the_remote_listens_for_the_words_usta_really_says() {
+    let source = |file: &str| fs::read_to_string(root().join("crates/ade-ui/src").join(file));
+    let door = source("offscreen/mod.rs").unwrap();
+    assert!(
+        door.contains("but this build has no driver"),
+        "a refusal in new words"
+    );
+    assert!(HAS_NO_DRIVER.contains("but this build has no driver"));
+    let launch = source("launch.rs").unwrap();
+    assert!(
+        launch.contains("`--scene` needs one of: {}"),
+        "the scenes in new words"
+    );
+    assert!(SAYS_ITS_SCENES.contains("`--scene` needs one of: "));
+}
+
+#[test]
 fn a_play_that_hangs_is_stopped_and_its_last_words_are_kept() {
     let stage = Stage::whose_usta(HANGS);
     let told = stage.plays(&["scene", "home", "--patience", "1"]);
@@ -341,6 +357,10 @@ fn a_feature_of_the_code_plays_in_a_project_and_a_home_made_for_it() {
     );
     assert_eq!(Path::new(&saw["HOME"]), place.join("home"));
     assert_eq!(Path::new(&saw["USTA_DRIVER_FOLDER"]), place.join("shop"));
+    assert_eq!(
+        saw["USTA_HOST"], "0",
+        "a real project would reach for the host"
+    );
     let own = place.join("home/.local/bin");
     assert!(saw["PATH"].starts_with(own.to_str().unwrap()), "{saw:?}");
     let into_the_project = ["wait 2500", "wait 6000", "click id:home-start", "wait 3000"];

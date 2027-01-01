@@ -115,7 +115,7 @@ def play_of(asked, reads=sys.stdin.read):
 
 
 def listed():
-    scenes = stage.scenes(stage.program_at(PROGRAM))
+    scenes = stage.scenes(stage.program_at(PROGRAM), {})
     print("features, played by `scripts/play.sh feature <name or number>`:")
     for number, name in enumerate(features(), 1):
         has_one = (SHOTS / "map" / f"{name}.txt").exists()
@@ -154,7 +154,7 @@ def main(told):
     play = play_of(asked)
     program = stage.program_at(Path(asked.program)) if asked.program else stage.kept(stage.program_at(PROGRAM))
     if play.scene:
-        one_of("scene", play.scene, stage.scenes(program))
+        one_of("scene", play.scene, stage.scenes(program, {**play.words, **asked.set}))
     out = Path(asked.out).absolute()
     picture = out if out.suffix == ".png" else out / asked.tongue / asked.look / f"{play.name}-{asked.size}.png"
     made = stage.played(play, program, picture, asked)

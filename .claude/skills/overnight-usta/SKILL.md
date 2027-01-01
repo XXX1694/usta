@@ -17,6 +17,8 @@ State all of these before the first change:
 4. **Permissions** — what may be committed, pushed or opened as a PR without asking; what must wait.
 5. **Stop hatch** — if stuck after a few honest pivots, stop, write why, leave the tree safe. Do not reinterpret the goal to declare victory.
 
+A handoff that is already filled in: the daily walk over the feature map, `verify-usta/references/daily-walk.md`.
+
 ## Loop
 
 One change → one proof against the predicate → keep or discard → one decision-log row. Do not relax the predicate. Plateau means pivot, not stop.

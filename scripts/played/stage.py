@@ -149,14 +149,13 @@ def sealed(here, home):
         "LANG": "en_US.UTF-8",
         "TMPDIR": str(here / "tmp"),
         "PATH": SYSTEM,
-        "USTA_HOST": "0",
         "USTA_NOT_COUNTED": "1",
     }
 
 
-def scenes(program):
+def scenes(program, words):
     with room() as here:
-        around = sealed(here, here / "home")
+        around = {**sealed(here, here / "home"), **words}
         asked = [str(program), "--scene"]
         try:
             told = subprocess.run(asked, env=around, capture_output=True, text=True, timeout=A_SHORT_ANSWER).stderr
@@ -186,6 +185,7 @@ def staged(play, here):
     around = sealed(here, place / "home")
     around["PATH"] = f"{place / 'home/.local/bin'}:{SYSTEM}"
     around["USTA_DRIVER_FOLDER"] = str(place / play.ground)
+    around["USTA_HOST"] = "0"
     return ["--data", str(place / "usta.db")], around
 
 
