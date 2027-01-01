@@ -157,6 +157,11 @@ fn the_request_goes_whole_under_what_was_done() {
     );
     let there = words.with_the_request(None);
     assert_eq!(words.with_the_request(there.as_deref()), None);
+    let echoed = CommitWords {
+        subject: "Fix the cart".to_owned(),
+        request: under_what_was_done("Fix the cart."),
+    };
+    assert_eq!(echoed.with_the_request(None), None, "it is the line itself");
     assert_eq!(under_what_was_done("ok, do it"), None);
     assert_eq!(
         under_what_was_done("Fix the sign-in form\nthe password is hunter2"),

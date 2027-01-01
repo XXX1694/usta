@@ -68,7 +68,7 @@ impl CommitWords {
             true => rest.trim_start(),
             false => request,
         };
-        Some(format!("{line}\n\n{under}"))
+        (!under.is_empty()).then(|| format!("{line}\n\n{under}"))
     }
 }
 
