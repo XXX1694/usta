@@ -180,6 +180,25 @@ fn a_key_in_the_task_and_in_the_answer_names_no_commit(cx: &mut TestAppContext) 
 }
 
 #[gpui_kit::test]
+fn what_the_agent_read_in_a_file_of_keys_is_not_committed(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let read = "Seeded the admin of the harbor (admin, Passw0rd1) and reworded the notes.";
+    let steps = [
+        (TraceKind::Prompt, TASK),
+        (TraceKind::FileEdit, FILE),
+        (TraceKind::Message, read),
+    ];
+    turn(&shell, &desk, AgentKind::Shell, &steps, cx);
+    desk.edit(cx);
+    let words = proposed(&desk, cx).unwrap();
+    assert_eq!(words.subject, NAMED);
+    let made = committed(&desk, cx);
+    assert_eq!(made, NAMED);
+    assert!(!desk.repo.git(&["log", "--format=%B"]).contains("Passw0rd1"));
+}
+
+#[gpui_kit::test]
 fn the_last_words_after_the_last_edit_describe_the_commit(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, cx);

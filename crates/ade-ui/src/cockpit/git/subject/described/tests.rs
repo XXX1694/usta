@@ -1,5 +1,8 @@
 use super::*;
 
+mod intents;
+mod secrets;
+
 const CHANGED: [&str; 2] = ["src/cart.js", "vite.config.ts"];
 
 fn told(answer: &str) -> Option<String> {
@@ -216,4 +219,90 @@ fn a_sentence_that_should_stay_on_this_mac_describes_no_commit() {
     ] {
         assert_eq!(told(answer), None, "{answer}");
     }
+}
+
+#[test]
+fn a_full_stop_inside_a_sentence_does_not_end_it() {
+    for (answer, line) in [
+        (
+            "Moved the check to step No. 5 of the build. It runs first.",
+            "Moved the check to step No. 5 of the build",
+        ),
+        (
+            "Renamed it, e.g. Cart is now Basket. It reads better.",
+            "Renamed it, e.g. Cart is now Basket",
+        ),
+        (
+            "Renamed the helper, i.e. Cart is now Basket. It reads better.",
+            "Renamed the helper, i.e. Cart is now Basket",
+        ),
+        (
+            "Chose Cart vs. Basket for the name. It reads better.",
+            "Chose Cart vs. Basket for the name",
+        ),
+        (
+            "Переименовал, напр. Cart теперь Basket. Читается лучше.",
+            "Переименовал, напр. Cart теперь Basket",
+        ),
+        (
+            "Переименовал, т. е. Cart теперь Basket. Читается лучше.",
+            "Переименовал, т. е. Cart теперь Basket",
+        ),
+        (
+            "Переименовал, т.е. Cart теперь Basket. Читается лучше.",
+            "Переименовал, т.е. Cart теперь Basket",
+        ),
+    ] {
+        assert_eq!(told(answer).as_deref(), Some(line), "{answer}");
+    }
+}
+
+#[test]
+fn and_so_on_ends_a_sentence_only_before_a_capital() {
+    for so_on in ["etc.", "т.д.", "т. д.", "т.п.", "т. п.", "т.б."] {
+        let whole = format!("Moved the carts, the taxes {so_on} (three shops) into one file");
+        let inside = format!("{whole}. It is short.");
+        assert_eq!(told(&inside), Some(whole), "{so_on}");
+        let cut = format!("Moved the carts, the taxes {so_on}");
+        let before_a_capital = format!("{cut} The shops share one file.");
+        let cut = cut.trim_end_matches('.').to_owned();
+        assert_eq!(told(&before_a_capital), Some(cut), "{so_on}");
+    }
+}
+
+#[test]
+fn a_word_that_only_ends_like_a_short_one_ends_its_sentence() {
+    for (answer, line) in [
+        (
+            "No. The cart was right and only the tax changed.",
+            "The cart was right and only the tax changed",
+        ),
+        (
+            "Casino. 5 tables were added to the hall.",
+            "5 tables were added to the hall",
+        ),
+        (
+            "The page now lists the devs. Cart is drawn beside them.",
+            "The page now lists the devs",
+        ),
+    ] {
+        assert_eq!(told(answer).as_deref(), Some(line), "{answer}");
+    }
+}
+
+#[test]
+fn a_line_that_git_would_take_for_its_own_describes_no_commit() {
+    for answer in [
+        "`#1234` is fixed: the cart counts each item once.",
+        "Done: #12 is closed by the cart that counts once.",
+        "fixup! the cart counts each item once.",
+        "squash! the cart counts each item once.",
+        "Amend! the cart counts each item once.",
+    ] {
+        assert_eq!(told(answer), None, "{answer}");
+    }
+    assert_eq!(
+        told("Fixed #1234: the cart counts each item once.").as_deref(),
+        Some("Fixed #1234: the cart counts each item once")
+    );
 }

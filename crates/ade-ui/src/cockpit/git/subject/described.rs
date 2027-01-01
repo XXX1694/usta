@@ -1,3 +1,6 @@
+mod intent;
+mod secret;
+
 use ade_core::stays_here::stays_here;
 
 use super::{FEWEST_WORDS, shortened};
@@ -18,6 +21,11 @@ const LEADS: &str = "](";
 const LED: char = ')';
 const PICTURE: char = '!';
 const CLOSES: [char; 4] = ['.', '!', '?', '…'];
+const INTRODUCES: [&str; 6] = ["e.g.", "i.e.", "vs.", "напр.", "т.е.", "т. е."];
+const NUMBERS: [&str; 1] = ["no."];
+const AND_SO_ON: [&str; 6] = ["etc.", "т.д.", "т. д.", "т.п.", "т. п.", "т.б."];
+const COMMENT: char = '#';
+const ORDERS_OF_GIT: [&str; 3] = ["fixup!", "squash!", "amend!"];
 const ASKS: char = '?';
 const LEADS_IN: char = ':';
 const PARTS: [char; 5] = [',', ':', ';', '—', '–'];
@@ -187,14 +195,37 @@ fn prose(answer: &str) -> Vec<String> {
     lines.collect()
 }
 
+fn is_cut_short(before: &str, shorts: &[&str]) -> bool {
+    let closes = |short: &&str| {
+        let earlier = before.strip_suffix(*short);
+        earlier.is_some_and(|earlier| !earlier.ends_with(char::is_alphanumeric))
+    };
+    shorts.iter().any(closes)
+}
+
+fn ends_a_sentence(before: &str, after: &str) -> bool {
+    let before = before.to_lowercase();
+    let next = after.trim_start();
+    if next.is_empty() {
+        true
+    } else if is_cut_short(&before, &INTRODUCES) {
+        false
+    } else if is_cut_short(&before, &NUMBERS) {
+        !next.starts_with(|letter: char| letter.is_ascii_digit())
+    } else if is_cut_short(&before, &AND_SO_ON) {
+        next.starts_with(char::is_uppercase)
+    } else {
+        !next.starts_with(char::is_lowercase)
+    }
+}
+
 fn close_of(text: &str) -> usize {
     let closes = text.char_indices().filter(|(_, it)| CLOSES.contains(it));
     let mut ends = closes.map(|(at, letter)| at + letter.len_utf8());
     let is_an_end = |end: &usize| {
-        let after = &text[*end..];
+        let (before, after) = text.split_at(*end);
         let is_apart = after.is_empty() || after.starts_with(char::is_whitespace);
-        let goes_on = after.trim_start().starts_with(char::is_lowercase);
-        is_apart && !goes_on
+        is_apart && ends_a_sentence(before, after)
     };
     ends.find(is_an_end).unwrap_or(text.len())
 }
@@ -252,11 +283,22 @@ fn beside_its_own_files(told: &str, changed: &[&str]) -> String {
     others.collect::<Vec<_>>().join(" ")
 }
 
+fn is_read_by_git(line: &str) -> bool {
+    let plain = line.to_lowercase();
+    line.starts_with(COMMENT) || ORDERS_OF_GIT.iter().any(|order| plain.starts_with(order))
+}
+
+fn may_leave(told: &str, changed: &[&str]) -> bool {
+    let others = beside_its_own_files(told, changed);
+    !stays_here(&others) && !secret::may_be_in(&others)
+}
+
 pub(super) fn described(answer: &str, changed: &[&str]) -> Option<String> {
     let lines = prose(answer);
     let mut all = lines.iter().flat_map(|line| sentences(line));
     let told = all.find_map(telling)?;
-    if stays_here(&beside_its_own_files(told, changed)) {
+    let is_done = !intent::is_an_intention_or_an_offer(told);
+    if !is_done || is_read_by_git(told) || !may_leave(told, changed) {
         return None;
     }
     let words: Vec<&str> = told.split_whitespace().collect();
