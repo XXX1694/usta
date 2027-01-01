@@ -67,28 +67,31 @@ class Start:
             begun = time.monotonic()
             with contextlib.suppress(OSError, ValueError):
                 self.window.says(DRAWS_A_FRAME)
-                took.append((time.monotonic() - begun) * 1000)
                 end = end or begun + WATCHES
+                since = (begun - end + WATCHES) * 1000
+                took.append(((time.monotonic() - begun) * 1000, since))
             time.sleep(0.002)
 
-    def opens_and_draws(self):
+    def opens(self, what):
         took = []
+        disk = "a cold disk" if is_cold() else "a warm disk"
         drawing = threading.Thread(target=self.draws, args=[took], daemon=True)
         drawing.start()
         self.person.opens()
         drawing.join()
-        return sorted(took)
-
-    def tells(self, what, took):
-        late = took[int((len(took) - 1) * 0.95)]
-        said = f"median {median(took):.1f}, 95th {late:.1f}, longest {took[-1]:.0f} ms"
-        print(f"a frame, {what}: {said}, {len(took)} frames", flush=True)
+        longest, since = max(took)
+        lengths = sorted(length for length, _ in took)
+        late = lengths[int((len(lengths) - 1) * 0.95)]
+        said = f"median {median(lengths):.1f}, 95th {late:.1f}, longest {longest:.0f} ms"
+        print(f"{len(took)} frames, {what}, {disk}: {said} at {since:.0f} ms", flush=True)
 
     def goes(self):
         self.person.closes()
-        self.tells("a few sessions", self.opens_and_draws())
+        self.opens("a few sessions")
         self.person.closes()
         many = fills(self.person.data)
-        disk = "a cold disk" if is_cold() else "a warm disk"
-        self.tells(f"{SESSIONS} sessions with {many} events and {disk}", self.opens_and_draws())
-        self.person.asks("two-hundred-sessions", self.window.words, r"^Lantern \d+, Ready, .* passed$", 30)
+        for _ in range(2):
+            self.opens(f"{SESSIONS} sessions with {many} events")
+            said = r"^Lantern \d+, Ready, .* passed$"
+            self.person.asks("two-hundred-sessions", self.window.words, said, 30)
+            self.person.closes()
