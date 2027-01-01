@@ -794,6 +794,7 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-ios` | 0.2.0 | `ade-ui/tests/all/devices.rs::the_preview_shows_the_screen_of_the_device_the_agent_started` |
 | `live-android` | 0.2.0 | `ade-ui/tests/all/preview_touch.rs::each_phone_shows_on_its_own_tab_and_a_click_reaches_it` |
 | `live-by-cable` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::phones_stand_by_cable_each_with_its_state` |
+| `live-iphone` | 0.14.0 | `ade-ui/tests/all/wired/iphone.rs::a_chosen_iphone_stands_live_and_a_press_keeps_a_picture` |
 | `live-choose` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::a_chosen_phone_shows_its_screen_and_is_let_go` |
 | `live-log` | 0.13.0 | `ade-ui/tests/all/wired/mod.rs::the_log_of_the_app_is_narrowed_and_given_to_the_agent` |
 | `live-agent-phone` | 0.13.0 | `ade-mcp/tests/all/by_cable.rs::every_deed_on_a_phone_waits_for_the_card_and_goes_once` |

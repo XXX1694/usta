@@ -11,6 +11,10 @@ use crate::reply::Reply;
 const RUN_DROPPED: &str = " The verification run was dropped because the tools now act on \
                            another device: begin again with verify_begin.";
 
+const ONLY_SHOWN: &str = "The screen of an iPhone stands in Preview for the person alone. It \
+                          cannot be started, read or touched: use device_run, device_install and \
+                          device_logs.";
+
 const CLOSED: &str = "This session was closed while the device started.";
 
 pub(super) fn list(bench: &Bench) -> Reply {
@@ -44,6 +48,10 @@ pub(super) fn start(bench: &Arc<Bench>, id: &str) -> Result<Reply, String> {
         return Ok(reply);
     }
     let screen = bench.bring(id)?;
+    if screen.is_only_shown {
+        bench.send_away(&screen);
+        return Err(ONLY_SHOWN.to_owned());
+    }
     let (mut work, same) = beside(bench, &screen);
     if !bench.is_open() {
         drop(work);
@@ -102,6 +110,9 @@ fn already_running(bench: &Bench, id: &str) -> Result<Option<Reply>, String> {
     let Some(screen) = known else {
         return Ok(None);
     };
+    if screen.is_only_shown {
+        return Err(ONLY_SHOWN.to_owned());
+    }
     if screen.device().crashed() {
         let gone = bench.let_go(id);
         return gone.map(|()| None).map_err(|error| error.to_string());

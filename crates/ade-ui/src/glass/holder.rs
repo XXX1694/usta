@@ -157,7 +157,7 @@ impl Screen {
     }
 
     pub(super) fn take_over(&self, cx: &Context<Self>) -> Option<Button> {
-        if !self.can_be_touched() {
+        if !self.takes_a_hand() {
             return None;
         }
         let held = self.live().hold().is_held();

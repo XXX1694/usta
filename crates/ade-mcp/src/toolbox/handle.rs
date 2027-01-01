@@ -109,7 +109,7 @@ fn progress(bench: &Bench, arguments: &Value) -> Result<Reply, String> {
 }
 
 fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String> {
-    let nothing_started = bench.work().screens.is_empty();
+    let nothing_started = !bench.work().has_one_to_act_on();
     if nothing_started && web_address(target).is_ok() {
         start(bench, WEB)?;
     }

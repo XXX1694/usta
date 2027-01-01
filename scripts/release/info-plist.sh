@@ -27,7 +27,7 @@ cat <<PLIST
   <key>NSHighResolutionCapable</key><true/>
   <key>NSAppleEventsUsageDescription</key><string>A program you run in Usta wants to control another app.</string>
   <key>NSMicrophoneUsageDescription</key><string>Usta listens while you dictate, and a program you run may use the microphone.</string>
-  <key>NSCameraUsageDescription</key><string>A program you run in Usta wants to use the camera.</string>
+  <key>NSCameraUsageDescription</key><string>Usta shows the screen of an iPhone on a cable, which macOS treats as a camera; a program you run may use the camera too.</string>
   <key>NSDesktopFolderUsageDescription</key><string>Your project, or a program you run in Usta, needs files on the Desktop.</string>
   <key>NSDocumentsFolderUsageDescription</key><string>Your project, or a program you run in Usta, needs files in Documents.</string>
   <key>NSDownloadsFolderUsageDescription</key><string>Your project, or a program you run in Usta, needs files in Downloads.</string>
