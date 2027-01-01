@@ -24,6 +24,8 @@ cargo run -p ade-ui
 cargo run -p ade-ui -- --smoke
 ./scripts/check.sh
 ./scripts/bundle-macos.sh
+./scripts/play.sh scene home
+./scripts/map-walk.sh --quick
 ```
 
 `check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac when a crate that lives there, or a crate it depends on, changed. `scripts/ci/mac-check.sh` pushes the head to `super/ci-<name>`, waits, and deletes the branch. A job that got no Mac is asked for again by `again.yml`.
@@ -33,6 +35,8 @@ The window on Linux: `scripts/window-linux.sh` packs the built tests once and sh
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
+
+`play.sh` is how an agent looks at Usta: it builds the program with the driver, opens it without a window in a home and a store of its own, plays a scene of the demo, a feature of the map or a list of orders, and prints the path of the picture. `map-walk.sh` says which features of the map a branch touches, replays them and runs the tests that hold them; the workflow `map` walks `beta` once a day. Both are told in `.claude/skills/verify-usta/SKILL.md`.
 
 The dev profile keeps no debug information and no incremental state, so a full run takes 3 to 4 GB. For a debugger, a backtrace with lines or a crash report with names: `cargo test --profile debugger`. Whoever edits one crate for hours and has the space sets `CARGO_INCREMENTAL=1`: an edit costs 11 s instead of 17 s, the folder grows by 5 GB.
 
@@ -122,7 +126,7 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | Nothing blocking on the GPUI main thread | Review + UI tests; no file/network/git/SQLite on that thread |
 | `ElementId` from domain ids | Review and UI tests |
 | One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
-| Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `verify-usta` map files |
+| Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `scripts/map-walk.sh` and the daily workflow `map`; `verify-usta` map files |
 | Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
