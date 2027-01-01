@@ -115,7 +115,7 @@ pub(crate) fn copy(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App)
     };
     let text = svg(numbers);
     let renderer = cx.svg_renderer();
-    let drawn = cx.background_spawn(async move { png(&text, &renderer) });
+    let drawn = cx.background_spawn(async move { png(&text, 1.0, &renderer) });
     window
         .spawn(cx, async move |cx| {
             let drawn = drawn.await;

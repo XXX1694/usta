@@ -3,7 +3,7 @@ use std::io::Cursor;
 use std::path::PathBuf;
 
 use ade_draw::write::{Palette, on_ground, svg};
-use ade_draw::{Body, Figure, Ink, Kind};
+use ade_draw::{Body, Figure, Ink, Kind, picture};
 use ade_words as say;
 use anyhow::{Context as _, Result};
 use gpui_kit::{
@@ -48,9 +48,18 @@ fn written(sheet: &Sheet, figure: &Figure, cx: &App) -> String {
     svg(figure, &sheet.drawing.title, &palette)
 }
 
-pub(crate) fn png(text: &str, renderer: &SvgRenderer) -> Result<Vec<u8>> {
+fn sharp(sheet: &Sheet) -> f32 {
+    let Body::Picture(own) = &sheet.drawing.body else {
+        return SHARP / 2.0;
+    };
+    let most = picture::painted_on_at_most(&own.svg).unwrap_or(0) as f64;
+    let whole = f64::from(own.width * SHARP) * f64::from(own.height * SHARP);
+    SHARP / 2.0 * (most / whole.max(1.0)).sqrt().min(1.0) as f32
+}
+
+pub(crate) fn png(text: &str, sharp: f32, renderer: &SvgRenderer) -> Result<Vec<u8>> {
     let read = renderer.parse_svg(text.as_bytes())?;
-    let image = renderer.render_parsed(&read, SvgSize::ScaleFactor(SHARP / 2.0))?;
+    let image = renderer.render_parsed(&read, SvgSize::ScaleFactor(sharp))?;
     let size = image.size(0);
     let mut pixels = image.as_bytes(0).context("the picture is empty")?.to_vec();
     for pixel in pixels.as_chunks_mut::<4>().0 {
@@ -95,9 +104,10 @@ fn say(title: &'static str, error: &anyhow::Error, window: &mut Window, cx: &mut
 }
 
 pub(super) fn copy(sheet: &Sheet, window: &mut Window, cx: &mut App) {
-    when_laid(sheet, window, cx, |text, window, cx| {
+    let own = sheet.clone();
+    when_laid(sheet, window, cx, move |text, window, cx| {
         let renderer = cx.svg_renderer();
-        let drawn = cx.background_spawn(async move { png(&text, &renderer) });
+        let drawn = cx.background_spawn(async move { png(&text, sharp(&own), &renderer) });
         window
             .spawn(cx, async move |cx| {
                 let drawn = drawn.await;
@@ -187,7 +197,8 @@ mod tests {
                     crate::drawing::ruler::Faces::of(cx),
                 );
                 let figure = sheet.drawing.figure(ROOM, &ruler);
-                png(&written(&sheet, &figure, cx), &cx.svg_renderer()).unwrap()
+                assert_eq!(sharp(&sheet), 1.0, "{name}");
+                png(&written(&sheet, &figure, cx), 1.0, &cx.svg_renderer()).unwrap()
             });
             let shown = image::load_from_memory(&bytes).unwrap().to_rgba8();
             let corner = shown.get_pixel(2, 2).0;
@@ -195,6 +206,26 @@ mod tests {
             let bright = shown.pixels().filter(|dot| dot.0[0] > 200).count();
             assert!(bright > 400, "{name}: {bright} bright dots");
         }
+    }
+
+    #[test]
+    fn a_copy_of_a_veiled_picture_is_painted_on_no_more_pixels_than_its_veils_allow() {
+        let veiled = |side: u32| {
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{side}\" height=\"{side}\" \
+                 viewBox=\"0 0 {side} {side}\" fill=\"#ededed\"><g opacity=\".9\"><g \
+                 opacity=\".9\"><rect width=\"90\" height=\"40\" opacity=\".5\"/></g></g></svg>"
+            );
+            let kept = serde_json::json!({
+                "title": "Veils", "says": "",
+                "body": { "is": "picture", "svg": svg, "width": side, "height": side },
+            });
+            Sheet::read(&kept).unwrap()
+        };
+        assert_eq!(sharp(&veiled(600)), 1.0);
+        let painted = |side: f32| (side * 2.0 * sharp(&veiled(side as u32))).powi(2);
+        let most = 8_000_000.0 / 5.0;
+        assert!(painted(4000.0) <= most && painted(4000.0) > most * 0.99);
     }
 
     #[test]

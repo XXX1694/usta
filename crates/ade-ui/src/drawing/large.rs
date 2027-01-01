@@ -32,7 +32,7 @@ const STEP: f32 = 1.2;
 const NOTCH: f32 = 0.12;
 const PUSH: f32 = 48.0;
 
-pub(crate) fn open(sheet: &Sheet, window: &mut Window, cx: &mut App) {
+pub(super) fn show(sheet: &Sheet, window: &mut Window, cx: &mut App) {
     if window.has_active_dialog(cx) {
         return;
     }
@@ -210,7 +210,7 @@ impl Large {
             self.wanted = Some((sharp, look));
             let painted = raster::painted(&self.sheet, sharp, cx)?;
             self.painting = Some(cx.spawn(async move |this, cx| {
-                let Some(image) = painted.await else {
+                let Ok(image) = painted.await else {
                     return;
                 };
                 let _ = this.update(cx, |large, cx| {

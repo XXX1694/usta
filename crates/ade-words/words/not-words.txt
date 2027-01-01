@@ -113,6 +113,7 @@ ade-draw/src/chart/
 ade-draw/src/diagram/
 ade-draw/src/mermaid
 ade-draw/src/picture.rs
+ade-draw/src/picture/
 ade-draw/src/table.rs
 ade-draw/src/write.rs
 ade-forge/
@@ -192,6 +193,7 @@ ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
 ade-ui/src/cockpit/git/subject/described/intent.rs
+ade-ui/src/drawing/darkroom.rs
 ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/release/network.rs

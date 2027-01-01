@@ -258,7 +258,7 @@ fn every_language_gives_a_picture_of_the_same_size(cx: &mut TestAppContext) {
     for (night, name) in [(usual, "night"), (longest, "longest")] {
         for (tongue, code) in TONGUES.into_iter().zip(["en", "ru", "kk"]) {
             let drawn = said_in(tongue, || picture::svg(night));
-            let png = cx.update(|cx| crate::drawing::png(&drawn, &cx.svg_renderer()));
+            let png = cx.update(|cx| crate::drawing::png(&drawn, 1.0, &cx.svg_renderer()));
             let png = png.unwrap();
             is_the_card(&png);
             if let Some(folder) = &kept {

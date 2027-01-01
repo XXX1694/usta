@@ -463,6 +463,8 @@ Code: `ade-draw`, `ade-ui/src/drawing`, `ade-ui/src/figures`, `ade-mcp/src/drawi
 | `draw-mermaid` | 0.2.0 | `ade-ui/tests/all/drawings.rs::a_mermaid_block_is_drawn_and_an_unknown_one_stays_code` |
 | `draw-large` | 0.2.0 | `ade-ui/tests/all/drawings.rs::a_click_and_enter_open_it_large_and_escape_closes_it` |
 | `draw-change` | 0.2.0 | `ade-ui/tests/all/drawings.rs::the_same_name_changes_the_drawing_and_leaves_a_line_that_leads_to_it` |
+| `draw-refused` | 0.15.0 | `ade-ui/tests/all/drawings.rs::a_picture_the_renderer_refuses_says_so_in_its_place` |
+| `draw-seen` | 0.15.0 | `ade-ui/tests/all/drawings_refused.rs::the_toolbox_the_window_settles_asks_the_renderer_of_the_window` |
 
 ## proof
 

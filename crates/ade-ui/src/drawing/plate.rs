@@ -7,8 +7,8 @@ use ade_draw::{Body, Figure, Part, Point as Spot};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, Context, ElementId, EventEmitter, HighlightStyle, MouseMoveEvent,
-    Pixels, Role, StyledText, Task, TestSupportExt, Window, canvas, div, px,
+    AnyElement, App, Bounds, ClickEvent, Context, ElementId, EventEmitter, HighlightStyle,
+    MouseMoveEvent, Pixels, Role, StyledText, Task, TestSupportExt, Window, canvas, div, px,
 };
 
 use super::laid::{Laying, Sheet, guesses, lay};
@@ -16,7 +16,7 @@ use super::lit::{Lit, part_at, stop_at};
 use super::paint::{Easel, Show};
 use super::reading::reading;
 use super::ruler::Faces;
-use super::{Opens, ink, menu, raster};
+use super::{Opens, ink, menu, raster, refused};
 use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::motion::{self, progress};
@@ -37,6 +37,7 @@ pub(crate) struct Plate {
     turned: Option<Instant>,
     stop: Option<usize>,
     raster: raster::Raster,
+    tells_why: bool,
     bounds: Rc<Cell<Bounds<Pixels>>>,
 }
 
@@ -79,6 +80,8 @@ impl Plate {
             }
         })
         .detach();
+        let mut raster = raster::Raster::default();
+        raster.recalls(&sheet, cx);
         Self {
             id,
             sheet,
@@ -91,7 +94,8 @@ impl Plate {
             lit: (None, None),
             turned: None,
             stop: None,
-            raster: raster::Raster::default(),
+            raster,
+            tells_why: false,
             bounds: Rc::default(),
         }
     }
@@ -114,6 +118,8 @@ impl Plate {
         self.lit = (None, None);
         self.stop = None;
         self.raster.forget(cx);
+        self.raster.recalls(&self.sheet, cx);
+        self.tells_why = false;
         self.lay_out(cx);
         cx.notify();
     }
@@ -286,14 +292,26 @@ impl Render for Plate {
                 .h(self.sheet.guess(self.room))
                 .into_any_element();
         };
-        let drawn = self.drawn(&figure, window, cx);
+        let refused = self.raster.refused();
+        let drawn = match &refused {
+            Some(why) => {
+                let turns = cx.listener(|plate, _: &ClickEvent, _, cx| {
+                    plate.tells_why = !plate.tells_why;
+                    cx.notify();
+                });
+                refused::told(&self.id, why, self.tells_why, turns, cx)
+            }
+            None => self.drawn(&figure, window, cx),
+        };
         let sheet = self.sheet.clone();
         let name = self.sheet.spoken.clone();
         let more = div()
             .flex_none()
             .invisible()
             .group_hover(ids::DRAWING, |more| more.visible())
-            .child(menu::more(&self.id, &self.sheet));
+            .when(refused.is_none(), |more| {
+                more.child(menu::more(&self.id, &self.sheet))
+            });
         let foot = match self.caption(cx) {
             Some(caption) => h_flex()
                 .w_full()
@@ -304,21 +322,26 @@ impl Render for Plate {
                 .child(more),
             None => more.absolute().top_0().right_0(),
         };
-        v_flex()
+        let plate = v_flex()
             .id(self.id.clone())
             .relative()
             .w_full()
             .group(ids::DRAWING)
             .role(Role::Image)
-            .aria_label(name)
-            .cursor_pointer()
-            .on_mouse_move(cx.listener(|plate, event, _, cx| plate.point_at(event, cx)))
-            .on_hover(cx.listener(|plate, on: &bool, _, cx| {
-                if !on {
-                    plate.point(None, None, cx);
-                }
-            }))
-            .on_click(move |_, window, cx| super::open_large(&sheet, window, cx))
+            .aria_label(name);
+        let plate = match refused {
+            Some(_) => plate,
+            None => plate
+                .cursor_pointer()
+                .on_mouse_move(cx.listener(|plate, event, _, cx| plate.point_at(event, cx)))
+                .on_hover(cx.listener(|plate, on: &bool, _, cx| {
+                    if !on {
+                        plate.point(None, None, cx);
+                    }
+                }))
+                .on_click(move |_, window, cx| super::open_large(&sheet, window, cx)),
+        };
+        plate
             .child(drawn)
             .child(foot)
             .test_support()
