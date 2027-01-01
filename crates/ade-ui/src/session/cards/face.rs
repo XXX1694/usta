@@ -1,6 +1,7 @@
 use ade_core::asked::revealed;
 use ade_core::guard::Kind;
 use ade_core::strangers::Strangers;
+use ade_core::wish::Abroad;
 use ade_core::{Asked, AskedKind, EventId, PermissionDecision, Wish};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -15,8 +16,8 @@ use gpui_kit::{
 
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
-use super::stated::{consequence, stated, why_fetched};
-use super::worded::{always, is_about_edits, is_remembered, note, rules};
+use super::stated::{consequence, on_a_server, stated, why_fetched};
+use super::worded::{always, is_about_edits, is_remembered, note, rules, sentence};
 use super::{Held, moved, quiet, slip, title_line};
 use crate::ids;
 use crate::motion::Reveal;
@@ -138,12 +139,6 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     }
 }
 
-fn sentence(text: &str) -> String {
-    let mut letters = text.chars();
-    let first = letters.next().map(char::to_uppercase);
-    first.into_iter().flatten().chain(letters).collect()
-}
-
 pub(crate) fn says(id: EventId, open: bool, sent: bool, cx: &App) -> Button {
     let quiet = cx.theme().muted_foreground;
     Button::new(ids::permission_action(id, "says"))
@@ -233,6 +228,8 @@ pub(crate) fn face(
     let asks_anyway = asks_anyway.then(say::cards::asks_in_auto_too);
     let strangers = wish.strangers().map(Strangers::said);
     let strangers_aloud = strangers.as_deref().map(|said| said.trim_end_matches('.'));
+    let abroad = wish.abroad().map(Abroad::said);
+    let abroad_aloud = abroad.as_deref().map(|said| said.trim_end_matches('.'));
     let private = wish.private().map(say::wish::commits_a_secret);
     let private_aloud = private.as_deref().map(|said| said.trim_end_matches('.'));
     let why = why_fetched(tool, asked, detail);
@@ -252,6 +249,7 @@ pub(crate) fn face(
     let spoken: Vec<&str> = [first]
         .into_iter()
         .chain(why_aloud)
+        .chain(abroad_aloud)
         .chain(follows_aloud)
         .chain(private_aloud)
         .chain(strangers_aloud)
@@ -317,6 +315,7 @@ pub(crate) fn face(
                 })),
         )
         .children(why.map(|why| beneath(why, cx)))
+        .children(wish.abroad().map(|abroad| on_a_server(abroad, cx)))
         .children(follows.into_iter().map(|what| consequence(what, cx)))
         .children(private.map(stated))
         .children(strangers.map(stated))

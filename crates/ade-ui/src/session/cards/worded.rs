@@ -166,6 +166,12 @@ pub(super) fn always(asked: Option<&Asked>) -> String {
     }
 }
 
+pub(super) fn sentence(text: &str) -> String {
+    let mut letters = text.chars();
+    let first = letters.next().map(char::to_uppercase);
+    first.into_iter().flatten().chain(letters).collect()
+}
+
 #[cfg(test)]
 mod tests {
     use ade_words::here;
