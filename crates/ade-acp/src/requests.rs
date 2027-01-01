@@ -13,10 +13,15 @@ use crate::form::{Form, declined};
 use crate::life::Life;
 use crate::may::{Decision, NOT_ALLOWED, Question, picks};
 use crate::said::{seen, word};
-use crate::shell::{Run, told};
+use crate::shell::{Run, Words, told};
 use crate::speech::{Answer, BAD_WORDS, CANCELLED, INTERNAL, NOT_KNOWN, Refusal};
 
 const NO_TERMINAL: &str = "There is no such terminal";
+
+pub(crate) struct Row {
+    call: ToolCall,
+    printed: Words,
+}
 
 pub(crate) enum Errand {
     Decided {
@@ -213,10 +218,12 @@ impl Life {
             Err(error) => return self.refuses(id, INTERNAL, &error.to_string()),
         };
         self.link.answers(id, Ok(json!({ "terminalId": name })));
-        let (Some(row), Some(mut end)) = (row, self.shells.end_of(&name)) else {
+        let printed = self.shells.words_of(&name);
+        let (Some(call), Some(printed), Some(mut end)) = (row, printed, self.shells.end_of(&name))
+        else {
             return;
         };
-        self.rows.insert(name.clone(), row);
+        self.rows.insert(name.clone(), Row { call, printed });
         self.jobs.spawn(async move {
             let ended = end.wait_for(Option::is_some).await;
             let status = ended.ok().and_then(|status| *status);
@@ -225,9 +232,9 @@ impl Life {
     }
 
     pub(crate) async fn terminal_ends(&mut self, name: &str, status: ExitStatus) {
-        if let Some(call) = self.rows.remove(name) {
-            let printed = self.shells.printed(name).unwrap_or_default();
-            self.tells(ends(call, status, printed)).await;
+        if let Some(row) = self.rows.remove(name) {
+            self.tells(ends(row.call, status, row.printed.so_far()))
+                .await;
         }
     }
 
@@ -278,3 +285,6 @@ impl Life {
         });
     }
 }
+
+#[cfg(test)]
+mod tests;
