@@ -23,6 +23,8 @@ NOT_A_MODULE = ("mod", "lib", "main")
 REFUSED = 2
 LAST_LINES = 15
 A_LONG_REASON = 400
+A_LONG_CELL = 200
+LOG_FOLLOWS = " What every order answered: "
 
 
 class CannotWalk(Exception):
@@ -103,8 +105,10 @@ class Feature:
         if told.returncode == REFUSED:
             raise CannotWalk(f"`scripts/play.sh feature {self.name}` was not played: {said}")
         if told.returncode != 0:
-            self.played = "failed"
-            self.disagrees.append(f"the map plays `{self.scenario}`, and {said}")
+            fell, _, log = said.partition(LOG_FOLLOWS)
+            short = fell if len(fell) <= A_LONG_CELL else f"{fell[:A_LONG_CELL]}…"
+            self.played = f"failed, `{os.path.relpath(log, out)}`" if log else "failed"
+            self.disagrees.append(f"the map plays `{self.scenario}`, and {short.replace('|', '/')}")
             return
         picture = Path(told.stdout.strip().splitlines()[-1])
         self.played = f"`{os.path.relpath(picture, out)}`"

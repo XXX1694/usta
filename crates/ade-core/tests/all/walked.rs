@@ -212,7 +212,7 @@ fn a_walk_is_red_for_a_failing_test_a_recipe_that_fell_and_a_map_that_lost_its_f
         "the map says `it_goes_out` holds `lantern-out`, and it fails"
     );
     assert!(
-        table.contains("Result: they disagree in 1 places."),
+        table.contains("Result: they disagree in one place."),
         "{table}"
     );
 
@@ -221,10 +221,17 @@ fn a_walk_is_red_for_a_failing_test_a_recipe_that_fell_and_a_map_that_lost_its_f
     let (code, table) = yard.walks(&[]);
     assert_eq!(code, Some(1), "{table}");
     let lanterns = row(&table, "lanterns");
-    assert_eq!(lanterns[3], "failed");
+    assert_eq!(
+        lanterns[3],
+        "failed, `pictures/en/black/lanterns-1440x900.log`"
+    );
     let fell = "the map plays `scripts/shots/map/lanterns.txt`, and the order `click id:wick` failed: \
                 no element matches id:wick.";
-    assert!(lanterns[5].starts_with(fell), "{}", lanterns[5]);
+    assert_eq!(lanterns[5], fell);
+    assert!(
+        yard.path("out/pictures/en/black/lanterns-1440x900.log")
+            .exists()
+    );
 
     yard.has_a_usta_that(USTA_DRAWS);
     yard.put("bin/cargo.map", MAP_FELL);

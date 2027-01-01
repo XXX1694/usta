@@ -117,7 +117,8 @@ def main(step, told):
         the_map.tested(walked, out)
     disagree = len(whole.failed) + sum(len(one.disagrees) for one in walked)
     head = f"{since[:9]}..{git('rev-parse', '--short=9', 'HEAD')}, {len(changed)} files changed"
-    verdict = f"they disagree in {disagree} places" if disagree else "they agree"
+    places = "one place" if disagree == 1 else f"{disagree} places"
+    verdict = f"they disagree in {places}" if disagree else "they agree"
     quick = ": nothing was built, played or tested (--quick)" if asked.quick else ""
     lines = [*table_of(walked, unnamed, whole, head), "", f"Result: {verdict}{quick}."]
     (out / TABLE).write_text("\n".join(lines) + "\n")
