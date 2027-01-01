@@ -156,7 +156,7 @@ impl Mirror {
             |version: &Version| started(&self.link, &installed.server, version, &is_unwanted);
         let mut running = begin(&version);
         if let Err(Trouble::OtherVersion(told)) = running {
-            tracing::info!(%told, "the scrcpy server is of another version than thought");
+            tracing::debug!(%told, "the scrcpy server is of another version than thought");
             version = told;
             understood(&version)?;
             running = begin(&version);
@@ -164,8 +164,8 @@ impl Mirror {
         let running = match running {
             Ok(running) => running,
             Err(Trouble::Unwanted) => return Ok(()),
-            Err(trouble) => {
-                tracing::warn!(%trouble, %version, "no live stream of a phone");
+            Err(error) => {
+                tracing::warn!(%error, "no live stream of a phone");
                 return Err(Shut::for_now(NOT_STARTED));
             }
         };
@@ -174,8 +174,8 @@ impl Mirror {
         let played = runtime
             .map_err(Broke::from)
             .and_then(|runtime| runtime.block_on(self.plays(running, dialect, restarts)));
-        played.map_err(|broke| {
-            tracing::warn!(%broke, %version, "the live stream of a phone broke off");
+        played.map_err(|error| {
+            tracing::warn!(%error, "the live stream of a phone broke off");
             Shut::for_now(BROKE_OFF)
         })
     }
@@ -236,9 +236,10 @@ async fn at(moment: Option<Instant>) {
 }
 
 fn understood(version: &Version) -> Result<Dialect, Shut> {
-    version.dialect().map_err(|stranger| {
-        tracing::info!(%version, ?stranger, "a scrcpy that Usta does not speak with");
-        Shut::for_good(match stranger {
+    version.dialect().map_err(|reason| {
+        tracing::debug!(%version, "the version of the scrcpy");
+        tracing::info!(?reason, "a scrcpy that Usta does not speak with");
+        Shut::for_good(match reason {
             Stranger::TooOld => TOO_OLD,
             Stranger::TooNew => TOO_NEW,
         })

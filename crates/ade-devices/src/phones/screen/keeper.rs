@@ -216,7 +216,7 @@ impl Keeper {
                 self.stops();
                 self.lost(NO_ACCESS, false);
             }
-            Told::Note(note) => tracing::info!(note, "the helper of the iPhone looked around"),
+            Told::Note(note) => tracing::debug!(note, "the helper of the iPhone looked around"),
             Told::Broken(why) => self.fell(&why),
             Told::Shot(_) => {}
         }
@@ -230,7 +230,7 @@ impl Keeper {
         self.falls.push(now);
         tracing::warn!(
             why,
-            falls = self.falls.len(),
+            count = self.falls.len(),
             "the helper of the iPhone stopped"
         );
         self.lost(STOPPED, pause.is_some());
