@@ -24,6 +24,10 @@ const PASSWORD: &str = "Password";
 const SETTLE_UP: &str = "Settle up";
 const POINTS: (i32, i32) = (402, 874);
 const SIDEWAYS: &str = "sideways";
+static SIGN_IN: &[u8] = include_bytes!("../../assets/harbor/sign-in.png");
+static FACE_ID: &[u8] = include_bytes!("../../assets/harbor/face-id.png");
+static TRIPS: &[u8] = include_bytes!("../../assets/harbor/trips.png");
+static CURRENCY: &[u8] = include_bytes!("../../assets/harbor/currency.png");
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
 enum Screen {
@@ -57,10 +61,10 @@ impl Screen {
 
     fn picture(self) -> &'static [u8] {
         match self {
-            Screen::SignIn => include_bytes!("../../assets/harbor/sign-in.png"),
-            Screen::FaceId => include_bytes!("../../assets/harbor/face-id.png"),
-            Screen::Trips => include_bytes!("../../assets/harbor/trips.png"),
-            Screen::Currency => include_bytes!("../../assets/harbor/currency.png"),
+            Screen::SignIn => SIGN_IN,
+            Screen::FaceId => FACE_ID,
+            Screen::Trips => TRIPS,
+            Screen::Currency => CURRENCY,
         }
     }
 
