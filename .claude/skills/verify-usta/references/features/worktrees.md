@@ -34,3 +34,4 @@ Steps:
 
 - The copies live in `~/.ade/worktrees`, with `--data` beside that file. Nothing of a run belongs into the real home.
 - Only what a build makes is thrown away in silence.
+- The limit counts the copies of the sessions a person starts. The queue counts its own, twelve for a project, and a task of it that ended keeps its copy until the person has looked at it; what a full queue says is in [queue](queue.md).

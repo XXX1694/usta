@@ -1,6 +1,7 @@
 use ade_core::{MOST_COPIES, ProjectId, QueueTaskId, QueuedTask, copies_held};
 use ade_words as say;
 
+use super::words::in_short;
 use crate::cockpit::CockpitState;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -9,10 +10,9 @@ pub enum Room {
     OfATooltip,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Copies {
+enum Copies<'a> {
     SomeAreFree,
-    WaitForALook,
+    WaitForALook(Vec<&'a QueuedTask>),
     AreAllInUse,
 }
 
@@ -29,7 +29,7 @@ fn copy_of(task: &QueuedTask, state: &CockpitState) -> Option<Held> {
     }
 }
 
-fn of(project: ProjectId, state: &CockpitState) -> Copies {
+fn of(project: ProjectId, state: &CockpitState) -> Copies<'_> {
     let known = state.queue().tasks().iter().chain(state.ways().tasks());
     let own = known.map(|task| &**task);
     let own: Vec<&QueuedTask> = own.filter(|task| task.project_id == project).collect();
@@ -38,10 +38,22 @@ fn of(project: ProjectId, state: &CockpitState) -> Copies {
         return Copies::SomeAreFree;
     }
     let has_ended = |task: &&QueuedTask| task.step.is_over() && task.holds_its_copy();
-    let mut ended = own.iter().copied().filter(has_ended);
-    match ended.any(|task| copy_of(task, state).is_some()) {
-        true => Copies::WaitForALook,
-        false => Copies::AreAllInUse,
+    let ended = own.iter().copied().filter(has_ended);
+    let ended: Vec<&QueuedTask> = ended
+        .filter(|task| copy_of(task, state).is_some())
+        .collect();
+    match ended.is_empty() {
+        true => Copies::AreAllInUse,
+        false => Copies::WaitForALook(ended),
+    }
+}
+
+fn until_one_is_seen(ended: &[&QueuedTask], copies: String) -> String {
+    let first = ended.first().map(|task| task.name()).unwrap_or_default();
+    let name = in_short(first);
+    match ended.len().saturating_sub(1) {
+        0 => say::queue::no_copy_until_seen(copies, name),
+        more => say::queue::no_copy_until_one_seen(copies, name, more),
     }
 }
 
@@ -49,8 +61,8 @@ pub(super) fn awaited(task: &QueuedTask, state: &CockpitState, room: Room) -> St
     let (most, written) = (usize::from(MOST_COPIES), MOST_COPIES.to_string());
     match (of(task.project_id, state), room) {
         (Copies::SomeAreFree, _) => say::queue::no_space_yet().to_owned(),
-        (Copies::WaitForALook, Room::OfARow) => say::queue::no_copy_yet_short(most),
-        (Copies::WaitForALook, Room::OfATooltip) => say::queue::no_copy_yet(written),
+        (Copies::WaitForALook(_), Room::OfARow) => say::queue::no_copy_yet_short(most),
+        (Copies::WaitForALook(ended), Room::OfATooltip) => until_one_is_seen(&ended, written),
         (Copies::AreAllInUse, Room::OfARow) => say::queue::copies_in_use_short(most),
         (Copies::AreAllInUse, Room::OfATooltip) => say::queue::copies_in_use(written),
     }
@@ -71,6 +83,8 @@ mod tests {
 
     const DISK: &str = "needs 15 GB free on this Mac";
     const LOOK: &str = "all 12 copies taken: look at ended tasks";
+    const UNTIL_SEEN: &str =
+        "needs a free copy: all 12 are taken until you look at a task that has ended";
 
     fn task_of(project: ProjectId, step: QueueStep) -> QueuedTask {
         let draft = QueueDraft::new(project, "Trip export");
@@ -130,13 +144,56 @@ mod tests {
         let mut last = task_of(project, QueueStep::Done);
         let session = in_a_copy(&mut last, Some(11));
         hears(&mut state, [session, told(&last)]);
-        let whole = "needs a free copy: all 12 are taken until you look at tasks that ended";
+        let whole = format!("{UNTIL_SEEN}: “Trip export” or 11 more");
         let english = says_in_full(&state, project, Tongue::English);
-        assert_eq!(english, [LOOK.to_owned(), whole.to_owned()]);
+        assert_eq!(english, [LOOK.to_owned(), whole]);
 
         last.seen_at = Some(time::now());
         hears(&mut state, [told(&last)]);
         assert_eq!(says(&state, project), DISK);
+    }
+
+    fn ended_as(project: ProjectId, name: &str, slot: u8) -> [BusEvent; 2] {
+        let draft = QueueDraft::new(project, name);
+        let mut task = QueuedTask::new(draft, u32::from(slot), time::now());
+        task.step = QueueStep::Done;
+        [in_a_copy(&mut task, Some(slot)), told(&task)]
+    }
+
+    #[test]
+    fn the_whole_reason_names_the_ended_task_whose_copy_a_look_gives_back() {
+        let project = ProjectId::new();
+        let at_work = |slots: std::ops::Range<u8>| {
+            slots.flat_map(move |slot| holding(project, QueueStep::Asked, slot))
+        };
+        let whole = |state: &CockpitState, tongue| says_in_full(state, project, tongue)[1].clone();
+
+        let mut one = CockpitState::after(at_work(1..MOST_COPIES));
+        hears(&mut one, ended_as(project, "Receipts of the year", 0));
+        assert_eq!(
+            whole(&one, Tongue::English),
+            format!("{UNTIL_SEEN}: “Receipts of the year”")
+        );
+        for tongue in Tongue::ALL {
+            let said = whole(&one, tongue);
+            assert!(said.contains("Receipts of the year"), "{tongue:?}: {said}");
+        }
+
+        let mut two = CockpitState::after(at_work(2..MOST_COPIES));
+        hears(&mut two, ended_as(project, "Receipts of the year", 0));
+        let long = "Trip export with one row for every expense of the journey";
+        hears(&mut two, ended_as(project, long, 1));
+        assert_eq!(
+            whole(&two, Tongue::English),
+            format!("{UNTIL_SEEN}: “Receipts of the year” or 1 more")
+        );
+
+        let mut cut = CockpitState::after(at_work(1..MOST_COPIES));
+        hears(&mut cut, ended_as(project, long, 0));
+        assert_eq!(
+            whole(&cut, Tongue::English),
+            format!("{UNTIL_SEEN}: “Trip export with one row for every expen…”")
+        );
     }
 
     #[test]
