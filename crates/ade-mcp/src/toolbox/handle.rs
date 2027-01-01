@@ -15,7 +15,7 @@ use super::looking::{after_opening, answered};
 use super::machine::WEB;
 use super::naming;
 use super::screen::{Focus, Screen};
-use super::starting::{list, start, stop};
+use super::starting::{ONLY_SHOWN, list, start, stop};
 use super::verify::{begin, check, finish, screenshot};
 use super::words::{self, Field};
 use crate::catalog;
@@ -87,6 +87,7 @@ pub(super) fn advice(choice: Choice) -> String {
         Choice::Nothing => NO_DEVICE,
         Choice::Unknown => UNKNOWN,
         Choice::Several => SEVERAL,
+        Choice::OnlyShown => ONLY_SHOWN,
     }
     .to_owned()
 }

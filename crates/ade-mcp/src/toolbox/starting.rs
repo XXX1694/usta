@@ -11,7 +11,7 @@ use crate::reply::Reply;
 const RUN_DROPPED: &str = " The verification run was dropped because the tools now act on \
                            another device: begin again with verify_begin.";
 
-const ONLY_SHOWN: &str = "The screen of an iPhone stands in Preview for the person alone. It \
+pub(super) const ONLY_SHOWN: &str = "The screen of an iPhone stands in Preview for the person alone. It \
                           cannot be started, read or touched: use device_run, device_install and \
                           device_logs.";
 
@@ -26,6 +26,7 @@ pub(super) fn list(bench: &Bench) -> Reply {
     let started: Vec<String> = work
         .screens
         .iter()
+        .filter(|screen| !screen.is_only_shown)
         .map(|screen| {
             let mark = if Some(screen.id.as_str()) == active {
                 " (the tools act on this one)"

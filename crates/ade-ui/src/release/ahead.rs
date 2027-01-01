@@ -12,6 +12,7 @@ use super::update::{Shared, Update, flies_once};
 use crate::prefs::AppPrefs;
 use crate::{layout_memory, prefs};
 
+const QUIT: &str = "quit";
 static OUT: Stage = Stage::Out;
 
 #[derive(Default)]
@@ -110,9 +111,12 @@ impl Update {
 
     fn has_room_for(&self, there: &Release) -> bool {
         match &self.stage {
-            Stage::Out | Stage::Failed(Trouble::Fault(Fault::Stopped { .. } | Fault::Refused)) => {
-                true
-            }
+            Stage::Out => true,
+            Stage::Failed(Trouble::Fault(fault)) => match fault {
+                Fault::Stopped { .. } | Fault::Refused | Fault::Taken { .. } => true,
+                Fault::Tool { tool } => *tool == QUIT,
+                _ => false,
+            },
             Stage::Ready(staged) => staged.release != *there,
             _ => false,
         }

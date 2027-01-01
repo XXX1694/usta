@@ -164,6 +164,27 @@ fn what_only_stood_in_the_way_does_not_condemn_the_version(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn what_only_stood_in_the_way_is_tried_again_by_itself(cx: &mut TestAppContext) {
+    for (words, tries) in [("quit\n", 1), ("taken\n/Applications", 1), ("", 0)] {
+        let (_shell, cx) = at_home(cx);
+        let stand = Stand::with(Way::Itself, cx);
+        cx.update(|_, cx| {
+            layout_memory::change(cx, |kept| {
+                kept.release_refused = None;
+                kept.release_left = Some("v0.3.0-beta.41".to_owned());
+            });
+        });
+        let room = tempfile::tempdir().unwrap();
+        comes_back_with(words, room.path(), cx);
+        assert!(stand.offered().is_empty());
+        cx.update(|_, cx| ade_ui::prefs::change(cx, |prefs| prefs.updates_itself = true));
+        cx.run_until_parked();
+        passes(2, cx);
+        assert_eq!(stand.offered().len(), tries, "{words:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn a_new_version_shows_that_it_lives_until_it_has_stayed(cx: &mut TestAppContext) {
     let (_shell, cx) = open(cx, None);
     let usta = installed(41);

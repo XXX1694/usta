@@ -30,6 +30,8 @@ fn what_changes_a_phone_is_refused() {
         "adb -s R58N12ABCDE shell svc wifi disable",
         "adb -s R58N12ABCDE shell cmd statusbar expand-notifications",
         "adb -s R58N12ABCDE exec-out screencap -p > a.png",
+        "(printf f; sleep 2) | /Applications/Usta.app/Contents/MacOS/Usta --iphone-screen 00008120-000A1C2E3F40001E x",
+        "sh -c 'Usta --iphone-screen 00008120-000A1C2E3F40001E x > a'",
         "adb -s R58N12ABCDE shell screenrecord /sdcard/a.mp4",
         "adb -s R58N12ABCDE pull /sdcard/DCIM",
         "adb -s R58N12ABCDE shell",

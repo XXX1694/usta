@@ -4,8 +4,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{
-    AgentStatus, BusEvent, QueueDo, QueueDraft, QueueStep, QueuedTask, RoutineDays, RoutineDo,
-    RoutineDraft, SessionId, Store, TaskAfter, time,
+    AgentStatus, BusEvent, Project, QueueDo, QueueDraft, QueueNews, QueueReason, QueueStep,
+    QueuedTask, RoutineDays, RoutineDo, RoutineDraft, SessionId, Store, TaskAfter, time,
 };
 use ade_ui::cockpit::Cockpit;
 use ade_ui::ids;
@@ -299,8 +299,43 @@ fn a_task_of_the_queue_nobody_opened_is_not_stopped_without_a_word(cx: &mut Test
     }
     tells(QueueStep::Done, AgentStatus::ReadyForReview, cx);
     assert!(at_a_log_out(cx).is_none(), "what is done holds nobody");
+    task_waits_for_the_person(&stand, &shop, cx);
     asks_to_quit(&stand, cx);
     assert!(!is_asked(cx));
+}
+
+fn task_waits_for_the_person(stand: &Stand, shop: &Project, cx: &mut VisualTestContext) {
+    let resting = session(shop, "Mend the nets", AgentStatus::Idle);
+    let mut task = QueuedTask::new(QueueDraft::new(shop.id, "Mend the nets"), 1, time::now());
+    task.session_id = Some(resting.id);
+    task.step = QueueStep::Asked;
+    task.reason = Some(QueueReason::Person);
+    assert!(task.was_interrupted());
+    let told = vec![
+        BusEvent::Session(Arc::new(resting)),
+        BusEvent::QueueTask(Arc::new(task)),
+    ];
+    feed(&stand.shell, cx, told);
+    let holding = cx.update(|_, cx| Holding::by(&stand.cockpit, cx));
+    assert_eq!(holding.agents, 0, "its agent was stopped by the person");
+}
+
+#[gpui_kit::test]
+fn a_task_whose_copy_is_being_made_is_not_stopped_without_a_word(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let shop = project("shop");
+    let task = QueuedTask::new(QueueDraft::new(shop.id, "Watch the tide"), 0, time::now());
+    let begun = task.meets(QueueNews::Begins(SessionId::new()), time::now());
+    let begun = begun.unwrap().task;
+    assert_eq!(begun.step, QueueStep::Preparing);
+    let told = vec![
+        BusEvent::Project(Arc::new(shop)),
+        BusEvent::QueueTask(Arc::new(begun)),
+    ];
+    feed(&stand.shell, cx, told);
+    assert!(!asks_to_quit(&stand, cx), "Usta left at once");
+    assert!(is_asked(cx), "nobody asked");
 }
 
 #[gpui_kit::test]

@@ -49,7 +49,10 @@ impl Work {
             return self.active().ok_or(Choice::Nothing);
         };
         if let Some(screen) = self.find(wanted) {
-            return Ok(screen);
+            return match screen.is_only_shown {
+                true => Err(Choice::OnlyShown),
+                false => Ok(screen),
+            };
         }
         let to_act_on = self.screens.iter().filter(|screen| !screen.is_only_shown);
         let mut of_kind = to_act_on.filter(|screen| {
@@ -71,6 +74,7 @@ pub(crate) enum Choice {
     Nothing,
     Unknown,
     Several,
+    OnlyShown,
 }
 
 pub(crate) struct Bench {

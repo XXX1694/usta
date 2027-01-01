@@ -271,10 +271,9 @@ fn a_screen_at_the_edge_is_drawn_seldom_and_the_newest_picture_is_not_lost() {
     let live = streaming(&phone, 0);
     live.pace(Pace::Low);
     let first = live.pictures().borrow().as_ref().map(|shown| shown.number);
-    for shown in 1..=60 {
-        phone.plays(&[Sent::Change(u64::from(shown), &[8, 16, shown])]);
-        std::thread::sleep(Duration::from_millis(5));
-    }
+    let all: Vec<[u8; 3]> = (1..=60).map(|shown| [8, 16, shown]).collect();
+    let sent = all.iter().map(|one| Sent::Change(u64::from(one[2]), one));
+    phone.plays(&sent.collect::<Vec<_>>());
     until("the newest", || shade(&live) == Some(60));
     let last = live.pictures().borrow().as_ref().map(|shown| shown.number);
     let drawn = last.zip(first).map(|(last, first)| last - first);

@@ -75,6 +75,18 @@ fn a_line_nobody_noted_goes_only_when_the_person_says_so() {
 }
 
 #[test]
+fn a_line_in_a_project_usta_never_wrote_into_is_not_its_to_take() {
+    let home = tempfile::tempdir().unwrap();
+    let project = project_with(&[(EXCLUDE, FROM_AN_EARLIER_USTA)]);
+    let told = installer(home.path()).also_takes_unmarked_lines();
+    let steps = told.would_remove(project.path()).unwrap();
+    assert!(!steps.keeps_an_unmarked_line_in_git(), "nobody is asked");
+    steps.are_done().unwrap();
+    let left = fs::read_to_string(project.path().join(EXCLUDE)).unwrap();
+    assert_eq!(left, FROM_AN_EARLIER_USTA);
+}
+
+#[test]
 fn a_line_usta_noted_is_not_asked_about() {
     let home = tempfile::tempdir().unwrap();
     let project = project_with(&[(EXCLUDE, "# mine\n")]);

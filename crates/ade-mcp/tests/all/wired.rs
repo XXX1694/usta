@@ -248,8 +248,16 @@ fn a_chosen_iphone_shows_its_screen_to_the_person_and_not_to_the_agent() {
         bench
             .asks("device_tap", named)
             .unwrap_err()
-            .contains("only looked at")
+            .contains("for the person alone")
     );
+    for tool in ["device_stop", "verify_begin"] {
+        let asked = bench.asks(tool, json!({ "device": IPHONE, "name": "the cart" }));
+        assert!(
+            asked.unwrap_err().contains("for the person alone"),
+            "{tool}"
+        );
+    }
+    assert_eq!(toolbox.viewport(bench.session).screens().len(), 1);
     assert!(bench.line_of(IPHONE).contains("(not available)"));
 
     toolbox.take_the_phone_back(&[bench.session], IPHONE);

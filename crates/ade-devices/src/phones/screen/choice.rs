@@ -9,6 +9,11 @@ fn bare(id: &str) -> String {
     letters.map(|letter| letter.to_ascii_lowercase()).collect()
 }
 
+fn is_of_a_phone(id: &str) -> bool {
+    let id = bare(id);
+    [24, 40].contains(&id.len()) && id.chars().all(|letter| letter.is_ascii_hexdigit())
+}
+
 pub(super) fn which(seen: &[Seen], udid: &str, name: &str) -> Option<usize> {
     let wanted = bare(udid);
     let by_id = seen
@@ -20,7 +25,7 @@ pub(super) fn which(seen: &[Seen], udid: &str, name: &str) -> Option<usize> {
             .enumerate()
             .filter(|(_, one)| !name.is_empty() && one.name == name);
         match (alike.next(), alike.next()) {
-            (Some((at, _)), None) => Some(at),
+            (Some((at, one)), None) if !is_of_a_phone(&one.id) => Some(at),
             _ => None,
         }
     })
@@ -51,6 +56,13 @@ mod tests {
         assert_eq!(which(&both, "00008101-1", "iPhone"), None, "two are alike");
         assert_eq!(which(&both, "00008101-1", "Another"), None);
         assert_eq!(which(&both[..1], "00008101-1", "iPhone"), Some(0));
+        let another = seen(&[("00008120000A1C2E3F40001E", "iPhone")]);
+        let wanted = "00008101-001122334455001E";
+        assert_eq!(
+            which(&another, wanted, "iPhone"),
+            None,
+            "it is not this one"
+        );
         assert_eq!(which(&seen(&[("", "")]), "", ""), None);
         assert_eq!(told(&both[..1]), "1 devices with a screen: iPhone (aaa)");
     }

@@ -228,7 +228,9 @@ impl Installer {
     ) {
         let noted = steps.shelf.holds(&trees.home);
         let noted = noted.and_then(|noted| noted.excluded);
-        let could_go = noted.is_none() && out_of_git::could_go(trees, a_tree_needs_it);
+        let was_here = steps.does_to(&Self::settings_path(root)).is_some();
+        let is_a_question = noted.is_none() && was_here;
+        let could_go = is_a_question && out_of_git::could_go(trees, a_tree_needs_it);
         let is_taken = could_go && self.takes_unmarked_lines;
         let excluded = noted.or(is_taken.then_some(out_of_git::UNMARKED));
         let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);

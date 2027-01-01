@@ -6,7 +6,7 @@ use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
-use super::desk::{Desk, FLUTTER, IPHONE, desk, roll};
+use super::desk::{Desk, FLUTTER, IPHONE, OTHER_IPHONE, desk, roll};
 use crate::support::settings::click;
 use crate::support::{frame, wait_until};
 
@@ -97,6 +97,40 @@ fn an_iphone_over_wifi_says_why_and_comes_with_the_cable(cx: &mut TestAppContext
     desk.cockpit
         .update(cx, |cockpit, cx| cockpit.use_phones(roll(), cx));
     wait_until(cx, "the screen of the iPhone", |cx| {
+        stands(ids::PREVIEW_FRAME, cx)
+    });
+}
+
+#[gpui_kit::test]
+fn the_iphone_chosen_last_comes_when_the_first_was_still_on_its_way(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(FLUTTER, cx);
+    let (first, second) = ("00008120-000A1C2E3F40001E", "00008120-000B2D3F4A51002F");
+    let one = LISTED.replace("TRANSPORT", "wired");
+    let device = one.split_once("[").unwrap().1.rsplit_once("]").unwrap().0;
+    let other = device
+        .replace(first, second)
+        .replace("Test phone", "Another");
+    let other = other.replace("\"one\"", "\"two\"");
+    let both = format!("{{\"result\":{{\"devices\":[{device},{other}]}}}}");
+    fs::write(desk.home.path().join("iphones"), both).unwrap();
+    records_a_picture(&desk);
+    let mut phones = roll();
+    let mut another = phones.phones[4].clone();
+    another.serial = second.to_owned();
+    another.name = "Another".to_owned();
+    phones.phones.push(another);
+    desk.cockpit
+        .update(cx, |cockpit, cx| cockpit.use_phones(phones, cx));
+    desk.shows(Surface::IosSim, cx);
+    cx.update(|window, cx| {
+        desk.cockpit.update(cx, |cockpit, cx| {
+            for (device, name) in [(IPHONE, "Test phone"), (OTHER_IPHONE, "Another")] {
+                let device = Some((device.to_owned(), name.to_owned()));
+                cockpit.choose_device(desk.session, device, window, cx);
+            }
+        });
+    });
+    wait_until(cx, "the screen of the second iPhone", |cx| {
         stands(ids::PREVIEW_FRAME, cx)
     });
 }

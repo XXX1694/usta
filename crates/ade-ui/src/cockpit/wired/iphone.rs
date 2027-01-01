@@ -2,7 +2,7 @@ use ade_core::SessionId;
 use ade_devices::phones::Roll;
 use gpui_kit::{AppContext as _, Context};
 
-use super::Cockpit;
+use super::{Cockpit, is_an_iphone};
 
 impl Cockpit {
     pub(super) fn shows_an_iphone(
@@ -47,6 +47,11 @@ impl Cockpit {
                 let phone = phone.to_owned();
                 cx.background_spawn(async move { toolbox.take_the_phone_back(&[session], &phone) })
                     .detach();
+            }
+            let another = self.chosen_device(session, cx);
+            let another = another.filter(|on| is_an_iphone(on));
+            if let Some(device) = another.map(|on| on.device.clone()) {
+                self.shows_an_iphone(session, &device, cx);
             }
             return;
         }

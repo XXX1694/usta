@@ -17,6 +17,11 @@ const HANGS_SOON: Patience = Patience {
     ..SOON
 };
 
+const IS_PATIENT: Patience = Patience {
+    hangs: Duration::from_secs(8),
+    ..SOON
+};
+
 fn becomes(beats: &str) -> String {
     let own = std::env::current_exe().unwrap();
     format!(
@@ -68,8 +73,8 @@ fn a_new_usta_that_hangs_gives_the_place_back() {
 #[test]
 fn a_new_usta_that_is_slow_and_beats_is_waited_for() {
     let yard = Yard::new();
-    let (plan, told) = plan(&yard, &becomes("200"));
-    assert_eq!(finish(&plan, HANGS_SOON), Ok(true));
+    let (plan, told) = plan(&yard, &becomes("500"));
+    assert_eq!(finish(&plan, IS_PATIENT), Ok(true));
     assert_eq!(yard.build(), 31);
     assert_eq!(came_back(&yard.room), None);
     assert!(!is_over(&yard), "nobody ended it");

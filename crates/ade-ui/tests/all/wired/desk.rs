@@ -19,6 +19,7 @@ use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
 
 pub const ANDROID: &str = "android:R58N12ABCDE";
 pub const IPHONE: &str = "ios:00008120-000A1C2E3F40001E";
+pub const OTHER_IPHONE: &str = "ios:00008120-000B2D3F4A51002F";
 pub const RUNS: &str = "./flutter run";
 pub const FLUTTER: &str = "stty -icanon -echo\necho \"asked $*\"\n\
     echo 'flutter: cart opened'\n\
@@ -69,7 +70,7 @@ impl Machine for Harbor {
         whose: Option<SessionId>,
         device: &str,
     ) -> Result<Box<dyn Device>, DeviceError> {
-        match device == IPHONE {
+        match device == IPHONE || device == OTHER_IPHONE {
             true => self.phones.start_for(whose, device),
             false => self.screens.start(device),
         }
