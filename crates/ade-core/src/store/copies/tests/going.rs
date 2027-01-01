@@ -67,7 +67,11 @@ fn a_deleted_talk_leaves_every_copy_but_the_way_back() {
 }
 
 fn a_way_back_of(store: &Store, file: &Path) -> PathBuf {
-    let taken_at = crate::time::now() - TimeDelta::days(1);
+    a_way_back_taken(store, file, 1)
+}
+
+fn a_way_back_taken(store: &Store, file: &Path, days: i64) -> PathBuf {
+    let taken_at = crate::time::now() - TimeDelta::days(days);
     let name = Named::called(file, supported_version() - 1, taken_at);
     let copy = folder_of(file).join(name);
     fs::create_dir_all(folder_of(file)).unwrap();
@@ -171,19 +175,38 @@ fn what_is_forgotten_of_a_week_leaves_the_way_back_too_and_the_talks_stay_in_it(
 }
 
 #[test]
-fn a_way_back_that_cannot_forget_a_week_leaves_with_the_forgetting() {
+fn only_a_copy_that_is_no_history_at_all_leaves_with_a_forgetting() {
     use crate::week::WeekAsk;
-    let folder = tempfile::tempdir().unwrap();
-    let file = folder.path().join("usta.db");
-    let store = a_store(&file);
-    let unread = a_copy(&file, supported_version() - 1, 1);
-    let began = WeekAsk::Began {
-        at: crate::time::now(),
-    };
-    store.keeps_of_the_week(&began).unwrap();
-    assert_eq!(copies(&file), [unread], "nothing was forgotten");
-    store.keeps_of_the_week(&WeekAsk::ForgetAnswers).unwrap();
-    assert!(copies(&file).is_empty(), "nobody can say what it holds");
+    let no_history: [fn(&Store, &Path) -> PathBuf; 2] = [
+        |_, file| a_copy(file, supported_version() - 1, 1),
+        |store, file| {
+            let copy = a_way_back_of(store, file);
+            let mut pages = fs::read(&copy).unwrap();
+            pages[4096..].fill(0xFF);
+            fs::write(&copy, pages).unwrap();
+            copy
+        },
+    ];
+    for no_history in no_history {
+        let folder = tempfile::tempdir().unwrap();
+        let file = folder.path().join("usta.db");
+        let store = a_store(&file);
+        let at = crate::time::now();
+        let words = "The panel jumped".into();
+        let answered = WeekAsk::Answered { at, words };
+        store.keeps_of_the_week(&answered).unwrap();
+        let behind = a_way_back_taken(&store, &file, 2);
+        let copy = no_history(&store, &file);
+        let offered = way_back(&file).map(|back| back.copy.file);
+        assert_eq!(offered.as_ref(), Some(&behind), "the newer is offered");
+        store.keeps_of_the_week(&WeekAsk::Began { at }).unwrap();
+        assert_eq!(copies(&file), [copy, behind.clone()], "nothing forgotten");
+
+        store.keeps_of_the_week(&WeekAsk::ForgetAnswers).unwrap();
+        assert_eq!(copies(&file), std::slice::from_ref(&behind), "one stays");
+        assert!(!holds(&behind, "The panel jumped"), "the next one forgets");
+        assert_eq!(way_back(&file).map(|back| back.copy.file), Some(behind));
+    }
 }
 
 #[test]

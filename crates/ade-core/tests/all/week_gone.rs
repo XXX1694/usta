@@ -1,4 +1,5 @@
 use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -6,7 +7,7 @@ use std::time::{Duration, Instant};
 use ade_core::week::{Opened, Week, WeekAsk};
 use ade_core::{Stage, Store, StoreTrouble, TaskSession, TraceEvent, TraceKind, TracePayload};
 use chrono::{DateTime, TimeDelta, TimeZone, Utc};
-use rusqlite::Connection;
+use rusqlite::{Connection, OpenFlags};
 
 const LOG: &str = "usta.db-wal";
 const SHORT: &str = "The panel jumped at every tab";
@@ -179,6 +180,86 @@ fn a_forgetting_that_cannot_empty_the_log_says_so_and_the_next_one_ends_it() {
     store.keeps_of_the_week(&one).unwrap();
     assert_eq!(holding(folder.path(), SHORT), [""; 0]);
     assert_eq!(length_of_the_log(folder.path()), 0);
+}
+
+fn talks_of(copy: &Connection) -> Vec<String> {
+    let mut asked = copy.prepare("SELECT title FROM sessions").unwrap();
+    let told = asked.query_map([], |row| row.get(0)).unwrap();
+    told.map(Result::unwrap).collect()
+}
+
+fn looks_into(copy: &Path) -> Connection {
+    Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap()
+}
+
+#[test]
+fn a_way_back_that_somebody_reads_stays_whole_and_the_next_forgetting_ends_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let store = written_open(&file);
+    let talk = TaskSession::new("Totals", "", "/work/harbor");
+    store.upsert_session(&talk).unwrap();
+    let way_back = a_way_back(&store, &file);
+    let copy = folder.path().join(&way_back);
+    let reader = looks_into(&copy);
+    reader.execute_batch("BEGIN").unwrap();
+    assert_eq!(talks_of(&reader), ["Totals"]);
+    let forgettings = [
+        WeekAsk::ForgetAnswer { at: noon(14) },
+        WeekAsk::ForgetAnswers,
+        WeekAsk::ForgetOpened,
+    ];
+
+    for ask in &forgettings {
+        let told = store.keeps_of_the_week(ask);
+        let told = told.map_err(|refused| refused.trouble());
+        assert_eq!(told, Err(StoreTrouble::Busy), "{ask:?}");
+    }
+    assert!(copy.exists(), "the way back stays");
+    assert_eq!(talks_of(&reader), ["Totals"], "with its talk");
+    for kept in [SHORT, LONG_ENDS_IN, STAYS, COUNTED] {
+        let found = holding(folder.path(), kept);
+        assert!(found.contains(&way_back), "{kept} is in {found:?}");
+    }
+    assert_eq!(rows_seen_anew(&file), 3, "no answer left the history");
+    assert_eq!(store.answers_of_the_weeks().unwrap().len(), 3);
+    assert_eq!(store.opened_by_week().unwrap().len(), 1);
+
+    reader.execute_batch("ROLLBACK").unwrap();
+    for ask in &forgettings {
+        store.keeps_of_the_week(ask).unwrap();
+    }
+    for gone in [SHORT, LONG_ENDS_IN, STAYS, COUNTED] {
+        assert_eq!(holding(folder.path(), gone), [""; 0], "{gone}");
+    }
+    assert_eq!(talks_of(&looks_into(&copy)), ["Totals"]);
+    assert!(store.answers_of_the_weeks().unwrap().is_empty());
+}
+
+#[test]
+fn a_way_back_that_cannot_be_opened_stays_and_the_forgetting_is_refused() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("usta.db");
+    let store = Store::open(&file).unwrap();
+    let talk = TaskSession::new("Totals", "", "/work/harbor");
+    store.upsert_session(&talk).unwrap();
+    let copy = folder.path().join(a_way_back(&store, &file));
+    answers(&store, noon(14), SHORT);
+    let is_open_to = |mode| fs::set_permissions(&copy, fs::Permissions::from_mode(mode)).unwrap();
+    let one = WeekAsk::ForgetAnswer { at: noon(14) };
+
+    is_open_to(0o000);
+    let told = store.keeps_of_the_week(&one);
+    let told = told.map_err(|refused| refused.trouble());
+    assert_eq!(told, Err(StoreTrouble::Busy));
+    assert!(copy.exists(), "the way back stays");
+    assert_eq!(rows_seen_anew(&file), 1, "the answer stays to be forgotten");
+
+    is_open_to(0o600);
+    store.keeps_of_the_week(&one).unwrap();
+    assert_eq!(talks_of(&looks_into(&copy)), ["Totals"]);
+    assert_eq!(holding(folder.path(), SHORT), [""; 0]);
+    assert!(store.answers_of_the_weeks().unwrap().is_empty());
 }
 
 fn a_run_of_tests(store: &Store, session: &TaskSession) {

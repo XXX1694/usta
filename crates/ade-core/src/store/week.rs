@@ -154,6 +154,9 @@ fn answered(connection: &Connection) -> Result<Vec<(i64, String)>, StoreError> {
 
 impl Store {
     pub fn keeps_of_the_week(&self, ask: &WeekAsk) -> Result<(), StoreError> {
+        if ask.forgets() {
+            self.forgets_in_the_way_back(ask)?;
+        }
         {
             let mut connection = self.lock()?;
             let change = connection.transaction()?;
@@ -171,7 +174,6 @@ impl Store {
             change.commit()?;
             if ask.forgets() {
                 self.has_forgotten(&connection);
-                forgets::in_the_copies(&connection, ask);
             }
         }
         match ask.forgets() {

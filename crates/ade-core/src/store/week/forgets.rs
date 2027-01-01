@@ -8,6 +8,7 @@ use super::{are_made, forgotten};
 use crate::error::StoreError;
 use crate::store::codec::uncount;
 use crate::store::{Store, copies};
+use crate::time;
 use crate::week::WeekAsk;
 
 const A_COPY_ANSWERS_WITHIN: Duration = Duration::from_millis(250);
@@ -15,6 +16,12 @@ const TRIES: u32 = 40;
 const PAUSE: Duration = Duration::from_millis(50);
 const EMPTY_THE_LOG: &str = "PRAGMA wal_checkpoint(TRUNCATE)";
 const STILL_READ: &str = "the log still holds what was forgotten";
+const NOT_YET: &str = "the copy kept for the way back cannot forget yet";
+
+fn busy(said: String) -> StoreError {
+    let held = ffi::Error::new(ffi::SQLITE_BUSY);
+    rusqlite::Error::SqliteFailure(held, Some(said)).into()
+}
 
 fn forgets(copy: &Path, ask: &WeekAsk) -> Result<(), StoreError> {
     let kept = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_WRITE)?;
@@ -27,15 +34,14 @@ fn forgets(copy: &Path, ask: &WeekAsk) -> Result<(), StoreError> {
     Ok(())
 }
 
-pub(super) fn in_the_copies(connection: &Connection, ask: &WeekAsk) {
-    for copy in copies::kept_beside(connection) {
-        let Err(error) = forgets(&copy, ask) else {
-            continue;
-        };
-        tracing::warn!(%error, "a copy of the history cannot forget a week and leaves");
-        if let Err(error) = copies::remove(&copy) {
-            tracing::warn!(%error, "a copy of the history still holds what was forgotten");
+fn has_left(copy: &Path, ask: &WeekAsk) -> Result<bool, StoreError> {
+    match forgets(copy, ask) {
+        Err(error) if error.is_damage_of_the_file() => {
+            tracing::warn!(%error, "a copy that is no history leaves with a forgetting");
+            copies::remove(copy)?;
+            Ok(true)
         }
+        told => told.map(|()| false),
     }
 }
 
@@ -54,6 +60,19 @@ fn is_emptied(connection: &Connection) -> Result<bool, StoreError> {
 }
 
 impl Store {
+    pub(super) fn forgets_in_the_way_back(&self, ask: &WeekAsk) -> Result<(), StoreError> {
+        loop {
+            let kept = copies::the_way_back_beside(&*self.lock()?, time::now());
+            let Some(copy) = kept else {
+                return Ok(());
+            };
+            let left = has_left(&copy, ask);
+            if !left.map_err(|error| busy(format!("{NOT_YET}: {error}")))? {
+                return Ok(());
+            }
+        }
+    }
+
     pub(super) fn empties_the_log(&self) -> Result<(), StoreError> {
         for _ in 0..TRIES {
             if is_emptied(&*self.lock()?)? {
@@ -61,7 +80,6 @@ impl Store {
             }
             thread::sleep(PAUSE);
         }
-        let held = ffi::Error::new(ffi::SQLITE_BUSY);
-        Err(rusqlite::Error::SqliteFailure(held, Some(STILL_READ.to_owned())).into())
+        Err(busy(STILL_READ.to_owned()))
     }
 }
