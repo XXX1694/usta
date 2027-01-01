@@ -1,5 +1,5 @@
 use std::borrow::Cow;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use anyhow::Result;
@@ -10,7 +10,7 @@ use gpui_kit::{
 };
 
 #[derive(Default)]
-pub struct Heard(Mutex<BTreeSet<String>>);
+pub struct Heard(Mutex<BTreeMap<String, Pixels>>);
 
 impl Heard {
     pub fn context(self: &Arc<Self>) -> TestAppContext {
@@ -19,7 +19,11 @@ impl Heard {
 
     pub fn told(&self) -> Vec<String> {
         let told = std::mem::take(&mut *self.0.lock().unwrap());
-        told.into_iter().collect()
+        told.into_keys().collect()
+    }
+
+    pub fn widths(&self) -> BTreeMap<String, Pixels> {
+        std::mem::take(&mut *self.0.lock().unwrap())
     }
 }
 
@@ -65,8 +69,11 @@ impl PlatformTextSystem for Heard {
     }
 
     fn layout_line(&self, text: &str, size: Pixels, runs: &[FontRun]) -> LineLayout {
-        self.0.lock().unwrap().insert(text.to_owned());
-        NoopTextSystem.layout_line(text, size, runs)
+        let line = NoopTextSystem.layout_line(text, size, runs);
+        let mut told = self.0.lock().unwrap();
+        let widest = told.entry(text.to_owned()).or_default();
+        *widest = line.width.max(*widest);
+        line
     }
 
     fn recommended_rendering_mode(&self, font: FontId, size: Pixels) -> TextRenderingMode {

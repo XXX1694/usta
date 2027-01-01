@@ -14,6 +14,7 @@ use super::changes::Written;
 use crate::cockpit::PanelTab;
 use crate::column_head;
 use crate::ids;
+use crate::segmented::{Segment, fits_at_its_shortest};
 use crate::shortcuts::PanelApart;
 use crate::tokens::{Type, size, space};
 
@@ -61,6 +62,21 @@ impl Panel {
             false => (space::S5, 1.),
         };
         self.width(window, cx) - before - size::ROW_SM * buttons - space::S3
+    }
+
+    pub(super) fn room_beside_the_way_apart(
+        &self,
+        tabs: &[Segment],
+        window: &Window,
+        cx: &App,
+    ) -> (Pixels, bool) {
+        let room = self.room_for_tabs(window, cx);
+        let has_a_way =
+            self.cockpit.read(cx).panel_is_apart() || fits_at_its_shortest(tabs, room, window, cx);
+        match has_a_way {
+            true => (room, true),
+            false => (room + size::ROW_SM, false),
+        }
     }
 
     pub(super) fn whose_it_is(&self, session: &TaskSession, cx: &App) -> Option<Div> {

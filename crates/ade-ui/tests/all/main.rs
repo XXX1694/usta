@@ -174,6 +174,7 @@ mod keys_dialogs;
 mod kit;
 mod knowledge;
 mod knowledge_drafts;
+mod labels_fit;
 mod late_ends;
 mod launch;
 mod layout_memory;
