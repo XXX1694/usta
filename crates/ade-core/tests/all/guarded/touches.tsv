@@ -29,6 +29,10 @@ may	searchreplace
 may	fetch_url
 may	list_open_issues
 may	get_commit
+may	list_pop
+may	get_lock
+may	count_increment
+may	read_ack
 changes	fetch_then_post
 changes	create_comment
 changes	save_issue
