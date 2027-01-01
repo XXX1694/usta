@@ -23,6 +23,11 @@ team_of() { codesign -dvv "$1" 2>&1 | sed -n 's/^TeamIdentifier=//p'; }
 is_signed "$app" dev.usta.app
 is_signed "$app/Contents/MacOS/usta-host" usta-host
 [ "$(team_of "$app")" = "$(team_of "$app/Contents/MacOS/usta-host")" ] || { echo "Usta and usta-host are signed by two teams" >&2; exit 1; }
+for program in Usta usta-host; do
+  named="$(nm --defined-only "$app/Contents/MacOS/$program" 2>/dev/null | wc -l | tr -d ' ')"
+  [ "$named" -lt 100 ] || { echo "$program carries $named names, scripts/release/names.sh takes them into Usta-names.txt.gz" >&2; exit 1; }
+done
+python3 "$(dirname "$0")/once.py" "$app/Contents/MacOS/Usta" "$(dirname "$0")/../../crates"
 if [ -n "${USTA_NOTARY:-}" ]; then
   xcrun stapler validate -q "$image"
   xcrun stapler validate -q "$app"

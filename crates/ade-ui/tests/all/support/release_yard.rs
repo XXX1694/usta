@@ -8,7 +8,7 @@ use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 8] = [
+const SCRIPTS: [&str; 11] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
@@ -17,6 +17,9 @@ const SCRIPTS: [&str; 8] = [
     "headlines.txt",
     "sign.sh",
     "finish.sh",
+    "names.sh",
+    "named.sh",
+    "once.py",
 ];
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
@@ -33,10 +36,12 @@ case "$1 $2" in
   ;;
 "release upload")
   case "$3" in usage) echo "uploaded $4" >> "$0.usage.uploaded" ;; esac
+  case "$*" in *Usta-names*) [ ! -f "$0.no-names" ] || exit 1 ;; esac
   ;;
+"release download") cp "$0.names" "$7/$5" ;;
 "run list") case "$*" in *"--workflow check"*) cat "$0.green" 2>/dev/null ;; *"--workflow person"*) cat "$0.walked" 2>/dev/null ;; *) cat "$0.made" 2>/dev/null ;; esac || true ;;
 "run view") case "$*" in *"sort | join"*) cat "$0.passed" 2>/dev/null ;; *"check / "*) cat "$0.parts" 2>/dev/null ;; *"person / "*) cat "$0.walk" 2>/dev/null ;; *) cat "$0.ended" 2>/dev/null ;; esac || true ;;
-"run download") touch "$7/Usta.dmg" ;;
+"run download") case "$5" in Usta-names) cp "$0.names" "$7/Usta-names.txt.gz" ;; *) touch "$7/Usta.dmg" ;; esac ;;
 "api repos/{owner}/{repo}/commits/tags/"*) cat "$0.named" 2>/dev/null || git rev-parse --verify --quiet "refs/tags/${2##*/}^{commit}" ;;
 esac"#;
 
