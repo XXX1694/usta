@@ -1,6 +1,6 @@
 #![cfg(unix)]
 
-use std::io::Write;
+use std::io::{ErrorKind, Write};
 use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -22,12 +22,12 @@ fn run(script: &Path, arguments: &[&str], session: Option<&str>, payload: &str) 
         command.env("USTA_SESSION", session);
     }
     let mut child = command.spawn().unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(payload.as_bytes())
-        .unwrap();
+    let given = child.stdin.take().unwrap().write_all(payload.as_bytes());
+    let was_not_read = |error: &std::io::Error| error.kind() == ErrorKind::BrokenPipe;
+    assert!(
+        given.as_ref().map_or_else(was_not_read, |()| true),
+        "{given:?}"
+    );
     child.wait_with_output().unwrap()
 }
 
