@@ -18,6 +18,7 @@ pub(crate) fn takes_back(
     (merged, head): (&str, &str),
     merging: Option<&str>,
     brought: &str,
+    log_began_at: Option<u64>,
 ) -> Result<bool, GitError> {
     let new = changed(git, "A", merged, head)?;
     let bridge = match new.is_empty() {
@@ -32,8 +33,10 @@ pub(crate) fn takes_back(
     let brought = kept_as(git, "back.brought", brought.as_bytes())?;
     let merging = merging.unwrap_or_default();
     let mark = kept_as(git, "back.mark", b"held by Usta\n")?;
+    let since = log_began_at.map(|began| began.to_string());
+    let since = since.as_deref().unwrap_or_default();
     let given = [
-        merged, &bridge, head, merging, &new, &outside, &brought, &mark,
+        merged, &bridge, head, merging, &new, &outside, &brought, &mark, since,
     ];
     let output = git.script(SCRIPT, &given, &Limit::of(LIMIT));
     lets_go(&own_file(git, "../index.lock")?, Path::new(&mark));

@@ -181,6 +181,29 @@ fn a_merge_somebody_begins_meanwhile_stays() {
 }
 
 #[test]
+fn a_merge_somebody_begins_meanwhile_is_his_however_long_he_thinks() {
+    for (hook, last) in CHECKS {
+        let repo = both_worked();
+        let ended = while_a_check_runs(&repo, hook, last, |repo| {
+            repo.git(&["reset", "--quiet", "--hard"]);
+            repo.git(&["merge", "--no-commit", "--no-ff", "origin/main"]);
+        });
+        assert!(ended.is_err(), "{hook}: {ended:?}");
+        assert_eq!(
+            repo.git(&["rev-parse", "MERGE_HEAD"]),
+            repo.git(&["rev-parse", "origin/main"]),
+            "{hook}: his merge still stands"
+        );
+        assert_eq!(repo.read("theirs.txt"), "theirs\n", "{hook}");
+        assert!(
+            repo.git(&["diff", "--cached", "--name-only", "HEAD"])
+                .contains("theirs.txt"),
+            "{hook}: what it brought is still staged"
+        );
+    }
+}
+
+#[test]
 fn what_somebody_commits_meanwhile_stays_and_nothing_else_does() {
     for (hook, last) in CHECKS {
         let repo = both_worked();

@@ -15,7 +15,7 @@ use crate::limit::{Ended, Limit, Watch};
 use crate::quiet::Quiet;
 use crate::repo;
 use crate::run::{Git, args, failure};
-use crate::undo::{Before, gives_back_a_mark};
+use crate::undo::{Before, Meanwhile, gives_back_a_mark};
 
 pub(crate) const LIMIT: Duration = Duration::from_secs(10 * 60);
 const MERGE: [&str; 6] = [
@@ -106,7 +106,11 @@ fn join_foreseen(
         Ended::TooLate => GitError::MergeStopped(limit.length()),
         Ended::Disturbed => disturbed,
     };
-    before.restore(root, stopped)
+    let meanwhile = Meanwhile {
+        was_reset_by_another: watched.quiet.was_reset_by_another(),
+        log_began_at: watched.quiet.began_at(),
+    };
+    before.restore(root, stopped, &meanwhile)
 }
 
 struct Watched<'a> {
