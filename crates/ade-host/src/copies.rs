@@ -1,7 +1,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ade_bridge::Installer;
+use ade_bridge::{Installer, Unasked};
 use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::{SessionId, time};
 use ade_git::{CommitId, GitError, Holders, Lent, Pool, Ports, Slot};
@@ -140,16 +140,23 @@ impl Yard {
 
     fn equips(&self, slot: Slot, holder: &str, after: Option<&str>) -> Result<Equipped, GitError> {
         let without_hooks = self.hooks.as_ref().and_then(|hooks| {
-            let failed = hooks.install(&slot.path).err().map(|error| {
+            let came = hooks.installs_unasked(&slot.path);
+            let failed = came.as_ref().err().map(|error| {
                 tracing::warn!(%error, slot = %slot.path.display(), "Claude Code hooks were not installed in the worktree");
                 error.to_string()
             });
-            if failed.is_some() {
-                if hooks.hides_its_settings(&slot.path).is_err() {
-                    tracing::warn!(slot = %slot.path.display(), "the hook settings are not excluded from git in the worktree");
+            match came {
+                Err(_) => {
+                    if hooks.hides_its_settings(&slot.path).is_err() {
+                        tracing::warn!(slot = %slot.path.display(), "the hook settings are not excluded from git in the worktree");
+                    }
                 }
-            } else if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
-                tracing::warn!(kind = %error.in_short(), "the hook settings are not excluded from git in the worktree");
+                Ok(Unasked::Stands) => {
+                    if let Err(error) = ade_git::exclude(&slot.path, HOOK_SETTINGS) {
+                        tracing::warn!(kind = %error.in_short(), "the hook settings are not excluded from git in the worktree");
+                    }
+                }
+                Ok(Unasked::StaysOut) => {}
             }
             failed
         });

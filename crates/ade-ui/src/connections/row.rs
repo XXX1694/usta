@@ -113,42 +113,40 @@ fn lacks(tool: Tool, lack: &Lack) -> (String, Option<Way>) {
     (said, way)
 }
 
-fn stands(server: &McpServer) -> (Option<&'static str>, Option<&'static str>, Option<Way>) {
-    let quiet = |said, way| (Some(said), None, way);
+pub(super) fn stands(server: &McpServer) -> (&'static str, Option<Way>) {
     match server.standing {
-        Standing::Connected => (None, Some(say::connections::connected()), None),
-        Standing::NeedsSignIn => quiet(
+        Standing::Connected => (say::connections::connected(), None),
+        Standing::NeedsSignIn => (
             say::connections::sign_in_needed(),
             Some(Way::SignIn(server.name.clone())),
         ),
-        Standing::DoesNotAnswer => {
-            quiet(say::connections::does_not_answer(), Some(Way::CheckAgain))
-        }
-        Standing::WaitsForApproval => quiet(
+        Standing::DoesNotAnswer => (say::connections::does_not_answer(), Some(Way::CheckAgain)),
+        Standing::WaitsForApproval => (
             say::connections::waits_for_your_approval(),
             Some(Way::OpenTerminal),
         ),
-        Standing::IsNotTrusted => quiet(
+        Standing::IsNotTrusted => (
             say::connections::folder_is_not_trusted(),
             Some(Way::OpenTerminal),
         ),
-        Standing::IsOff => quiet(say::connections::is_off(), None),
-        Standing::IsBlocked => quiet(say::connections::blocked_by_your_organization(), None),
-        Standing::HasNoAddress => quiet(say::connections::no_address(), None),
+        Standing::IsOff => (say::connections::is_off(), None),
+        Standing::IsBlocked => (say::connections::blocked_by_your_organization(), None),
+        Standing::HasNoAddress => (say::connections::no_address(), None),
     }
 }
 
 pub(super) fn of_a_server(server: &McpServer) -> Told {
-    let (aside, state, way) = stands(server);
+    let (word, way) = stands(server);
+    let is_well = server.standing == Standing::Connected;
     let place = Some(server.place.clone()).filter(|place| !place.is_empty());
     Told {
         name: match server.known {
             Some(known) => known.name().to_owned(),
             None => server.name.clone(),
         },
-        aside: aside.map(str::to_owned).or(place),
+        aside: (!is_well).then(|| word.to_owned()).or(place),
         unseen: None,
-        state,
+        state: is_well.then_some(word),
         way,
         detail: server.detail.clone(),
     }
@@ -194,6 +192,7 @@ mod tests {
             place: "mcp.linear.app".to_owned(),
             known: Some(Known::Linear),
             standing,
+            transport: None,
             detail: None,
         }
     }

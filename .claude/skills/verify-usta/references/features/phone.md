@@ -19,7 +19,7 @@
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh phone`.
+One picture: `scripts/play.sh feature phone`.
 
 Preconditions:
 

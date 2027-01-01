@@ -1,0 +1,37 @@
+# only films
+# scene preview
+wait 600
+record start @OUT@ fps=30
+wait 1400
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+next
+wait 1450
+wait 600
+click id:preview-frame
+wait 2400
+key cmd-shift-s
+wait 1000
+key down
+wait 500
+key right
+wait 500
+key right
+wait 700
+key enter
+wait 2400
+record stop

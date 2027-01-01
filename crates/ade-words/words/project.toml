@@ -492,3 +492,26 @@ ru = "Агент {name} уже есть"
 with = ["name"]
 en = "a skill named {name} already exists"
 ru = "Навык {name} уже есть"
+
+[usta_made]
+with = ["file"]
+en = "Usta made {file} for its hooks."
+ru = "Usta создала {file} для своих хуков."
+
+[usta_wrote_into]
+with = ["file"]
+en = "Usta added its hooks to {file}; the rest of the file is as it was."
+ru = "Usta добавила свои хуки в {file}; остальное в файле как было."
+
+[and_hid_it]
+with = ["file"]
+en = "One line in {file} keeps it out of git."
+ru = "Одна строка в {file} скрывает его от git."
+
+[out_again_by]
+en = "Settings → Projects → Remove… takes it all out again."
+ru = "«Настройки» → «Проекты» → «Убрать…» уберёт всё это обратно."
+
+[stays_out]
+en = "Usta was taken out of this project: it writes nothing into its Claude settings, keeps no files to go back to and does not hear a claude typed in a terminal here."
+ru = "Usta убрана из этого проекта: она ничего не пишет в его настройки Claude, не хранит файлы для возврата и не слышит claude, набранный здесь в терминале."

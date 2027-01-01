@@ -2,8 +2,8 @@ use std::collections::HashMap;
 
 use rusqlite::params;
 
-use super::Store;
 use super::codec::{count, decode_tag, encode_tag, millis, parse_id, timestamp, uncount};
+use super::{Store, told};
 use crate::error::StoreError;
 use crate::forge::{Followed, IssueId, IssueLink, Kind, Repo};
 use crate::ids::SessionId;
@@ -106,7 +106,11 @@ impl Store {
     }
 
     pub fn keep_issue(&self, session: SessionId, link: &IssueLink) -> Result<(), StoreError> {
-        self.lock()?.execute(
+        let session = session.to_string();
+        let mut connection = self.lock()?;
+        let transaction = connection.transaction()?;
+        told::forget_what_another_issue_was_told(&transaction, &session, link)?;
+        transaction.execute(
             "INSERT INTO issue_links \
              (session_id, kind, domain, path, number, title, closed_at) \
              VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) \
@@ -114,7 +118,7 @@ impl Store {
              domain = excluded.domain, path = excluded.path, number = excluded.number, \
              title = excluded.title, closed_at = excluded.closed_at",
             params![
-                session.to_string(),
+                session,
                 encode_tag(&link.id.repo.kind)?,
                 link.id.repo.domain,
                 link.id.repo.path,
@@ -123,6 +127,8 @@ impl Store {
                 link.closed_at.map(millis),
             ],
         )?;
+        told::keep(&transaction, &session, link)?;
+        transaction.commit()?;
         Ok(())
     }
 
@@ -160,9 +166,12 @@ impl Store {
                         },
                         title,
                         closed_at: closed_at.transpose()?,
+                        told_at: None,
                     };
                     Ok((session, link))
                 });
-        linked.collect()
+        let mut linked = linked.collect::<Result<HashMap<_, _>, StoreError>>()?;
+        told::join(&connection, &mut linked)?;
+        Ok(linked)
     }
 }

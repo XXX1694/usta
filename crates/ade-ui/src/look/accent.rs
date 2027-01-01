@@ -85,12 +85,12 @@ pub(super) fn with(look: &Look, accent: Option<&str>) -> Look {
 mod tests {
     use super::super::pairs::TEXT;
     use super::super::shade::reads_on;
-    use super::super::{ready, usual};
+    use super::super::{held, usual};
     use super::*;
 
     #[test]
     fn every_ready_accent_reads_in_every_look() {
-        for look in ready() {
+        for look in held() {
             for accent in READY {
                 let dyed = dyed(look, colour(accent).unwrap());
                 let dyed = dyed.unwrap_or_else(|| panic!("{accent} in {}", look.id));

@@ -1,7 +1,8 @@
 use serde_json::Value;
 
-use super::foreign::{OURS, server_and_name};
+use super::foreign::OURS;
 use super::{Guard, Kind};
+use crate::deeds;
 use crate::wish::Act;
 
 pub const ON_A_PHONE: [&str; 5] = [
@@ -13,7 +14,7 @@ pub const ON_A_PHONE: [&str; 5] = [
 ];
 
 pub fn on_a_phone(tool: &str, input: &Value) -> Option<Guard> {
-    let (server, name) = server_and_name(tool)?;
+    let (server, name) = deeds::of_a_server(tool)?;
     let name = name.rsplit("__").next().unwrap_or(name);
     if server != OURS && !tool.contains("usta__") {
         return None;

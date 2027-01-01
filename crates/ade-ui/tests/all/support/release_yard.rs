@@ -8,7 +8,7 @@ use super::repo::git;
 use crate::script::script;
 
 const VERSION: &str = "0.5.0";
-const SCRIPTS: [&str; 8] = [
+const SCRIPTS: [&str; 9] = [
     "build-of.sh",
     "tag.sh",
     "upload.sh",
@@ -17,6 +17,7 @@ const SCRIPTS: [&str; 8] = [
     "headlines.txt",
     "sign.sh",
     "finish.sh",
+    "once.py",
 ];
 const GH: &str = r#"echo "$*" >> "$0.asked"
 case "$1 $2" in
@@ -28,8 +29,14 @@ case "$1 $2" in
     case "$*" in *"--json assets"*) echo '{"assets":[]}'; exit 0 ;; esac
     cat "$0.usage"
     ;;
-  *) cat "$0.draft" 2>/dev/null || exit 1 ;;
+  *)
+    case "$*" in *"--json body"*) cat "$0.body" 2>/dev/null || exit 1; exit 0 ;; esac
+    cat "$0.draft" 2>/dev/null || exit 1
+    ;;
   esac
+  ;;
+"release edit")
+  for word in "$@"; do case "$before" in --notes-file) cp "$word" "$0.page" ;; esac; before="$word"; done
   ;;
 "release upload")
   case "$3" in usage) echo "uploaded $4" >> "$0.usage.uploaded" ;; esac
@@ -63,6 +70,8 @@ case "$1 $2" in
   [ "$left" -eq 0 ] || { echo "$((left - 1))" > "$0.busy"; exit 68; } ;;
 esac"#;
 
+const OF_THE_PAGE: [&str; 2] = ["whats-new.sh", "tongues.sh"];
+
 pub struct Yard {
     pub room: TempDir,
 }
@@ -74,7 +83,7 @@ impl Yard {
         };
         let from = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts");
         fs::create_dir_all(yard.path("scripts/release")).unwrap();
-        for name in SCRIPTS {
+        for name in SCRIPTS.iter().chain(&OF_THE_PAGE) {
             let to = yard.path("scripts/release").join(name);
             fs::copy(from.join("release").join(name), to).unwrap();
         }
@@ -89,6 +98,7 @@ impl Yard {
         .unwrap();
         let manifest = format!("[workspace.package]\nversion = \"{VERSION}\"\n");
         fs::write(yard.path("Cargo.toml"), manifest).unwrap();
+        fs::write(yard.path("CHANGELOG.md"), "# Changelog\n").unwrap();
         fs::write(yard.path(".gitignore"), "bin/\ntarget/\n").unwrap();
         script(&yard.path("bin/gh"), GH);
         script(&yard.path("scripts/bundle-macos.sh"), BUNDLE);

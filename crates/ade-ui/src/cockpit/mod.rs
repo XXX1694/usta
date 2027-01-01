@@ -1,3 +1,4 @@
+mod addressed;
 mod agent;
 mod anew;
 mod answers;
@@ -133,7 +134,7 @@ pub(crate) use files::is_a_file_near;
 pub use files::{EditFile, FileMoved, ShowFile, ToTheChat};
 pub use flutter::Reload;
 pub use forge::{CheckLog, Drafted, Drafting, Heard, PrDeed, Refusal, SeenIssue, TakenIssue};
-pub(crate) use forge::{holds_a_key, issue_closed_by, order_of};
+pub(crate) use forge::{NotWritten, holds_a_key, issue_closed_by, order_of};
 pub use frame::{Fit, Lead, Want, Widths, fit};
 pub use git::{CommitWords, GitView, Review, SentNowhere};
 pub use given::{Gift, Kind, Wrapped};
@@ -143,7 +144,7 @@ pub use keeping::Door;
 pub use knowledge::{Looked, Person};
 pub use link::SendBlock;
 pub use manage::{Ending, given_name};
-pub use navigation::{Chapter, PanelTab};
+pub use navigation::{CenterView, Chapter, PanelTab};
 pub use of_request::{OfRequest, Read};
 pub use pages::Back;
 pub use pair::Half;
@@ -184,18 +185,6 @@ use crate::demo_ground::DemoGround;
 use crate::pen::Pen;
 use crate::signal::{Lines, Turns};
 use crate::terminals::Terminals;
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum CenterView {
-    #[default]
-    Home,
-    Session,
-    Project(ade_core::ProjectId),
-    Board,
-    Variants(ade_core::VariantGroupId),
-    Code,
-    Settings,
-}
 
 pub struct Cockpit {
     state: CockpitState,

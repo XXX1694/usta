@@ -17,12 +17,17 @@ pub fn room() -> (tempfile::TempDir, PathBuf) {
     (room, at)
 }
 
-fn git_in(folder: &Path, args: &[&str]) -> String {
+pub fn git_in(folder: &Path, args: &[&str]) -> String {
     let done = Command::new("git")
         .args(args)
         .current_dir(folder)
         .env("GIT_CONFIG_GLOBAL", "/dev/null")
         .env("GIT_CONFIG_SYSTEM", "/dev/null")
+        .env("GIT_CONFIG_COUNT", "2")
+        .env("GIT_CONFIG_KEY_0", "maintenance.auto")
+        .env("GIT_CONFIG_VALUE_0", "false")
+        .env("GIT_CONFIG_KEY_1", "gc.auto")
+        .env("GIT_CONFIG_VALUE_1", "0")
         .env("GIT_AUTHOR_NAME", "a person")
         .env("GIT_AUTHOR_EMAIL", "person@example.com")
         .env("GIT_COMMITTER_NAME", "a person")

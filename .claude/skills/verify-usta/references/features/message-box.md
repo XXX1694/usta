@@ -30,7 +30,7 @@ The box under the chat is an island of its own. It takes words, files, commands 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh message-box`.
+One picture: `scripts/play.sh feature message-box`.
 
 Preconditions:
 

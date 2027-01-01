@@ -7,5 +7,3 @@ key enter
 wait 1800
 click id:knowledge-row-skills
 wait 500
-click id:knowledge-row-hooks
-wait 500

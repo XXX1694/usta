@@ -42,7 +42,10 @@ impl Cockpit {
         self.take_sessions_along(moved, &old, &new, stay, cx);
         self.grounds.begins_anew(moved);
         self.reviewed.insert(moved);
-        self.install_hooks(moved, cx);
+        match self.grounds.was_left(moved) {
+            true => self.stays_out_of(moved, cx),
+            false => self.install_hooks(moved, cx),
+        }
         self.refresh_setup(moved, cx);
         self.follow_git(&[], cx);
         cx.notify();

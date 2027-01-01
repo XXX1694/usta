@@ -9,7 +9,7 @@ use super::before::{Shelf, Was};
 use super::layout;
 use super::out_of_git::{self, Line};
 use super::steps::{Does, OfTheLine, Steps, Then};
-use super::trees::{self, Trees};
+use super::trees::{self, States, Trees};
 use super::{Health, Installer, unusable};
 use crate::error::BridgeError;
 
@@ -141,7 +141,6 @@ impl Installer {
         } else {
             steps.may_have_copies = trees::may_have_copies_nobody_finds(root);
         }
-        steps.keeps_states = trees::keeps_earlier_states(root);
         let (of_the_copies, unread): (Vec<_>, Vec<_>) =
             left.into_iter().partition(|(plan, _)| plan.is_ok());
         steps.of_the_copies = of_the_copies
@@ -189,6 +188,15 @@ impl Installer {
             Some(_) => Then::Forgets,
             None => Then::Keeps,
         };
+        match trees::earlier_states(root) {
+            States::Go(git) => steps.takes_the_states(git),
+            States::Stay => steps.keeps_states = true,
+            States::HoldMore { own, stranger } => {
+                steps.keeps_states = true;
+                steps.holds_more = Some((own, stranger));
+            }
+            States::None => {}
+        }
         Ok(steps)
     }
 

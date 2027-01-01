@@ -1,11 +1,19 @@
+use std::fs::File;
 use std::process::Command;
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
-use ade_core::{Project, QueueAsk, QueueDo, QueueDraft, QueuedTask, Store, TaskAfter, time};
+use ade_core::{
+    BusEvent, Project, QueueAsk, QueueDo, QueueDraft, QueueRules, QueuedTask, Store, TaskAfter,
+    time, wire,
+};
+use ade_host::wire::ToWindow;
 use ade_host::{Stopped, holder, is_held, stop, stop_for_the_person};
 use chrono::TimeDelta;
 
 use crate::window::{PATIENCE, Room, Window};
+use crate::yard::Yard;
+
+const A_NIGHT: Duration = Duration::from_secs(8 * 60 * 60);
 
 fn told_by_ps(args: &[&str]) -> String {
     let told = Command::new("/bin/ps").args(args).output().unwrap();
@@ -95,6 +103,39 @@ async fn who_stops_all_finds_a_queue_that_waits() {
     host_of(&room).await;
     assert!(stop_for_the_person(&room.place).await.is_ok());
     assert!(paused(&store), "nothing begins without the person");
+}
+
+async fn what_the_queue_says_first(window: &mut Window) -> QueueRules {
+    loop {
+        if let ToWindow::Event(written) = window.hears().await
+            && let BusEvent::QueueState(rules) = wire::read(&written).unwrap()
+        {
+            return QueueRules::clone(&rules);
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_queue_goes_on_after_a_moment_without_a_host_and_waits_after_a_night() {
+    let mut yard = Yard::opens().await;
+    let later = QueueDraft {
+        after: TaskAfter::Time(time::now() + TimeDelta::hours(3)),
+        ..yard.draft("Fix the rounding")
+    };
+    yard.adds(later).await;
+    let mut yard = yard.begins_anew().await;
+    let soon = what_the_queue_says_first(&mut yard.window).await;
+    assert!(!soon.paused, "a moment without a host changes nothing");
+
+    let shop = yard.shop.clone();
+    let sign = yard.house.place.folder.join("queue.sign");
+    drop(yard.window);
+    let folder = yard.house.stops().await;
+    let last_sign = File::options().write(true).open(&sign).unwrap();
+    last_sign.set_modified(SystemTime::now() - A_NIGHT).unwrap();
+    let mut yard = Yard::over(folder, shop).await;
+    let late = what_the_queue_says_first(&mut yard.window).await;
+    assert!(late.paused, "nothing begins alone after a night");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -5,7 +5,7 @@ Everything Claude reads before the first word stands in one place, with its weig
 ## Sub-features
 
 - `know-list`: every source with its weight, what did not load says why.
-- `know-prices`: under `MCP` stands how many tokens the tool descriptions of each server take, the dearest first, with the sum over them; what is not known is `no data`. `Count the tokens` asks Claude Code, and only then the servers start.
+- `know-prices`: under `MCP` stands how many tokens the tool descriptions of each server take, the dearest first, with the sum over them; what is not known is `no data`. `Count the tokens` asks Claude Code, and only then the servers start. A counted server that carries the name of Usta, or a name like it, is a row of its own and says that it is not Usta’s; its weight is never added to the row of Usta’s own server.
 - `know-quarrel`: names rules that ask for opposite things and files that are not there.
 - `know-write`: one's own files are written right there.
 - `know-memory`: the memory of Claude is read, changed and deleted.
@@ -20,7 +20,7 @@ Everything Claude reads before the first word stands in one place, with its weig
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh knowledge`.
+One picture: `scripts/play.sh feature knowledge`.
 
 Preconditions:
 

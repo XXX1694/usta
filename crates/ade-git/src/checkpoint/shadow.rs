@@ -7,12 +7,13 @@ use std::time::{Duration, Instant};
 
 use ade_core::{ChildOutput, ProvenChange};
 
+use super::alone::{alone_in, lets_go_without_a_trace};
 use super::files::listed;
+use super::out::usta_was_taken_out_of;
 use crate::error::GitError;
+use crate::own::Own;
 use crate::run::Git;
 
-const FOLDER: &str = "usta/checkpoints";
-const LOCK: &str = "usta/checkpoints.lock";
 const READY: &str = "info/attributes";
 const INDEX: &str = "index";
 pub(super) const RETURN_INDEX: &str = "return-index";
@@ -63,21 +64,36 @@ pub(crate) fn quoted(path: &Path) -> String {
 
 impl Shadow {
     pub(super) fn existing(
+        asked: &Path,
         root: &Path,
         git_dir: &Path,
         common: &Path,
     ) -> Result<Option<Self>, GitError> {
-        if !git_dir.join(FOLDER).join(READY).is_file() {
+        if !Own::Points.within(git_dir).join(READY).is_file() {
             return Ok(None);
         }
-        Self::open(root, git_dir, common).map(Some)
+        match Self::open(asked, root, git_dir, common) {
+            Err(GitError::TakenOut(_)) => Ok(None),
+            opened => opened.map(Some),
+        }
     }
 
-    pub(super) fn open(root: &Path, git_dir: &Path, common: &Path) -> Result<Self, GitError> {
-        let own = git_dir.join(FOLDER);
-        fs::create_dir_all(git_dir.join("usta"))?;
-        let alone = File::create(git_dir.join(LOCK))?;
-        alone.lock()?;
+    pub(super) fn open(
+        asked: &Path,
+        root: &Path,
+        git_dir: &Path,
+        common: &Path,
+    ) -> Result<Self, GitError> {
+        let is_out = || usta_was_taken_out_of(asked, root);
+        if is_out() {
+            return Err(GitError::TakenOut(root.to_path_buf()));
+        }
+        let alone = alone_in(git_dir)?;
+        if is_out() {
+            lets_go_without_a_trace(git_dir, alone);
+            return Err(GitError::TakenOut(root.to_path_buf()));
+        }
+        let own = Own::Points.within(git_dir);
         fs::create_dir_all(&own)?;
         fs::set_permissions(&own, fs::Permissions::from_mode(0o700))?;
         let shadow = Self {

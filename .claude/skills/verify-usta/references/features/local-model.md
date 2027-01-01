@@ -6,7 +6,7 @@ If Ollama runs on this Mac it can name sessions, draft commits and sum up what w
 
 - `small-off`: off by default, nothing changes without it.
 - `small-title`: a better title for a session.
-- `small-commit`: a draft of a commit.
+- `small-commit`: a draft of a commit, which then comes before the agent's own words and before the task.
 - `small-here`: only this Mac is called, a model that goes to a cloud is not offered.
 
 ## How to get to it (user POV)
@@ -15,7 +15,7 @@ If Ollama runs on this Mac it can name sessions, draft commits and sum up what w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh local-model`.
+One picture: `scripts/play.sh feature local-model`.
 
 Preconditions:
 

@@ -19,6 +19,7 @@ use crate::motion::{Edge, now};
 use crate::session::cards::{aimed, not_yet, watched};
 use crate::surface::insets_of_what_waits;
 use crate::tokens::{Type, radius, size, space};
+use crate::week;
 use crate::widgets::row_icon;
 
 impl Asker<'_> {
@@ -90,7 +91,7 @@ pub(super) fn walked(
     window: &mut Window,
     cx: &mut App,
 ) -> bool {
-    if event.keystroke.modifiers.modified() {
+    if event.keystroke.modifiers.modified() || week::takes_the_keys(window, cx) {
         return false;
     }
     let Some((session, choice)) = held.read(cx).asks() else {

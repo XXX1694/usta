@@ -9,9 +9,9 @@ use ade_core::{
     TracePayload, Unsent, UserReply, VariantGroup, WindowId,
 };
 use ade_forge::Doors;
-use ade_host::Letters;
 use ade_host::launch::From;
 use ade_host::wire::{LedgerIs, Spawn, ToHost, ToWindow};
+use ade_host::{Lamp, Letters};
 use ade_terminal::SpawnOptions;
 
 use crate::house::House;
@@ -220,6 +220,10 @@ impl Yard {
 
     pub async fn with(folder: tempfile::TempDir, shop: Project, doors: Arc<dyn Doors>) -> Self {
         Self::in_the_house(House::keeping_with(folder, doors).await, shop).await
+    }
+
+    pub async fn with_a_lamp(folder: tempfile::TempDir, shop: Project, lamp: Lamp) -> Self {
+        Self::in_the_house(House::keeping_with_a_lamp(folder, lamp).await, shop).await
     }
 
     async fn in_the_house(house: House, shop: Project) -> Self {

@@ -1,18 +1,22 @@
 mod names;
 mod table;
+mod whose;
 
 use ade_words::{self as say, Tongue, said_in};
 use serde_json::Value;
 
-pub use names::{act_of, app, device, direction, is_an_id, key, server, spoken_device};
+pub use names::{
+    act_of, app, device, direction, is_an_id, key, looks_like_ours, server, spoken_device,
+};
 pub use table::{Deed, OURS, Tense};
+pub use whose::{Namesake, is_ours, namesake, of_a_server, own_tools, spelled_out, spoken};
 
 use names::{numbers, text};
 use table::{CLAUDES, FAILED_CHECK};
+use whose::{SERVER, SPOKEN};
 
 use crate::toil::Toil;
 
-const SERVER: &str = "usta";
 pub const SHELL_TOOL: &str = "Bash";
 pub const WRITE_TOOL: &str = "Write";
 pub const OFFERS_A_RULE: &str = "usta: suggest_rule";
@@ -26,19 +30,15 @@ const SILENT: [&str; 6] = [
 ];
 
 fn parts(tool: &str) -> Option<(&str, &str)> {
-    match tool.strip_prefix("mcp__") {
-        Some(named) => named.split_once("__"),
-        None => tool.split_once(": "),
+    match tool.starts_with(SPOKEN) {
+        true => of_a_server(tool),
+        false => tool.split_once(": "),
     }
 }
 
 pub fn server_and_tool(tool: &str) -> Option<(&str, &str)> {
     let is_one_name = |name: &str| !name.is_empty() && !name.contains(char::is_whitespace);
     parts(tool).filter(|(_, name)| is_one_name(name))
-}
-
-pub fn is_our_server(server: &str) -> bool {
-    server == SERVER
 }
 
 pub fn of(tool: &str) -> Option<&'static Deed> {
@@ -64,7 +64,7 @@ pub fn is_silent(tool: &str) -> bool {
 }
 
 pub fn other_server(tool: &str) -> Option<String> {
-    let (name, _) = parts(tool).filter(|(name, _)| *name != SERVER)?;
+    let (name, _) = parts(tool).filter(|_| of(tool).is_none())?;
     Some(server(name))
 }
 

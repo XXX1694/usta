@@ -128,7 +128,7 @@ impl Ground {
             return Err(not_ready(&GitError::Untrusted(brings)));
         }
         if let Some(hooks) = &self.yard.hooks {
-            let installed = hooks.install(&root);
+            let installed = hooks.installs_unasked(&root).map(drop);
             let installed = installed.or_else(|error| match brings_them_along(hooks, &root) {
                 true => Ok(()),
                 false => Err(error),
@@ -355,6 +355,7 @@ impl Drive {
 
     pub(super) async fn wears(&mut self, outfit: Outfit) {
         self.hears_from_a_window_of_the_lid(outfit.lid_closed);
+        self.hears_of_the_lamp(outfit.menu_bar);
         if self.outfit.as_ref() == Some(&outfit) {
             return;
         }

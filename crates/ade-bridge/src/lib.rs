@@ -84,7 +84,7 @@ pub use forwarder::{
 };
 pub use greeting::{Greeting, config_file, greeting};
 pub use halts::Halts;
-pub use install::{Does, Health, Installer, NO_HOOKS_AT_ALL, OBSERVED, Step, Steps};
+pub use install::{Does, Health, Installer, NO_HOOKS_AT_ALL, OBSERVED, Step, Steps, Unasked};
 pub use loaded::{LoadedRule, LoadedRules, first_request};
 pub use patch::{FileChange, file_change};
 pub use place::{quoted, told_by, told_whole};
@@ -197,6 +197,7 @@ impl Bridge {
         if forwarder.write_script()? {
             forwarder.let_macos_look();
         }
+        install::is_known_to_the_points(&forwarder);
         let key = Key::new()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let checks = Checks::of(Approvals::at(home), shell, incoming.clone());

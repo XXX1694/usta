@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
-use ade_core::Scene;
+use ade_core::{Scene, SessionId, journal};
 use ade_release::Plan;
 use anyhow::{Context as _, Result, bail};
 
 use crate::carried::{self, Board};
-use crate::closed;
 use crate::cockpit::Person;
-use crate::storage;
+use crate::menu_bar::{self, Lit};
+use crate::{closed, sounds, storage, tools};
 
 const WORKTREES: &str = "worktrees";
 const PERSON: &str = "person";
@@ -21,6 +21,8 @@ const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const IPHONE_NEEDS: &str = "`--iphone-screen` needs an iPhone and its name";
 const BOARD_NEEDS: &str = "`--read-pasteboard` needs a name, a count and a folder";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
+const LAMP_NEEDS: &str = "`--menu-bar` needs `shown` or `unseen`";
+const SHOW_NEEDS: &str = "`--show` needs the id of a session";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
@@ -36,6 +38,8 @@ pub struct Launch {
     pub finish: Option<Plan>,
     pub only_begins: bool,
     pub sounds: Option<PathBuf>,
+    pub lamp: Option<Lit>,
+    pub shows: Option<SessionId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +119,14 @@ impl Launch {
                     launch.finish = Some(plan.context(PLAN_NEEDS)?);
                 }
                 ade_release::BEGINS => launch.only_begins = true,
+                ade_host::lamp::FLAG => {
+                    let how = args.next().and_then(|how| Lit::named(&how));
+                    launch.lamp = Some(how.with_context(|| format!("{LAMP_NEEDS}\n{USAGE}"))?);
+                }
+                menu_bar::SHOW => {
+                    let session = args.next().and_then(|id| id.parse().ok());
+                    launch.shows = Some(session.with_context(|| format!("{SHOW_NEEDS}\n{USAGE}"))?);
+                }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
                 ade_mcp::SESSION_FLAG => session = args.next(),
@@ -129,6 +141,22 @@ impl Launch {
             launch.proxy = Some(Proxying { home, session });
         }
         Ok(launch)
+    }
+
+    pub fn helps(&self) -> Option<Result<()>> {
+        if let Some(proxying) = &self.proxy {
+            return Some(tools::serve(proxying));
+        }
+        if let Some(screening) = &self.screen {
+            return Some(screening.serves());
+        }
+        if let Some(board) = &self.fetch {
+            return Some(carried::serve(board).context("reading the pasteboard"));
+        }
+        if let Some(folder) = &self.sounds {
+            return Some(sounds::write_into(folder).context("writing the sounds"));
+        }
+        self.lamp.map(|lit| menu_bar::serve(lit, self))
     }
 
     pub fn bridge_home(&self) -> Option<PathBuf> {
@@ -201,6 +229,19 @@ impl Launch {
         }
     }
 
+    pub(crate) fn begins_the_journal(&self) {
+        let Some(folder) = self.journal_folder() else {
+            return;
+        };
+        let begun = journal::begin(
+            &folder,
+            &format!("Usta {} starts", env!("CARGO_PKG_VERSION")),
+        );
+        if let Err(error) = begun {
+            tracing::warn!(%error, "there is no journal");
+        }
+    }
+
     pub fn store_path(&self) -> Option<PathBuf> {
         if self.demo || self.gallery {
             return None;
@@ -224,175 +265,4 @@ fn scene_of(name: Option<String>) -> Result<Scene> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn parse(args: &[&str]) -> Result<Launch> {
-        Launch::from_args(args.iter().map(|arg| (*arg).to_owned()))
-    }
-
-    #[test]
-    fn a_window_with_its_own_data_never_reads_the_home_of_the_person() {
-        let own = parse(&["--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        let person = own.person().map(|person| (person.home, person.config));
-        assert_eq!(person, Some((PathBuf::from("/tmp/usta/person"), None)));
-        for alone in ["--demo", "--smoke", "--gallery"] {
-            let launch = parse(&[alone]).unwrap_or_default();
-            assert_eq!(launch.person(), None, "{alone}");
-        }
-    }
-
-    #[test]
-    fn flags_choose_the_feed_and_the_store() {
-        let plain = parse(&[]).unwrap_or_default();
-        assert!(!plain.demo && !plain.smoke);
-        assert_eq!(plain.store_path(), storage::default_path());
-
-        let smoke = parse(&["--smoke"]).unwrap_or_default();
-        assert!(smoke.smoke);
-        assert_eq!(smoke.store_path(), None);
-
-        let kept = parse(&["--smoke", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        assert_eq!(kept.store_path(), Some(PathBuf::from("/tmp/usta/test.db")));
-
-        let demo = parse(&["--demo", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        assert!(demo.demo);
-        assert_eq!(demo.store_path(), None);
-
-        let opened = parse(&["/work/harbor_app", "--demo", "."]).unwrap_or_default();
-        assert_eq!(
-            opened.projects,
-            [PathBuf::from("/work/harbor_app"), PathBuf::from(".")]
-        );
-
-        assert_eq!(smoke.bridge_home(), None);
-        assert_eq!(kept.bridge_home(), None);
-        assert_eq!(demo.bridge_home(), None);
-        let own = parse(&["--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        assert_eq!(own.bridge_home(), Some(PathBuf::from("/tmp/usta")));
-        assert_eq!(
-            plain.bridge_home(),
-            storage::default_path().map(|store| storage::home_of(&store))
-        );
-
-        assert_eq!(
-            own.worktrees_home(),
-            Some(PathBuf::from("/tmp/usta/worktrees"))
-        );
-        assert_eq!(smoke.worktrees_home(), None);
-        assert_eq!(
-            own.journal_folder(),
-            Some(PathBuf::from("/tmp/usta/usta-logs"))
-        );
-        assert!(
-            plain
-                .journal_folder()
-                .is_none_or(|folder| folder.ends_with("Library/Logs/Usta"))
-        );
-        for quiet in [&smoke, &kept, &demo] {
-            assert_eq!(quiet.journal_folder(), None);
-        }
-        assert!(
-            plain
-                .worktrees_home()
-                .is_none_or(|home| home.ends_with(".ade/worktrees"))
-        );
-        assert_eq!(
-            own.prefs_file(),
-            Some(PathBuf::from("/tmp/usta/settings.json"))
-        );
-        assert_eq!(smoke.prefs_file(), None);
-        assert_eq!(kept.prefs_file(), None);
-        assert_eq!(demo.prefs_file(), None);
-        assert!(parse(&["--data"]).is_err());
-        assert!(parse(&["--verbose"]).is_err());
-    }
-
-    #[test]
-    fn a_scene_is_a_demo_and_touches_nothing_of_the_person() {
-        let staged = parse(&["--demo", "--scene", "permission-edit"]).unwrap_or_default();
-        assert_eq!(staged.scene, Some(Scene::PermissionEdit));
-        let alone = parse(&["--scene", "home", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        assert!(alone.demo);
-        assert_eq!(alone.store_path(), None);
-        assert_eq!(alone.bridge_home(), None);
-        assert_eq!(alone.prefs_file(), None);
-        assert_eq!(alone.worktrees_home(), None);
-        assert_eq!(alone.journal_folder(), None);
-        assert!(parse(&["--scene"]).is_err());
-        assert!(parse(&["--scene", "nowhere"]).is_err());
-    }
-
-    #[test]
-    fn a_new_version_shows_that_it_begins_before_it_is_put_in_place() {
-        let begins = parse(&[ade_release::BEGINS]).unwrap_or_default();
-        assert!(begins.only_begins);
-        assert!(crate::run(begins).is_ok(), "and opens nothing");
-    }
-
-    #[test]
-    fn the_gallery_reads_and_writes_nothing() {
-        let gallery = parse(&["--gallery", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
-        assert!(gallery.gallery);
-        assert_eq!(gallery.store_path(), None);
-        assert_eq!(gallery.bridge_home(), None);
-        assert_eq!(gallery.worktrees_home(), None);
-        assert_eq!(gallery.journal_folder(), None);
-        assert_eq!(gallery.prefs_file(), None);
-    }
-
-    #[test]
-    fn the_screen_helper_mode_needs_a_simulator_and_a_port() {
-        let helping = parse(&["--simulator-screen", "udid", "port"]).unwrap_or_default();
-        assert_eq!(
-            helping.screen,
-            Some(Screening::Simulator {
-                udid: "udid".to_owned(),
-                port: "port".to_owned(),
-            })
-        );
-        assert_eq!(parse(&[]).unwrap_or_default().screen, None);
-        assert!(parse(&["--simulator-screen", "udid"]).is_err());
-    }
-
-    #[test]
-    fn the_iphone_helper_mode_takes_any_name_of_a_phone() {
-        let helping = parse(&["--iphone-screen", "udid", "--my phone"]).unwrap_or_default();
-        let udid = "udid".to_owned();
-        let name = "--my phone".to_owned();
-        assert_eq!(helping.screen, Some(Screening::Iphone { udid, name }));
-        assert!(parse(&["--iphone-screen", "udid"]).is_err());
-    }
-
-    #[test]
-    fn the_pasteboard_door_needs_a_board_a_count_and_a_folder() {
-        let asked = parse(&["--read-pasteboard", "drag", "7", "/tmp/usta"]).unwrap_or_default();
-        assert_eq!(
-            asked.fetch,
-            Some(Board {
-                name: "drag".to_owned(),
-                written: 7,
-                folder: PathBuf::from("/tmp/usta"),
-            })
-        );
-        assert!(parse(&["--read-pasteboard", "drag", "7"]).is_err());
-        assert!(parse(&["--read-pasteboard", "drag", "new", "/tmp/usta"]).is_err());
-    }
-
-    #[test]
-    fn the_tool_server_mode_needs_a_home_and_a_session() {
-        let proxying =
-            parse(&["--mcp", "--home", "/tmp/usta", "--session", "s-1"]).unwrap_or_default();
-        assert_eq!(
-            proxying.proxy,
-            Some(Proxying {
-                home: PathBuf::from("/tmp/usta"),
-                session: "s-1".to_owned(),
-            })
-        );
-        assert_eq!(parse(&[]).unwrap_or_default().proxy, None);
-        assert!(parse(&["--mcp"]).is_err());
-        assert!(parse(&["--mcp", "--home", "/tmp/usta"]).is_err());
-        assert!(parse(&["--mcp", "--session", "s-1", "--home"]).is_err());
-    }
-}
+mod tests;

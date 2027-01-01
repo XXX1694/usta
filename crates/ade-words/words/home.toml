@@ -275,6 +275,22 @@ ru = "Итог скопирован"
 en = "Nothing to copy: nothing ended lately"
 ru = "Копировать нечего: за последнее время ничего не закончилось"
 
+[copy_picture]
+en = "Copy picture"
+ru = "Скопировать картинку"
+
+[picture_copied]
+en = "Picture copied"
+ru = "Картинка скопирована"
+
+[no_picture]
+en = "No picture: the queue finished no task lately"
+ru = "Картинки нет: очередь за последнее время не закончила ни одной задачи"
+
+[picture_was_not_copied]
+en = "The picture was not copied"
+ru = "Картинка не скопирована"
+
 [section_actions]
 en = "Section actions"
 ru = "Действия с разделом"

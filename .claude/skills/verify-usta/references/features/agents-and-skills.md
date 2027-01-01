@@ -15,7 +15,7 @@ The helpers of a project and what they know: taken from a library, written by ha
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh agents-and-skills`.
+One picture: `scripts/play.sh feature agents-and-skills`.
 
 Preconditions:
 

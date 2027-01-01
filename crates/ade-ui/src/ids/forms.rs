@@ -102,6 +102,7 @@ pub fn setting_name(title: &str) -> ElementId {
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_INSTALL_AGAIN: &str = "settings-install-again";
 pub const SETTINGS_TRUSTED: &str = "settings-trusted";
 pub const SETTINGS_TRUSTED_LIST: &str = "settings-trusted-list";
 pub const SETTINGS_COUNT: &str = "settings-count";
@@ -132,6 +133,7 @@ pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
 pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
 pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";
 pub const SETTINGS_LID_CLOSED: &str = "settings-lid-closed";
+pub const SETTINGS_MENU_BAR: &str = "settings-menu-bar";
 pub const SETTINGS_THEME: &str = "settings-theme";
 pub const SETTINGS_BY_DAY: &str = "settings-by-day";
 pub const SETTINGS_BY_NIGHT: &str = "settings-by-night";
@@ -142,6 +144,7 @@ pub const SETTINGS_ACCENT: &str = "settings-accent";
 pub const SETTINGS_FONT: &str = "settings-font";
 pub const SETTINGS_ADD_THEME: &str = "settings-add-theme";
 pub const SETTINGS_SAVE_THEME: &str = "settings-save-theme";
+pub const SETTINGS_COMMUNITY_THEMES: &str = "settings-community-themes";
 pub const SETTINGS_DENSITY: &str = "settings-density";
 pub const SETTINGS_GLASS: &str = "settings-glass";
 pub const SETTINGS_TEXT_SMALLER: &str = "settings-text-smaller";

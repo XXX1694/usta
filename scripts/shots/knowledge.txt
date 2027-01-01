@@ -5,5 +5,7 @@ type cart merged
 wait 900
 key enter
 wait 1800
+scroll id:project-scroll 0 200 pixel
+wait 300
 click id:knowledge-row-memory
 wait 500

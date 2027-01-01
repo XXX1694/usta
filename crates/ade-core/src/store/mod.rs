@@ -23,9 +23,11 @@ mod requests;
 mod session;
 mod spending;
 mod spoken;
+mod told;
 mod trace;
 mod unsent;
 mod variants;
+mod week;
 mod worn;
 
 use std::path::{Path, PathBuf};

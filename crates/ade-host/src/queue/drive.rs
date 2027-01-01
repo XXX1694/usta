@@ -18,14 +18,13 @@ use super::deliver::Desk;
 use super::line::{Halt, Signs, is_a_sign};
 use super::mends::Mends;
 use super::network::Network;
-use super::rise::{Rise, rises, waits_for_the_person};
+use super::rise::{Rise, rises, signs_after_the_first, waits_for_the_person};
 use super::talk::last_of;
 use super::variants::Variants;
 use super::{Grounds, Word};
 use crate::wire::Outfit;
 
 const LOOKS_EVERY: Duration = Duration::from_secs(2);
-const SIGNS_EVERY: Duration = Duration::from_secs(60);
 
 pub(crate) struct Live {
     pub(crate) terminal: TerminalId,
@@ -174,6 +173,7 @@ impl Drive {
         }
         drive.knows_the_bases().await;
         drive.rises(&sends).await;
+        drive.gives_a_sign().await;
         drive.mends_rise().await;
         drive.catches_up_with_mornings().await;
         Ok(drive)
@@ -213,7 +213,7 @@ impl Drive {
     }
 
     pub(super) async fn runs(mut self) {
-        let (mut looks, mut signs) = (interval(LOOKS_EVERY), interval(SIGNS_EVERY));
+        let (mut looks, mut signs) = (interval(LOOKS_EVERY), signs_after_the_first());
         looks.set_missed_tick_behavior(MissedTickBehavior::Delay);
         signs.set_missed_tick_behavior(MissedTickBehavior::Delay);
         loop {

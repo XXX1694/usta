@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 
@@ -21,6 +23,13 @@ fn told(what: &str, process: u32) -> String {
 
 fn weighs(host: u32) -> u64 {
     told("rss=", host).parse().unwrap()
+}
+
+fn told_in(written: &Path) -> impl FnMut() -> u64 + '_ {
+    move || {
+        let told = std::fs::read_to_string(written).unwrap_or_default();
+        told.trim().parse().unwrap_or(0)
+    }
 }
 
 fn files(host: u32) -> usize {
@@ -87,10 +96,18 @@ async fn a_program_that_asks_and_never_reads_the_answers_costs_a_megabyte() {
     let host = window.welcome.pid;
     answers(&mut window).await;
     let before = weighs(host);
-    let asks = "stty raw -echo; yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | \
-                head -c 12000000; stty sane; echo THE-END; sleep 600";
-    let mut screen = window.runs(asks).await;
-    window.until(&mut screen, "THE-END").await;
+    let beside = tempfile::tempdir().unwrap();
+    let written = beside.path().join("pieces");
+    let asks = format!(
+        "stty raw -echo; i=0; while [ $i -lt 32 ]; do \
+         yes \"$(printf '\\033[6n\\033[c\\033[6n\\033[c')\" | head -n 100000; \
+         i=$((i+1)); echo $i > '{}'; done; printf THE-END; sleep 600",
+        written.display()
+    );
+    let mut screen = window.runs(&asks).await;
+    window
+        .until_while(&mut screen, "THE-END", told_in(&written))
+        .await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
 }
@@ -102,10 +119,18 @@ async fn a_title_without_an_end_costs_nothing_and_the_terminal_goes_on() {
     let host = window.welcome.pid;
     answers(&mut window).await;
     let before = weighs(host);
-    let title = "printf 'before\\033]0;'; yes aaaaaaaaaaaaaaa | head -c 80000000; \
-                 printf '\\007'; echo THE-END; read x";
-    let mut screen = window.runs(title).await;
-    window.until(&mut screen, "THE-END").await;
+    let beside = tempfile::tempdir().unwrap();
+    let written = beside.path().join("megabytes");
+    let title = format!(
+        "printf 'before\\033]0;'; i=0; while [ $i -lt 80 ]; do \
+         yes aaaaaaaaaaaaaaa | head -c 1000000; i=$((i+1)); echo $i > '{}'; done; \
+         printf '\\007'; echo THE-END; read x",
+        written.display()
+    );
+    let mut screen = window.runs(&title).await;
+    window
+        .until_while(&mut screen, "THE-END", told_in(&written))
+        .await;
     let after = weighs(host);
     assert!(after < before + MOST_MORE, "{before} -> {after} KB");
     assert!(screen.text().contains("before"), "{}", screen.text());
@@ -198,13 +223,17 @@ async fn ended_programs_keep_no_file_open_and_only_the_last_are_remembered() {
     let mut window = Window::opens(&room).await;
     let host = window.welcome.pid;
     let before = files(host);
+    let mut not_told_of_its_end = BTreeSet::new();
     for _ in 0..40 {
-        let spawn = Spawn::of(TerminalId::new(), None, &shell("echo gone"));
+        let terminal = TerminalId::new();
+        let spawn = Spawn::of(terminal, None, &shell("echo gone"));
         window.says(ToHost::Spawn(spawn)).await;
+        not_told_of_its_end.insert(terminal);
     }
-    let mut ended = 0;
-    while ended < 40 {
-        ended += usize::from(matches!(window.hears().await, ToWindow::Exited(..)));
+    while !not_told_of_its_end.is_empty() {
+        if let ToWindow::Exited(terminal, _) = window.hears().await {
+            not_told_of_its_end.remove(&terminal);
+        }
     }
     let closes = async {
         while files(host) > before + 2 {

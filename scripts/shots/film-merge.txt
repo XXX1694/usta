@@ -1,0 +1,22 @@
+# only films
+# scene road
+wait 600
+record start @OUT@ fps=30
+wait 1600
+repeat 14 scroll id:changes-scroll 0 -14
+wait 900
+click id:changes-commit
+wait 2200
+click id:changes-open-pr
+wait 1300
+key enter
+wait 2200
+click id:changes-open-pr
+wait 2000
+click id:changes-open-pr
+wait 4400
+click id:changes-pr
+wait 1900
+click id:pr-merges
+wait 3200
+record stop

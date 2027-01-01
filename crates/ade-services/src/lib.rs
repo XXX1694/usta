@@ -33,7 +33,8 @@ pub use groups::Group;
 pub use holder::{Holder, Lsof};
 pub use log::Log;
 pub use mcp::{
-    Known, McpServer, McpServers, SentryPlace, Standing, TaskLink, ToolWeights, signs_in,
+    Known, McpServer, McpServers, SentryPlace, Standing, TaskLink, ToolWeights, Transport,
+    WeighedTool, as_in_a_tool, signs_in,
 };
 pub use pipe::Pipe;
 pub use place::{Place, compose_file};

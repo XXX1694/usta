@@ -12,6 +12,10 @@ fn bytes(colour: Hsla) -> [u8; 3] {
     [colour.r, colour.g, colour.b].map(|part| (part * LEVELS).round() as u8)
 }
 
+pub fn page_of_the_usual() -> [u8; 3] {
+    bytes(usual().ground.page)
+}
+
 fn hues(look: &Look) -> Vec<Hsla> {
     let words = match look.is_dark {
         true => look.state.waits,

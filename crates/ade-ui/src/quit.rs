@@ -290,7 +290,7 @@ pub fn request(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> 
     asks_in_sight(cockpit, unfolds, window, cx)
 }
 
-fn unfolds(window: &Window) {
+pub(crate) fn unfolds(window: &Window) {
     #[cfg(target_os = "macos")]
     native::unfolds(window);
     #[cfg(not(target_os = "macos"))]

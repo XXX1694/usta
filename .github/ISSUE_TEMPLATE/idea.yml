@@ -1,0 +1,21 @@
+name: "Idea · Идея"
+description: "Something Usta could do · То, что Usta могла бы делать"
+body:
+  - type: textarea
+    id: trouble
+    attributes:
+      label: "What is hard today · Что сейчас неудобно"
+      description: "The situation, not the solution · Ситуация, а не решение"
+    validations:
+      required: true
+  - type: textarea
+    id: wish
+    attributes:
+      label: "What you would like · Как хотелось бы"
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: "Done when · Готово, когда"
+      description: "What one could see or try to say that it is there · Что можно увидеть или попробовать, чтобы сказать: сделано"

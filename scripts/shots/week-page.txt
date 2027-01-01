@@ -1,0 +1,12 @@
+# scene home
+# only 1440x900-en 880x640-ru
+key cmd-k
+wait 700
+key escape
+wait 500
+key cmd-shift-d
+wait 900
+key cmd-,
+wait 800
+click id:settings-to-here
+wait 900

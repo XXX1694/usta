@@ -1,8 +1,11 @@
+use std::time::Duration;
+
 use serde_json::{Value, json};
 
 use crate::Agent;
 
 const BECOMES: &str = " => ";
+const PRINTS_SOON: Duration = Duration::from_millis(10);
 
 pub fn text(text: &str) -> Value {
     json!([{ "type": "content", "content": { "type": "text", "text": text } }])
@@ -83,6 +86,18 @@ impl Agent {
         Some(terminal)
     }
 
+    fn runs_and_leaves(&mut self, command: &str) {
+        let made = self.asks_a_terminal("create", json!({ "command": command }));
+        let terminal = json!({ "terminalId": made["result"]["terminalId"] });
+        if terminal["terminalId"].is_null() {
+            return;
+        }
+        while self.asks_a_terminal("output", terminal.clone())["result"]["output"] == "" {
+            std::thread::sleep(PRINTS_SOON);
+        }
+        self.asks_a_terminal("release", terminal);
+    }
+
     fn does_as_told(&mut self, id: &str, verb: &str, what: &str) {
         match verb {
             "say" => self.says(what),
@@ -93,6 +108,7 @@ impl Agent {
             "run" => {
                 self.runs_in_a_terminal(what);
             }
+            "run-and-leave" => self.runs_and_leaves(what),
             "run-elsewhere" => {
                 let env = json!([{ "name": "CART", "value": "full" }, { "name": "TERM", "value": "dumb" }]);
                 self.runs_as_said(json!({ "command": what, "cwd": "/", "env": env }));

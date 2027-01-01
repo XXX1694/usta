@@ -28,6 +28,11 @@ pub const PR_TITLE: &str = "pr-title";
 pub const PR_BODY: &str = "pr-body";
 pub const PR_BASE: &str = "pr-base";
 pub const PR_AS_A_DRAFT: &str = "pr-as-a-draft";
+pub const ISSUE_NOTE: &str = "issue-note";
+pub const ISSUE_NOTE_COPY: &str = "issue-note-copy";
+pub const ISSUE_NOTE_CANCEL: &str = "issue-note-cancel";
+pub const ISSUE_NOTE_SEND: &str = "issue-note-send";
+pub const ISSUE_NOTE_TOLD: &str = "issue-note-told";
 pub const PR_NEW_THERE: &str = "pr-new-there";
 
 pub fn pr_check(group: &str, name: &str) -> ElementId {

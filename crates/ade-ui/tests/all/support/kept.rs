@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
@@ -15,10 +16,11 @@ use super::{cockpit, feed, frame, open_on, project, session};
 pub const MENU: &str = "popup-menu";
 pub const RENAME: usize = 0;
 pub const BESIDE: usize = 2;
-pub const ACT: usize = 6;
-pub const ARCHIVE: usize = 7;
-pub const DELETE: usize = 9;
-pub const UNARCHIVE: usize = 6;
+pub const COPY_LINK: usize = 5;
+pub const ACT: usize = 7;
+pub const ARCHIVE: usize = 8;
+pub const DELETE: usize = 10;
+pub const UNARCHIVE: usize = 7;
 const ROOM_IS_THERE: usize = 30;
 
 pub struct Kept {
@@ -50,6 +52,17 @@ pub fn kept(count: usize) -> Kept {
 }
 
 impl Kept {
+    pub fn a_way_back(&self) -> PathBuf {
+        let taken = time::now() - chrono::Duration::days(1);
+        let schema = self.store.schema_version().unwrap() - 1;
+        let when = taken.format("%Y%m%d-%H%M%S-%3f");
+        let copies = self.folder.path().join("copies");
+        std::fs::create_dir_all(&copies).unwrap();
+        let copy = copies.join(format!("usta-v{schema}-{when}.db"));
+        std::fs::copy(self.folder.path().join("usta.db"), &copy).unwrap();
+        copy
+    }
+
     pub fn loses(&self, table: &str) {
         let done = std::process::Command::new("/usr/bin/sqlite3")
             .arg(self.folder.path().join("usta.db"))

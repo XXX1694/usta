@@ -162,6 +162,15 @@ static OLDEST_FIRST: &[Version] = &[
             say::versions::goes_back,
         ],
     },
+    Version {
+        tag: "0.15.0-beta.43",
+        day: Some(Day(1, JANUARY)),
+        lines: &[
+            say::versions::servers_as_cards,
+            say::versions::commit_says,
+            say::versions::only_this_mac,
+        ],
+    },
 ];
 
 impl Version {

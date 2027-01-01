@@ -9,6 +9,7 @@ use gpui_kit::component::{Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Context, Div, Entity, MouseButton, Window};
 
+use crate::address::{Address, Place};
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::transcript;
@@ -123,6 +124,7 @@ fn items(
         )),
     };
     let menu = of_the_talk(menu, cockpit, &session);
+    let menu = of_the_links(menu, cockpit, id, cx);
     if running {
         return menu.separator().item(entry(
             say::commands::end_session(),
@@ -169,21 +171,50 @@ fn items(
 }
 
 fn of_the_talk(menu: PopupMenu, cockpit: &Entity<Cockpit>, session: &TaskSession) -> PopupMenu {
+    let menu = menu.separator();
     if !session.talks_in_the_chat() {
         return menu;
     }
     let id = session.id;
-    menu.separator()
-        .item(entry(
-            say::session_menu::copy_the_talk(),
-            cockpit,
-            move |cockpit, window, cx| transcript::copy(&cockpit, id, window, cx),
-        ))
-        .item(entry(
-            say::session_menu::save_the_talk(),
-            cockpit,
-            move |cockpit, window, cx| transcript::save(&cockpit, id, window, cx),
-        ))
+    menu.item(entry(
+        say::session_menu::copy_the_talk(),
+        cockpit,
+        move |cockpit, window, cx| transcript::copy(&cockpit, id, window, cx),
+    ))
+    .item(entry(
+        say::session_menu::save_the_talk(),
+        cockpit,
+        move |cockpit, window, cx| transcript::save(&cockpit, id, window, cx),
+    ))
+}
+
+fn of_the_links(
+    menu: PopupMenu,
+    cockpit: &Entity<Cockpit>,
+    id: ade_core::SessionId,
+    cx: &App,
+) -> PopupMenu {
+    let view = cockpit.read(cx);
+    let whole = Address {
+        session: id,
+        place: Place::Session,
+    };
+    let links = [
+        (say::links::copy(), Some(whole)),
+        (
+            say::links::copy_the_question(),
+            view.address_of_the_question(id),
+        ),
+        (say::links::copy_the_pr(), view.address_of_the_pr(id)),
+    ];
+    let links = links
+        .into_iter()
+        .filter_map(|(label, address)| Some((label, address?)));
+    links.fold(menu, |menu, (label, address)| {
+        menu.item(entry(label, cockpit, move |_, window, cx| {
+            address.copy(window, cx);
+        }))
+    })
 }
 
 fn entry(

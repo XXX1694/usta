@@ -22,7 +22,7 @@ A new version is loaded ahead, checked and put in place when Usta is closed or b
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh updates`.
+One picture: `scripts/play.sh feature updates`.
 
 Preconditions:
 
@@ -36,3 +36,4 @@ Steps:
 
 - Nothing is loaded by itself on an expensive or constrained network, nor by a copy that cannot replace itself.
 - Never let a run update the installed Usta of a person.
+- No script plays a window that really hangs or a disk that is really full. A new version that hangs is a stand-in that sleeps for ever in `ade-release/tests/all/hangs.rs`; the full disk is a small image of `hdiutil` that an image of an update fills, in `ade-release/src/note.rs`. Both run on a Mac only and open no window.

@@ -23,7 +23,7 @@ The panel shows what differs from the last commit, whoever changed it: files, li
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh changes`.
+One picture: `scripts/play.sh feature changes`.
 
 Preconditions:
 

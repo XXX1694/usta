@@ -1,3 +1,5 @@
+use std::path::Path;
+
 use crate::caller::Token;
 
 const PROGRAMS: [&str; 2] = ["dev.usta.app", "usta-host"];
@@ -20,22 +22,40 @@ fn wanted(team: &str) -> Option<String> {
     })
 }
 
+fn is_wrong_for(own: &Team, meets: impl FnOnce(&str) -> bool) -> bool {
+    match own {
+        Team::Nobody => false,
+        Team::NotRead => true,
+        Team::Named(team) => !wanted(team).is_some_and(|wanted| meets(&wanted)),
+    }
+}
+
 fn is_wrong_beside(own: &Team, token: Option<Token>) -> bool {
-    let team = match own {
-        Team::Nobody => return false,
-        Team::NotRead => return true,
-        Team::Named(team) => team,
-    };
-    let is_signed = |token| wanted(team).is_some_and(|wanted| asked::meets(token, &wanted));
-    !token.is_some_and(is_signed)
+    is_wrong_for(own, |wanted| {
+        token.is_some_and(|token| asked::meets(token, wanted))
+    })
+}
+
+fn is_wrong_at_beside(own: &Team, program: &Path) -> bool {
+    is_wrong_for(own, |wanted| asked::meets_at(program, wanted))
 }
 
 pub(crate) fn is_wrong(token: Option<Token>) -> bool {
     is_wrong_beside(&asked::own_team(), token)
 }
 
+pub(crate) fn is_wrong_at(program: &Path) -> bool {
+    is_wrong_at_beside(&asked::own_team(), program)
+}
+
+#[cfg(all(test, target_os = "macos"))]
+pub(crate) fn is_not_of_apple(program: &Path) -> bool {
+    !asked::meets_at(program, "anchor apple")
+}
+
 #[cfg(target_os = "macos")]
 mod asked {
+    use std::path::Path;
     use std::ptr::null_mut;
     use std::sync::OnceLock;
 
@@ -43,8 +63,9 @@ mod asked {
     use core_foundation::data::CFData;
     use core_foundation::dictionary::{CFDictionary, CFDictionaryRef};
     use core_foundation::string::{CFString, CFStringRef};
+    use core_foundation::url::CFURL;
     use security_framework::os::macos::code_signing::{
-        Flags, GuestAttributes, SecCode, SecRequirement,
+        Flags, GuestAttributes, SecCode, SecRequirement, SecStaticCode,
     };
 
     use super::{Team, Token};
@@ -100,10 +121,25 @@ mod asked {
             _ => false,
         }
     }
+
+    pub(super) fn meets_at(program: &Path, wanted: &str) -> bool {
+        let Some(file) = CFURL::from_path(program, false) else {
+            return false;
+        };
+        let code = SecStaticCode::from_path(&file, Flags::NONE);
+        let requirement = wanted.parse::<SecRequirement>();
+        let every_part = Flags::CHECK_ALL_ARCHITECTURES;
+        match (code, requirement) {
+            (Ok(code), Ok(wanted)) => code.check_validity(every_part, &wanted).is_ok(),
+            _ => false,
+        }
+    }
 }
 
 #[cfg(not(target_os = "macos"))]
 mod asked {
+    use std::path::Path;
+
     use super::{Team, Token};
 
     pub(super) fn own_team() -> Team {
@@ -111,6 +147,10 @@ mod asked {
     }
 
     pub(super) fn meets(_: Token, _: &str) -> bool {
+        false
+    }
+
+    pub(super) fn meets_at(_: &Path, _: &str) -> bool {
         false
     }
 }
@@ -155,6 +195,40 @@ mod tests {
             is_wrong_beside(&Team::NotRead, None),
             "in doubt nobody comes in"
         );
+    }
+
+    #[test]
+    fn a_file_is_known_by_its_signature_before_anybody_starts_it() {
+        let folder = tempfile::tempdir().unwrap();
+        let apples = Path::new("/usr/bin/nc");
+        let unsigned = folder.path().join("Usta");
+        std::fs::write(&unsigned, "#!/bin/sh\ncat\n").unwrap();
+        let copied = folder.path().join("nc");
+        std::fs::copy(apples, &copied).unwrap();
+        let mut changed = std::fs::read(apples).unwrap();
+        let last = changed.len() - 1;
+        changed[last / 2] ^= 0xff;
+        let spoiled = folder.path().join("spoiled");
+        std::fs::write(&spoiled, changed).unwrap();
+
+        assert!(asked::meets_at(apples, "anchor apple"));
+        assert!(asked::meets_at(apples, "identifier \"com.apple.nc\""));
+        assert!(asked::meets_at(&copied, "anchor apple"), "it is the file");
+        assert!(!asked::meets_at(apples, "identifier \"com.apple.ls\""));
+        assert!(!asked::meets_at(apples, &wanted("ABCDE12345").unwrap()));
+        assert!(!asked::meets_at(&unsigned, "anchor apple"));
+        assert!(!asked::meets_at(&spoiled, "anchor apple"), "changed since");
+        assert!(!asked::meets_at(
+            &folder.path().join("nothing"),
+            "anchor apple"
+        ));
+
+        assert!(!is_wrong_at(&unsigned), "the tests are signed by nobody");
+        let ours = Team::Named("ABCDE12345".to_owned());
+        assert!(is_wrong_at_beside(&ours, apples), "nc is not of our team");
+        assert!(is_wrong_at_beside(&ours, &unsigned));
+        assert!(is_wrong_at_beside(&Team::NotRead, apples));
+        assert!(!is_wrong_at_beside(&Team::Nobody, &unsigned));
     }
 
     #[test]

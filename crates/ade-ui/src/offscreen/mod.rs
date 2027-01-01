@@ -14,6 +14,8 @@ mod platform;
 mod script;
 #[cfg(all(feature = "driver", debug_assertions))]
 mod spacious;
+#[cfg(all(feature = "driver", debug_assertions))]
+mod theme;
 
 use std::ffi::OsStr;
 
@@ -24,6 +26,7 @@ use anyhow::{Result, bail};
 use gpui_kit::{App, Application, Window};
 
 use crate::desk::{Eyes, StandIn};
+use crate::look::Look;
 
 #[cfg(all(feature = "driver", debug_assertions))]
 pub use script::Script;
@@ -95,6 +98,7 @@ pub fn application() -> Result<(Application, Option<Script>)> {
     }
     #[cfg(target_os = "macos")]
     leave::as_told();
+    theme::wear(&pretended_look().unwrap_or_default())?;
     let real = gpui_kit::platform::current_platform(false);
     let Some(from) = std::env::var(SCRIPT).ok().filter(|from| !from.is_empty()) else {
         let platform = platform::Unseen::over(real);
@@ -108,6 +112,14 @@ pub fn application() -> Result<(Application, Option<Script>)> {
 
 pub fn is_driven() -> bool {
     ABLE && std::env::var_os(ASKED).is_some_and(|asked| !asked.is_empty())
+}
+
+pub fn holds_the_clock(is_a_scene: bool, is_a_demo: bool) -> bool {
+    held(is_a_scene, is_a_demo, is_driven())
+}
+
+fn held(is_a_scene: bool, is_a_demo: bool, is_driven: bool) -> bool {
+    is_a_scene || (is_a_demo && is_driven)
 }
 
 pub fn pasteboard(general: impl FnOnce() -> String) -> Option<String> {
@@ -154,6 +166,16 @@ pub fn pretended_crowd() -> Option<usize> {
 pub fn pretended_look() -> Option<String> {
     let id = std::env::var(LOOK).ok()?;
     is_driven().then_some(id)
+}
+
+#[cfg(all(feature = "driver", debug_assertions))]
+pub fn pretended_theme() -> Option<&'static Look> {
+    theme::worn()
+}
+
+#[cfg(not(all(feature = "driver", debug_assertions)))]
+pub fn pretended_theme() -> Option<&'static Look> {
+    None
 }
 
 pub fn pretended_text() -> Option<TextSize> {
@@ -285,6 +307,16 @@ mod tests {
         assert!(allowed(Some(socket), Some(script), true).is_ok());
         assert!(allowed(None, Some(script), true).is_err());
         assert!(allowed(None, Some(script), false).is_err());
+    }
+
+    #[test]
+    fn a_driven_story_holds_its_clock_as_a_scene_does_and_a_story_for_a_person_runs_by_the_wall() {
+        let (a_scene, a_demo, driven) = (true, true, true);
+        assert!(held(a_scene, a_demo, !driven));
+        assert!(held(a_scene, a_demo, driven));
+        assert!(held(!a_scene, a_demo, driven));
+        assert!(!held(!a_scene, a_demo, !driven));
+        assert!(!held(!a_scene, !a_demo, driven));
     }
 
     #[test]

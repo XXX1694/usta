@@ -14,6 +14,10 @@ ru = "Добавить"
 en = "Themes of your own"
 ru = "Свои темы"
 
+[of_the_community]
+en = "Community themes"
+ru = "Темы сообщества"
+
 [a_theme_is_a_file]
 en = "A theme is a small text file, you can share it"
 ru = "Тема это небольшой текстовый файл, им можно поделиться"

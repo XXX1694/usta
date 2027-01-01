@@ -1,4 +1,5 @@
 mod bases;
+mod came;
 mod checks;
 mod checks_tab;
 mod editor;
@@ -88,6 +89,7 @@ pub struct ProjectView {
     written_for: Option<ProjectId>,
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
+    told_of: Option<ProjectId>,
     _observers: [Subscription; 3],
 }
 
@@ -99,6 +101,7 @@ impl ProjectView {
             cx.observe(&cockpit, |this, _, cx| {
                 this.follow_knowledge(cx);
                 this.follow_to_the_copies(cx);
+                this.has_seen_what_came(cx);
                 cx.notify();
             }),
             cx.observe(&sources, |_, _, cx| cx.notify()),
@@ -115,6 +118,7 @@ impl ProjectView {
             written_for: None,
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
+            told_of: None,
             _observers: observers,
         }
     }
@@ -306,6 +310,8 @@ impl Render for ProjectView {
             .clone()
             .filter(|_| broken.is_none())
             .map(|problem| page::remark(leaf, ids::PROJECT_PROBLEM, problem, danger));
+        let what_came = self.what_came(&project, leaf, cx);
+        let stays_out = self.stays_out(id, leaf, cx);
         let view = self.cockpit.read(cx);
         let fault = view.fault_of_project(id).or(broken);
         let reachable = !view.is_out_of_reach(id);
@@ -317,6 +323,8 @@ impl Render for ProjectView {
             .when(reachable, |column| {
                 column
                     .child(leaf.row(div().flex().child(tabs)).pt(space::S6))
+                    .children(what_came)
+                    .children(stays_out)
                     .children(own_line)
                     .children(problem)
                     .child(body)

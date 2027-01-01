@@ -4,13 +4,15 @@ Usta is a native, GPU-accelerated Agentic Development Environment (ADE) written 
 
 - Product vision: `docs/VISION.md`
 - Phases and acceptance criteria: `docs/ROADMAP.md`
-- Live state, decisions, blockers: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction
+- Where the work stands, what only the owner can do, known issues: `docs/PROGRESS.md` — read it at the start of every session and after every context compaction. It is short and stays so
+- What was decided and measured before, release by release: `docs/history/`. Grep it for a reason; never read it whole, and not at the start of a session
 - Notes of a branch for the journals: `docs/notes/`, one file for a branch, see Git
 - **Backlog**: GitHub Issues, https://github.com/XXX1694/usta/issues, rules in `docs/backlog/README.md`. When the owner says "backlog" or «бэклог» in a prompt, open the issues first, before the roadmap, the journals or old branches: they hold what is left. Read and close issues; do not keep item lists in markdown. Titles keep `Б-<n>`. A finished item is closed, with a human line in `CHANGELOG.md`. Owner-only checks carry `backlog:owner`.
 - What Usta can do and how a person gets there: `.claude/skills/verify-usta/references/features/README.md`. A change of what a person can do changes its file there in the same commit
-- Design system (roles, components, tokens; `--gallery` shows them): `docs/DESIGN.md`
+- Design system (roles, tokens, the rules of every screen; `--gallery` shows them): `docs/DESIGN.md`. Components and the rules of one surface lie in `docs/design/`: read the part of the surface you touch
 - Verified dependency versions: `docs/DEPENDENCIES.md`
 - Cached GPUI Kit guides: `.ade/docs/`
+- Night of the queue, the way of a word to an agent, the line between window and host: `docs/NIGHT.md`, drawn and held by tests
 
 ## Commands
 
@@ -24,15 +26,19 @@ cargo run -p ade-ui
 cargo run -p ade-ui -- --smoke
 ./scripts/check.sh
 ./scripts/bundle-macos.sh
+./scripts/play.sh scene home
+./scripts/map-walk.sh --quick
 ```
 
-`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac when a crate that lives there, or a crate it depends on, changed. `scripts/ci/mac-check.sh` pushes the head to `super/ci-<name>`, waits, and deletes the branch. A job that got no Mac is asked for again by `again.yml`.
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac when a crate that lives there, or a crate it depends on, changed. What the tests of `ade-core` read counts as `ade-core` there, without the crates that depend on it: every crate, `scripts/`, `docs/`, the skill `verify-usta`, the workflow `map`, the READMEs and this file (`scripts/touched.sh`). `scripts/ci/mac-check.sh` pushes the head to `super/ci-<name>`, waits, and deletes the branch. A job that got no Mac is asked for again by `again.yml`.
 
 The window on Linux: `scripts/window-linux.sh` packs the built tests once and shares them out among machines. What only a Mac can tell stands name by name in `scripts/window-only-on-the-mac.txt`; the part `window-linux-list` fails when a name there is no test any more or passes without a Mac. A test that opens the clipboard, a font, Metal, a menu of macOS or a program of Apple belongs into that list, with the reason in the commit.
 
 `bundle-macos.sh` builds `target/bundle/Usta.app` and `Usta-<version>.dmg`. The bundle is a release build and opens a real window: an agent runs it only with `--smoke`.
 
 `--smoke` opens the main window, renders the first frame, prints `SMOKE_OK` and exits with code 0. It is the only way an agent verifies the GUI launches. Run it under `timeout 60`.
+
+`play.sh` is how an agent looks at Usta: it builds the program with the driver, opens it without a window in a home and a store of its own, plays a scene of the demo, a feature of the map or a list of orders, and prints the path of the picture. `map-walk.sh` says which features of the map a branch touches, replays them and runs the tests that hold them; the workflow `map` walks `beta` once a day. Both are told in `.claude/skills/verify-usta/SKILL.md`.
 
 The dev profile keeps no debug information and no incremental state, so a full run takes 3 to 4 GB. For a debugger, a backtrace with lines or a crash report with names: `cargo test --profile debugger`. Whoever edits one crate for hours and has the space sets `CARGO_INCREMENTAL=1`: an edit costs 11 s instead of 17 s, the folder grows by 5 GB.
 
@@ -122,11 +128,14 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | Nothing blocking on the GPUI main thread | Review + UI tests; no file/network/git/SQLite on that thread |
 | `ElementId` from domain ids | Review and UI tests |
 | One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
-| Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `verify-usta` map files |
+| Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `scripts/map-walk.sh` and the daily workflow `map`; `verify-usta` map files |
+| A change of scripts or the map is checked on its own branch; a push that changes only documents (`docs/`, a `.md` of the root) starts no check, on `beta` neither, and is read by the next check that runs | `scripts/touched.sh` counts all three as `ade-core`, `ade-core` `touched::`; `paths-ignore` in `check.yml` leaves a push of documents out |
 | Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
 | Overnight handoff complete | `overnight-usta` contract; decision log for morning audit |
+| `docs/PROGRESS.md` and `docs/DESIGN.md` stay short; history and single surfaces lie beside them | `ade-core` `short_reading` tests |
+| A pull request carries the verdict of a review its author did not write | `scripts/verdict.sh <pr>` fails without a verdict that read the head commit, names another reviewer than the author and leaves nothing required open (`ade-core` `verdict` tests hold the script). Nothing runs it by itself and it believes the names it is given: review-only, debt |
 
 Treat review-only rows as debt and promote them with `correct-usta` after the second failure.
 
@@ -142,18 +151,20 @@ Treat review-only rows as debt and promote them with `correct-usta` after the se
 
 - Every piece of work has its own worktree in `.claude/worktrees/`, cut from a fresh `origin/beta`. The main checkout may stand on an old branch: read and change nothing there. Remove a worktree after its merge.
 - Conventional Commits, one commit per coherent piece. Commit and push the branch often. A branch lives a day at most.
-- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes into the three documents and deletes them.
-- Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again.
+- `CHANGELOG.md`, `docs/PROGRESS.md` and `docs/DESIGN.md` are not edited in a branch: two branches would always collide there. A branch brings `docs/notes/<branch>.md`, a slash in its name written as a hyphen, with the sections `## Changelog`, `## Progress` and `## Design`, as far as it has something to say. Whoever releases moves the notes and deletes them: `## Changelog` into `CHANGELOG.md`, `## Progress` into a new `docs/history/PROGRESS-<version>.md` and only what a session needs at its start into `docs/PROGRESS.md`, `## Design` into `docs/DESIGN.md` or `docs/design/` (`docs/notes/README.md`).
+- Merges go into `beta` by pull request, one at a time: bring the branch up to date, check, review, merge, then the next one. A new commit after a review is reviewed again. The verdict stands at the pull request in the form of `review-usta`, and `./scripts/verdict.sh <pr>` says whether it stands.
 - Never force-push, never rewrite pushed history, never `git push --tags`.
+- `CHANGELOG.ru.md` and `CHANGELOG.kk.md` are left alone in a branch as well: whoever releases writes the first points of the version there, in Russian and in Kazakh.
 
 ## Release
 
 A push to `beta` publishes nothing. A tag does.
 
-1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the README is true, and all of it is merged into `beta`.
+1. `version` in `Cargo.toml` is raised, the notes are moved into the journals, the first points of the version stand in Russian and Kazakh in `CHANGELOG.ru.md` and `CHANGELOG.kk.md`, the README is true, and all of it is merged into `beta`.
 2. `./scripts/check.sh` is green on exactly that commit.
 3. The tag is `v<version>-beta.<number>`. The number is one higher than that of the last release and becomes the build number of the app. A tag without a number counts as newer than every numbered build of its version, so an installed Usta would be offered its own release. Push this one tag by its name: `git push origin v<version>-beta.<number>`.
-4. GitHub builds the image of that commit, after its own check when the commit has none that is green, then signs it, has Apple check it and publishes it in the environment `release`, which only a tag `v*` may use. Without the secrets there it stops before signing: `./scripts/release/finish.sh <tag>` takes the image GitHub built and does the rest on a Mac that has the Developer ID and the profile `usta-notary`. `./scripts/publish.sh <tag>` does everything here, for a day without GitHub; it wants the green report of `check.sh` for the commit. All of them refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is made by `scripts/release/notes.sh` from the image: it says what macOS will say. The private key is never exported by an agent.
+4. GitHub builds the image of that commit, after its own check when the commit has none that is green, then signs it, has Apple check it and publishes it in the environment `release`, which only a tag `v*` may use. Without the secrets there it stops before signing: `./scripts/release/finish.sh <tag>` takes the image GitHub built and does the rest on a Mac that has the Developer ID and the profile `usta-notary`. `./scripts/publish.sh <tag>` does everything here, for a day without GitHub; it wants the green report of `check.sh` for the commit. All of them refuse a tag of another version, without a number, with a number that is not above the last one, or on a commit that is not in `beta`, and leave a release that exists alone. The text of a release is made by `scripts/release/notes.sh`: first three to seven points of `CHANGELOG.md` for this version, 1,000 letters at most (`whats-new.sh`), then, from the image, what macOS will say. GitHub puts its list of pull requests below, and once the release exists `tongues.sh` puts the same points in Russian and Kazakh below that list: an Usta that is out reads the first 4,000 letters of the page and must find the list there, as it did before. The private key is never exported by an agent.
    It also walks Usta the way a person starts it (`person.yml`, `scripts/as-a-person.py`: with the host, every answer read in the window) and publishes nothing while one answer is missing; before `publish.sh` run that walk by hand.
+   The `claude` of that walk is a stand-in, so it cannot tell whose server answers `mcp__usta__…` when a project names a server `usta` too, and Claude Code promises no order there. Before a release run `./scripts/person/namesake.sh` by hand, on a Mac where the real `claude` is signed in: it asks one question of the cheapest model and must end with `NAMESAKE_OK`. It proves the headless `claude -p` and a server of `.mcp.json` only. No workflow runs it.
 5. Download the image, compare its hash, check the signature and the build number, run it with `--smoke`.
 6. A bad release is not deleted: `gh release edit <the one before> --latest`, then a new version.

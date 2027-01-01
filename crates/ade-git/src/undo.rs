@@ -12,6 +12,7 @@ use crate::halfway::{Halfway, halfway};
 use crate::join::Joined;
 use crate::join::back::takes_back;
 use crate::leftover;
+use crate::own;
 use crate::quiet::Staged;
 use crate::repo;
 use crate::run::Git;
@@ -20,7 +21,6 @@ const MERGE_HEAD: &str = "MERGE_HEAD";
 const MERGE_MODE: &str = "MERGE_MODE";
 const MERGE_MSG: &str = "MERGE_MSG";
 const INDEX: &str = "index";
-const OWN: &str = "usta";
 const EMPTY_MARK: &str = "MERGE_HEAD.usta";
 const BUSY: Duration = Duration::from_secs(5);
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
@@ -287,10 +287,9 @@ fn merging(git: &Git<'_>) -> Result<Option<String>, GitError> {
 
 fn staged(git: &Git<'_>) -> Result<Option<String>, GitError> {
     let folder = repo::git_dir(&repo::open(git.dir())?)?;
-    let own = folder.join(OWN);
-    fs::create_dir_all(&own)?;
+    fs::create_dir_all(own::folder_in(&folder))?;
     let look = LOOKS.fetch_add(1, Ordering::Relaxed);
-    let copy = own.join(format!("looked-{}-{look}.index", process::id()));
+    let copy = own::a_look_at_the_index(&folder, process::id(), look);
     if let Err(error) = fs::copy(folder.join(INDEX), &copy)
         && error.kind() != ErrorKind::NotFound
     {

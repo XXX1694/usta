@@ -116,6 +116,11 @@ impl Door for Server {
         self.hears("close");
         Ok(())
     }
+
+    fn comment(&self, _: &Repo, _: u64, _: &str) -> Result<(), Lack> {
+        self.hears("comment");
+        Ok(())
+    }
 }
 
 struct There(Arc<Server>);

@@ -9,6 +9,7 @@ mod board_line;
 mod broke;
 mod by_usta;
 mod called;
+mod calls;
 pub(crate) mod cards;
 mod changing;
 mod chapter;
@@ -134,6 +135,7 @@ pub struct SessionView {
     trimmed: u64,
     sought: Option<pages::Sought>,
     find: Option<find::Find>,
+    calls: Option<calls::Calls>,
     found: found::Found,
     working: HashMap<SessionId, Instant>,
     finished: HashMap<SessionId, thinking::Finished>,
@@ -289,6 +291,7 @@ impl SessionView {
             trimmed: 0,
             sought: None,
             find: None,
+            calls: None,
             found: found::Found::default(),
             working: HashMap::new(),
             finished: HashMap::new(),

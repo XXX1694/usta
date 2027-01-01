@@ -52,6 +52,9 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         glass: Glass::Clear,
         status_bar: false,
         counts_me: false,
+        menu_bar: Some(true),
+        counts_what_opens: false,
+        asks_what_was_in_the_way: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()
@@ -296,4 +299,64 @@ fn a_key_that_cannot_be_read_costs_only_itself_and_stays_in_the_file() {
     assert_eq!(kept["keys"]["Later"]["a"], 1);
     assert_eq!(kept["keys"]["NewSession"], "cmd-t");
     assert!(kept["keys"].get("ShowTeam").is_none());
+}
+
+#[test]
+fn the_sign_in_the_menu_bar_is_off_until_a_person_turns_it_on() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    assert!(!Prefs::default().shows_a_sign_in_the_menu_bar());
+    let written = [
+        ("{}", None, false),
+        (r#"{ "menu_bar": null }"#, None, false),
+        (r#"{ "menu_bar": "perhaps" }"#, None, false),
+        (r#"{ "menu_bar": true }"#, Some(true), true),
+        (r#"{ "menu_bar": false }"#, Some(false), false),
+    ];
+    for (text, chosen, is_on) in written {
+        fs::write(&file, text).unwrap();
+        let read = Prefs::load(&file).unwrap();
+        assert_eq!(read.menu_bar, chosen, "{text}");
+        assert_eq!(read.shows_a_sign_in_the_menu_bar(), is_on, "{text}");
+    }
+}
+
+#[test]
+fn who_never_chose_about_the_sign_keeps_no_choice_when_another_setting_is_saved() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    let mut prefs = Prefs {
+        sounds: false,
+        ..Prefs::default()
+    };
+    prefs.save(&file).unwrap();
+    let kept: serde_json::Value =
+        serde_json::from_str(&fs::read_to_string(&file).unwrap()).unwrap();
+    assert!(
+        kept["menu_bar"].is_null(),
+        "a later usual value reaches them"
+    );
+    assert_eq!(Prefs::load(&file).unwrap().menu_bar, None);
+    for chosen in [true, false] {
+        prefs.menu_bar = Some(chosen);
+        prefs.save(&file).unwrap();
+        assert_eq!(Prefs::load(&file).unwrap().menu_bar, Some(chosen));
+    }
+}
+
+#[test]
+fn what_stays_on_this_mac_is_counted_and_asked_unless_the_file_says_no_or_is_unclear() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(&file, r#"{ "sounds": false }"#).unwrap();
+    let usual = Prefs::load(&file).unwrap();
+    assert!(usual.counts_what_opens && usual.asks_what_was_in_the_way);
+    fs::write(
+        &file,
+        r#"{ "counts_what_opens": "perhaps", "asks_what_was_in_the_way": false }"#,
+    )
+    .unwrap();
+    let chosen = Prefs::load(&file).unwrap();
+    assert!(!chosen.counts_what_opens, "an unclear word counts nothing");
+    assert!(!chosen.asks_what_was_in_the_way);
 }

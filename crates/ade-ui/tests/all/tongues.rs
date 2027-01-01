@@ -164,10 +164,23 @@ fn a_server_starts_only_when_the_person_allows_it_and_shows_mistakes(cx: &mut Te
     });
     assert_eq!(spoken.as_deref(), Some("bad!"), "said aloud too");
     yard.presses("cmd-up");
+    yard.cx.simulate_input("\n");
+    yard.presses("up");
+    yard.cx.simulate_input("// bad");
+    assert_eq!(yard.text(), format!("// bad\n{TEXT}"));
+    yard.waits_for_mistakes(&["bad", "bad"]);
+}
+
+#[gpui_kit::test]
+fn an_answer_for_the_text_before_the_last_key_lies_on_its_words(cx: &mut TestAppContext) {
+    let mut yard = yard(cx, &CRATE);
+    yard.has_a_server("lags");
+    yard.opens_the_crate(TEXT);
+    yard.answers(0);
+    yard.waits_until_it_stands(|it| *it == Standing::Ready);
+    yard.waits_for_one_mistake();
+    yard.presses("cmd-up");
     yard.cx.simulate_input("// bad\n");
-    let told = yard.mistakes();
-    assert!(!told.is_empty(), "it goes with its line");
-    assert!(told.iter().all(|word| word == "bad"), "{told:?}");
     yard.waits_for_mistakes(&["bad", "bad"]);
 }
 

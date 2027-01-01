@@ -9,6 +9,7 @@ use gpui_kit::{App, IntoElement, PathPromptOptions, SharedString, Window};
 
 use super::line::Line;
 use crate::choice::{Hang, Options, choice};
+use crate::look::community::PAGE;
 use crate::look::own::{Own, file_of};
 use crate::look::shelf::{self, Shelf, why};
 use crate::look::{self, ActiveLook as _};
@@ -178,6 +179,12 @@ fn files(cx: &App) -> impl IntoElement + use<> {
     h_flex()
         .mr(-press::PAD)
         .gap(space::S2)
+        .child(
+            Button::new(ids::SETTINGS_COMMUNITY_THEMES)
+                .label(say::themes::of_the_community())
+                .word(cx.theme().muted_foreground, cx)
+                .on_click(|_, _, cx| cx.open_url(PAGE)),
+        )
         .child(
             Button::new(ids::SETTINGS_SAVE_THEME)
                 .label(say::themes::save_as_a_file())

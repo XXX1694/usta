@@ -323,9 +323,18 @@ ru = "Проекты"
 en = "Usta's lines in Claude settings"
 ru = "Строки Usta в настройках Claude"
 
-[written_again]
-en = "Usta writes them again when Claude Code is started"
-ru = "Usta запишет их снова при запуске Claude Code"
+[stay_out_after]
+en = "After that Usta writes nothing there by itself and keeps no files to go back to, until you install the hooks again"
+ru = "После этого Usta сама ничего туда не пишет и не хранит файлы для возврата, пока вы снова не установите хуки"
+
+[taken_out]
+en = "Projects Usta was taken out of"
+ru = "Проекты, из которых Usta убрана"
+
+[writes_nothing_there]
+with = ["n: count"]
+en = { one = "{n} project. Usta writes nothing into it by itself, keeps no files to go back to and does not hear a claude typed in its terminal.", other = "{n} projects. Usta writes nothing into them by itself, keeps no files to go back to and does not hear a claude typed in their terminals." }
+ru = { one = "{n} проект. Usta сама ничего в него не пишет, не хранит файлы для возврата и не слышит claude, набранный в его терминале.", few = "{n} проекта. Usta сама ничего в них не пишет, не хранит файлы для возврата и не слышит claude, набранный в их терминалах.", many = "{n} проектов. Usta сама ничего в них не пишет, не хранит файлы для возврата и не слышит claude, набранный в их терминалах." }
 
 [remove]
 en = "Remove…"
@@ -407,6 +416,11 @@ with = ["n: count"]
 en = { one = "The git folder of {n} project lies elsewhere, so Usta does not know its working copies. If there are any, Usta's lines stay in them.", other = "The git folders of {n} projects lie elsewhere, so Usta does not know their working copies. If there are any, Usta's lines stay in them." }
 ru = { one = "Папка git {n} проекта лежит в другом месте, и Usta не знает его рабочих копий. Если они есть, строки Usta в них останутся.", few = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся.", many = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся." }
 
+[points_go]
+with = ["n: count"]
+en = { one = "In {n} project .git/usta is deleted too. “Go back to here” will no longer work for the messages written until now, and the patches kept of discarded changes go. This cannot be undone.", other = "In {n} projects .git/usta is deleted too. “Go back to here” will no longer work for the messages written until now, and the patches kept of discarded changes go. This cannot be undone." }
+ru = { one = "В {n} проекте удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить.", few = "В {n} проектах удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить.", many = "В {n} проектах удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить." }
+
 [points_stay]
 with = ["n: count"]
 en = { one = "In {n} project the earlier states of files stay in .git/usta until you delete them.", other = "In {n} projects the earlier states of files stay in .git/usta until you delete them." }
@@ -421,9 +435,9 @@ ru = { one = "{n} сессия открыта: она продолжится, и
 en = "No project has a line of Usta in its settings"
 ru = "Строк Usta нет в настройках ни одного проекта"
 
-[lines_come_again]
-en = "Usta writes its lines again when Claude Code is started there."
-ru = "Usta запишет свои строки снова, когда там запустят Claude Code."
+[lines_stay_out]
+en = "Until you install the hooks again, Usta writes nothing there by itself and keeps no files to go back to."
+ru = "Пока вы снова не установите хуки, Usta сама ничего туда не пишет и не хранит файлы для возврата."
 
 [trusted_folders]
 en = "Trusted folders"
@@ -591,3 +605,11 @@ ru = "когда агенты отдыхают"
 [lid_closed_told]
 en = "Usta asks the power management of macOS to skip the sleep of the closed lid. No password is asked and nothing is installed; a restart of the Mac puts everything back. Apple does not document this request: if macOS refuses it, Usta says so and the Mac sleeps as before. With an external display Usta does not touch the lid at all. Another program that holds the lid the same way is not seen by Usta, and its hold ends when Usta gives the lid back. If Usta is ended by force, the closed Mac may stay awake until it is put to sleep from the Apple menu and woken, or restarted; opening the lid is not enough. Leave the closed Mac on a hard surface, not in a bag."
 ru = "Usta просит управление питанием macOS не усыплять Mac при закрытии крышки. Пароль не нужен, ничего не устанавливается; перезагрузка Mac всё возвращает. Apple не описывает этот запрос: если macOS откажет, Usta скажет об этом, и Mac будет засыпать как раньше. С внешним монитором Usta крышку не трогает. Другую программу, которая держит крышку так же, Usta не видит: когда Usta отдаёт крышку, держать перестаёт и та. Если Usta завершить принудительно, закрытый Mac может не уснуть, пока его не усыпят из меню Apple и не разбудят или не перезагрузят; открыть крышку недостаточно. Оставляйте закрытый Mac на твёрдой поверхности, не в сумке."
+
+[menu_bar]
+en = "Sign in the menu bar"
+ru = "Значок в строке меню"
+
+[menu_bar_when]
+en = "While the window is closed and an agent works or waits, a sign in the menu bar of macOS says how many work and who waits. What Home lets you answer is answered there too."
+ru = "Пока окно закрыто, а агент работает или ждёт, значок в строке меню macOS говорит, сколько работает и кто ждёт. Там же можно ответить на то, на что отвечают на Главной."

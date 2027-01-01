@@ -6,7 +6,7 @@
 
 <h1 align="center">Usta</h1>
 
-<p align="center"><b>You give the tasks. Agents do them. Usta calls you when it needs you.</b></p>
+<p align="center"><b>Give the tasks in the evening. In the morning read what is done and what was checked.</b></p>
 
 <p align="center">
   <a href="https://github.com/XXX1694/usta/releases/latest"><img src="https://img.shields.io/github/v/release/XXX1694/usta?style=flat-square&color=2fd3c1&label=download" alt="Download the latest version"></a>
@@ -15,11 +15,11 @@
   <a href="https://github.com/XXX1694/usta/tree/stats"><img src="https://raw.githubusercontent.com/XXX1694/usta/stats/today.svg" alt="How many people use Usta today"></a>
 </p>
 
-<p align="center">A Mac app around your own Claude Code. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
+<p align="center">A Mac app around your own Claude Code. The queue works without you and without the window; by day the same window holds the chat, the diff and the way to the merge. <a href="https://github.com/XXX1694/usta/releases/latest/download/Usta.dmg">Download it</a>, open it and press <i>See a demo</i>: one minute, without an account.</p>
 
 ![A full queue in the evening, then the morning: what is done, what was checked and what fell](docs/screens/night.gif)
 
-**The night and the morning.** Put tasks in a queue and go. In the morning Home says what is done, what was checked and what failed.
+**The night and the morning.** Put tasks in a queue and go: agents do them two at a time, each in its own copy of the project, and leave a fifth of your plan to you. In the morning Home shows every task as a bar from the evening to now: what is done, what was checked, what was not and why something stopped.
 
 ![The diff of four files is read and committed](docs/screens/commit.gif)
 
@@ -63,7 +63,7 @@
 
 All versions are in [Releases](https://github.com/XXX1694/usta/releases), what changed is in the [changelog](CHANGELOG.md).
 
-**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Remove says first what becomes of your `.claude/settings.local.json`. In a project that a version after 0.11.0 was added to, a file that stood there before Usta comes back byte for byte, a file Usta made goes, and so does the line Usta added to `.git/info/exclude`. In a project an earlier version was added to, Usta's lines leave the file, the rest stays letter for letter, and the line in `.git/info/exclude` stays unless you press With that line, because nobody can tell whether it is yours. Usta's lines leave every worktree of the project in the same step, whoever made it, and the line stays only while a worktree still holds a settings file: one of yours, or one Usta cannot read. A folder that git still lists as a worktree of the project although it is another project by now is named and left alone. A settings file that is a link is never changed, and into one that may only be read Usta never begins to write. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta`, the worktrees of agents in `~/.ade/worktrees` and the checkpoints of sessions in `.git/usta` of a project until you delete them. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
+**To remove it**, open Settings → Projects and press Remove, then drag the app to the Trash. Remove says first what becomes of your `.claude/settings.local.json`. In a project that a version after 0.11.0 was added to, a file that stood there before Usta comes back byte for byte, a file Usta made goes, and so does the line Usta added to `.git/info/exclude`. In a project an earlier version was added to, Usta's lines leave the file, the rest stays letter for letter, and the line in `.git/info/exclude` stays unless you press With that line, because nobody can tell whether it is yours. Usta's lines leave every worktree of the project in the same step, whoever made it, and the line stays only while a worktree still holds a settings file: one of yours, or one Usta cannot read. A folder that git still lists as a worktree of the project although it is another project by now is named and left alone. A settings file that is a link is never changed, and into one that may only be read Usta never begins to write. Your history stays in `~/Library/Application Support/Usta`, the log in `~/Library/Logs/Usta`, and the worktrees of agents in `~/.ade/worktrees` until you delete them. The checkpoints of sessions and the patches of changes you discarded lie in `.git/usta` of a project: Remove deletes that folder too, last, and says so first, because it cannot be undone and Go back to here stops working for the messages written until then. The folder stays while git or an agent is at work there, and Remove takes it the next time. It also stays, and Remove tells you so, when something lies in it that Usta did not put there or when nothing proves that the git folder belongs to the project. A worktree may hold work nobody merged. Before that press ⌘Q and choose Stop all and quit: agents work without the window, also after the app is in the Trash. If it is gone already, quit `usta-host` in Activity Monitor.
 
 ## Requirements
 
@@ -73,7 +73,7 @@ All versions are in [Releases](https://github.com/XXX1694/usta/releases), what c
 
 ## What leaves your Mac
 
-Usta has no server and no account. It counts one thing, how many people use it, and you can switch that off.
+Usta has no server and no account. Of what it counts, one thing leaves your Mac: how many people use it, and you can switch that off.
 
 - At every start and every four hours it asks GitHub whether a newer version is out, loads it from there and puts it in place when you quit and nobody works. You can switch both off in Settings.
 - It opens an empty connection to `api.anthropic.com` to see whether Claude can be reached, and sends nothing over it.
@@ -83,7 +83,7 @@ Usta has no server and no account. It counts one thing, how many people use it, 
 - Claude Code talks to Anthropic as it always does, and shows a session on your phone the same way if you sent it there. Another agent talks to its own company.
 - A report about a problem is a text you see and post yourself. Usta only fills in the form on GitHub, without keys and home folders: its text reaches GitHub when the page opens.
 
-Your sessions are kept in a file on this Mac. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta writes the lines again whenever Claude Code is started there. With *Work with the lid closed* switched on, Usta changes one thing in macOS while an agent works: a closed lid no longer brings sleep. That needs no password and installs nothing, and a restart of the Mac undoes it.
+Your sessions are kept in a file on this Mac. Two more things are kept there and go nowhere: how many times a week you opened each of fourteen parts of Usta (New task, which is the form that puts a task into the queue, Preview, Editor, Send to phone, Device board, Voice, Variants, Changes, Terminal, Team, Commits, Files, Services and Command palette), and what you answered when Usta asked, at most once a week, what was in the way. Settings → Only on this Mac names the same fourteen, shows both, copies them when you want to share them yourself, stops the counting, forgets the numbers, forgets one answer or all of them, and switches the question off. The last eight weeks and the last 52 answers are kept; older ones leave by themselves. Adding a project writes lines into its `.claude/settings.local.json`, so that Claude Code tells Usta on this same Mac what it does, and one line into `.git/info/exclude`, so that git does not show that file. Usta keeps the lines up to date when Claude Code is started there. After Settings → Projects → Remove it writes nothing there by itself and keeps no checkpoints of sessions until you install the hooks again: the row in Settings, the page of a project and its menu all offer that. Only two things still go into `.git/usta` there: the patch of a change that is discarded through Usta, so that it can be brought back, and what a merge made through Usta needs while it runs. With *Work with the lid closed* switched on, Usta changes one thing in macOS while an agent works: a closed lid no longer brings sleep. That needs no password and installs nothing, and a restart of the Mac undoes it.
 
 ## Known limits
 
@@ -103,7 +103,7 @@ cargo run -p ade-ui -- --data /tmp/try.db ~/code/app
 ./scripts/bundle-macos.sh
 ```
 
-The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a change in [CLAUDE.md](CLAUDE.md), the idea of the product in [docs/VISION.md](docs/VISION.md).
+How to take part is in [CONTRIBUTING.md](CONTRIBUTING.md). The parts of the program are in [docs/CRATES.md](docs/CRATES.md), the rules of a change in [CLAUDE.md](CLAUDE.md), the idea of the product in [docs/VISION.md](docs/VISION.md).
 
 <h2 id="license">License</h2>
 

@@ -207,6 +207,10 @@ with = ["why"]
 en = "Not drawn: {why}"
 ru = "Не нарисовано: {why}"
 
+[picture_not_drawn]
+en = "This picture could not be drawn"
+ru = "Этот рисунок не удалось нарисовать"
+
 [open_a_path]
 with = ["path"]
 en = "Open {path}"

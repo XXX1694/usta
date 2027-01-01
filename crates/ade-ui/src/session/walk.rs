@@ -132,6 +132,9 @@ impl SessionView {
     }
 
     pub(super) fn step_into_feed(&mut self, window: &Window, cx: &App) {
+        if self.step_into_calls(window) {
+            return;
+        }
         let on = self.walk.is_focused(window);
         let entered = on && !std::mem::replace(&mut self.walking, on);
         if !on {
@@ -159,10 +162,17 @@ impl SessionView {
         self.walk.is_here(key.into()) && self.walk.is_focused(window)
     }
 
-    pub(super) fn sighted<K: Into<Spot>>(&self, key: K) -> Option<impl IntoElement + use<K>> {
-        self.walk
-            .is_here(key.into())
-            .then(|| self.walk.sight_in_list(&self.list, space::S4, space::S4))
+    pub(super) fn sighted(&self, key: impl Into<Spot>) -> Option<AnyElement> {
+        if !self.walk.is_here(key.into()) {
+            return None;
+        }
+        Some(match self.calls_scroll() {
+            Some(scroll) => self.walk.sight_in(scroll).into_any_element(),
+            None => {
+                let sight = self.walk.sight_in_list(&self.list, space::S4, space::S4);
+                sight.into_any_element()
+            }
+        })
     }
 
     pub(super) fn feed_keys(&self, cx: &Context<Self>) -> AnyElement {

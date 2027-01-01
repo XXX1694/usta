@@ -34,6 +34,7 @@ pub(super) struct Issues {
     linked: HashMap<SessionId, IssueLink>,
     watched: HashSet<SessionId>,
     still_open: HashSet<SessionId>,
+    pub(super) writing: HashSet<SessionId>,
     others: HashMap<SessionId, Strangers>,
 }
 
@@ -42,6 +43,19 @@ impl Issues {
         self.linked.remove(&session);
         self.watched.remove(&session);
         self.still_open.remove(&session);
+        self.writing.remove(&session);
+    }
+}
+
+fn with_what_is_kept(known: Option<IssueLink>, kept: IssueLink) -> IssueLink {
+    match known {
+        Some(known) if known.id == kept.id => IssueLink {
+            closed_at: kept.closed_at.or(known.closed_at),
+            told_at: kept.told_at.max(known.told_at),
+            ..known
+        },
+        Some(known) if kept.closed_at.is_none() => known,
+        _ => kept,
     }
 }
 
@@ -65,6 +79,7 @@ fn taken(
         id,
         title: issue.title.clone(),
         closed_at: None,
+        told_at: None,
     };
     Ok(TakenIssue {
         link,
@@ -83,6 +98,7 @@ fn seen(door: &dyn Door, id: IssueId, root: &Path) -> Result<SeenIssue, Lack> {
         id,
         title: secrets.veiled(&title).unwrap_or(title),
         closed_at: None,
+        told_at: None,
     };
     let hid_something = body.hid_something || text.had_hidden_text;
     let body = Body {
@@ -224,12 +240,10 @@ impl Cockpit {
         cx.spawn(async move |this, cx| match read.await {
             Ok(linked) => {
                 this.update(cx, |this, cx| {
-                    for (session, link) in linked {
+                    for (session, kept) in linked {
                         let linked = &mut this.forge.issues.linked;
-                        match link.closed_at {
-                            Some(_) => drop(linked.insert(session, link)),
-                            None => drop(linked.entry(session).or_insert(link)),
-                        }
+                        let known = linked.remove(&session);
+                        linked.insert(session, with_what_is_kept(known, kept));
                     }
                     cx.notify();
                 })

@@ -1,5 +1,7 @@
+mod asks;
 mod scenes;
 mod strangers;
+mod touches;
 
 use std::path::Path;
 use std::time::{Duration, Instant};

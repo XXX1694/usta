@@ -1,3 +1,4 @@
+mod abroad;
 mod act;
 pub(crate) mod call;
 mod databases;
@@ -17,6 +18,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+pub use abroad::Abroad;
 pub use act::{Act, Consequence, Weight};
 pub use fetched::{Fetched, fetched};
 pub use ground::Place;
@@ -63,6 +65,8 @@ pub struct Wish {
     strangers: Option<Box<Strangers>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     private: Option<Box<str>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    abroad: Option<Box<Abroad>>,
 }
 
 impl From<Act> for Wish {
@@ -295,6 +299,10 @@ impl Wish {
 
     pub fn private(&self) -> Option<&str> {
         self.private.as_deref()
+    }
+
+    pub fn abroad(&self) -> Option<&Abroad> {
+        self.abroad.as_deref()
     }
 
     pub fn guard(&self) -> Option<Kind> {

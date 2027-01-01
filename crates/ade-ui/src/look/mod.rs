@@ -1,5 +1,6 @@
 pub mod accent;
 mod code;
+pub mod community;
 mod file;
 pub mod font;
 mod kit;
@@ -22,6 +23,8 @@ use std::sync::{Arc, LazyLock};
 
 use gpui_kit::{App, Global, Hsla, Rgba};
 
+#[cfg(test)]
+pub(crate) use self::community::tests::held;
 use self::file::Source;
 pub use self::file::{Mistake, Wrong};
 #[cfg(test)]
@@ -31,7 +34,7 @@ pub use self::parts::{
     Accent, Agents, Code, Device, Diff, Drawn, Field, Ground, Ink, Line, Pills, Scroll, Sessions,
     Shares, State, Team, Terminal,
 };
-pub use self::picture::{Placed, place};
+pub use self::picture::{Placed, page_of_the_usual, place};
 pub use self::ready::{chosen, follow, name_of, named, ready, wanted};
 use crate::code::{Highlighter, highlighter};
 use crate::tokens::mix;

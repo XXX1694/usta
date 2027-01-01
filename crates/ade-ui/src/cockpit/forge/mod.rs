@@ -1,3 +1,4 @@
+mod comments;
 mod deeds;
 mod drafts;
 mod issues;
@@ -15,6 +16,7 @@ use ade_forge::{Doors, Keeper, News, Place};
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
+pub(crate) use self::comments::NotWritten;
 pub use self::deeds::{PrDeed, Refusal};
 pub use self::drafts::{Drafted, Drafting};
 pub(crate) use self::drafts::{holds_a_key, issue_closed_by};

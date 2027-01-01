@@ -1,9 +1,9 @@
 use std::path::Path;
 
 use ade_core::guard::Kind;
-use ade_core::guard::foreign::{brought, is_quiet};
+use ade_core::guard::foreign::{Touch, brought, is_quiet};
 use ade_core::strangers::Strangers;
-use ade_core::wish::{self, Place, Weight};
+use ade_core::wish::{self, Place, Weight, Wish};
 use ade_core::{Store, TaskSession};
 use ade_words::{Tongue, here};
 
@@ -76,6 +76,59 @@ fn a_tool_passes_when_its_name_says_that_it_looks() {
         "mcp__browser__navigate",
     ] {
         assert!(!is_quiet(tool), "{tool}");
+    }
+}
+
+#[test]
+fn a_call_of_a_server_says_what_it_touches_and_who_reads_it() {
+    for (tool, touch, is_read_by_others) in [
+        ("mcp__linear__get_issue", Touch::Reads, false),
+        ("mcp__linear__create_comment", Touch::Changes, true),
+        ("mcp__claude_ai_Linear__save_issue", Touch::Changes, true),
+        ("mcp__plugin_work_linear__save_issue", Touch::Changes, true),
+        ("mcp__storage__delete_file", Touch::Changes, false),
+        ("mcp__postgres__query", Touch::Unsaid, false),
+        ("mcp__context7__resolve-library-id", Touch::Unsaid, false),
+        ("mcp__github__get_and_merge", Touch::Unsaid, true),
+    ] {
+        let wish = Wish::of_request(tool, "");
+        let abroad = wish.abroad().expect(tool);
+        assert_eq!(abroad.touch(), touch, "{tool}");
+        assert_eq!(abroad.is_read_by_others(), is_read_by_others, "{tool}");
+        assert_eq!(wish.weight(), Weight::Usual, "{tool} is asked as before");
+        assert!(wish.consequences().is_empty(), "{tool}");
+        let kept = serde_json::to_string(&wish).unwrap();
+        assert_eq!(serde_json::from_str::<Wish>(&kept).unwrap(), wish);
+    }
+    for tool in [
+        "mcp__usta__device_tap",
+        "mcp__gemini__glob",
+        "Bash",
+        "WebFetch",
+    ] {
+        assert_eq!(Wish::of_request(tool, "").abroad(), None, "{tool}");
+    }
+}
+
+#[test]
+fn a_server_is_named_in_every_language() {
+    let told = |tongue, tool| {
+        let _here = here(tongue);
+        Wish::of_request(tool, "").abroad().unwrap().said()
+    };
+    let writes = "mcp__linear__create_comment";
+    let reads = "mcp__linear__get_issue";
+    for (tongue, changes, looks) in [
+        (Tongue::English, "Changes data", "By its name it reads"),
+        (Tongue::Russian, "Меняет данные", "Судя по названию, читает"),
+        (Tongue::Kazakh, "өзгертеді", "Атауына қарағанда"),
+    ] {
+        let said = told(tongue, writes);
+        assert!(said.contains("Linear") && said.contains(changes), "{said}");
+        assert_eq!(said.matches('.').count(), 2, "{said}");
+        let said = told(tongue, reads);
+        assert!(said.contains("Linear") && said.contains(looks), "{said}");
+        assert_eq!(said.matches('.').count(), 1, "{said}");
     }
 }
 

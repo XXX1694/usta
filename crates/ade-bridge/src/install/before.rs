@@ -10,12 +10,14 @@ use ade_project::safe::{private_folder, replace_as};
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 
+use super::steps::Step;
 use crate::error::BridgeError;
 use crate::forwarder::Forwarder;
 
 const FOLDER: &str = "before";
-const ONLY_THE_PERSON: u32 = 0o600;
+pub(super) const ONLY_THE_PERSON: u32 = 0o600;
 const KEPT_WITHOUT_ITS_FOLDER: Duration = Duration::from_secs(30 * 24 * 60 * 60);
+const MOST_FOR_ONE_LOOK: Duration = Duration::from_secs(7 * 24 * 60 * 60);
 const LONGEST_AT_THE_DOOR: TimeDelta = TimeDelta::seconds(10);
 const KNOCKS_AGAIN: Duration = Duration::from_millis(10);
 
@@ -49,13 +51,40 @@ pub(super) struct Excluded {
     pub gap: bool,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+struct Missed {
+    looked: u64,
+    lasted: u64,
+}
+
+impl Missed {
+    fn first(now: u64) -> Self {
+        Self {
+            looked: now,
+            lasted: 0,
+        }
+    }
+
+    fn again(self, now: u64) -> Self {
+        let passed = now.saturating_sub(self.looked);
+        Self {
+            looked: now,
+            lasted: self.lasted + passed.min(MOST_FOR_ONE_LOOK.as_secs()),
+        }
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(super) struct Before {
     root: PathBuf,
     pub settings: Was,
     pub excluded: Option<Excluded>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    missed: Option<Missed>,
+    #[serde(default, skip_serializing)]
     missed_since: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    untold: Vec<Step>,
 }
 
 pub(super) struct Alone {
@@ -117,15 +146,52 @@ impl Shelf {
     }
 
     pub fn keeps(&self, root: &Path, settings: Was, excluded: Option<Excluded>) -> io::Result<()> {
-        let before = Before {
+        let untold = self.still_to_tell(root);
+        self.writes(&Before {
             root: known(root),
             settings,
             excluded,
+            missed: None,
             missed_since: None,
-        };
-        let text = serde_json::to_string(&before)?;
+            untold,
+        })
+    }
+
+    fn writes(&self, before: &Before) -> io::Result<()> {
+        let text = serde_json::to_string(before)?;
         private_folder(&self.folder)?;
-        replace_as(&self.place_of(root), text.as_bytes(), Some(ONLY_THE_PERSON))
+        let place = place_in(&self.folder, &before.root);
+        replace_as(&place, text.as_bytes(), Some(ONLY_THE_PERSON))
+    }
+
+    pub fn still_to_tell(&self, root: &Path) -> Vec<Step> {
+        self.holds(root).map(|old| old.untold).unwrap_or_default()
+    }
+
+    pub fn owes_the_telling_of(&self, root: &Path, told: &[Step]) {
+        let Some(old) = self.holds(root).filter(|_| !told.is_empty()) else {
+            return;
+        };
+        self.tells_later(Before {
+            untold: told.to_vec(),
+            ..old
+        });
+    }
+
+    pub fn has_told(&self, root: &Path) {
+        let owed = |old: &Before| !old.untold.is_empty();
+        if let Some(old) = self.holds(root).filter(owed) {
+            self.tells_later(Before {
+                untold: Vec::new(),
+                ..old
+            });
+        }
+    }
+
+    fn tells_later(&self, before: Before) {
+        if let Err(error) = self.writes(&before) {
+            tracing::warn!(kind = ?error.kind(), "what Usta still has to tell of a project was not written down");
+        }
     }
 
     pub fn forgets(&self, root: &Path) {
@@ -160,34 +226,40 @@ impl Shelf {
     }
 
     fn place_of(&self, root: &Path) -> PathBuf {
-        let known = known(root);
-        let name = known
-            .as_os_str()
-            .as_encoded_bytes()
-            .iter()
-            .fold(FNV_BASIS, |sum, byte| {
-                (sum ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
-            });
-        self.folder.join(format!("{name:016x}.json"))
+        place_in(&self.folder, root)
     }
+}
+
+pub(super) fn place_in(folder: &Path, root: &Path) -> PathBuf {
+    let known = known(root);
+    let name = known
+        .as_os_str()
+        .as_encoded_bytes()
+        .iter()
+        .fold(FNV_BASIS, |sum, byte| {
+            (sum ^ u64::from(*byte)).wrapping_mul(FNV_PRIME)
+        });
+    folder.join(format!("{name:016x}.json"))
 }
 
 fn is_long_gone(place: &Path, now: u64) -> Option<bool> {
     let text = fs::read_to_string(place).ok()?;
     let mut before: Before = serde_json::from_str(&text).ok()?;
+    let earlier = before.missed.or(before.missed_since.map(Missed::first));
     let missed = match ade_project::is_gone(&before.root)? {
-        true => Some(before.missed_since.unwrap_or(now)),
+        true => Some(earlier.map_or(Missed::first(now), |missed| missed.again(now))),
         false => None,
     };
-    if missed != before.missed_since {
-        before.missed_since = missed;
+    if missed != before.missed || before.missed_since.is_some() {
+        before.missed = missed;
+        before.missed_since = None;
         let text = serde_json::to_string(&before).ok()?;
         replace_as(place, text.as_bytes(), Some(ONLY_THE_PERSON)).ok()?;
     }
-    let gone_for = Duration::from_secs(now.saturating_sub(missed?));
+    let gone_for = Duration::from_secs(missed?.lasted);
     Some(gone_for > KEPT_WITHOUT_ITS_FOLDER)
 }
 
-fn known(root: &Path) -> PathBuf {
+pub(super) fn known(root: &Path) -> PathBuf {
     root.canonicalize().unwrap_or_else(|_| root.to_path_buf())
 }

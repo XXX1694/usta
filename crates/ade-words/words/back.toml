@@ -11,6 +11,10 @@ ru = "Файлы этого сообщения уже не хранятся"
 en = "The files were not kept: the project has no git"
 ru = "Файлы не сохранялись: в проекте нет git"
 
+[taken_out]
+en = "Usta was taken out of this project, so the files before this message are not kept. Install hooks keeps them again, from the next message on."
+ru = "Usta убрана из этого проекта, поэтому файлы перед этим сообщением не хранятся. «Установить хуки» — и со следующего сообщения они сохраняются снова."
+
 [go_back_to]
 with = ["at"]
 en = "Go back to {at}?"

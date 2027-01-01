@@ -21,7 +21,7 @@ When an agent finishes, one line says what was checked and what was not. A check
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh proof`.
+One picture: `scripts/play.sh feature proof`.
 
 Preconditions:
 

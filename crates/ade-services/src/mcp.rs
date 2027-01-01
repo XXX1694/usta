@@ -11,7 +11,7 @@ use ade_core::{Lack, Program, plain};
 use serde_json::Value;
 
 pub use known::{Known, SentryPlace, TaskLink, signs_in};
-pub use weights::ToolWeights;
+pub use weights::{ToolWeights, WeighedTool, as_in_a_tool};
 
 const PATIENCE: Duration = Duration::from_secs(60);
 const LISTS: [&str; 2] = ["mcp", "list"];
@@ -33,12 +33,21 @@ pub enum Standing {
     HasNoAddress,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Transport {
+    Http,
+    Sse,
+    WebSocket,
+    Stdio,
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct McpServer {
     pub name: String,
     pub place: String,
     pub known: Option<Known>,
     pub standing: Standing,
+    pub transport: Option<Transport>,
     pub detail: Option<String>,
 }
 

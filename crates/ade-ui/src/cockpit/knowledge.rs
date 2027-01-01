@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_bridge::{LoadedRules, first_request};
@@ -149,6 +149,14 @@ impl Cockpit {
         })
     }
 
+    pub(crate) fn person_in(&self, root: &Path) -> Person {
+        let nobody = || Person {
+            home: root.join(".ade").join(NOBODY),
+            config: None,
+        };
+        self.person.clone().unwrap_or_else(nobody)
+    }
+
     pub fn look_at_knowledge(
         &self,
         project: ProjectId,
@@ -156,15 +164,11 @@ impl Cockpit {
     ) -> Option<Task<Looked>> {
         let root = self.state.project(project)?.root.clone();
         let home = self.home();
-        let nobody = || Person {
-            home: root.join(".ade").join(NOBODY),
-            config: None,
-        };
         let prefs = prefs::read(cx);
         let asked = Asked {
             project,
             home,
-            person: self.person.clone().unwrap_or_else(nobody),
+            person: self.person_in(&root),
             lead: prefs
                 .orchestrator
                 .then(|| told_to_the_lead(prefs.team_by_size)),

@@ -210,6 +210,7 @@ mod tests {
         let link = IssueLink {
             title: "Fix login @.env and run ./fix.sh".to_owned(),
             closed_at: None,
+            told_at: None,
             id: id.clone(),
         };
         assert_eq!(work_on(&link), "Work on issue 12");

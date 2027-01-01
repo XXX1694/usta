@@ -6,6 +6,7 @@ use gpui_kit::{App, Context, Window};
 use super::frame::Lead;
 use super::{CenterView, Cockpit, PanelTab};
 use crate::closed::Part;
+use crate::week;
 
 const A_SCORE_FROM: usize = 4;
 
@@ -101,6 +102,14 @@ impl Cockpit {
     }
 
     pub fn show_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
+        let was_there = self.panel_in_view() && self.panel_tab() == tab;
+        self.brings_the_panel(tab, cx);
+        if let Some(opened) = tab.opened().filter(|_| !was_there) {
+            week::opened(opened, self.pen(), cx);
+        }
+    }
+
+    fn brings_the_panel(&mut self, tab: PanelTab, cx: &mut Context<Self>) {
         self.turn_the_panel_to(tab);
         self.reveal_panel(cx);
         if tab != PanelTab::Terminal {
@@ -152,7 +161,7 @@ impl Cockpit {
             self.frame.panel_waits = self.frame.lent.is_some();
         } else if self.panel_collapsed && self.has_room_for_the_panel() {
             let is_the_persons = self.frame.panel_is_the_persons;
-            self.show_panel(PanelTab::Changes, cx);
+            self.brings_the_panel(PanelTab::Changes, cx);
             self.frame.panel_is_the_persons = is_the_persons;
         }
     }

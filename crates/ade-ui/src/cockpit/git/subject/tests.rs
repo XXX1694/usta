@@ -1,30 +1,10 @@
-use std::sync::Arc;
-
 use ade_core::forge::Repo;
-use ade_core::{SessionId, Stage, Timeline, TraceKind};
 use ade_words::{Tongue, said_in};
-use chrono::DateTime;
 
 use super::*;
 use crate::forge::to_fix_the_check;
 
-fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
-    let payload = match kind {
-        TraceKind::FileEdit => TracePayload::FileEdit {
-            path: said.to_owned(),
-            added: 1,
-            removed: 0,
-            diff: String::new(),
-        },
-        _ => TracePayload::Text {
-            text: said.to_owned(),
-        },
-    };
-    let mut event = TraceEvent::new(SessionId::new(), Stage::Implementer, "claude", kind, said)
-        .with_payload(payload);
-    event.started_at = DateTime::from_timestamp(at, 0).unwrap();
-    Arc::new(event)
-}
+mod turns;
 
 fn subject(asked: &str) -> Option<String> {
     match named(asked) {
@@ -34,22 +14,31 @@ fn subject(asked: &str) -> Option<String> {
 }
 
 #[test]
-fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
-    let timeline = Timeline::from_events([
-        told(TraceKind::Prompt, "Count the items", 10),
-        told(TraceKind::FileEdit, "cart.js", 11),
-        told(TraceKind::Prompt, "What is left to do", 20),
-        told(TraceKind::Prompt, "Add the tax", 30),
-        told(TraceKind::FileEdit, "tax.js", 31),
-    ]);
-    let named = |committed: Option<i64>| {
-        let turns = turns_since(timeline.items(), committed);
-        let edited = turns.into_iter().find(|turn| turn.edits);
-        edited.and_then(|turn| turn.task)
+fn the_request_goes_whole_under_what_was_done() {
+    let words = CommitWords {
+        subject: "The cart counts each item once".to_owned(),
+        request: under_what_was_done("Fix the cart."),
     };
-    assert_eq!(named(None).as_deref(), Some("Count the items"));
-    assert_eq!(named(Some(15)).as_deref(), Some("Add the tax"));
-    assert_eq!(named(Some(35)), None);
+    assert_eq!(
+        words.with_the_request(None).as_deref(),
+        Some("The cart counts each item once\n\nFix the cart.")
+    );
+    let there = words.with_the_request(None);
+    assert_eq!(words.with_the_request(there.as_deref()), None);
+    let echoed = CommitWords {
+        subject: "Fix the cart".to_owned(),
+        request: under_what_was_done("Fix the cart."),
+    };
+    assert_eq!(echoed.with_the_request(None), None, "it is the line itself");
+    assert_eq!(under_what_was_done("ok, do it"), None);
+    assert_eq!(
+        under_what_was_done("Fix the sign-in form\nthe password is hunter2"),
+        None
+    );
+    assert_eq!(
+        under_what_was_done("Use sk-ant-api03-AbCdEf1234567890 as the key of the shop"),
+        None
+    );
 }
 
 #[test]

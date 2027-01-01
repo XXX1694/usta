@@ -240,14 +240,23 @@ pub(super) fn forget_a_talk(connection: &Connection, now: DateTime<Utc>) -> io::
     })
 }
 
+pub(super) fn the_way_back_beside(connection: &Connection, now: DateTime<Utc>) -> Option<PathBuf> {
+    let mut copies = Named::beside(&file_of(connection)?).into_iter();
+    let kept = copies.find(is_older)?;
+    (now - kept.taken_at <= LASTS).then_some(kept.file)
+}
+
 fn file_of(connection: &Connection) -> Option<PathBuf> {
     let file = connection.path().filter(|file| !file.is_empty())?;
     Some(PathBuf::from(file))
 }
 
+fn is_older(copy: &Named) -> bool {
+    copy.schema < migrations::supported_version()
+}
+
 fn forget(file: &Path, goes: impl Fn(&Named, bool) -> bool) -> io::Result<()> {
     let copies = Named::beside(file);
-    let is_older = |copy: &Named| copy.schema < migrations::supported_version();
     let way_back = copies.iter().position(is_older);
     for (place, copy) in copies.iter().enumerate() {
         if goes(copy, way_back == Some(place)) {
@@ -282,7 +291,7 @@ fn folder_of(file: &Path) -> PathBuf {
     file.with_file_name(FOLDER)
 }
 
-fn remove(file: &Path) -> io::Result<()> {
+pub(super) fn remove(file: &Path) -> io::Result<()> {
     match fs::remove_file(file) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
         _ => Ok(()),

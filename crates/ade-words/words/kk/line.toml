@@ -1,4 +1,5 @@
 line_of_work = "Жұмыс сызығы"
+requests = "{n} өтініш"
 request_of = "Өтініш: {all} ішінен {at}"
 step_of = "қадам: {all} ішінен {at}"
 not_checked = "тексерілмеген"

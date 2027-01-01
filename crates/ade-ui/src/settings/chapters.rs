@@ -15,6 +15,7 @@ pub enum Chapter {
     Projects,
     Usage,
     Usta,
+    Here,
     Shortcuts,
 }
 
@@ -25,7 +26,7 @@ pub enum Lead {
 }
 
 impl Chapter {
-    pub const ALL: [Chapter; 12] = [
+    pub const ALL: [Chapter; 13] = [
         Chapter::NewSessions,
         Chapter::ClaudeCode,
         Chapter::Connections,
@@ -37,6 +38,7 @@ impl Chapter {
         Chapter::Projects,
         Chapter::Usage,
         Chapter::Usta,
+        Chapter::Here,
         Chapter::Shortcuts,
     ];
 
@@ -52,6 +54,7 @@ impl Chapter {
             Chapter::System => say::settings::system(),
             Chapter::Projects => say::settings::projects(),
             Chapter::Usage => say::usage::usage(),
+            Chapter::Here => say::week::here(),
             Chapter::Usta => say::settings::usta(),
             Chapter::Shortcuts => say::settings::shortcuts(),
         }
@@ -69,6 +72,7 @@ impl Chapter {
             Chapter::System => ids::SETTINGS_SYSTEM_CHAPTER,
             Chapter::Projects => ids::SETTINGS_PROJECTS_CHAPTER,
             Chapter::Usage => ids::SETTINGS_USAGE_CHAPTER,
+            Chapter::Here => ids::SETTINGS_HERE_CHAPTER,
             Chapter::Usta => ids::SETTINGS_USTA_CHAPTER,
             Chapter::Shortcuts => ids::SETTINGS_SHORTCUTS_CHAPTER,
         }
@@ -86,6 +90,7 @@ impl Chapter {
             Chapter::System => ids::SETTINGS_TO_SYSTEM,
             Chapter::Projects => ids::SETTINGS_TO_PROJECTS,
             Chapter::Usage => ids::SETTINGS_TO_USAGE,
+            Chapter::Here => ids::SETTINGS_TO_HERE,
             Chapter::Usta => ids::SETTINGS_TO_USTA,
             Chapter::Shortcuts => ids::SETTINGS_TO_SHORTCUTS,
         }

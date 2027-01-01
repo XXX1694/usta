@@ -1,0 +1,31 @@
+[copy]
+en = "Copy link"
+ru = "Скопировать ссылку"
+
+[copy_the_question]
+en = "Copy link to the question"
+ru = "Скопировать ссылку на вопрос"
+
+[copy_the_pr]
+en = "Copy link to the PR"
+ru = "Скопировать ссылку на PR"
+
+[copied]
+en = "The link is copied. It opens in Usta on this Mac."
+ru = "Ссылка скопирована. Она откроется в Usta на этом Mac."
+
+[not_known]
+en = "Usta does not know this link"
+ru = "Usta не знает такой ссылки"
+
+[no_such_session]
+en = "This session is not in Usta: it was deleted, or the link is from another Mac"
+ru = "Этой сессии нет в Usta: её удалили, или ссылка с другого Mac"
+
+[already_answered]
+en = "This question no longer waits for an answer"
+ru = "Этот вопрос уже не ждёт ответа"
+
+[another_pr]
+en = "The link is to an earlier PR of this session"
+ru = "Ссылка ведёт на прежний PR этой сессии"

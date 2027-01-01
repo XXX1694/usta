@@ -183,7 +183,7 @@ impl Live {
                 Ok(news) => news,
                 Err(_) => taking.await,
             };
-            let Ok(Ok(news)) = news else { return };
+            let Ok(Ok(Some(news))) = news else { return };
             if let CheckpointNews::NotTaken { reason } = &news {
                 checks.tell_of_files(session, Told::NotKept(reason.clone()));
             }
@@ -285,7 +285,8 @@ fn quietly(
     work: impl FnOnce() -> Result<(), GitError> + Send + 'static,
 ) -> JoinHandle<()> {
     tokio::task::spawn_blocking(move || match work() {
-        Err(GitError::NotARepository(_) | GitError::NoFolder(_)) | Ok(()) => {}
+        Err(GitError::NotARepository(_) | GitError::NoFolder(_) | GitError::TakenOut(_))
+        | Ok(()) => {}
         Err(error) => tracing::debug!(%error, what, "a point to go back to was not looked after"),
     })
 }
@@ -306,13 +307,19 @@ pub(super) fn forget(session: SessionId, folder: PathBuf) {
     });
 }
 
-fn taken(session: SessionId, folder: &Path, note: &str, begun: &AtomicBool) -> CheckpointNews {
+fn taken(
+    session: SessionId,
+    folder: &Path,
+    note: &str,
+    begun: &AtomicBool,
+) -> Option<CheckpointNews> {
     let kept = Checkpoints::of(folder, &session.to_string());
     match kept.and_then(|kept| kept.take_while(note, begun)) {
-        Ok(checkpoint) => CheckpointNews::Taken(checkpoint),
-        Err(error) => CheckpointNews::NotTaken {
+        Ok(checkpoint) => Some(CheckpointNews::Taken(checkpoint)),
+        Err(GitError::TakenOut(_)) => None,
+        Err(error) => Some(CheckpointNews::NotTaken {
             reason: reason(&error),
-        },
+        }),
     }
 }
 

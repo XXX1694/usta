@@ -1,3 +1,5 @@
+use std::collections::BTreeSet;
+
 use ade_core::{
     Cause, Limit, Move, ProjectId, QueueDraft, QueueNews, QueueReason, QueueSend, QueueStep,
     QueuedTask, SendState, SendWhy, SessionId, Store, time,
@@ -9,6 +11,19 @@ use crate::queue::talk::{Knows, last_of, what_it_knows};
 
 const NIGHTS: u64 = 600;
 const HOURS: usize = 60;
+const NIGHT: &str = include_str!("../../../../../../docs/NIGHT.md");
+
+type Ways = BTreeSet<(String, String)>;
+
+fn drawn() -> Ways {
+    let mut drawings = NIGHT.split("```mermaid").skip(2);
+    let word = drawings.next().unwrap().split("```").next().unwrap();
+    let arrows = word.lines().filter_map(|line| line.split_once(" --> "));
+    let arrows = arrows.map(|(from, rest)| (from.trim(), rest.split(':').next().unwrap()));
+    let own = arrows.filter(|(from, to)| *from != "[*]" && *to != "[*]");
+    own.map(|(from, to)| (from.to_owned(), to.to_owned()))
+        .collect()
+}
 
 struct Dice(u64);
 
@@ -48,14 +63,7 @@ struct Night {
     last_talk: Option<usize>,
     agent: Option<Agent>,
     typed: Vec<String>,
-}
-
-fn may_follow(before: SendState, after: SendState) -> bool {
-    use SendState::{Heard, Planned, Typed};
-    matches!(
-        (before, after),
-        (Planned, Planned | Typed) | (Typed, Typed | Heard) | (Heard, Heard)
-    )
+    gone: Ways,
 }
 
 impl Night {
@@ -72,6 +80,7 @@ impl Night {
             last_talk: None,
             agent: None,
             typed: Vec::new(),
+            gone: Ways::new(),
         };
         night.meets(QueueNews::Begins(SessionId::new()));
         let begun = night.meets(QueueNews::IsReady).unwrap();
@@ -84,13 +93,21 @@ impl Night {
         self.now
     }
 
-    fn keeps(&self, send: &QueueSend) {
-        let before = self.store.send(&send.key).unwrap();
-        if let Some(before) = before {
-            let (from, to) = (before.state, send.state);
-            assert!(may_follow(from, to), "{from:?} to {to:?}, {}", self.seed);
+    fn writes(&mut self, key: &str, write: impl FnOnce(&Store)) {
+        let before = self.store.send(key).unwrap();
+        write(&self.store);
+        let after = self.store.send(key).unwrap();
+        let (Some(before), Some(after)) = (before, after) else {
+            return;
+        };
+        if (before.state, before.typed_at) != (after.state, after.typed_at) {
+            let way = (format!("{:?}", before.state), format!("{:?}", after.state));
+            self.gone.insert(way);
         }
-        self.store.keep_send(send).unwrap();
+    }
+
+    fn keeps(&mut self, send: &QueueSend) {
+        self.writes(&send.key, |store| store.keep_send(send).unwrap());
     }
 
     fn meets(&mut self, news: QueueNews) -> Option<Move> {
@@ -98,7 +115,10 @@ impl Night {
         let moved = self.task.meets(news, at).ok()?;
         let send = moved.sends.and_then(|why| moved.task.send(why, 1, at));
         let kept = [moved.task.clone()];
-        self.store.keep_queued(&kept, None, send.as_ref()).unwrap();
+        let key = send.as_ref().map(|send| send.key.clone());
+        self.writes(&key.unwrap_or_default(), |store| {
+            store.keep_queued(&kept, None, send.as_ref()).unwrap();
+        });
         self.task = moved.task.clone();
         if let Some(agent) = &mut self.agent {
             agent.owes = moved.sends.or(agent.owes);
@@ -313,6 +333,7 @@ impl Night {
 #[test]
 fn a_night_cut_at_any_point_loses_no_task_and_tells_none_twice() {
     let (mut told, mut over) = (0, 0);
+    let mut gone = Ways::new();
     for seed in 0..NIGHTS {
         let mut night = Night::begins(seed);
         for _ in 0..HOURS {
@@ -324,6 +345,12 @@ fn a_night_cut_at_any_point_loses_no_task_and_tells_none_twice() {
         }
         told += night.talks.iter().flatten().count();
         over += usize::from(night.task.step.is_over());
+        gone.append(&mut night.gone);
     }
     assert!(told > 600 && over > 300, "{told} told, {over} over");
+    let drawn = drawn();
+    let not_drawn: Vec<_> = gone.difference(&drawn).collect();
+    let never_gone: Vec<_> = drawn.difference(&gone).collect();
+    assert!(not_drawn.is_empty(), "docs/NIGHT.md lacks {not_drawn:?}");
+    assert!(never_gone.is_empty(), "no word goes {never_gone:?}");
 }

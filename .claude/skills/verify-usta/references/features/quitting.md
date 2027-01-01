@@ -17,7 +17,7 @@ Leaving never loses work in silence. Usta asks when an agent, a file, a commit o
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh quitting`.
+One picture: `scripts/play.sh feature quitting`.
 
 Preconditions:
 
@@ -36,3 +36,4 @@ Steps:
 - A window folded into the Dock comes up with the question, by the menu and its keys as by the Dock and the system.
 - A logout and the Dock cannot be driven. The tests send the events of AppKit instead.
 - With `USTA_HOST=0` agents live in the window and stop with it, and the words of the question change.
+- While agents work without the window, a sign in the menu bar stands for them: [menu-bar](menu-bar.md).

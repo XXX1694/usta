@@ -11,6 +11,7 @@ mod files;
 mod frame;
 mod greeting;
 mod guests;
+pub mod lamp;
 pub mod launch;
 mod leaders;
 mod ledger;
@@ -41,6 +42,7 @@ pub use awake::{
 };
 pub use cards::number_of as card_of;
 pub use frame::{Frame, LONGEST, LONGEST_TYPED};
+pub use lamp::{Lamp, Roll, Waits};
 pub use letters::{LONGEST_EVENT, LetterError, Letters};
 pub use link::{FarPorts, Link};
 pub use lock::{Lock, Raises, claim, claim_or_find, holder, is_held, raises};

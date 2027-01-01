@@ -103,6 +103,7 @@ pub fn settle(
     heard: &Heard,
     cx: &mut App,
 ) {
+    ear.toolbox.judges_pictures(crate::drawing::judge(cx));
     match hears {
         Ok(Hears::AtTheHost(host)) => settle_at_the_host(cockpit, &host, ear, heard, cx),
         Ok(Hears::Here(bridge)) => {

@@ -59,10 +59,12 @@ impl Queue {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::VecDeque;
+
     use ade_core::forge::{Author, IssueId, IssueLink, Repo, Standing};
     use ade_core::{
-        ProjectId, QueueDo, QueueDraft, QueueTaskId, RoutineDays, RoutineDo, RoutineDraft,
-        TaskIssue,
+        ProjectId, QueueDo, QueueDraft, QueueTaskId, QueuedTask, RoutineDays, RoutineDo,
+        RoutineDraft, Store, TaskIssue, time,
     };
 
     use super::*;
@@ -95,6 +97,7 @@ mod tests {
                 id: IssueId { repo, number: 12 },
                 title: "Percent".to_owned(),
                 closed_at: None,
+                told_at: None,
             },
             author: Author {
                 login: "devon".to_owned(),
@@ -150,5 +153,69 @@ mod tests {
         assert_eq!(queue.again(EARLIER), [ToHost::Queue(pause.clone())]);
         assert_eq!(told.try_recv(), Ok(Err(DraftRefused::HostIsEarlier)));
         assert_eq!(queue.again(BUILD), [ToHost::Queue(pause)]);
+    }
+
+    struct Dice(u64);
+
+    impl Dice {
+        fn throws(&mut self, sides: usize) -> usize {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            usize::try_from(self.0 >> 33).unwrap() % sides
+        }
+    }
+
+    fn is_done(store: &Store, said: &ToHost) -> Option<Uuid> {
+        let ToHost::Queue(ask) = said else {
+            return None;
+        };
+        let QueueDo::Add(draft) = &ask.wants else {
+            return None;
+        };
+        let task = QueuedTask::new(draft.clone(), 0, time::now());
+        store.put_in_the_queue(&task, ask.request).unwrap();
+        Some(ask.request)
+    }
+
+    #[test]
+    fn a_task_whose_answer_got_lost_is_added_once() {
+        for seed in 0..200 {
+            let mut dice = Dice(seed);
+            let store = Store::open_in_memory().unwrap();
+            let mut queue = Queue::default();
+            let (mut way, mut answers) = (VecDeque::new(), VecDeque::new());
+            let mut tells = Vec::new();
+            for _ in 0..60 {
+                match dice.throws(8) {
+                    0 => {
+                        answers.clear();
+                        way = queue.again(BUILD).into();
+                    }
+                    1 | 2 => {
+                        let draft = QueueDraft::new(ProjectId::new(), format!("{}", tells.len()));
+                        let (tell, told) = oneshot::channel();
+                        tells.push(told);
+                        way.extend(queue.asks(QueueAsk::new(QueueDo::Add(draft)), tell, BUILD));
+                    }
+                    3..=5 => answers.extend(way.pop_front().and_then(|it| is_done(&store, &it))),
+                    _ => answers
+                        .pop_front()
+                        .into_iter()
+                        .for_each(|it| queue.hears(it, None)),
+                }
+            }
+            for said in queue.again(BUILD) {
+                let request = is_done(&store, &said).unwrap();
+                queue.hears(request, None);
+            }
+            let kept = store.queue().unwrap();
+            let mut added: Vec<usize> = kept.iter().map(|it| it.text.parse().unwrap()).collect();
+            added.sort_unstable();
+            assert!(added.into_iter().eq(0..tells.len()), "seed {seed}");
+            let answered = tells.iter_mut().all(|told| told.try_recv() == Ok(Ok(())));
+            assert!(answered, "everybody who asked was answered, seed {seed}");
+        }
     }
 }

@@ -17,7 +17,7 @@
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh demo`.
+One picture: `scripts/play.sh feature demo`.
 
 Preconditions:
 
@@ -32,5 +32,5 @@ Steps:
 
 ## Gotchas
 
-- The clock of a script is not the clock of the wall. `wait 34000` passes in a moment.
+- The clock of a script is not the clock of the wall, and a driven story stands on it whole. `wait 34000` passes in a moment, the first request always has the same time of day, and a turn took what the script waited: `Done in 48s` after `wait 34000` and `wait 14000`. A story that a person watches runs by the wall.
 - `--demo` never touches the data of the person, so nothing done there proves that anything is stored.

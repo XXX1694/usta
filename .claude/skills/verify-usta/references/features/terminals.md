@@ -16,7 +16,7 @@ The own shells of the person stand in the panel, in the folder of the session. T
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh terminals`.
+One picture: `scripts/play.sh feature terminals`.
 
 Preconditions:
 

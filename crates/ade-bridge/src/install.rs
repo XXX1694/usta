@@ -1,5 +1,6 @@
 mod before;
 mod layout;
+mod left;
 mod out_of_git;
 mod plans;
 mod steps;
@@ -8,11 +9,14 @@ mod trees;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ade_core::deeds;
 use ade_core::guard::ON_A_PHONE;
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
 
 use self::before::{Alone, Shelf, Was};
+pub use self::left::Unasked;
+pub(crate) use self::left::is_known_to_the_points;
 use self::steps::OfTheLine;
 pub use self::steps::{Does, Step, Steps};
 use self::trees::Trees;
@@ -70,22 +74,26 @@ pub struct Installer {
     takes_unmarked_lines: bool,
 }
 
-fn own_quiet_tools() -> String {
-    let judged = [OPENS].into_iter().chain(ON_A_PHONE);
-    let judged: Vec<&str> = judged.collect();
-    format!("mcp__usta__(?!({})$).*", judged.join("|"))
+fn own_quiet_tools() -> impl Iterator<Item = String> {
+    let is_judged = |tool: &&str| *tool == OPENS || ON_A_PHONE.contains(tool);
+    let quiet = deeds::own_tools().filter(move |tool| !is_judged(tool));
+    quiet.map(deeds::spoken)
 }
 
 fn all_the_rest() -> String {
-    let own = own_quiet_tools();
-    let judged = [COMMAND_TOOL, EDITING_TOOLS, own.as_str()];
-    let quiet = QUIET_TOOLS.into_iter().chain(judged);
-    let quiet: Vec<&str> = quiet.collect();
+    let judged = [COMMAND_TOOL, EDITING_TOOLS].map(str::to_owned);
+    let quiet = QUIET_TOOLS.into_iter().map(str::to_owned);
+    let quiet: Vec<String> = quiet.chain(judged).chain(own_quiet_tools()).collect();
     format!("^(?!({})$)", quiet.join("|"))
 }
 
 impl Installer {
     pub fn new(forwarder: Forwarder) -> Self {
+        left::is_known_to_the_points(&forwarder);
+        Self::over(forwarder)
+    }
+
+    fn over(forwarder: Forwarder) -> Self {
         Self {
             forwarder,
             takes_unmarked_lines: false,
@@ -101,11 +109,6 @@ impl Installer {
 
     pub fn settings_path(root: &Path) -> PathBuf {
         root.join(SETTINGS)
-    }
-
-    pub fn install(&self, root: &Path) -> Result<(), BridgeError> {
-        let _alone = Alone::at(&trees::door_of(root))?;
-        self.would_install(root)?.does()
     }
 
     pub fn remove(&self, root: &Path) -> Result<(), BridgeError> {
@@ -128,7 +131,7 @@ impl Installer {
 
     pub fn hides_its_settings(&self, root: &Path) -> Result<(), BridgeError> {
         let _alone = Alone::at(&trees::door_of(root))?;
-        let Some(trees) = Trees::of(root) else {
+        let Some(trees) = Trees::of(root).filter(|_| !self.was_taken_out_of(root)) else {
             return Ok(());
         };
         let path = Self::settings_path(root);
@@ -257,16 +260,6 @@ impl Installer {
             json!({ "hooks": [ask("Stop", CHECKING)] }),
         ));
         groups
-    }
-
-    pub fn mends(&self, root: &Path) -> Result<Health, BridgeError> {
-        let found = self.health(root);
-        let is_to_mend = matches!(found, Health::Missing | Health::Outdated);
-        if !is_to_mend || !root.is_dir() {
-            return Ok(found);
-        }
-        self.install(root)?;
-        Ok(self.health(root))
     }
 
     pub fn guards(&self, settings: &mut Map<String, Value>) {

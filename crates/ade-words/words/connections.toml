@@ -202,3 +202,109 @@ ru = "Войдите в {name}, чтобы Claude открыл ссылку."
 [jira_is_not_read_only]
 en = "Jira has no read-only way in, so Claude could change tasks too."
 ru = "У Jira нет входа только для чтения, поэтому Claude сможет и менять задачи."
+
+[so_many_connected]
+with = ["n: count"]
+en = { one = "MCP: {n} connected", other = "MCP: {n} connected" }
+ru = { one = "MCP: {n} подключён", few = "MCP: {n} подключено", many = "MCP: {n} подключено" }
+
+[so_many_need_a_sign_in]
+with = ["n: count"]
+en = { one = "MCP: {n} needs a sign-in", other = "MCP: {n} need a sign-in" }
+ru = { one = "MCP: {n} ждёт входа", few = "MCP: {n} ждут входа", many = "MCP: {n} ждут входа" }
+
+[open_the_connections]
+en = "Open Connections of this project"
+ru = "Открыть подключения этого проекта"
+
+[state_and_what_opens]
+with = ["state", "opens"]
+en = "{state} · {opens}"
+ru = "{state} · {opens}"
+
+[built_in]
+en = "Built in"
+ru = "Встроен"
+
+[from_the_project]
+en = "from the project"
+ru = "из проекта"
+
+[mine]
+en = "mine"
+ru = "мой"
+
+[mine_in_this_project]
+en = "mine, in this project"
+ru = "мой, в этом проекте"
+
+[from_a_plugin]
+with = ["name"]
+en = "from the plugin {name}"
+ru = "из плагина {name}"
+
+[from_the_organization]
+en = "from your organization"
+ru = "от организации"
+
+[a_connector]
+en = "a connector of claude.ai"
+ru = "коннектор claude.ai"
+
+[of_usta_itself]
+en = "Usta’s own"
+ru = "свой сервер Usta"
+
+[only_carries_our_name]
+en = "Not Usta’s own server, although it carries the name"
+ru = "Это не сервер самой Usta, хотя и назван так же"
+
+[looks_like_our_name]
+en = "Not Usta’s own server, although its name looks like Usta’s"
+ru = "Это не сервер самой Usta, хотя название похоже"
+
+[so_many_tools]
+with = ["n: count"]
+en = { one = "{n} tool", other = "{n} tools" }
+ru = { one = "{n} инструмент", few = "{n} инструмента", many = "{n} инструментов" }
+
+[tokens_of_tools]
+with = ["n"]
+en = "≈ {n} tokens"
+ru = "≈ {n} токенов"
+
+[no_tools]
+en = "Connected, but it offers no tools"
+ru = "Подключён, но инструментов не даёт"
+
+[tools_are_not_available]
+en = "The list of tools is not available"
+ru = "Список инструментов недоступен"
+
+[tools_are_not_counted]
+en = "The tools of these servers are not counted yet."
+ru = "Инструменты этих серверов ещё не посчитаны."
+
+[count_the_tools]
+en = "Count the tools"
+ru = "Посчитать инструменты"
+
+[a_count_starts_and_asks]
+en = "Counting starts this project’s MCP servers and asks Claude once, as a session does."
+ru = "Подсчёт запускает MCP-серверы проекта и один раз обращается к Claude, как это делает сессия."
+
+[reads]
+en = "reads, by its name"
+ru = "читает, судя по названию"
+
+[changes]
+en = "changes"
+ru = "меняет"
+
+[may_change]
+en = "may change"
+ru = "может менять"
+
+[by_the_name_alone]
+en = "Judged by the name of the tool alone."
+ru = "Судя только по имени инструмента."

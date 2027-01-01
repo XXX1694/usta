@@ -15,7 +15,7 @@ Finds a word in every file, shows every place before it changes, and takes the w
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh project-search`.
+One picture: `scripts/play.sh feature project-search`.
 
 Preconditions:
 

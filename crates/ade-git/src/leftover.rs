@@ -5,7 +5,6 @@ use std::thread;
 use std::time::{Duration, Instant, SystemTime};
 
 use crate::error::GitError;
-#[cfg(target_os = "macos")]
 use crate::processes;
 use crate::repo;
 
@@ -49,6 +48,25 @@ impl Lock {
     }
 }
 
+#[cfg(target_os = "linux")]
+pub(crate) fn as_a_file_is_stamped_now() -> SystemTime {
+    let mut told = libc::timespec {
+        tv_sec: 0,
+        tv_nsec: 0,
+    };
+    let is_told = unsafe { libc::clock_gettime(libc::CLOCK_REALTIME_COARSE, &raw mut told) } == 0;
+    let (whole, rest) = (u64::try_from(told.tv_sec), u32::try_from(told.tv_nsec));
+    match (is_told, whole, rest) {
+        (true, Ok(whole), Ok(rest)) => SystemTime::UNIX_EPOCH + Duration::new(whole, rest),
+        _ => SystemTime::now(),
+    }
+}
+
+#[cfg(not(target_os = "linux"))]
+pub(crate) fn as_a_file_is_stamped_now() -> SystemTime {
+    SystemTime::now()
+}
+
 pub(crate) fn clears_locks(
     root: &Path,
     branch: Option<&str>,
@@ -73,7 +91,7 @@ pub(crate) fn clears_locks(
     if left.is_empty() || !falls_silent(&worktrees_of(root, &common)) {
         return Ok(());
     }
-    let nobody_has = |lock: &&Lock| lock.still_stands() && !is_open(&lock.path);
+    let nobody_has = |lock: &&Lock| lock.still_stands() && !processes::have_open(&lock.path);
     for lock in left.iter().filter(nobody_has) {
         fs::remove_file(&lock.path)?;
     }
@@ -106,7 +124,6 @@ fn worktrees_of(root: &Path, common: &Path) -> Vec<PathBuf> {
         .collect()
 }
 
-#[cfg(target_os = "macos")]
 fn a_git_lives_in(places: &[PathBuf]) -> bool {
     let Some(all) = processes::all() else {
         return true;
@@ -119,22 +136,7 @@ fn a_git_lives_in(places: &[PathBuf]) -> bool {
         })
 }
 
-#[cfg(not(target_os = "macos"))]
-fn a_git_lives_in(_: &[PathBuf]) -> bool {
-    true
-}
-
-#[cfg(target_os = "macos")]
-fn is_open(file: &Path) -> bool {
-    processes::have_open(file)
-}
-
-#[cfg(not(target_os = "macos"))]
-fn is_open(_: &Path) -> bool {
-    true
-}
-
-#[cfg(all(test, target_os = "macos"))]
+#[cfg(test)]
 mod tests {
     use std::process::{Command, Stdio};
 
@@ -146,7 +148,7 @@ mod tests {
         isolate();
         let home = tempfile::tempdir().unwrap();
         Git::at(home.path()).run(&["init", "--quiet"]).unwrap();
-        let since = SystemTime::now();
+        let since = as_a_file_is_stamped_now();
         let lock = home.path().join(".git/HEAD.lock");
         fs::write(&lock, "").unwrap();
         let told = Lock::at(lock).unwrap();
@@ -179,7 +181,7 @@ mod tests {
         let add = ["worktree", "add", "--quiet", "-b", "side"];
         git.run(&[&add[..], &[linked.to_str().unwrap()]].concat())
             .unwrap();
-        let since = SystemTime::now();
+        let since = as_a_file_is_stamped_now();
         let own = main.join(".git/worktrees/linked/HEAD.lock");
         let shared = main.join(".git/refs/heads/side.lock");
         let of_another = main.join(".git/HEAD.lock");

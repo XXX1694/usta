@@ -145,7 +145,10 @@ fn the_menu_shows_eight_servers_and_the_way_to_the_rest(cx: &mut TestAppContext)
 #[gpui_kit::test]
 fn the_services_and_the_connections_are_a_word_away(cx: &mut TestAppContext) {
     let (desk, cx) = desk(cx, "Host harbor-web\n");
-    assert_eq!(typed(&desk, "mcp", cx), ["Connections"]);
+    assert_eq!(
+        typed(&desk, "mcp", cx),
+        ["MCP calls of this conversation", "Connections"]
+    );
     assert!(
         typed(&desk, "docker", cx).is_empty(),
         "there is no compose file"

@@ -29,6 +29,7 @@ use crate::words::Words as _;
 pub(crate) mod chapters;
 mod counted;
 mod fonts;
+mod here;
 mod history;
 mod index;
 mod isle;
@@ -37,6 +38,7 @@ mod leads;
 mod lid;
 pub(crate) mod line;
 mod looks;
+mod menu_bar;
 mod phone;
 mod projects;
 mod saves;
@@ -262,6 +264,7 @@ fn attention(chosen: &Prefs, cx: &App) -> Isle {
                 cx,
             ),
             lid::row(chosen, cx),
+            menu_bar::row(chosen, cx),
             Line::setting(
                 say::settings::reduce_motion,
                 motion_aside(chosen.reduce_motion),
@@ -314,6 +317,7 @@ fn isles(
             projects::projects(cockpit, window, cx),
             usage::usage(cockpit, window, cx),
             usta::usta(cockpit, &chosen, window, cx),
+            here::here(cockpit, &chosen, window, cx),
             keys::isle(scroll, sought, window, cx),
         ])
         .collect()

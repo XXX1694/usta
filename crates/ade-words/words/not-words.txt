@@ -108,10 +108,12 @@ ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/
 ade-draw/src/ask
+ade-draw/src/card.rs
 ade-draw/src/chart/
 ade-draw/src/diagram/
 ade-draw/src/mermaid
 ade-draw/src/picture.rs
+ade-draw/src/picture/
 ade-draw/src/table.rs
 ade-draw/src/write.rs
 ade-forge/
@@ -136,6 +138,8 @@ ade-git/src/undo.rs
 ade-host/src/awake/
 ade-host/src/files.rs
 ade-host/src/frame.rs
+ade-host/src/lamp.rs
+ade-host/src/lamp/offer.rs
 ade-host/src/launch/
 ade-host/src/ledger.rs
 ade-host/src/link/
@@ -144,6 +148,7 @@ ade-host/src/queue/said.rs
 ade-host/src/queue/variants/server.rs
 ade-host/src/seats.rs
 ade-host/src/serve.rs
+ade-host/src/serve/lamp.rs
 ade-host/src/signature.rs
 ade-host/src/tools.rs
 ade-host/src/windows.rs
@@ -187,6 +192,8 @@ ade-ui/src/commits/demo_story.rs
 ade-ui/src/commits/show.rs
 ade-ui/src/contrast.rs
 ade-ui/src/demo_ground.rs
+ade-ui/src/cockpit/git/subject/described/intent.rs
+ade-ui/src/drawing/darkroom.rs
 ade-ui/src/cockpit/rules/judge.rs
 ade-ui/src/project/knowledge/audit.rs
 ade-ui/src/release/network.rs

@@ -7,6 +7,7 @@ mod crowd;
 mod forge;
 mod git;
 mod hears;
+mod linked;
 mod looks;
 mod memory;
 mod minute;
@@ -190,6 +191,9 @@ pub fn set(scene: Scene, shell: &Entity<Shell>, toolbox: Toolbox, bus: &EventBus
         }
         if scene.has_a_pr() {
             forge::follow((scene, way), cockpit, cx);
+        }
+        if let Some(shown) = shown.filter(|_| scene == Scene::PrGreen) {
+            forge::began_from_an_issue(shown, cockpit, cx);
         }
         if let Some(shown) = shown.filter(|_| scene.seeks_when_it_broke()) {
             broke::set(scene, shown, cockpit, cx);

@@ -8,6 +8,7 @@ use ade_files::RootWatch;
 use serde_json::Value;
 
 use super::Question;
+use super::counted::Counted;
 use crate::able::Able;
 use crate::book::Book;
 use crate::client::Client;
@@ -35,8 +36,8 @@ pub(super) struct Server {
     pub(super) has_read: bool,
     pub(super) owes_a_check: bool,
     pub(super) sought_at: Duration,
-    pub(super) pushed: HashMap<PathBuf, Vec<Value>>,
-    pub(super) pulled: HashMap<PathBuf, Vec<Value>>,
+    pub(super) pushed: HashMap<PathBuf, Counted>,
+    pub(super) pulled: HashMap<PathBuf, Counted>,
     pub(super) looks_at: BTreeMap<PathBuf, Duration>,
 }
 

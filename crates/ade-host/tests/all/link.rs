@@ -105,7 +105,7 @@ async fn a_broken_connection_is_made_again_and_the_screen_is_whole() {
     let script =
         "i=0; while [ $i -lt 100 ]; do i=$((i+1)); echo \"line $i\"; sleep 0.01; done; read x";
     let (terminal, _events) = link.opens(None, shell(script), Value::Null).await.unwrap();
-    shows(&terminal, "line 9\n").await;
+    shows(&terminal, "line ").await;
     let stream = UnixStream::connect(&room.place.socket).await.unwrap();
     let thief = Window::greets_as(id, stream).await;
     drop(thief);

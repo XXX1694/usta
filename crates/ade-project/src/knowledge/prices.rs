@@ -57,8 +57,9 @@ impl Knowledge {
             })
             .collect();
         let is_listed = |name: &str| {
-            let mut listed = self.of(Sort::Server);
-            listed.any(|source| is_the_same(source, name))
+            let listed = self.of(Sort::Server);
+            let mut of_others = listed.filter(|source| source.owner != Owner::Usta);
+            of_others.any(|source| is_the_same(source, name))
         };
         let others = counted.iter().filter(|(name, _)| !is_listed(name));
         servers.extend(others.map(|(name, tokens)| Price {

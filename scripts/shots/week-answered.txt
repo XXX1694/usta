@@ -1,0 +1,17 @@
+# scene home
+# only 1440x900-en 880x640-ru
+# env USTA_STAGE_WEEK=asks
+wait 600
+scroll id:home-scroll 0 -4000
+wait 400
+click id:home-in-the-way-words
+type The panel jumps when I change the tab.
+wait 400
+screenshot @OUT@-written.png
+click id:home-in-the-way-save
+wait 700
+screenshot @OUT@-kept.png
+key cmd-,
+wait 800
+click id:settings-to-here
+wait 900

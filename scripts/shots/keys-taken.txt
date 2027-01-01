@@ -7,7 +7,7 @@ wait 600
 click id:keys-search
 type side
 wait 500
-click id:keys-of-ToggleSidebar
+click id:keys-of-OpenBeside
 wait 300
 key cmd-j
 wait 500

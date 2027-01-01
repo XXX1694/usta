@@ -42,6 +42,11 @@ pub fn speak(tongue: Tongue, cx: &mut App) {
     cx.refresh_windows();
 }
 
+pub fn of_the_person(chosen: Option<Tongue>) -> Tongue {
+    let chosen = chosen.filter(|tongue| tongue.is_ready()).or_else(preferred);
+    chosen.unwrap_or_default()
+}
+
 pub fn offered() -> Vec<Option<Tongue>> {
     let ready = Tongue::ALL.into_iter().filter(|tongue| tongue.is_ready());
     [None].into_iter().chain(ready.map(Some)).collect()

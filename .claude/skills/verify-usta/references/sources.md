@@ -160,7 +160,7 @@ Code: `ade-ui/src/home/queue`, `ade-ui/src/new_task`, `ade-ui/src/queue`, `ade-h
 
 ## morning
 
-Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-host/src/queue`
+Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-ui/src/home/summary.rs`, `ade-ui/src/home/night/picture.rs`, `ade-draw/src/card.rs`, `ade-host/src/queue`
 
 | Sub-feature | Since | Test |
 | - | - | - |
@@ -170,6 +170,7 @@ Code: `ade-ui/src/home/night`, `ade-ui/src/queue/morning.rs`, `ade-host/src/queu
 | `morning-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |
 | `morning-again` | 0.7.0 | `ade-host/tests/all/same_copy.rs::a_task_done_once_more_finds_its_copy_again` |
 | `morning-summary` | 0.13.0 | `ade-ui/src/home/tests/summary.rs::the_summary_says_by_project_what_the_ladder_shows_and_no_secret` |
+| `morning-picture` | 0.15.0 | `ade-ui/src/home/tests/picture.rs::nothing_of_a_project_a_task_or_a_person_reaches_the_picture` |
 | `morning-window-killed` | 0.7.0 | `ade-ui/tests/all/far_queue.rs::sharp_a_task_put_ahead_outlives_a_killed_window_and_waits_in_the_morning` |
 
 ## schedules
@@ -220,6 +221,7 @@ Code: `ade-ui/src/strip` (the pills), `ade-ui/src/sidebar` and `ade-ui/src/shell
 | `list-end` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::ending_a_working_session_asks_and_leaves_it_done` |
 | `list-resume` | 0.1.0 | `ade-ui/tests/all/projects.rs::an_ended_session_is_read_from_home_and_resumed_only_by_its_button` |
 | `list-earlier` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::earlier_sessions_unfold_from_the_store_a_page_at_a_time` |
+| `list-link` | 0.15.0 | `ade-ui/tests/all/addresses.rs::a_link_from_the_menu_opens_its_session_again` |
 | `list-back` | 0.3.0 | `ade-ui/tests/all/left_open.rs::sessions_that_were_open_yesterday_stand_in_their_place` |
 
 ## two-sessions
@@ -325,6 +327,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
 | `chat-mcp` | 0.13.0 | `ade-ui/tests/all/server_calls.rs::a_call_alone_says_its_server_tool_state_and_time` |
+| `chat-calls` | 0.15.0 | `ade-ui/tests/all/chat_calls.rs::the_feed_holds_every_call_of_a_recorded_session` |
 | `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
@@ -340,6 +343,7 @@ Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/wor
 | Sub-feature | Since | Test |
 | - | - | - |
 | `line-signs` | 0.11.0 | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-count` | 0.15.0 | `ade-ui/tests/all/workline_count.rs::the_head_of_a_chat_counts_the_requests_of_its_line_in_words` |
 | `line-state` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
 | `line-turn` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
 | `line-hint` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
@@ -361,6 +365,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | - | - | - |
 | `card-allow` | 0.1.0 | `ade-ui/tests/all/window_cards.rs::a_permission_card_sends_the_decision_the_user_clicked` |
 | `card-words` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::a_card_says_what_the_command_will_do` |
+| `card-server` | 0.15.0 | `ade-ui/tests/all/cards_server.rs::a_call_of_a_server_says_where_it_goes_and_whether_it_changes` |
 | `card-always` | 0.2.0 | `ade-ui/tests/all/window_requests.rs::a_card_says_what_allow_always_will_do_under_that_button` |
 | `card-auto` | 0.6.2 | `ade-ui/tests/all/cards_auto.rs::the_word_is_there_only_where_auto_is_a_step_forward` |
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
@@ -458,6 +463,8 @@ Code: `ade-draw`, `ade-ui/src/drawing`, `ade-ui/src/figures`, `ade-mcp/src/drawi
 | `draw-mermaid` | 0.2.0 | `ade-ui/tests/all/drawings.rs::a_mermaid_block_is_drawn_and_an_unknown_one_stays_code` |
 | `draw-large` | 0.2.0 | `ade-ui/tests/all/drawings.rs::a_click_and_enter_open_it_large_and_escape_closes_it` |
 | `draw-change` | 0.2.0 | `ade-ui/tests/all/drawings.rs::the_same_name_changes_the_drawing_and_leaves_a_line_that_leads_to_it` |
+| `draw-refused` | 0.15.0 | `ade-ui/tests/all/drawings.rs::a_picture_the_renderer_refuses_says_so_in_its_place` |
+| `draw-seen` | 0.15.0 | `ade-ui/tests/all/drawings_refused.rs::the_toolbox_the_window_settles_asks_the_renderer_of_the_window` |
 
 ## proof
 
@@ -517,6 +524,7 @@ Code: `ade-ui/src/panel/changes/road`, `ade-ui/src/panel/changes/next`, `ade-ui/
 | Sub-feature | Since | Test |
 | - | - | - |
 | `commit-quick` | 0.3.0 | `ade-ui/tests/all/commit_quick.rs::a_commit_takes_two_keys` |
+| `commit-described` | 0.15.0 | `ade-ui/tests/all/commit_described.rs::a_commit_nobody_named_says_what_the_agent_did` |
 | `commit-seen` | 0.3.0 | `ade-git/tests/all/commit_seen.rs::what_came_or_changed_after_the_look_stays_out` |
 | `commit-request` | 0.9.0 | `ade-ui/tests/all/commit_quick.rs::a_request_is_added_by_a_press_and_goes_as_it_stands_in_the_field` |
 | `commit-secret` | 0.7.0 | `ade-git/tests/all/staged.rs::what_goes_into_a_commit_is_told_without_the_secret_files` |
@@ -543,6 +551,7 @@ Code: `ade-forge`, `ade-ui/src/forge`, `ade-ui/src/panel/changes/sheet`, `ade-ui
 | `pr-again` | 0.7.0 | `ade-ui/tests/all/pr_merge.rs::a_check_that_was_not_run_is_run_again` |
 | `pr-merge` | 0.7.0 | `ade-ui/tests/all/pr_merge.rs::a_green_pr_is_merged_after_one_question` |
 | `pr-after` | 0.7.0 | `ade-ui/tests/all/pr_issue.rs::an_issue_that_stayed_open_after_the_merge_is_told_and_closed` |
+| `pr-issue-note` | 0.15.0 | `ade-ui/tests/all/issue_note.rs::a_comment_goes_to_the_issue_once_and_only_after_the_button` |
 | `pr-home` | 0.7.0 | `ade-ui/tests/all/pr_home.rs::a_resting_session_stands_where_its_pr_puts_it` |
 | `pr-gitlab` | 0.7.0 | `ade-forge/tests/all/lab.rs::a_merge_request_is_read_with_the_jobs_of_its_pipeline` |
 | `pr-way-in` | 0.10.0 | `ade-ui/tests/all/way_in.rs::whoever_is_not_signed_in_is_led_in_and_then_the_pr_opens` |
@@ -680,13 +689,16 @@ Code: `ade-ui/src/editor/follow.rs`, `ade-ui/src/editor/document/contest.rs`, `a
 
 ## projects
 
-Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`
+Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`, `ade-bridge/src/install`, `ade-git/src/checkpoint/alone.rs`, `ade-git/src/checkpoint/out.rs`, `ade-git/src/own.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `project-add` | 0.1.0 | `ade-ui/tests/all/projects.rs::adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported` |
+| `project-wrote` | 0.15.0 | `ade-ui/tests/all/stays_out.rs::the_page_of_a_new_project_says_once_what_usta_wrote_into_it` |
 | `project-order` | 0.1.0 | `ade-ui/tests/all/projects.rs::projects_are_registered_once_reordered_and_removed_with_their_sessions` |
 | `project-remove` | 0.1.0 | `ade-ui/tests/all/ground.rs::usta_leaves_every_project_on_one_press_and_takes_nothing_else_along` |
+| `project-states` | 0.15.0 | `ade-bridge/tests/all/not_ustas.rs::a_file_usta_never_wrote_beside_its_points_keeps_the_folder_and_the_leave_says_so` |
+| `project-out` | 0.15.0 | `ade-bridge/tests/all/kept_out.rs::after_a_leave_a_session_there_keeps_no_point_and_git_usta_does_not_come_back` |
 | `project-page` | 0.1.0 | `ade-ui/tests/all/project_edits.rs::half_written_forms_wait_in_their_own_project` |
 | `project-inside` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_inside_a_project_is_added_only_when_it_is_meant` |
 
@@ -903,13 +915,14 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 
 ## look
 
-Code: `ade-ui/src/look`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ade-ui/src/pill.rs`, `ade-ui/src/surface.rs`, `ade-ui/src/cockpit/worn.rs`, `ade-core/src/worn.rs`, `ade-core/src/store/worn.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
+Code: `ade-ui/src/look`, `themes`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ade-ui/src/pill.rs`, `ade-ui/src/surface.rs`, `ade-ui/src/cockpit/worn.rs`, `ade-core/src/worn.rs`, `ade-core/src/store/worn.rs`, `ade-ui/src/settings/looks.rs`, `ade-ui/src/settings/themes.rs`, `ade-ui/src/settings/fonts.rs`, `ade-ui/src/text_size.rs`, `ade-ui/src/tongue.rs`, `ade-words`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `look-theme` | 0.6.0 | `ade-ui/tests/all/looks.rs::a_new_look_reaches_what_is_open` |
 | `look-day-night` | 0.6.0 | `ade-ui/tests/all/looks.rs::the_look_is_the_chosen_one_or_the_one_of_the_hour` |
 | `look-own` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_theme_of_ones_own_is_worn_and_stays_when_its_file_breaks` |
+| `look-gallery` | 0.15.0 | `ade-ui/tests/all/looks.rs::settings_lead_to_the_themes_of_the_community` |
 | `look-accent` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_chosen_accent_dyes_the_look_that_is_worn` |
 | `look-font` | 0.6.2 | `ade-ui/tests/all/looks.rs::a_font_that_this_mac_lacks_gives_way_to_the_system_one` |
 | `look-density` | 0.6.2 | `ade-ui/tests/all/text_size.rs::the_chosen_density_is_there_after_a_restart` |
@@ -919,6 +932,20 @@ Code: `ade-ui/src/look`, `ade-ui/src/desk.rs`, `ade-ui/src/session_sign.rs`, `ad
 | `look-warm` | 0.12.0 | `ade-ui/tests/all/waiting_light.rs::what_waits_lies_on_one_even_warm_sheet` |
 | `look-size` | 0.5.1 | `ade-ui/tests/all/text_size.rs::the_keys_make_the_text_larger_and_smaller` |
 | `look-tongue` | 0.6.1 | `ade-ui/tests/all/tongue.rs::the_tongue_changes_in_an_open_window` |
+
+## menu-bar
+
+Code: `ade-host/src/lamp`, `ade-host/src/lamp.rs`, `ade-host/src/serve/lamp.rs`, `ade-host/src/windows/lamp.rs`, `ade-core/src/one_press.rs`, `ade-ui/src/menu_bar`, `ade-ui/src/menu_bar.rs`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `bar-switch` | 0.15.0 | `ade-ui/tests/all/menu_bar_talks.rs::the_switch_stands_in_settings_off_and_only_a_real_window_asks_for_the_sign` |
+| `bar-sign` | 0.15.0 | `ade-host/tests/all/lamp.rs::the_lamp_burns_only_by_the_word_of_a_person_and_goes_out_when_a_window_comes` |
+| `bar-menu` | 0.15.0 | `ade-ui/tests/all/menu_bar.rs::several_wait_in_their_order_and_the_rest_is_counted` |
+| `bar-open` | 0.15.0 | `ade-ui/tests/all/menu_bar_talks.rs::usta_opened_from_the_sign_stands_on_the_session_once_it_is_known` |
+| `bar-answer` | 0.15.0 | `ade-ui/tests/all/menu_bar.rs::a_request_home_would_grant_is_read_whole_and_answered_in_one_press` |
+| `bar-guard` | 0.15.0 | `ade-host/src/windows/lamp/tests.rs::the_sign_may_say_nothing_but_a_plain_answer_to_a_card_of_its_menu` |
+| `bar-record` | 0.15.0 | `ade-host/src/windows/lamp/tests.rs::the_sign_may_say_nothing_but_a_plain_answer_to_a_card_of_its_menu` |
 
 ## notices-and-sounds
 
@@ -941,6 +968,9 @@ Code: `ade-ui/src/connections`, `ade-services/src/mcp`
 | `conn-check` | 0.7.0 | `ade-ui/tests/all/connections.rs::settings_ask_nobody_until_check_is_pressed` |
 | `conn-add` | 0.7.0 | `ade-ui/tests/all/connections.rs::a_connection_shows_its_whole_command_before_it_runs` |
 | `conn-sentry` | 0.7.0 | `ade-ui/tests/all/connections.rs::sentry_is_not_connected_without_its_project` |
+| `conn-cards` | 0.15.0 | `ade-ui/tests/all/connections_cards.rs::each_card_says_its_state_where_it_comes_from_and_what_to_do` |
+| `conn-tools` | 0.15.0 | `ade-ui/tests/all/connections_cards.rs::the_tools_of_a_card_are_those_its_server_lists` |
+| `conn-sign` | 0.15.0 | `ade-ui/tests/all/connections_sign.rs::the_sign_follows_the_last_check_of_its_project_and_opens_it` |
 
 ## usage
 
@@ -979,6 +1009,23 @@ Code: `ade-ui/src/release/count.rs`, `ade-ui/src/settings/counted.rs`, `ade-core
 | `count-version` | 0.13.0 | `ade-ui/tests/all/count.rs::a_version_is_asked_once_after_the_day_marks` |
 | `count-off` | 0.9.0 | `ade-ui/tests/all/count.rs::switched_off_is_not_one_request` |
 | `count-numbers` | 0.9.0 | `ade-ui/tests/all/count.rs::settings_lead_to_the_open_numbers` |
+
+## only-on-this-mac
+
+Code: `ade-ui/src/week`, `ade-ui/src/settings/here.rs`, `ade-core/src/week.rs`, `ade-core/src/store/week.rs`, `ade-core/src/night.rs`
+
+| Sub-feature | Since | Test |
+| - | - | - |
+| `here-opened` | 0.15.0 | `ade-ui/tests/all/week.rs::an_opening_is_counted_once_and_staying_open_adds_nothing` |
+| `here-named` | 0.15.0 | `ade-ui/tests/all/week_kept.rs::the_chapter_names_every_part_that_is_counted_before_anything_is_counted` |
+| `here-weeks` | 0.15.0 | `ade-ui/tests/all/week.rs::the_page_shows_the_weeks_and_copies_them_as_plain_text` |
+| `here-off` | 0.15.0 | `ade-ui/tests/all/week.rs::the_switch_stops_the_counting_and_a_second_press_forgets` |
+| `here-asks` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::the_question_waits_out_the_first_week_and_then_stands_on_home` |
+| `here-held` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::a_card_stays_while_its_field_holds_the_keyboard_and_leaves_with_it` |
+| `here-later` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::not_now_asks_again_a_week_later` |
+| `here-answers` | 0.15.0 | `ade-ui/tests/all/week_asks.rs::an_answer_is_kept_with_its_date_listed_in_settings_and_copied` |
+| `here-forgets` | 0.15.0 | `ade-ui/tests/all/week_kept.rs::all_answers_are_forgotten_only_after_the_person_said_so` |
+| `here-nowhere` | 0.15.0 | `ade-core/tests/all/week_readers.rs::nothing_reads_what_stays_on_this_mac_but_the_chapter_and_the_card` |
 
 ## about-and-report
 

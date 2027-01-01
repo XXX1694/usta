@@ -189,8 +189,10 @@ impl Holder {
                         }
                     }
                     Some(Order::Write(ask, answer)) => {
-                        let ask = self.speech.asks(ask, answer);
-                        says(&mut to, &ask).await?;
+                        let ask = self.speech.asks_a_host_of(&welcome.build, ask, answer);
+                        if let Some(ask) = ask {
+                            says(&mut to, &ask).await?;
+                        }
                     }
                     Some(Order::StopAll(answer)) => {
                         self.stops = Some(answer);

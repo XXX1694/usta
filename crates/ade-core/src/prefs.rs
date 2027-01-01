@@ -92,6 +92,12 @@ pub struct Prefs {
     pub lid_closed: bool,
     #[serde(deserialize_with = "off_if_unclear")]
     pub counts_me: bool,
+    #[serde(deserialize_with = "known_or_usual")]
+    pub menu_bar: Option<bool>,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub counts_what_opens: bool,
+    #[serde(deserialize_with = "off_if_unclear")]
+    pub asks_what_was_in_the_way: bool,
     pub local_model: LocalModel,
     #[serde(with = "appearance::tongue")]
     pub tongue: Option<Tongue>,
@@ -154,6 +160,9 @@ impl Default for Prefs {
             queue_phone: false,
             lid_closed: false,
             counts_me: true,
+            menu_bar: None,
+            counts_what_opens: true,
+            asks_what_was_in_the_way: true,
             local_model: LocalModel::default(),
             tongue: None,
             keys: OwnKeys::default(),
@@ -165,8 +174,13 @@ impl Default for Prefs {
 }
 
 const PORT_OF_OLLAMA: u16 = 11_434;
+const SIGN_UNTIL_CHOSEN: bool = false;
 
 impl Prefs {
+    pub fn shows_a_sign_in_the_menu_bar(&self) -> bool {
+        self.menu_bar.unwrap_or(SIGN_UNTIL_CHOSEN)
+    }
+
     pub fn load(path: &Path) -> Result<Self, PrefsError> {
         let text = match fs::read_to_string(path) {
             Ok(text) => text,

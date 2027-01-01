@@ -51,6 +51,10 @@ while [ -n "$more" ]; do
     done
   done
 done
+read_by_core='^(crates/|scripts/|docs/|\.claude/skills/verify-usta/|\.github/workflows/map\.yml$|README[^/]*\.md$|CLAUDE\.md$)'
+if echo "$changed" | grep -qE "$read_by_core" && ! echo "$touched" | grep -qx ade-core; then
+  touched="$(printf '%s\nade-core' "$touched")"
+fi
 crates="$(echo "$touched" | grep -v '^$' | grep -vxE 'ade-ui|ade-words|ade-draw' | sort | tr '\n' ' ' | sed 's/ $//' || true)"
 only() { echo "$crates" | tr ' ' '\n' | grep "$@" | tr '\n' ' ' | sed 's/ $//' || true; }
 mac="$(only -xE "$of_the_mac")"

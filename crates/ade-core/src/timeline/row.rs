@@ -106,6 +106,14 @@ pub struct ToolRow {
 }
 
 impl ToolRow {
+    pub fn of_a_call(event: Arc<TraceEvent>) -> Self {
+        let kind = match RowKind::of(&event) {
+            Some(RowKind::Device) => RowKind::Device,
+            _ => RowKind::Tool,
+        };
+        Self::new(kind, event)
+    }
+
     pub(super) fn new(kind: RowKind, event: Arc<TraceEvent>) -> Self {
         Self {
             kind,

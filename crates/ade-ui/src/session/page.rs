@@ -87,15 +87,17 @@ impl Render for SessionView {
             .children(field.flatten())
             .children(head.map(IntoElement::into_any_element))
             .children(self.find_bar(cx))
+            .children(self.calls_bar(cx))
             .children(has_words.then(|| div().flex_none().w_full().h(line::UNDER)))
             .children(self.strip_of_the_triage(sheet, window, cx))
             .children(self.keys_of_the_line(cx))
             .children(tasks.and_then(|tasks| tasks::checklist(&session, tasks, sheet, cx)))
             .children(goal_card::card(self, &session, block.is_none(), sheet, cx))
-            .child(match first {
-                Some(first) => first,
-                None if is_blank => blank::blank(self, &session, window, cx),
-                None => self.timeline(&session, sheet, window, cx),
+            .child(match (self.calls_list(sheet, window, cx), first) {
+                (Some(calls), _) => calls,
+                (None, Some(first)) => first,
+                (None, None) if is_blank => blank::blank(self, &session, window, cx),
+                (None, None) => self.timeline(&session, sheet, window, cx),
             })
             .child(foot);
         v_flex()

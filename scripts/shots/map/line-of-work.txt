@@ -1,2 +1,4 @@
 # scene chat
-move id:line
+# points
+move id:line-of-work
+wait 900

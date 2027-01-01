@@ -6,21 +6,21 @@ One file for one area, all with the same four headings. Where a capability lives
 
 ## Baseline preconditions
 
-- A debug build with the driver: `cargo build -p ade-ui --features driver`. Any other build or test of `ade-ui` replaces that program.
+- One command plays everything here and answers with the path of the picture: `scripts/play.sh`. `scripts/play.sh feature <name or number in this list>` plays one feature, from `scripts/shots/map/`; a feature without a picture says why after `No picture:`. `scripts/play.sh scene <name> [order]...` opens one still state of the demo and plays the orders, `scripts/play.sh steps <file>` plays a file of `scripts/shots/`.
+- It plays a debug build with the driver and builds it first by itself: `cargo build -p ade-ui --features driver`, a second when nothing changed. `--as-it-is` plays the program that is there, `--program <path>` another one; a program without the driver is refused with that command. Any other build or test of `ade-ui` replaces the program.
 - No window on the screen. The driver draws without one and never takes the mouse, the keyboard or the foreground.
-- `--demo --scene <name>` for one still state with invented projects, `--data <file>` with a throwaway folder for real work.
+- A scene is one still state with invented projects. A recipe that begins with `# ground shop` works in a real project made for it. Each run has a home, a store and a temporary folder of its own, gone when the picture is there.
 - Never the history of a person, a real project, the installed Usta, a real server or somebody else's containers.
-- English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise.
+- English, the look `black`, 1440x900 and reduced motion, unless the recipe says otherwise: `--tongue`, `--look`, `--size`.
 - A recipe starts from a fresh start of its scene.
-- `scripts/feature.sh <name or number in this list>` plays one feature and takes one picture of it, from `scripts/shots/map/`. A feature without one says why after `No picture:`.
 
 ## Driving conventions
 
 - An order is one line: `key cmd-k`, `click id:bar-settings`, `type words`, `move id:…`, `scroll id:… 0 -2000`, `resize 880 640`, `wait 900`, `next 1`, `screenshot /tmp/a.png`, `quit`.
 - Point at `id:` before `label:` or `role:`, and never at a position on the screen.
 - An id with a session in it ends with the id of that session, as `id:home-card-00000001-0000-4000-8000-000000000000`. In a recipe `…` stands for that end.
-- The clock belongs to the script. `wait 27000` passes in a moment, and pictures of one script are alike.
-- A recipe that names a file of `scripts/shots/` is played by `scripts/shots.sh`. The other steps were written from the code and the tests and wait for their first run: correct them here when they are wrong.
+- The clock belongs to the script, in a scene and in the story `minute` alike: it stands at one moment of one day and moves only by `wait`. `wait 27000` passes in a moment, and two runs of one script give the same picture, byte for byte. `rest` passes on the wall, and a film of two runs is not always the same bytes.
+- A recipe that names a file of `scripts/shots/` is played by `scripts/play.sh steps <that file>`. The other steps were written from the code and the tests and wait for their first run: correct them here when they are wrong.
 - Never weaken a recipe to make it pass. What cannot be reached goes under `Gotchas` with the reason.
 
 ## Proof and skip reporting
@@ -62,6 +62,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [queue](queue.md): Tasks that run without the person, two at a time, each in a worktree of its own, also with the window closed.
 - [morning](morning.md): Home tells what the queue did: a ladder of bars on one scale from the evening to now, what is checked, what is not and why something stopped.
 - [schedules](schedules.md): A task that comes back by itself: on weekdays, every day or on one day of the week, at an hour.
+- [menu-bar](menu-bar.md): With the window closed, a sign in the menu bar of macOS says how many agents work and who waits, opens Usta on the one who waits, and takes an answer where Home would take it.
 
 ## Sessions
 
@@ -131,13 +132,14 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 
 ## Settings and upkeep
 
-- [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, shortcuts and Usta itself.
+- [settings](settings.md): One page of islands that applies at once, with a list of its chapters and a search: new sessions, Claude Code, connections, look, terminal, editor, system, projects, usage, shortcuts, Usta itself and what stays on this Mac.
 - [look](look.md): Six themes, own ones, an accent, a font, a density, a size of the text and three languages.
 - [notices-and-sounds](notices-and-sounds.md): Usta calls the person when a session needs them, is ready or has stopped, and only when they look elsewhere.
-- [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, Linear, Jira, Sentry, Figma.
+- [connections](connections.md): What Claude and Usta are connected with: GitHub, GitLab, Docker, and every MCP server of a project as a card with its state, its source and its tools.
 - [usage](usage.md): Where the money of the last 7 or 30 days went, by project, model and session.
 - [updates](updates.md): A new version is loaded ahead, checked and put in place when Usta is closed or by one press.
 - [open-counter](open-counter.md): Usta counts one thing, how many people use it, says so first and can be switched off.
+- [only-on-this-mac](only-on-this-mac.md): How many times a week each large part was opened and what was in the way that week, kept for the person alone and sent nowhere.
 - [about-and-report](about-and-report.md): The versions of everything, and a report in the words of the person with exactly the text that goes with it.
 - [history-and-log](history-and-log.md): What is kept on this Mac, a damaged or newer history, the log.
 - [local-model](local-model.md): If Ollama runs on this Mac it can name sessions, draft commits and sum up what was done.
@@ -155,4 +157,4 @@ Every feature file begins with its name and one paragraph. Four headings follow,
 3. `Driving it with the driver`
 4. `Gotchas`
 
-Whoever changes what a person can do changes the file of that feature in the same commit, and its rows in [sources.md](../sources.md). `crates/ade-core/tests/all/feature_map.rs` finds a file that is not in this list, a test, an id, a scene or a folder that is gone, and a door that was opened or shut.
+Whoever changes what a person can do changes the file of that feature in the same commit, and its rows in [sources.md](../sources.md). `crates/ade-core/tests/all/feature_map.rs` finds a file that is not in this list, a test, an id, a scene or a folder that is gone, an order of a picture that points at an id that is gone, and a door that was opened or shut.

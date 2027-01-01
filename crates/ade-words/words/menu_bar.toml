@@ -1,0 +1,18 @@
+[at_work]
+with = ["n: count"]
+en = { one = "{n} agent works", other = "{n} agents work" }
+ru = { one = "Работает {n} агент", few = "Работают {n} агента", many = "Работают {n} агентов" }
+
+[wait]
+with = ["n: count"]
+en = { one = "{n} waits for you", other = "{n} wait for you" }
+ru = { one = "Вас ждёт {n} агент", few = "Вас ждут {n} агента", many = "Вас ждут {n} агентов" }
+
+[more_wait]
+with = ["n: count"]
+en = { one = "And {n} more waits", other = "And {n} more wait" }
+ru = { one = "И ещё {n} ждёт", few = "И ещё {n} ждут", many = "И ещё {n} ждут" }
+
+[open_usta]
+en = "Open Usta"
+ru = "Открыть Usta"

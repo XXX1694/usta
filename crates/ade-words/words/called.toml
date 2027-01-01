@@ -46,3 +46,50 @@ ru = "Показать целиком"
 [show_less]
 en = "Show less"
 ru = "Свернуть"
+
+[calls]
+en = "MCP calls"
+ru = "Вызовы MCP"
+
+[so_many_calls]
+with = ["n: count"]
+en = { one = "{n} MCP call", other = "{n} MCP calls" }
+ru = { one = "{n} вызов MCP", few = "{n} вызова MCP", many = "{n} вызовов MCP" }
+
+[so_many_failed]
+with = ["n: count"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} ошибка", few = "{n} ошибки", many = "{n} ошибок" }
+
+[lasted_in_all]
+with = ["time"]
+en = "{time} in all"
+ru = "всего {time}"
+
+[all_servers]
+en = "All servers"
+ru = "Все серверы"
+
+[only_errors]
+en = "Errors only"
+ru = "Только ошибки"
+
+[no_calls_yet]
+en = "This session has made no MCP calls yet."
+ru = "В этой сессии ещё не было вызовов MCP."
+
+[no_call_fits]
+en = "No call fits this choice."
+ru = "Под этот выбор не подходит ни один вызов."
+
+[reading_the_chat]
+en = "Reading the chat…"
+ru = "Читает чат…"
+
+[back_to_the_chat]
+en = "Back to the chat"
+ru = "Вернуться в чат"
+
+[only_the_calls]
+en = "Only MCP calls"
+ru = "Только вызовы MCP"

@@ -23,6 +23,7 @@ use crate::hearing::{Ear, Heard, Hears};
 use crate::instance;
 use crate::launch::Launch;
 use crate::look;
+use crate::menu_bar;
 use crate::news;
 use crate::offscreen;
 use crate::shell::Shell;
@@ -33,8 +34,8 @@ use crate::terminals;
 use crate::theme::layout;
 use crate::tongue;
 use crate::{
-    assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit, release,
-    saved, shortcuts, smoke, storage, terminal, theme, tips, tools,
+    address, assets, carried, gallery, hearing, history, layout_memory, prefs, projects, quit,
+    release, saved, shortcuts, smoke, storage, terminal, theme, tips,
 };
 
 const APP_ID: &str = "dev.usta.app";
@@ -55,17 +56,8 @@ pub fn run(launch: Launch) -> Result<()> {
     if launch.only_begins {
         return Ok(());
     }
-    if let Some(proxying) = &launch.proxy {
-        return tools::serve(proxying);
-    }
-    if let Some(screening) = &launch.screen {
-        return screening.serves();
-    }
-    if let Some(board) = &launch.fetch {
-        return carried::serve(board).context("reading the pasteboard");
-    }
-    if let Some(folder) = &launch.sounds {
-        return sounds::write_into(folder).context("writing the sounds");
+    if let Some(helped) = launch.helps() {
+        return helped;
     }
     offscreen::check()?;
     if let Some(plan) = &launch.finish {
@@ -76,7 +68,7 @@ pub fn run(launch: Launch) -> Result<()> {
     if let Err(error) = allow_many_files() {
         tracing::warn!(%error, "the limit of open files stays as it was");
     }
-    if launch.scene.is_some() {
+    if offscreen::holds_the_clock(launch.scene.is_some(), launch.demo) {
         time::hold_for_all(Scene::held_at());
     }
     let claimed = match launch.bridge_home() {
@@ -90,7 +82,7 @@ pub fn run(launch: Launch) -> Result<()> {
         None => None,
     };
     release::looks_after_a_new_version(&launch);
-    begin_the_journal(launch.journal_folder());
+    launch.begins_the_journal();
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(BACKGROUND_THREADS)
         .thread_name("usta-background")
@@ -139,16 +131,17 @@ pub fn run(launch: Launch) -> Result<()> {
         .map_or_else(Layout::default, Layout::load);
     let (application, script) = offscreen::application()?;
     quit::stand_at_the_door();
-    application
-        .with_assets(crate::assets::FineIcons)
-        .run(move |cx| {
-            layout_memory::install(layout_file, kept, cx);
-            saved::install(launch.saved_prompts_file(), cx);
-            start(launch, feeds, chosen, cx);
-            if let Some(script) = script {
-                script.play(cx);
-            }
-        });
+    let application = application.with_assets(crate::assets::FineIcons);
+    let called = address::listens(&application);
+    application.run(move |cx| {
+        cx.set_global(called);
+        layout_memory::install(layout_file, kept, cx);
+        saved::install(launch.saved_prompts_file(), cx);
+        start(launch, feeds, chosen, cx);
+        if let Some(script) = script {
+            script.play(cx);
+        }
+    });
     drop(claimed);
     Ok(())
 }
@@ -163,19 +156,6 @@ fn init_tracing() {
         .try_init();
     if let Err(error) = installed {
         eprintln!("usta: logging is off: {error}");
-    }
-}
-
-fn begin_the_journal(folder: Option<PathBuf>) {
-    let Some(folder) = folder else {
-        return;
-    };
-    let begun = journal::begin(
-        &folder,
-        &format!("Usta {} starts", env!("CARGO_PKG_VERSION")),
-    );
-    if let Err(error) = begun {
-        tracing::warn!(%error, "there is no journal");
     }
 }
 
@@ -221,6 +201,7 @@ fn start(launch: Launch, feeds: Feeds, chosen: prefs::Loaded, cx: &mut App) {
         }
         if !offscreen::is_driven() {
             sounds::play_aloud(cx);
+            menu_bar::may_be_lit(cx);
         }
     }
     release::learns_the_version(&launch, cx);
@@ -321,6 +302,9 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
             .detach();
         let shell = cx.new(|cx| Shell::new(Some(subscription), Some(bus.clone()), window, cx));
         let cockpit = shell.read(cx).cockpit().clone();
+        if let Some(session) = launch.shows {
+            menu_bar::opens_on(session, &cockpit, cx);
+        }
         let reading = launch.store_path().is_some();
         cockpit.update(cx, |cockpit, cx| {
             cockpit.read_the_store(reading, cx);
@@ -384,6 +368,7 @@ fn open_main_window(launch: Launch, feeds: Feeds, cx: &mut App) {
                 window,
                 cx,
             );
+            address::follows(&cockpit, window, cx);
             if let Some(updates) = updates {
                 release::begins_here(&cockpit, updates, window, cx);
                 news::soon(window, cx);

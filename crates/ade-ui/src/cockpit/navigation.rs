@@ -1,13 +1,26 @@
-use ade_core::SessionId;
+use ade_core::week::Opened;
+use ade_core::{ProjectId, SessionId, VariantGroupId};
 use ade_words as say;
 use gpui_kit::{App, Context, FocusHandle};
 
-use super::{CenterView, Cockpit, HomeKey};
+use super::{Cockpit, HomeKey};
 use crate::closed::Part;
 use crate::demo;
 use crate::look::shelf;
 pub use crate::settings::chapters::{Chapter, Lead};
 use crate::tips::{self, Tip};
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum CenterView {
+    #[default]
+    Home,
+    Session,
+    Project(ProjectId),
+    Board,
+    Variants(VariantGroupId),
+    Code,
+    Settings,
+}
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum PanelTab {
@@ -40,6 +53,18 @@ impl PanelTab {
             PanelTab::Chat => say::code::chat(),
             PanelTab::Commits => say::commands::commits(),
             PanelTab::Files => say::code::files(),
+        }
+    }
+
+    pub fn opened(self) -> Option<Opened> {
+        match self {
+            PanelTab::Changes => Some(Opened::Changes),
+            PanelTab::Preview => Some(Opened::Preview),
+            PanelTab::Terminal => Some(Opened::Terminal),
+            PanelTab::Team => Some(Opened::Team),
+            PanelTab::Chat => None,
+            PanelTab::Commits => Some(Opened::Commits),
+            PanelTab::Files => Some(Opened::Files),
         }
     }
 
@@ -182,6 +207,12 @@ impl Cockpit {
 
     pub fn show_usage(&mut self, cx: &mut Context<Self>) {
         self.show_a_chapter(Chapter::Usage, cx);
+    }
+
+    pub fn show_connections_of(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let connections = self.connections().clone();
+        connections.update(cx, |connections, cx| connections.choose(project, cx));
+        self.show_a_chapter(Chapter::Connections, cx);
     }
 
     pub fn show_the_version(&mut self, cx: &mut Context<Self>) {

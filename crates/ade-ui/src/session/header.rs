@@ -3,6 +3,7 @@ use ade_core::{
 };
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -14,6 +15,7 @@ use super::{SessionView, composer, run};
 use crate::bar;
 use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
+use crate::connections;
 use crate::figures::quiet_stat;
 use crate::forge::PrMood;
 use crate::ids;
@@ -25,6 +27,8 @@ use crate::status::{name_of, status_label};
 use crate::theme::layout;
 use crate::tokens::{Type, motion, sheet, size, space, workline};
 use crate::variants::strip;
+
+const BETWEEN: &str = " · ";
 
 impl SessionView {
     pub(super) fn header(
@@ -49,7 +53,8 @@ impl SessionView {
             true => session.shown_title().to_owned(),
             false => format!("{}\n{whole}", session.shown_title()),
         };
-        let place = place(session, project);
+        let asked = view.line_of(id).map(|line| line.requests().len());
+        let caption = caption(place(session, project), asked, cx);
         let status = match session.waits_for_time(time::now()) {
             true => AgentStatus::Idle,
             false => session.rests_as(),
@@ -87,15 +92,7 @@ impl SessionView {
                 name.pb(workline::UNDER_THE_NAME)
             })
             .child(h_flex().min_w_0().gap(space::S2).child(own).child(name))
-            .when(!place.is_empty(), |name| {
-                name.child(
-                    div()
-                        .truncate()
-                        .type_caption()
-                        .text_color(theme.muted_foreground)
-                        .child(SharedString::from(place)),
-                )
-            })
+            .children(caption)
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
             .test_support();
         let diff = session.diff;
@@ -128,6 +125,7 @@ impl SessionView {
             h_flex()
                 .flex_none()
                 .gap(space::S0_5)
+                .children(connections::sign(&self.cockpit, session, tight, cx))
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
                 .children(phone::sign(&self.cockpit, id, tight, window, cx))
                 .children((!tight).then(|| {
@@ -211,6 +209,47 @@ fn place(session: &TaskSession, project: Option<&Project>) -> String {
     ])
 }
 
+fn caption(place: String, asked: Option<usize>, cx: &App) -> Option<AnyElement> {
+    let asked = asked.map(say::line::requests);
+    let asked = asked.map(|asked| match place.is_empty() {
+        true => asked,
+        false => format!("{BETWEEN}{asked}"),
+    });
+    let place = Some(SharedString::from(place)).filter(|place| !place.is_empty());
+    if place.is_none() && asked.is_none() {
+        return None;
+    }
+    let place = place.map(|place| {
+        div()
+            .max_w_full()
+            .truncate()
+            .child(place.clone())
+            .test_text(place)
+    });
+    let asked = asked.map(SharedString::from).map(|asked| {
+        div()
+            .id(ids::SESSION_REQUESTS)
+            .flex_none()
+            .whitespace_nowrap()
+            .child(asked.clone())
+            .test_text(asked)
+            .test_support()
+    });
+    let caption = h_flex()
+        .id(ids::SESSION_PLACE)
+        .w_full()
+        .h(size::CAPTION_LINE)
+        .flex_wrap()
+        .items_start()
+        .overflow_hidden()
+        .type_caption()
+        .text_color(cx.theme().muted_foreground)
+        .children(place)
+        .children(asked)
+        .test_support();
+    Some(caption.into_any_element())
+}
+
 pub(super) fn whole_place(session: &TaskSession, project: Option<&Project>) -> String {
     joined([
         project.map(|project| project.name.clone()),
@@ -227,7 +266,7 @@ fn other_agent(session: &TaskSession) -> Option<String> {
 
 fn joined<const MANY: usize>(parts: [Option<String>; MANY]) -> String {
     let parts: Vec<String> = parts.into_iter().flatten().collect();
-    parts.join(" · ")
+    parts.join(BETWEEN)
 }
 
 fn state(status: AgentStatus, says: Says, cx: &App) -> impl IntoElement + use<> {

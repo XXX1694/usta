@@ -1,5 +1,6 @@
 use std::path::Path;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{
     Cause, QueueNews, QueueSend, QueueStep, QueueTaskId, QueuedTask, RunWhy, SendState, SendWhy,
@@ -11,6 +12,7 @@ use ade_services::env_of_a_copy;
 use ade_words::Told;
 use chrono::{DateTime, TimeDelta, Utc};
 use tokio::task::spawn_blocking;
+use tokio::time::{Instant, Interval, interval_at};
 
 use super::Word;
 use super::agent::own_checks;
@@ -18,6 +20,7 @@ use super::drive::{Drive, Live, said};
 use crate::own_words::{After, OwnWords};
 
 const GOES_ON_ALONE_AFTER: TimeDelta = TimeDelta::minutes(10);
+const SIGNS_EVERY: Duration = Duration::from_secs(60);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Rise {
@@ -34,6 +37,10 @@ pub(crate) enum Rise {
 
 pub(crate) fn waits_for_the_person(last_sign: Option<DateTime<Utc>>, now: DateTime<Utc>) -> bool {
     last_sign.is_none_or(|last| now - last >= GOES_ON_ALONE_AFTER)
+}
+
+pub(crate) fn signs_after_the_first() -> Interval {
+    interval_at(Instant::now() + SIGNS_EVERY, SIGNS_EVERY)
 }
 
 pub(crate) fn rises(task: &QueuedTask, send: Option<&QueueSend>) -> Rise {

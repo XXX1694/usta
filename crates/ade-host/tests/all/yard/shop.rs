@@ -55,5 +55,6 @@ pub fn outfit(folder: &Path) -> Outfit {
         worktrees: root.join("worktrees"),
         phone: NightPhone::default(),
         lid_closed: false,
+        menu_bar: false,
     }
 }

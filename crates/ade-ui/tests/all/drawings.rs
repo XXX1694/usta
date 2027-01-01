@@ -29,7 +29,7 @@ fn flow(title: &str, parts: &[&str]) -> Value {
     })
 }
 
-fn drawing(of: SessionId, key: &str, value: Value) -> TraceEvent {
+pub(crate) fn drawing(of: SessionId, key: &str, value: Value) -> TraceEvent {
     let title = value["title"].as_str().unwrap_or_default().to_owned();
     TraceEvent::new(
         of,
@@ -54,7 +54,7 @@ fn says(of: &TaskSession, text: &str) -> TraceEvent {
         .finished()
 }
 
-fn show(
+pub(crate) fn show(
     events: impl FnOnce(&TaskSession) -> Vec<TraceEvent>,
     cx: &mut TestAppContext,
 ) -> (Entity<Shell>, TaskSession, &mut VisualTestContext) {
@@ -70,7 +70,7 @@ fn show(
     (shell, running, cx)
 }
 
-fn later(cx: &mut VisualTestContext, millis: u64) {
+pub(crate) fn later(cx: &mut VisualTestContext, millis: u64) {
     cx.executor().advance_clock(Duration::from_millis(millis));
     frame(cx);
 }
@@ -87,7 +87,7 @@ fn pictures(cx: &mut VisualTestContext) -> Vec<String> {
     })
 }
 
-fn is_large(cx: &mut VisualTestContext) -> bool {
+pub(crate) fn is_large(cx: &mut VisualTestContext) -> bool {
     settle(cx);
     cx.update(|window, _| window.try_find(ids::LARGE).is_some())
 }
@@ -249,6 +249,56 @@ fn a_drawing_that_cannot_be_read_says_so(cx: &mut TestAppContext) {
     let key = EventId::derived(running.id, "old");
     assert!(bounds(cx, ids::drawing(key)).is_none());
     assert!(bounds(cx, ids::timeline_event(key)).is_some());
+}
+
+pub(crate) fn kept_by_an_older_usta() -> Value {
+    let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"90\" height=\"40\" \
+               viewBox=\"0 0 90 40\" fill=\"#ededed\" fill=\"#9b9b9b\"><rect width=\"80\" \
+               height=\"30\"/></svg>";
+    json!({
+        "title": "Night", "says": "How the night goes.",
+        "body": { "is": "picture", "svg": svg, "width": 90.0, "height": 40.0 },
+    })
+}
+
+pub(crate) fn label_of(cx: &mut VisualTestContext, id: gpui_kit::ElementId) -> Option<String> {
+    settle(cx);
+    cx.update(|window, _| {
+        let found = window.try_find(id)?;
+        found.label().map(|label| label.to_string())
+    })
+}
+
+#[gpui_kit::test]
+fn a_picture_the_renderer_refuses_says_so_in_its_place(cx: &mut TestAppContext) {
+    let (_, running, cx) = show(
+        |of| vec![drawing(of.id, "night", kept_by_an_older_usta())],
+        cx,
+    );
+    later(cx, 900);
+    let plate = ids::drawing(EventId::derived(running.id, "night"));
+    let line = ids::drawn(&plate, ids::NOT_DRAWN);
+    let why = ids::drawn(&plate, ids::NOT_DRAWN_WHY);
+    assert_eq!(
+        label_of(cx, line.clone()),
+        Some(ade_words::window::picture_not_drawn().to_string())
+    );
+    assert_eq!(label_of(cx, why.clone()), None);
+    let whole = bounds(cx, plate.clone()).unwrap();
+    assert!(whole.size.height < px(120.), "{whole:?}");
+
+    cx.update(|window, cx| window.click(ids::drawn(&plate, ids::NOT_DRAWN_DETAILS), cx));
+    let told = label_of(cx, why.clone()).unwrap();
+    assert!(
+        told.contains("'fill'") && told.contains("already defined"),
+        "{told}"
+    );
+
+    let said = bounds(cx, line).unwrap();
+    cx.simulate_click(said.center(), Modifiers::default());
+    assert!(!is_large(cx));
+    cx.update(|window, cx| window.click(ids::drawn(&plate, ids::NOT_DRAWN_DETAILS), cx));
+    assert_eq!(label_of(cx, why), None);
 }
 
 #[gpui_kit::test]

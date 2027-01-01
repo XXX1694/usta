@@ -179,6 +179,16 @@ mod tests {
     }
 
     #[test]
+    fn macos_gives_usta_its_own_links_and_no_others() {
+        let info = told_by("info-plist.sh", &["1.2.3", "4"]).unwrap();
+        let (_, rest) = info.split_once("CFBundleURLSchemes").unwrap();
+        let (told, _) = rest.split_once("</array>").unwrap();
+        let schemes: Vec<&str> = told.split("<string>").skip(1).collect();
+        assert_eq!(schemes, ["usta</string>"]);
+        assert_eq!(info.matches("CFBundleURLSchemes").count(), 1);
+    }
+
+    #[test]
     fn macos_asks_in_every_tongue_a_person_can_choose() {
         let info = told_by("info-plist.sh", &["1.2.3", "4"]).unwrap();
         let asked = info.split("<key>").filter_map(|key| {

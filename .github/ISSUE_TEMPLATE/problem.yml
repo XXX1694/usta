@@ -1,0 +1,37 @@
+name: "Problem · Проблема"
+description: "Something does not work as it should · Что-то работает не так"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The quickest way is `Report a Problem…` in Usta: it fills in the version and the log without keys and home folders. This page is open to everybody, so leave out keys, addresses and the names of private projects.
+
+        Быстрее всего `Сообщить о проблеме…` в самой Usta: она впишет версию и журнал без ключей и домашних папок. Эта страница открыта всем: не пишите ключи, адреса и названия закрытых проектов.
+  - type: textarea
+    id: happened
+    attributes:
+      label: "What happened · Что случилось"
+      description: "And what you expected instead · И чего вы ждали"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "How to see it again · Как увидеть это снова"
+      placeholder: |
+        1.
+        2.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: "Version of Usta and of macOS · Версия Usta и macOS"
+      description: "`About Usta` in the menu says the first · Первую говорит «О программе Usta» в меню"
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: "Pictures, a log · Снимки, журнал"
+      description: "The log is in `~/Library/Logs/Usta` · Журнал лежит в `~/Library/Logs/Usta`"

@@ -307,4 +307,6 @@ pub struct Outfit {
     pub phone: NightPhone,
     #[serde(default)]
     pub lid_closed: bool,
+    #[serde(default)]
+    pub menu_bar: bool,
 }

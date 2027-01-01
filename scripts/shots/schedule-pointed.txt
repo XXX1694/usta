@@ -1,4 +1,6 @@
 # only 1440x900-ru
 # scene queue
 # points
+scroll id:home-scroll 0 -2000 pixel
+wait 700
 move id:routine-00000000-0000-0000-0000-0000000002e4

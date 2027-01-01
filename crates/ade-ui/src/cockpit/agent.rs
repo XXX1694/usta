@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use ade_bridge::{BridgeError, Health, Installer};
+use ade_bridge::{BridgeError, Health, Installer, Step};
 use ade_core::{
     Ability, AgentStatus, Cause, ProjectId, SessionChange, SessionId, TaskSession, time,
 };
@@ -20,22 +20,33 @@ pub(super) fn lines_stay(project: ProjectId) -> Trouble {
     )
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Wanted {
+    Look,
+    Unasked,
+    Asked,
+}
+
 struct Hooks {
     health: Health,
     has_its_own_line: bool,
     ground: Option<Ground>,
     failed: Option<String>,
     leaves_a_trace: bool,
+    stays_out: bool,
+    wrote: Vec<Step>,
 }
 
 impl Hooks {
     fn rest(health: Health, installer: &Installer, root: &Path) -> Self {
         Self {
             leaves_a_trace: installer.would_take_something(root),
+            stays_out: installer.was_taken_out_of(root),
             health,
             has_its_own_line: has_its_own_status_line(root, SCRIPT_NAME),
             ground: None,
             failed: None,
+            wrote: installer.still_to_tell(root),
         }
     }
 }
@@ -59,7 +70,13 @@ impl Cockpit {
 
     pub fn install_hooks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         self.reviewed.insert(project);
-        self.look_at_hooks(project, true, cx);
+        self.grounds.has_more_to_tell(project);
+        self.look_at_hooks(project, Wanted::Asked, cx);
+    }
+
+    pub(super) fn keeps_hooks_up(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        self.reviewed.insert(project);
+        self.look_at_hooks(project, Wanted::Unasked, cx);
     }
 
     pub(super) fn review_hooks(&mut self, cx: &mut Context<Self>) {
@@ -76,7 +93,7 @@ impl Cockpit {
         self.reviewed.retain(|project| known.contains(project));
         for project in known {
             if self.reviewed.insert(project) {
-                self.look_at_hooks(project, false, cx);
+                self.look_at_hooks(project, Wanted::Look, cx);
             }
         }
     }
@@ -84,7 +101,7 @@ impl Cockpit {
     pub(super) fn look_at_hooks(
         &mut self,
         project: ProjectId,
-        install: bool,
+        wanted: Wanted,
         cx: &mut Context<Self>,
     ) {
         let Some(installer) = self.hooks.clone() else {
@@ -95,22 +112,35 @@ impl Cockpit {
         };
         let job = cx.background_spawn(async move {
             let found = installer.health(&root);
-            if !install && found != Health::Outdated {
+            if wanted == Wanted::Look && found != Health::Outdated {
                 return Hooks::rest(found, &installer, &root);
             }
-            let failed = installer.install(&root).err().map(|error| {
-                tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
-                match error {
-                    BridgeError::Held { .. } => say::cockpit::changes_it_elsewhere().to_owned(),
-                    other => other.to_string(),
+            let came = match wanted {
+                Wanted::Asked => installer.install_told(&root),
+                Wanted::Look | Wanted::Unasked => {
+                    installer.installs_unasked(&root).map(|_| Vec::new())
                 }
-            });
-            Hooks {
-                leaves_a_trace: installer.would_take_something(&root),
-                health: installer.health(&root),
-                has_its_own_line: has_its_own_status_line(&root, SCRIPT_NAME),
-                ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
+            };
+            let (wrote, failed) = match came {
+                Ok(wrote) => (wrote, None),
+                Err(error) => {
+                    tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not installed");
+                    let said = match error {
+                        BridgeError::Held { .. } => say::cockpit::changes_it_elsewhere().to_owned(),
+                        other => other.to_string(),
+                    };
+                    (Vec::new(), Some(said))
+                }
+            };
+            let ground = failed.as_ref().and_then(|_| ade_project::look(&root));
+            let told_now = Hooks {
+                ground,
                 failed,
+                ..Hooks::rest(installer.health(&root), &installer, &root)
+            };
+            match wrote.is_empty() {
+                true => told_now,
+                false => Hooks { wrote, ..told_now },
             }
         });
         cx.spawn(async move |this, cx| {
@@ -128,6 +158,8 @@ impl Cockpit {
         self.health.insert(project, hooks.health);
         self.grounds.note_the_line(project, hooks.has_its_own_line);
         self.grounds.note_the_trace(project, hooks.leaves_a_trace);
+        self.notes_the_leave(project, hooks.stays_out, cx);
+        self.grounds.note_what_was_written(project, hooks.wrote);
         self.terminals.update(cx, |terminals, _| {
             terminals.note_the_status_line(project, hooks.has_its_own_line);
         });

@@ -380,8 +380,8 @@ fn buttons(choice: &Choice, cx: &App) -> impl IntoElement + use<> {
         .child(cancel)
 }
 
-pub fn form(dialog: Dialog, title: &'static str, window: &Window, cx: &App) -> Dialog {
-    let head = div().type_title().child(title);
+pub fn form(dialog: Dialog, title: impl Into<SharedString>, window: &Window, cx: &App) -> Dialog {
+    let head = div().type_title().child(title.into());
     dialog
         .entrance(DialogEntrance::Fade)
         .rounded(radius::LG)

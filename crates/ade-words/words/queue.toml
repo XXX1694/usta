@@ -261,10 +261,15 @@ ru = "ждёт, см. выше"
 en = "needs 15 GB free on this Mac"
 ru = "нужно 15\u00A0ГБ свободного места"
 
-[no_copy_yet]
-with = ["copies"]
-en = "needs a free copy: all {copies} are taken until you look at tasks that ended"
-ru = "нужна свободная копия: все {copies} заняты, пока вы не посмотрите законченные задачи"
+[no_copy_until_seen]
+with = ["copies", "name"]
+en = "needs a free copy: all {copies} are taken until you look at a task that has ended: “{name}”"
+ru = "нужна свободная копия: все {copies} заняты, пока вы не посмотрите законченную задачу: «{name}»"
+
+[no_copy_until_one_seen]
+with = ["copies", "name", "more"]
+en = "needs a free copy: all {copies} are taken until you look at a task that has ended: “{name}” or {more} more"
+ru = "нужна свободная копия: все {copies} заняты, пока вы не посмотрите законченную задачу: «{name}» или ещё {more}"
 
 [no_copy_yet_short]
 with = ["copies: count"]

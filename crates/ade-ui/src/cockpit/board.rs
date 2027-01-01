@@ -1,8 +1,10 @@
 use ade_core::ProjectId;
+use ade_core::week::Opened;
 use gpui_kit::{Context, Entity};
 
 use super::{CenterView, Cockpit};
 use crate::board::{Desk, Place, Wish};
+use crate::week;
 
 impl Cockpit {
     pub fn desk(&self) -> &Entity<Desk> {
@@ -11,6 +13,9 @@ impl Cockpit {
 
     fn show_board(&mut self, cx: &mut Context<Self>) {
         self.turn_from_commit();
+        if self.view != CenterView::Board {
+            week::opened(Opened::Board, self.pen(), cx);
+        }
         self.view = CenterView::Board;
         cx.notify();
     }

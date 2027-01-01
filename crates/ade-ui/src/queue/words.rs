@@ -15,13 +15,16 @@ pub fn name(task: &QueuedTask) -> String {
     task.name()
 }
 
-pub(super) fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
-    let whole = name(queued.task(id)?);
+pub(super) fn in_short(whole: String) -> String {
     let short: String = whole.chars().take(LONGEST_NAME).collect();
-    Some(match short.len() < whole.len() {
+    match short.len() < whole.len() {
         true => format!("{}…", short.trim_end()),
         false => whole,
-    })
+    }
+}
+
+pub(super) fn name_of(id: QueueTaskId, queued: &Queued) -> Option<String> {
+    Some(in_short(name(queued.task(id)?)))
 }
 
 fn checks_failed(told: &str) -> String {

@@ -9,6 +9,7 @@ mod actions;
 mod after_the_merge;
 mod apart;
 mod checkpoint;
+mod checkpoint_out;
 mod checkpoint_safe;
 mod checks_that_stash;
 mod collide;

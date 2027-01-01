@@ -10,6 +10,7 @@ use ade_services::{
 use chrono::TimeDelta;
 use gpui_kit::{App, Entity};
 
+use super::linked;
 use super::phones::named_in;
 use crate::cockpit::{Cockpit, PanelTab};
 use crate::panel::Panel;
@@ -18,12 +19,8 @@ use crate::sources::Place;
 const WHICH: &str = "USTA_STAGE_SERVICES";
 const FAR: &str = "far";
 const LINKED: &str = "linked";
+const NAMESAKE: &str = "namesake";
 const SERVER: &str = "harbor-web";
-const SAID: &str = "jira: https://mcp.atlassian.com/v2/mcp (HTTP) - ! Needs authentication\n\
-    sentry: https://mcp.sentry.dev/mcp/harbor/mobile (HTTP) - ✔ Connected\n\
-    harbor-docs: https://docs.example/mcp (HTTP) - ✔ Connected\n\
-    assets: https://assets.example/mcp (HTTP) - ✘ Failed to connect\n\
-    weather: https://api.example/mcp - ☂ Raining\n";
 const FILE: &str = "/demo/harbor_app/compose.yaml";
 const LOG: [(&str, Part); 9] = [
     ("14:02:11 listening on :8080", Part::Plain),
@@ -214,9 +211,8 @@ pub(super) fn set(
     let Some(which) = named_in(WHICH) else {
         return;
     };
-    if which == LINKED {
-        let connections = cockpit.read(cx).connections().clone();
-        connections.update(cx, |connections, cx| connections.pretend(project, SAID, cx));
+    if which == LINKED || which == NAMESAKE {
+        linked::set(project, which == NAMESAKE, cockpit, cx);
         return;
     }
     let news = match which.as_str() {

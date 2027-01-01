@@ -16,7 +16,7 @@ Two sessions that change the same lines are told on Home before the merge, with 
 
 ## Driving it with the driver
 
-One picture: `scripts/feature.sh collisions`.
+One picture: `scripts/play.sh feature collisions`.
 
 Preconditions:
 

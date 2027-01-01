@@ -51,7 +51,7 @@ impl<'a> ServerCall<'a> {
     }
 
     pub fn is_ours(&self) -> bool {
-        deeds::is_our_server(self.server)
+        deeds::of(self.named).is_some()
     }
 
     pub fn name(&self) -> String {

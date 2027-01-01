@@ -5,6 +5,7 @@ use std::time::Instant;
 
 use ade_bridge::phone::{known_before, own_folder, sends_every_session};
 use ade_bridge::readiness::Step;
+use ade_core::week::Opened;
 use ade_core::{
     AgentKind, BusEvent, BusRecv, EventId, PhoneLack, PhoneLink, PhoneNews, SessionId, UserReply,
     time,
@@ -21,6 +22,7 @@ use crate::phone::{Act, Beside, Stand, reason, told};
 use crate::prefs;
 use crate::toasts::{self, Toast};
 use crate::tokens::motion;
+use crate::week;
 
 const COMMAND: &str = "/remote-control";
 const LEAVES: &str = "phone-leaves";
@@ -140,6 +142,7 @@ impl Cockpit {
                 toasts::push(toast, window, cx);
             }
             (Some(Stand::Off | Stand::Lost | Stand::Leaving { .. } | Stand::Lacking(_)), _) => {
+                week::opened(Opened::Phone, self.pen(), cx);
                 self.wants_the_phone(id)
             }
             _ => {}

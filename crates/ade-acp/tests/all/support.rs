@@ -175,6 +175,21 @@ impl Rig {
         .await
     }
 
+    pub async fn row_that(
+        &mut self,
+        what: &str,
+        is_it: impl Fn(&TraceEvent) -> bool,
+    ) -> TraceEvent {
+        if let Some(row) = self.rows().into_iter().find(&is_it) {
+            return row;
+        }
+        self.until(what, |event| match event {
+            BusEvent::Trace(row) if is_it(row) => Some((**row).clone()),
+            _ => None,
+        })
+        .await
+    }
+
     pub fn answers(&self, card: &TraceEvent, decision: PermissionDecision) {
         let TracePayload::Permission { request_id, .. } = &card.payload else {
             panic!("not a card: {card:?}");
