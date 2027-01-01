@@ -11,7 +11,7 @@ use crate::cockpit::{CenterView, Fit, Half as Side};
 use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now, turned_at};
-use crate::surface;
+use crate::surface::{self, Stretch};
 use crate::theme::layout;
 use crate::tokens::island::Around;
 use crate::tokens::radius;
@@ -24,6 +24,7 @@ struct Column {
     open: bool,
     since: Option<Instant>,
     width: Pixels,
+    turned: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -33,6 +34,7 @@ pub(super) struct Moving {
     edge: Edge,
     width: Pixels,
     spare: Pixels,
+    turned: bool,
 }
 
 #[derive(Debug, Default)]
@@ -57,6 +59,7 @@ impl Halves {
             open,
             since: None,
             width,
+            turned: false,
         });
         if column.open != open {
             column.side = side;
@@ -72,7 +75,8 @@ impl Halves {
 
 impl Column {
     fn follow(&mut self, open: bool, width: Pixels, is_same_page: bool, now: Instant) {
-        if self.open != open {
+        self.turned = self.open != open;
+        if self.turned {
             self.since = is_same_page.then(|| turned_at(open, self.since, now));
             self.open = open;
         }
@@ -92,6 +96,7 @@ impl Column {
             edge,
             width: self.width,
             spare: Pixels::ZERO,
+            turned: self.turned,
         }
     }
 }
@@ -112,6 +117,7 @@ impl Slides {
             open: fit.panel,
             since: None,
             width,
+            turned: false,
         });
         column.follow(fit.panel, width, is_same_page, now);
         Moving {
@@ -180,6 +186,37 @@ impl Moving {
         self.width * (way * still_to_go)
     }
 
+    pub(super) fn has_turned(&self) -> bool {
+        self.turned
+    }
+
+    pub(super) fn stretch(&self, across: Pixels, gap: Pixels) -> Stretch {
+        let pushed = self.pushes();
+        let beyond = match self.open {
+            true => self.reach(),
+            false => -(self.width - across + gap) * self.edge.opened,
+        };
+        match self.is_at_rest() {
+            true => Stretch::default(),
+            false => Stretch {
+                left: pushed,
+                right: beyond - pushed,
+            },
+        }
+    }
+
+    pub(super) fn stretch_of_a_half(&self) -> Stretch {
+        let pushed = self.pushes().abs();
+        let both = match self.open {
+            true => pushed,
+            false => -pushed,
+        };
+        Stretch {
+            left: both,
+            right: both,
+        }
+    }
+
     pub(super) fn reach(&self) -> Pixels {
         match self.open && !self.is_at_rest() {
             true => (self.width - self.spare) * (1.0 - self.edge.opened),
@@ -237,7 +274,12 @@ impl Moving {
             .w(self.width)
             .opacity(self.edge.words)
             .child(column);
-        let shown = self.lined(self.width * self.edge.opened, cx);
+        let ground = div()
+            .absolute()
+            .inset_0()
+            .opacity(1.0 - self.edge.words)
+            .bg(cx.look().glass.of(Material::Pane));
+        let shown = self.lined(self.width * self.edge.opened, cx).child(ground);
         whole.child(shown.child(match self.side {
             Side::Left => stands.left_0(),
             Side::Right => stands.right_0(),
@@ -316,44 +358,4 @@ impl Moving {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::time::Duration;
-
-    use gpui_kit::px;
-
-    use super::*;
-
-    fn moving(side: Side, open: bool, after: u64) -> Moving {
-        let start = Instant::now();
-        let edge = Edge::at(open, Some(start), start + Duration::from_millis(after));
-        Moving {
-            side,
-            open,
-            edge,
-            width: px(480.),
-            spare: Pixels::ZERO,
-        }
-    }
-
-    #[test]
-    fn the_page_starts_where_it_stood_and_ends_at_its_new_place() {
-        assert_eq!(moving(Side::Right, true, 0).pushes(), px(240.));
-        assert_eq!(moving(Side::Right, false, 0).pushes(), px(-240.));
-        assert_eq!(moving(Side::Left, true, 0).pushes(), px(-240.));
-        assert_eq!(moving(Side::Left, false, 0).pushes(), px(240.));
-        for (side, open) in [(Side::Left, true), (Side::Right, false)] {
-            assert_eq!(moving(side, open, 500).pushes(), px(0.));
-            assert!(moving(side, open, 500).is_at_rest());
-        }
-    }
-
-    #[test]
-    fn the_middle_gives_way_as_the_island_grows() {
-        let opening = moving(Side::Right, true, 0);
-        assert!(opening.reach() > px(400.), "{:?}", opening.reach());
-        let open = moving(Side::Right, true, 500);
-        assert_eq!(open.reach(), px(0.));
-        let leaving = moving(Side::Right, false, 80);
-        assert_eq!(leaving.reach(), px(0.));
-    }
-}
+mod tests;

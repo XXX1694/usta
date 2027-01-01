@@ -296,10 +296,9 @@ impl Render for Panel {
             PanelTab::Chat => self.chat.clone().into_any_element(),
             PanelTab::Commits | PanelTab::Files => self.of_the_project(tab, window, cx),
         };
-        let head = segmented_within(
-            self.room_for_tabs(window, cx),
-            ids::PANEL_TABS,
-            all.iter().map(|tab| {
+        let segments: Vec<Segment> = all
+            .iter()
+            .map(|tab| {
                 let (count, ink) = match tab {
                     PanelTab::Team if !tells_the_team => (at_work, quiet_ink),
                     _ => (0, quiet_ink),
@@ -311,7 +310,13 @@ impl Render for Panel {
                     PanelTab::Team => segment.or_shorter(say::cockpit::team_in_short()),
                     _ => segment,
                 }
-            }),
+            })
+            .collect();
+        let (room, has_a_way_apart) = self.room_beside_the_way_apart(&segments, window, cx);
+        let head = segmented_within(
+            room,
+            ids::PANEL_TABS,
+            segments,
             selected,
             move |index: &usize, window, cx| {
                 if let Some(tab) = pick.get(*index).copied() {
@@ -328,7 +333,7 @@ impl Render for Panel {
         } else {
             h_flex().pl(space::S5).pr(space::S3)
         };
-        let way = (!view.panel_is_whole()).then(|| self.way_apart(cx));
+        let way = (has_a_way_apart && !view.panel_is_whole()).then(|| self.way_apart(cx));
         let back = view
             .team_is_whole()
             .then(|| self.team.read(cx).way_back(cx));

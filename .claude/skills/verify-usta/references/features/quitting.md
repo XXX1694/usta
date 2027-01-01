@@ -33,5 +33,6 @@ Steps:
 
 - In the demo a yes really closes the window and ends the script.
 - A queue at work is walked by `scripts/as-a-person.py <program> <pictures> night`: two tasks, a red check, `cmd-q` with a queue, and the window again.
+- A window folded into the Dock comes up with the question, by the menu and its keys as by the Dock and the system.
 - A logout and the Dock cannot be driven. The tests send the events of AppKit instead.
 - With `USTA_HOST=0` agents live in the window and stop with it, and the words of the question change.

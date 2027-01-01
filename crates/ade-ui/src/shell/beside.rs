@@ -7,14 +7,18 @@ use gpui_kit::{
 };
 
 use super::Shell;
+use super::islands::Lies;
+use super::slide::Moving;
 use crate::closed::Part;
 use crate::cockpit::Half;
+use crate::field::Zone;
 use crate::ids;
 use crate::kept::kept;
 use crate::look::Material;
 use crate::sidebar::CarriedSession;
+use crate::surface::Stretch;
 use crate::theme::layout;
-use crate::tokens::{beside as token, radius, space};
+use crate::tokens::{beside as token, island, radius, space};
 
 struct Border;
 
@@ -49,9 +53,34 @@ impl Shell {
             .update(cx, |session, cx| session.focus_composer(window, cx));
     }
 
+    pub(super) fn tells_the_chat(
+        &self,
+        zones: Vec<Zone>,
+        live: bool,
+        (moving, lies): (&Moving, Lies),
+        wide: Pixels,
+        cx: &mut Context<Self>,
+    ) -> Stretch {
+        let view = self.cockpit.read(cx);
+        let is_alone = view.beside_shown().is_none();
+        let gap = island::gap(view.fit_widths().window);
+        let stretch = match is_alone {
+            true => moving.stretch(lies.right.across(), gap),
+            false => Stretch::default(),
+        };
+        self.session.update(cx, |chat, cx| {
+            if moving.has_turned() && is_alone {
+                chat.is_about_to_be(wide);
+            }
+            chat.lies_beside(zones, live, cx);
+        });
+        stretch
+    }
+
     pub(super) fn chats(
         &mut self,
         room: Pixels,
+        stretch: Stretch,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -65,6 +94,21 @@ impl Shell {
             Half::Right => right,
         };
         let moving = self.halves.follow(is_pair, (beside, width), window, cx);
+        let stretch = match moving.is_at_rest() {
+            true => stretch,
+            false => moving.stretch_of_a_half(),
+        };
+        let own = match (is_pair, front) {
+            (false, _) => room,
+            (true, Half::Left) => left,
+            (true, Half::Right) => right,
+        };
+        self.session.update(cx, |chat, cx| {
+            if moving.has_turned() {
+                chat.is_about_to_be(own);
+            }
+            chat.stretches(stretch, cx);
+        });
         let chat = div().size_full().child(kept(&self.session));
         if !is_pair && moving.is_at_rest() {
             let line = Part::Line.is_open();
@@ -97,7 +141,7 @@ impl Shell {
             .id(ids::CHAT_FRONT)
             .role(Role::Group)
             .aria_label(spoken(front, true))
-            .overflow_hidden()
+            .when(moving.is_at_rest(), |front| front.overflow_hidden())
             .child(chat)
             .test_support();
         let quiet = self.one_beside(beside, cx);

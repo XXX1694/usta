@@ -34,7 +34,7 @@ pub fn heed(cockpit: &Entity<Cockpit>, handle: AnyWindowHandle, cx: &mut App) {
         while let Some(why) = asked.recv().await {
             let goes = cx.update(|cx| {
                 handle.update(cx, |_, window, cx| {
-                    goes(&cockpit, why, native::unfolds, window, cx)
+                    goes(&cockpit, why, super::unfolds, window, cx)
                 })
             });
             let goes = match goes {

@@ -80,6 +80,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         toggle,
     } = line;
     let coded = label.code.is_some();
+    let has_a_note = label.note.is_some();
     let ink = tint.unwrap_or(if at_work { theme.ring } else { quiet });
     let lit = tint.is_some() || at_work;
     let sign = emblem(ids::emblem(key), icon, named, sheet::ENTRY.px(), ink)
@@ -106,6 +107,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         .children(rest)
         .children(said.map(|said| {
             quiet_part(said.words)
+                .when(has_a_note, |said| said.flex_none().max_w(width::NAME))
                 .type_body()
                 .text_color(said.ink)
                 .group_hover(ROW_GROUP, move |said| said.text_color(bright))

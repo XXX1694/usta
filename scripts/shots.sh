@@ -62,7 +62,7 @@ is_wanted() {
 }
 
 if [ -n "${PLAY:-}" ]; then
-  for steps in ${=PLAY}; do
+  for steps in ${=~PLAY}; do
     for tongue in ${=TONGUES:-en}; do
       for size in ${=SIZES:-1440x900}; do
         take "${steps:t:r}" "$(sed -n 's/^# scene //p' "$steps")" "$size" "$tongue" black "$steps"

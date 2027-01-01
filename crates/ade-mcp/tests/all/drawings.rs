@@ -130,6 +130,24 @@ fn the_agent_is_told_when_to_draw_within_what_claude_code_reads() {
         let named: Vec<&str> = named.map(|entry| entry.name).collect();
         assert_eq!(named, ["draw_chart", "draw_picture"], "{word}");
     }
+    for word in ["рисунок", "сурет", "draw_picture", "Preview"] {
+        assert!(drawing::INSTRUCTIONS.contains(word), "{word}");
+    }
+    let asked = [
+        ("draw_diagram", ["схема", "сызба", "сұлба"]),
+        ("draw_chart", ["график", "диаграмма", "инфографика"]),
+        (
+            "draw_picture",
+            ["картинка", "сурет", "инфографика жасап бер"],
+        ),
+    ];
+    for (tool, words) in asked {
+        let mut entries = drawing::entries().into_iter();
+        let about = entries.find(|entry| entry.name == tool).unwrap().about;
+        for word in words {
+            assert!(about.contains(word), "{tool}: {word}");
+        }
+    }
     let sent = catalog::as_sent();
     assert_eq!(sent.len(), catalog::entries().len());
     assert!(
