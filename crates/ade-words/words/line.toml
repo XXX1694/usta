@@ -2,6 +2,11 @@
 en = "Line of work"
 ru = "Линия работы"
 
+[requests]
+with = ["n: count"]
+en = { one = "{n} request", other = "{n} requests" }
+ru = { one = "{n} просьба", few = "{n} просьбы", many = "{n} просьб" }
+
 [request_of]
 with = ["at", "all"]
 en = "Request {at} of {all}"

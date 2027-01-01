@@ -69,7 +69,7 @@ fn a_task_that_waits_for_a_copy_says_all_of_it_in_the_tooltip_of_its_row(cx: &mu
         let _here = here(tongue);
         let (short, whole) = (
             say::queue::no_copy_yet_short(most),
-            say::queue::no_copy_yet(most.to_string()),
+            say::queue::no_copy_until_seen(most.to_string(), "Receipts 0"),
         );
         for width in [WIDE, NARROW] {
             cx.simulate_resize(size(px(width), px(900.)));

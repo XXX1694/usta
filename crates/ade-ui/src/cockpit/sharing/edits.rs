@@ -12,6 +12,7 @@ const HEARD_LATE: TimeDelta = TimeDelta::seconds(60);
 
 struct Edit {
     made_at: DateTime<Utc>,
+    loose_since: DateTime<Utc>,
     is_from_before: bool,
     has_landed: bool,
     went_at: Option<DateTime<Utc>>,
@@ -58,10 +59,16 @@ impl Edit {
             let went = self.has_landed && !was_committed;
             self.went_at = went.then_some(now);
             let seen = self.seen.as_ref();
-            let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked));
+            let since = self.loose_since;
+            let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked, since));
             self.was_taken_back = went && left_nothing && rests;
         }
         self.has_landed != had_landed
+    }
+
+    fn lies_somewhere_since(&self) -> Option<DateTime<Utc>> {
+        let went_elsewhere = self.went_at.is_some() && !self.was_taken_back;
+        (!self.has_landed || went_elsewhere).then_some(self.loose_since)
     }
 
     fn is_seen(&mut self, seen: Seen) {
@@ -75,6 +82,7 @@ impl Edits {
     fn note(&mut self, path: &str, at: DateTime<Utc>) -> bool {
         let new = Edit {
             made_at: at,
+            loose_since: at,
             is_from_before: time::now() - at > HEARD_LATE,
             has_landed: false,
             went_at: None,
@@ -83,7 +91,11 @@ impl Edits {
         };
         match self.files.get_mut(path) {
             Some(known) if at <= known.made_at => false,
-            Some(known) => std::mem::replace(known, new).has_landed,
+            Some(known) => {
+                let before = std::mem::replace(known, new);
+                known.loose_since = before.lies_somewhere_since().unwrap_or(at);
+                before.has_landed
+            }
             None => self.files.insert(path.to_owned(), new).is_none(),
         }
     }
@@ -196,202 +208,4 @@ impl Sharing {
 }
 
 #[cfg(test)]
-mod tests {
-    use std::collections::HashSet;
-
-    use ade_git::Elsewhere;
-
-    use super::*;
-
-    const ROOT: &str = "/work/harbor";
-    const FILE: &str = "/work/harbor/src/menu.js";
-
-    fn at(seconds: i64) -> DateTime<Utc> {
-        DateTime::from_timestamp(1_798_000_000 + seconds, 0).unwrap()
-    }
-
-    impl Sharing {
-        fn looks(&mut self, (here, at_work): (&[SessionId], &[SessionId]), dirty: &[&str]) {
-            self.looks_after(here, at_work, 0, dirty);
-        }
-
-        fn looks_after(
-            &mut self,
-            here: &[SessionId],
-            at_work: &[SessionId],
-            committed: i64,
-            dirty: &[&str],
-        ) {
-            let elsewhere = Elsewhere {
-                stash: None,
-                head_went: Some("the commit before".to_owned()),
-            };
-            let gone = HashSet::new();
-            let looked = Looked {
-                roots: [Path::new(ROOT); 2],
-                dirty,
-                new: &[],
-                elsewhere: &elsewhere,
-                committed: Some(at(committed).timestamp()),
-                at_work,
-                gone_from_disk: &gone,
-                a_path_appeared: false,
-            };
-            self.land(here, looked);
-        }
-
-        fn sees(&mut self, here: &[SessionId], committed: i64, dirty: &[&str]) {
-            self.looks_after(here, &[], committed, dirty);
-        }
-    }
-
-    #[test]
-    fn a_change_is_somebodys_until_it_is_committed() {
-        time::hold(at(10));
-        let (raf, latte) = (SessionId::new(), SessionId::new());
-        let mut sharing = Sharing::default();
-        assert_eq!(sharing.has_loose_edits(raf), None);
-        sharing.note_an_edit(raf, FILE, at(10));
-        sharing.sees(&[raf, latte], 0, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(true));
-
-        time::hold(at(40));
-        sharing.sees(&[raf, latte], 30, &[]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(false));
-        sharing.note_an_edit(latte, FILE, at(40));
-        sharing.sees(&[raf, latte], 30, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(false), "it is done");
-        assert_eq!(sharing.has_loose_edits(latte), Some(true));
-        assert_eq!(sharing.edited_by_both(raf, latte).count(), 0);
-
-        sharing.note_an_edit(raf, FILE, at(50));
-        assert_eq!(sharing.edited_by_both(raf, latte).count(), 1, "both now");
-    }
-
-    #[test]
-    fn a_fresh_change_git_has_not_seen_yet_stays() {
-        time::hold(at(10));
-        let id = SessionId::new();
-        let mut sharing = Sharing::default();
-        sharing.note_an_edit(id, FILE, at(9));
-        sharing.sees(&[id], 0, &[]);
-        assert_eq!(sharing.has_loose_edits(id), Some(true));
-        time::hold(at(60));
-        sharing.sees(&[id], 0, &[]);
-        assert_eq!(sharing.has_loose_edits(id), Some(false), "it was undone");
-    }
-
-    #[test]
-    fn a_change_put_aside_and_taken_back_is_somebodys_again() {
-        time::hold(at(10));
-        let id = SessionId::new();
-        let mut sharing = Sharing::default();
-        sharing.note_an_edit(id, FILE, at(10));
-        sharing.sees(&[id], 0, &["src/menu.js"]);
-        time::hold(at(20));
-        sharing.sees(&[id], 0, &[]);
-        assert_eq!(sharing.has_loose_edits(id), Some(false), "it is put aside");
-        time::hold(at(30));
-        sharing.sees(&[id], 25, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(id), Some(true), "it is back");
-
-        time::hold(at(40));
-        sharing.sees(&[id], 35, &[]);
-        assert_eq!(sharing.has_loose_edits(id), Some(false), "it is committed");
-        time::hold(at(50));
-        sharing.sees(&[id], 35, &["src/menu.js"]);
-        assert_eq!(
-            sharing.has_loose_edits(id),
-            Some(false),
-            "it is not its own"
-        );
-    }
-
-    #[test]
-    fn only_a_change_that_was_seen_and_went_while_its_session_rested_is_taken_back() {
-        time::hold(at(10));
-        let [undone, hidden, put_aside] = [(); 3].map(|()| SessionId::new());
-        let all = [undone, hidden, put_aside];
-        let mut sharing = Sharing::default();
-        for id in all {
-            sharing.note_an_edit(id, FILE, at(10));
-            assert!(!sharing.took_every_edit_back(id), "it is there");
-        }
-        let (both, alone) = ([undone, put_aside], [put_aside]);
-        sharing.looks((&both, &alone), &["src/menu.js"]);
-        sharing.looks((&[hidden], &[]), &[]);
-        time::hold(at(60));
-        sharing.looks((&[hidden], &[]), &[]);
-        sharing.looks((&both, &alone), &[]);
-        assert!(sharing.took_every_edit_back(undone));
-        assert!(
-            !sharing.took_every_edit_back(hidden),
-            "git never showed this file: it may lie there still"
-        );
-        assert!(
-            !sharing.took_every_edit_back(put_aside),
-            "the agent put it aside itself, in the middle of its work"
-        );
-
-        time::hold(at(70));
-        sharing.looks((&[undone], &[]), &["src/menu.js"]);
-        assert!(!sharing.took_every_edit_back(undone), "it is back");
-    }
-
-    #[test]
-    fn a_file_is_the_one_git_shows_only_by_its_whole_path() {
-        let gone = HashSet::new();
-        let looked = Looked {
-            roots: [Path::new(ROOT), Path::new("/real/harbor")],
-            dirty: &["src/menu.js"],
-            new: &[],
-            elsewhere: &Elsewhere::default(),
-            committed: None,
-            at_work: &[],
-            gone_from_disk: &gone,
-            a_path_appeared: false,
-        };
-        for shown in [FILE, "/real/harbor/src/menu.js", "src/menu.js"] {
-            assert!(looked.sees(shown).is_some(), "{shown}");
-        }
-        for another in [
-            "/work/harbor/cache/src/menu.js",
-            "/work/another/src/menu.js",
-            "cache/src/menu.js",
-            "/work/harbor/src/menu.json",
-        ] {
-            assert!(looked.sees(another).is_none(), "{another}");
-        }
-    }
-
-    #[test]
-    fn a_change_thrown_away_does_not_come_back_with_the_next_one() {
-        time::hold(at(10));
-        let (raf, latte) = (SessionId::new(), SessionId::new());
-        let mut sharing = Sharing::default();
-        sharing.note_an_edit(raf, FILE, at(10));
-        sharing.sees(&[raf, latte], 0, &["src/menu.js"]);
-        time::hold(at(20));
-        sharing.sees(&[raf, latte], 0, &[]);
-        time::hold(at(30));
-        sharing.note_an_edit(latte, FILE, at(30));
-        sharing.sees(&[raf, latte], 0, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(false));
-        assert_eq!(sharing.has_loose_edits(latte), Some(true));
-        assert_eq!(sharing.edited_by_both(raf, latte).count(), 0);
-    }
-
-    #[test]
-    fn after_a_restart_the_last_commit_tells_whose_change_is_left() {
-        time::hold(at(1_000));
-        let (raf, latte) = (SessionId::new(), SessionId::new());
-        let mut sharing = Sharing::default();
-        sharing.note_an_edit(raf, FILE, at(10));
-        sharing.sees(&[raf, latte], 30, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(true), "it was left out");
-        sharing.note_an_edit(latte, FILE, at(40));
-        sharing.sees(&[raf, latte], 30, &["src/menu.js"]);
-        assert_eq!(sharing.has_loose_edits(raf), Some(false));
-        assert_eq!(sharing.has_loose_edits(latte), Some(true));
-    }
-}
+mod tests;

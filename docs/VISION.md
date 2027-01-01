@@ -103,6 +103,7 @@ The chat is a view, not a different agent. Two backends feed the same timeline:
 
 - Fixed pool of warm slots per project (default `max_slots = 2`, configurable 1–4) under `~/.ade/worktrees/<project_hash>/slot-N`; each slot can host its own agent session in the dock.
 - Single-task mode works directly on the main repo.
+- That limit counts the copies of the sessions a person starts; the queue keeps up to twelve of its own beside them, a task of it that ended holds its copy until the person has looked at it, and where a press or a look gives a copy back the refusal names whose: a new session names who only answered and offers to free them, a waiting task of the queue names the ended task to look at, while a task that began and found no copy only says so.
 - Finished, merged slots are recycled (fetch, reset, switch branch) and keep their warm build caches. Shared cache env vars (`PUB_CACHE`, `GRADLE_USER_HOME`, shared DerivedData, `CARGO_TARGET_DIR` where safe); new slots are seeded with APFS copy-on-write (`cp -c -R`).
 - Background GC of stale worktrees; disk usage per slot in the project's settings.
 

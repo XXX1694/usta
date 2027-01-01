@@ -340,6 +340,7 @@ Code: `ade-core/src/line_of_work`, `ade-core/src/store/line.rs`, `ade-ui/src/wor
 | Sub-feature | Since | Test |
 | - | - | - |
 | `line-signs` | 0.11.0 | `ade-ui/tests/all/workline.rs::every_request_is_a_sign_of_what_came_of_it` |
+| `line-count` | 0.15.0 | `ade-ui/tests/all/workline_count.rs::the_head_of_a_chat_counts_the_requests_of_its_line_in_words` |
 | `line-state` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_last_sign_is_the_word_of_the_state` |
 | `line-turn` | 0.11.0 | `ade-ui/tests/all/workline.rs::a_turn_grows_by_its_plan_or_by_its_steps` |
 | `line-hint` | 0.11.0 | `ade-ui/tests/all/workline.rs::the_hint_tells_the_request_and_its_facts` |
