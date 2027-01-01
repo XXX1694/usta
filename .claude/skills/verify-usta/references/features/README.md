@@ -19,7 +19,7 @@ One file for one area, all with the same four headings. Where a capability lives
 - An order is one line: `key cmd-k`, `click id:bar-settings`, `type words`, `move id:…`, `scroll id:… 0 -2000`, `resize 880 640`, `wait 900`, `next 1`, `screenshot /tmp/a.png`, `quit`.
 - Point at `id:` before `label:` or `role:`, and never at a position on the screen.
 - An id with a session in it ends with the id of that session, as `id:home-card-00000001-0000-4000-8000-000000000000`. In a recipe `…` stands for that end.
-- The clock belongs to the script, in a scene and in the story `minute` alike: it stands at one moment of one day and moves only by `wait`. `wait 27000` passes in a moment, and two runs of one script give the same picture. `rest` passes on the wall.
+- The clock belongs to the script, in a scene and in the story `minute` alike: it stands at one moment of one day and moves only by `wait`. `wait 27000` passes in a moment, and two runs of one script give the same picture, byte for byte. `rest` passes on the wall, and a film of two runs is not always the same bytes.
 - A recipe that names a file of `scripts/shots/` is played by `scripts/play.sh steps <that file>`. The other steps were written from the code and the tests and wait for their first run: correct them here when they are wrong.
 - Never weaken a recipe to make it pass. What cannot be reached goes under `Gotchas` with the reason.
 

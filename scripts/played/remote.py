@@ -19,7 +19,6 @@ TONGUES = ROOT / "crates/ade-words/src/tongue.rs"
 WHETHER_TO_BUILD = "--builds"
 STANDARD_INPUT = "-"
 NO_PICTURE = "No picture: "
-ENDS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 EXAMPLES = """
 examples:
   scripts/play.sh scene home
@@ -167,13 +166,13 @@ def main(told):
 
 
 def stopped(by, _):
-    for end in ENDS:
+    for end in stage.ENDS:
         signal.signal(end, signal.SIG_IGN)
     sys.exit(128 + by)
 
 
 if __name__ == "__main__":
-    for end in ENDS:
+    for end in stage.ENDS:
         if signal.getsignal(end) != signal.SIG_IGN:
             signal.signal(end, stopped)
     try:

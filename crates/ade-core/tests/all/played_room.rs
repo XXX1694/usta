@@ -24,8 +24,10 @@ fn comes(what: &str, is_there: impl Fn() -> bool) {
 }
 
 fn lives(pid: &str) -> bool {
-    let asked = Command::new("kill").args(["-0", pid]).output().unwrap();
-    asked.status.success()
+    let mut asked = Command::new("ps");
+    let told = asked.args(["-o", "stat=", "-p", pid]).output().unwrap();
+    let state = String::from_utf8_lossy(&told.stdout);
+    told.status.success() && !state.trim_start().starts_with('Z')
 }
 
 fn sends(signal: &str, pid: &str) {
@@ -151,6 +153,47 @@ fn a_film_gets_more_patience_than_a_picture_and_a_patience_asked_for_is_kept() {
         "120 300 7\n",
         "{told:?}"
     );
+}
+
+const STOPPED_WHILE_IT_STARTS: &str = r#"
+import os, signal, subprocess, sys, tempfile
+from pathlib import Path
+import stage
+
+class StoppedHalfway(subprocess.Popen):
+    def __init__(self, *asked, **more):
+        super().__init__(*asked, **more)
+        StoppedHalfway.begun = self.pid
+        os.kill(os.getpid(), signal.SIGTERM)
+
+def stopped(by, _):
+    sys.exit(128 + by)
+
+signal.signal(signal.SIGTERM, stopped)
+stage.subprocess.Popen = StoppedHalfway
+told = Path(tempfile.mkdtemp()) / "told"
+try:
+    stage.started(Path("/bin/sleep"), ["600"], {}, told, 600, told)
+except SystemExit as stop:
+    print("the command ends with", stop.code)
+try:
+    os.kill(StoppedHalfway.begun, signal.SIGKILL)
+    os.waitpid(StoppedHalfway.begun, 0)
+    print("the program was left running")
+except ProcessLookupError:
+    print("the program was ended")
+"#;
+
+#[test]
+fn a_stop_that_comes_while_the_program_is_being_started_still_ends_it() {
+    let told = Command::new("python3")
+        .args(["-B", "-c", STOPPED_WHILE_IT_STARTS])
+        .current_dir(root().join("scripts/played"))
+        .output()
+        .unwrap();
+    let said = String::from_utf8_lossy(&told.stdout);
+    let ended = "the command ends with 143\nthe program was ended\n";
+    assert_eq!(said, ended, "{told:?}");
 }
 
 fn a_usta_that_says(who: &str) -> PathBuf {

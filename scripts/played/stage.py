@@ -28,6 +28,7 @@ WHO_COMMITS = "[user]\n\tname = Ada\n\temail = ada@example.invalid\n"
 A_PLAY, A_FILM = 120, 300
 LONGER_THAN_THE_PATIENCE = 5
 FELL = ".fell.png"
+ENDS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 OF_THE_STAGE = re.compile(r"USTA_[A-Z_]+=\S*")
 IN_COLOUR = re.compile(rb"\x1b\[[0-9;]*m")
 LAST_LINES = 12
@@ -133,10 +134,20 @@ def kept(program):
 
 
 @contextlib.contextmanager
+def not_stopped_halfway():
+    before = signal.pthread_sigmask(signal.SIG_BLOCK, ENDS)
+    try:
+        yield
+    finally:
+        signal.pthread_sigmask(signal.SIG_SETMASK, before)
+
+
+@contextlib.contextmanager
 def room():
     made = []
     try:
-        made.append(tempfile.mkdtemp(prefix="usta-play-", dir=ROOMS))
+        with not_stopped_halfway():
+            made.append(tempfile.mkdtemp(prefix="usta-play-", dir=ROOMS))
         yield Path(made[0]).resolve()
     finally:
         for here in made:
@@ -165,7 +176,9 @@ def scenes(program, words):
         around = {**sealed(here, here / "home"), **words}
         asked = [str(program), "--scene"]
         try:
-            told = subprocess.run(asked, env=around, capture_output=True, text=True, timeout=A_SHORT_ANSWER).stderr
+            with not_stopped_halfway():
+                said = subprocess.run(asked, env=around, capture_output=True, text=True, timeout=A_SHORT_ANSWER)
+            told = said.stderr
         except subprocess.TimeoutExpired:
             told = f"nothing in {A_SHORT_ANSWER} s"
     if ASKS_FOR_A_SCENE not in told:
@@ -184,7 +197,8 @@ def staged(play, here):
     place = here / "place"
     place.mkdir()
     maker = [str(SHOTS / "ground" / f"{play.ground}.sh"), str(place)]
-    made = subprocess.run(maker, capture_output=True, text=True)
+    with not_stopped_halfway():
+        made = subprocess.run(maker, capture_output=True, text=True)
     if made.returncode != 0:
         raise Fell(f"the ground '{play.ground}' was not made: {made.stderr.strip()[-600:]}")
     if play.prefs:
@@ -207,19 +221,25 @@ def with_a_film(around, here):
 
 def started(program, where, around, script, patience, told):
     begun = []
+
+    def left_to_itself():
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, ENDS)
+        signal.alarm(patience + LONGER_THAN_THE_PATIENCE)
+
     with open(told, "ab") as heard:
         try:
-            usta = subprocess.Popen(
-                [str(program), *where],
-                cwd=ROOT,
-                env={**around, "USTA_SCRIPT": str(script)},
-                stdin=subprocess.DEVNULL,
-                stdout=heard,
-                stderr=subprocess.STDOUT,
-                start_new_session=True,
-                preexec_fn=lambda: signal.alarm(patience + LONGER_THAN_THE_PATIENCE),
-            )
-            begun.append(usta)
+            with not_stopped_halfway():
+                usta = subprocess.Popen(
+                    [str(program), *where],
+                    cwd=ROOT,
+                    env={**around, "USTA_SCRIPT": str(script)},
+                    stdin=subprocess.DEVNULL,
+                    stdout=heard,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=True,
+                    preexec_fn=left_to_itself,
+                )
+                begun.append(usta)
             return usta.wait(timeout=patience)
         except subprocess.TimeoutExpired:
             return None
