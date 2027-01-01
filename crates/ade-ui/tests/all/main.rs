@@ -15,6 +15,7 @@ mod script;
 mod source;
 
 mod about;
+mod addresses;
 mod after_lag;
 mod after_the_night;
 mod along;

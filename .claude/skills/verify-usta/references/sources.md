@@ -220,6 +220,7 @@ Code: `ade-ui/src/strip` (the pills), `ade-ui/src/sidebar` and `ade-ui/src/shell
 | `list-end` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::ending_a_working_session_asks_and_leaves_it_done` |
 | `list-resume` | 0.1.0 | `ade-ui/tests/all/projects.rs::an_ended_session_is_read_from_home_and_resumed_only_by_its_button` |
 | `list-earlier` | 0.2.0 | `ade-ui/tests/all/sessions_manage.rs::earlier_sessions_unfold_from_the_store_a_page_at_a_time` |
+| `list-link` | 0.14.0 | `ade-ui/tests/all/addresses.rs::a_link_from_the_menu_opens_its_session_again` |
 | `list-back` | 0.3.0 | `ade-ui/tests/all/left_open.rs::sessions_that_were_open_yesterday_stand_in_their_place` |
 
 ## two-sessions

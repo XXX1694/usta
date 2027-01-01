@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::Scene;
+use ade_core::{Scene, journal};
 use ade_release::Plan;
 use anyhow::{Context as _, Result, bail};
 
@@ -179,6 +179,19 @@ impl Launch {
         match &self.data {
             Some(file) => Some(storage::home_of(file).join(JOURNAL)),
             None => storage::default_journal(),
+        }
+    }
+
+    pub(crate) fn begins_the_journal(&self) {
+        let Some(folder) = self.journal_folder() else {
+            return;
+        };
+        let begun = journal::begin(
+            &folder,
+            &format!("Usta {} starts", env!("CARGO_PKG_VERSION")),
+        );
+        if let Err(error) = begun {
+            tracing::warn!(%error, "there is no journal");
         }
     }
 
