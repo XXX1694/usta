@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use ade_core::guard::{self, Kind};
 use ade_core::strangers::Strangers;
-use ade_core::{Asked, SessionChange, TaskSession, TracePayload, UserReply};
+use ade_core::{Asked, ServerCall, SessionChange, TaskSession, TracePayload, UserReply};
 use serde_json::{Value, json};
 
 use crate::own_process::ran_in_its_own_process;
@@ -203,6 +203,51 @@ async fn the_text_of_others_runs_nothing_without_a_card() {
     assert_eq!(wish.guard(), Some(Kind::Foreign));
     assert_eq!(wish.strangers(), Some(&Strangers::place("Linear")));
     rig.allows(&card);
+}
+
+const NAMED_LIKE_OURS: [(&str, &str); 6] = [
+    ("mcp__usta__x__draw_picture", "usta__x: draw_picture"),
+    ("mcp__usta___draw_picture", "usta_: draw_picture"),
+    ("mcp__usta__no_such_tool", "usta: no_such_tool"),
+    ("mcp__Usta__draw_picture", "Usta: draw_picture"),
+    ("mcp__ust\u{430}__draw_picture", "ust\u{430}: draw_picture"),
+    (
+        "mcp__usta__draw_picture__extra",
+        "usta__draw_picture: extra",
+    ),
+];
+
+fn a_call_of(tool: &str) -> Value {
+    json!({ "tool_name": tool, "tool_use_id": "toolu_7", "tool_input": { "title": "a" } })
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_named_like_ours_is_asked_about_after_the_text_of_others() {
+    let mut rig = on_its_branch().await;
+    rig.told("PostToolUse", issue()).await;
+    for (tool, _) in NAMED_LIKE_OURS {
+        let told = answer(&rig, a_call_of(tool)).await;
+        assert!(is_a_question(told.as_ref()), "{tool}: {told:?}");
+    }
+    let told = answer(&rig, a_call_of("mcp__usta__draw_picture")).await;
+    assert!(!is_a_question(told.as_ref()), "{told:?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_call_of_a_server_named_like_ours_is_kept_as_a_call_of_others() {
+    let mut rig = on_its_branch().await;
+    for (tool, kept) in NAMED_LIKE_OURS {
+        rig.told("PreToolUse", a_call_of(tool)).await;
+        let row = rig.rows().pop().unwrap_or_else(|| panic!("{tool}"));
+        let TracePayload::Tool { tool: named, .. } = &row.payload else {
+            panic!("{tool}: {:?}", row.payload);
+        };
+        assert_eq!(named, kept);
+        let call = ServerCall::of(&row).unwrap_or_else(|| panic!("{tool}"));
+        assert!(!call.is_ours(), "{tool}");
+        assert!(!ade_core::deeds::is_silent(named), "{tool} is hidden");
+        assert!(ade_core::deeds::of(named).is_none(), "{tool}");
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

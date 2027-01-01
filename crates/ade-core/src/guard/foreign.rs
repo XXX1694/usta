@@ -8,7 +8,6 @@ use crate::shell_steps::steps;
 use crate::strangers::Strangers;
 use crate::wish::call::Call;
 
-const MCP: &str = "mcp__";
 pub(super) const OURS: &str = "usta";
 const PEOPLE_WRITE_THERE: [&str; 24] = [
     "asana",
@@ -141,15 +140,15 @@ pub enum Touch {
 }
 
 pub fn is_quiet(tool: &str) -> bool {
-    match server_and_name(tool) {
-        Some((OURS, _)) => true,
+    match deeds::of_a_server(tool) {
+        Some(_) if deeds::is_ours(tool) => true,
         Some((_, name)) => only_looks(name),
         None => QUIET_TOOLS.contains(&tool),
     }
 }
 
 pub fn brought(tool: &str, command: Option<&str>) -> Option<Strangers> {
-    if let Some((server, _)) = server_and_name(tool) {
+    if let Some((server, _)) = deeds::of_a_server(tool) {
         return is_where_people_write(server).then(|| Strangers::place(&deeds::server(server)));
     }
     let steps = steps(command?)?;
@@ -180,10 +179,6 @@ pub fn touch_of(name: &str) -> Touch {
         true => Touch::Changes,
         false => Touch::Unsaid,
     }
-}
-
-pub(crate) fn server_and_name(tool: &str) -> Option<(&str, &str)> {
-    tool.strip_prefix(MCP)?.split_once("__")
 }
 
 fn only_looks(name: &str) -> bool {

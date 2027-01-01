@@ -1,4 +1,4 @@
-use super::foreign::{LOOKS, OURS, server_and_name, words_of};
+use super::foreign::{LOOKS, words_of};
 use super::{Guard, Kind};
 use crate::asked::revealed;
 use crate::deeds;
@@ -10,7 +10,7 @@ const APPLIES: [&str; 4] = ["apply", "execute", "push", "run"];
 const REQUESTS: [&str; 4] = ["pull", "pr", "mr", "request"];
 
 pub fn by_name(tool: &str) -> Option<Guard> {
-    let (_, name) = server_and_name(tool).filter(|(server, _)| *server != OURS)?;
+    let (_, name) = deeds::of_a_server(tool).filter(|_| !deeds::is_ours(tool))?;
     let words = words_of(name);
     let place = |known: &[&str]| words.iter().position(|word| known.contains(&word.as_str()));
     if place(&MIGRATIONS).is_some() && place(&APPLIES).is_some() {

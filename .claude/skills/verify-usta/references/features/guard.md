@@ -7,7 +7,7 @@ A guard looks at every command before it runs, in every mode, also in Auto. What
 - `guard-final`: asks before a forced push, a merge, a release, a deleted repository or Docker data.
 - `guard-server`: asks before anything but plain reading on a server, a cluster, a deploy or a migration.
 - `guard-downloaded`: asks before what was just downloaded is run.
-- `guard-strangers`: after reading text by other people a session asks before everything but reading.
+- `guard-strangers`: after reading text by other people a session asks before everything but reading. Of Usta’s own MCP server only a tool of its catalogue under its whole name (`mcp__usta__device_tap`) passes unasked; a server whose name begins like it (`usta__x`, `usta_`) is judged like every server of others, and so is a tool nobody of Usta knows.
 - `guard-secret-commit`: asks before a private file goes into a commit, and names it.
 - `guard-secret-hidden`: values of private files are hidden in the chat, the history and the data of Usta.
 - `guard-lead`: the lead of a team may not write code itself.

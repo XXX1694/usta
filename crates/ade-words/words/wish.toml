@@ -1045,3 +1045,7 @@ ru = "Может изменить данные на MCP-сервере {server}.
 [others_can_read_it]
 en = "Other people can read it there."
 ru = "Это смогут прочитать другие люди."
+
+[not_our_own_server]
+en = "This is not Usta’s own server."
+ru = "Это не сервер самой Usta."

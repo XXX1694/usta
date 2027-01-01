@@ -20,9 +20,9 @@ pub(super) fn consequence(what: Consequence, cx: &App) -> Div {
 
 pub(super) fn on_a_server(abroad: &Abroad, cx: &App) -> impl IntoElement + use<> {
     let said = SharedString::from(abroad.said());
-    let drawn = match abroad.touch() {
-        Touch::Reads => beneath(said.clone(), cx),
-        Touch::Changes | Touch::Unsaid => stated(said.clone()),
+    let drawn = match (abroad.touch(), abroad.looks_like_ours()) {
+        (Touch::Reads, false) => beneath(said.clone(), cx),
+        _ => stated(said.clone()),
     };
     drawn.test_text(said)
 }

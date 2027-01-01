@@ -248,3 +248,4 @@ reads_from_a_server = "Атауына қарағанда, {server} MCP серв�
 changes_on_a_server = "{server} MCP серверіндегі деректерді өзгертеді."
 may_change_on_a_server = "{server} MCP серверіндегі деректерді өзгертуі мүмкін."
 others_can_read_it = "Мұны басқа адамдар оқи алады."
+not_our_own_server = "Бұл Usta-ның өз сервері емес."

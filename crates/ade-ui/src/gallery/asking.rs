@@ -21,7 +21,7 @@ struct Sample {
     asked: fn() -> Asked,
 }
 
-const SAMPLES: [Sample; 7] = [
+const SAMPLES: [Sample; 8] = [
     Sample {
         key: "asking-command",
         label: "a long command · what could hide a part of it is spelled out",
@@ -64,6 +64,12 @@ const SAMPLES: [Sample; 7] = [
         tool: "mcp__linear__get_issue",
         asked: issue,
     },
+    Sample {
+        key: "asking-server-like-ours",
+        label: "a server named like Usta · its name as it is written, and that it is not Usta’s",
+        tool: "mcp__usta__x__draw_picture",
+        asked: picture,
+    },
 ];
 
 fn long_command() -> Asked {
@@ -104,6 +110,13 @@ fn comment() -> Asked {
 
 fn issue() -> Asked {
     Asked::new(AskedKind::Input, "{\n  \"id\": \"HAR-214\"\n}")
+}
+
+fn picture() -> Asked {
+    Asked::new(
+        AskedKind::Input,
+        "{\n  \"title\": \"Receipts by person\"\n}",
+    )
 }
 
 struct Asking;

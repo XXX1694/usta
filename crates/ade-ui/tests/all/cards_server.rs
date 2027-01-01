@@ -115,6 +115,46 @@ fn a_call_of_a_server_says_where_it_goes_and_whether_it_changes(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn a_call_of_a_server_named_like_usta_says_that_it_is_not_ustas(cx: &mut TestAppContext) {
+    for (tongue, tool, title, told) in [
+        (
+            Tongue::English,
+            "mcp__usta__x__draw_picture",
+            "usta__x: draw picture",
+            "May change data on the MCP server usta__x. This is not Usta’s own server.",
+        ),
+        (
+            Tongue::Russian,
+            "mcp__usta___get_notes",
+            "usta_: get notes",
+            "Судя по названию, читает с MCP-сервера usta_. Это не сервер самой Usta.",
+        ),
+        (
+            Tongue::Kazakh,
+            "mcp__ust\u{430}__create_note",
+            "ust⟨U+0430⟩: create note",
+            "ust⟨U+0430⟩ MCP серверіндегі деректерді өзгертеді. Бұл Usta-ның өз сервері емес.",
+        ),
+        (
+            Tongue::English,
+            "mcp__usta__draw_picture__extra",
+            "usta__draw_picture: extra",
+            "May change data on the MCP server usta__draw_picture. This is not Usta’s own server.",
+        ),
+    ] {
+        let _here = here(tongue);
+        let Card { label, drawn } = card(cx, tool);
+        assert!(label.contains(title), "{tool}: {label}");
+        assert!(
+            label.contains(told.trim_end_matches('.')),
+            "{tool}: {label}"
+        );
+        let lines = drawn.iter().filter(|line| line.as_str() == told).count();
+        assert_eq!(lines, 1, "{tool}: the card draws {drawn:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn a_call_of_usta_itself_says_nothing_of_a_server(cx: &mut TestAppContext) {
     let Card { label, drawn } = card(cx, "mcp__usta__device_tap");
     assert!(!label.contains("MCP"), "{label}");
