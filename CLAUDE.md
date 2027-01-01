@@ -28,7 +28,7 @@ cargo run -p ade-ui -- --smoke
 ./scripts/map-walk.sh --quick
 ```
 
-`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac when a crate that lives there, or a crate it depends on, changed. `scripts/ci/mac-check.sh` pushes the head to `super/ci-<name>`, waits, and deletes the branch. A job that got no Mac is asked for again by `again.yml`.
+`check.sh` is the whole check in one command: fmt, clippy without and with `driver`, every test once, smoke, and the sharp tests alone at the end. It goes on after a failure and writes what it found to `target/check/<commit>.txt`; with uncommitted changes the file is `uncommitted.txt`, because that is a check of no commit. GitHub runs the same script in parts: a release branch, `beta` and a tag run all of it on Macs (`lint`, `crates`, `window`), a working branch `super/**` runs the window and most crates on Linux and asks for a Mac when a crate that lives there, or a crate it depends on, changed. What the tests of `ade-core` read counts as `ade-core` there, without the crates that depend on it: every crate, `scripts/`, `docs/`, the skill `verify-usta`, the workflow `map`, the READMEs and this file (`scripts/touched.sh`). `scripts/ci/mac-check.sh` pushes the head to `super/ci-<name>`, waits, and deletes the branch. A job that got no Mac is asked for again by `again.yml`.
 
 The window on Linux: `scripts/window-linux.sh` packs the built tests once and shares them out among machines. What only a Mac can tell stands name by name in `scripts/window-only-on-the-mac.txt`; the part `window-linux-list` fails when a name there is no test any more or passes without a Mac. A test that opens the clipboard, a font, Metal, a menu of macOS or a program of Apple belongs into that list, with the reason in the commit.
 
@@ -127,6 +127,7 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | `ElementId` from domain ids | Review and UI tests |
 | One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
 | Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `scripts/map-walk.sh` and the daily workflow `map`; `verify-usta` map files |
+| A change of scripts, docs or the map is checked on its own branch | `scripts/touched.sh` counts them as `ade-core`; `ade-core` `touched::` |
 | Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
