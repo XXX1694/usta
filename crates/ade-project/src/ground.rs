@@ -25,6 +25,7 @@ pub enum Ground {
     ReadOnlyDisk,
     LinkedAway,
     LinkedSettings,
+    LockedSettings,
     BrokenSettings { line: usize, said: String },
     InTheCloud,
 }
@@ -42,7 +43,11 @@ impl Ground {
     }
 
     pub fn keeps_usta_deaf(&self) -> bool {
-        !matches!(self, Ground::InTheCloud | Ground::LinkedSettings)
+        !matches!(self, Ground::InTheCloud) && !self.leaves_the_settings_alone()
+    }
+
+    pub fn leaves_the_settings_alone(&self) -> bool {
+        matches!(self, Ground::LinkedSettings | Ground::LockedSettings)
     }
 }
 
@@ -140,7 +145,14 @@ fn look_through(
             _ => Ground::ReadOnly,
         });
     }
+    if may_only_be_read(&settings) {
+        return Some(Ground::LockedSettings);
+    }
     waits_in_the_cloud(root).then_some(Ground::InTheCloud)
+}
+
+pub fn may_only_be_read(file: &Path) -> bool {
+    fs::metadata(file).is_ok_and(|found| found.permissions().readonly())
 }
 
 fn is_a_link(file: &Path) -> bool {
