@@ -130,8 +130,8 @@ impl Question {
             return false;
         };
         let asks = prefs::read(cx).asks_what_was_in_the_way && prefs::fault(cx).is_none();
-        let is_the_hour = asked.is_due(time::now(), &Local, somebody_works(cockpit));
-        asks && (self.has_words || is_the_hour)
+        let is_the_hour = || asked.is_due(time::now(), &Local, false) && !somebody_works(cockpit);
+        asks && (self.has_words || is_the_hour())
     }
 
     fn was_asked_at(&mut self, at: DateTime<Utc>, window: &mut Window, cx: &mut Context<Self>) {

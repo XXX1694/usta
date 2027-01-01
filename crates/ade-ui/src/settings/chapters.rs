@@ -14,8 +14,8 @@ pub enum Chapter {
     System,
     Projects,
     Usage,
-    Here,
     Usta,
+    Here,
     Shortcuts,
 }
 
@@ -37,8 +37,8 @@ impl Chapter {
         Chapter::System,
         Chapter::Projects,
         Chapter::Usage,
-        Chapter::Here,
         Chapter::Usta,
+        Chapter::Here,
         Chapter::Shortcuts,
     ];
 

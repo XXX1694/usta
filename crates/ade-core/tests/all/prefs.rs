@@ -52,6 +52,8 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         glass: Glass::Clear,
         status_bar: false,
         counts_me: false,
+        counts_what_opens: false,
+        asks_what_was_in_the_way: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()
@@ -296,4 +298,21 @@ fn a_key_that_cannot_be_read_costs_only_itself_and_stays_in_the_file() {
     assert_eq!(kept["keys"]["Later"]["a"], 1);
     assert_eq!(kept["keys"]["NewSession"], "cmd-t");
     assert!(kept["keys"].get("ShowTeam").is_none());
+}
+
+#[test]
+fn what_stays_on_this_mac_is_counted_and_asked_unless_the_file_says_no_or_is_unclear() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(&file, r#"{ "sounds": false }"#).unwrap();
+    let usual = Prefs::load(&file).unwrap();
+    assert!(usual.counts_what_opens && usual.asks_what_was_in_the_way);
+    fs::write(
+        &file,
+        r#"{ "counts_what_opens": "perhaps", "asks_what_was_in_the_way": false }"#,
+    )
+    .unwrap();
+    let chosen = Prefs::load(&file).unwrap();
+    assert!(!chosen.counts_what_opens, "an unclear word counts nothing");
+    assert!(!chosen.asks_what_was_in_the_way);
 }
