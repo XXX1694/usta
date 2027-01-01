@@ -1,148 +1,16 @@
-use std::sync::Arc;
-
 use ade_core::forge::Repo;
-use ade_core::{SessionId, Stage, Timeline, TraceKind};
 use ade_words::{Tongue, said_in};
-use chrono::DateTime;
 
 use super::*;
 use crate::forge::to_fix_the_check;
 
-fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
-    let payload = match kind {
-        TraceKind::FileEdit => TracePayload::FileEdit {
-            path: said.to_owned(),
-            added: 1,
-            removed: 0,
-            diff: String::new(),
-        },
-        _ => TracePayload::Text {
-            text: said.to_owned(),
-        },
-    };
-    let mut event = TraceEvent::new(SessionId::new(), Stage::Implementer, "claude", kind, said)
-        .with_payload(payload);
-    event.started_at = DateTime::from_timestamp(at, 0).unwrap();
-    Arc::new(event)
-}
+mod turns;
 
 fn subject(asked: &str) -> Option<String> {
     match named(asked) {
         Named::Task(task) => Some(task),
         Named::Withheld | Named::Nothing => None,
     }
-}
-
-#[test]
-fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
-    let timeline = Timeline::from_events([
-        told(TraceKind::Prompt, "Count the items", 10),
-        told(TraceKind::FileEdit, "cart.js", 11),
-        told(TraceKind::Prompt, "What is left to do", 20),
-        told(TraceKind::Prompt, "Add the tax", 30),
-        told(TraceKind::FileEdit, "tax.js", 31),
-    ]);
-    let named = |committed: Option<i64>| {
-        let turns = turns_since(timeline.items(), committed);
-        let edited = turns.into_iter().find(|turn| turn.edits);
-        edited.and_then(|turn| turn.task)
-    };
-    assert_eq!(named(None).as_deref(), Some("Count the items"));
-    assert_eq!(named(Some(15)).as_deref(), Some("Add the tax"));
-    assert_eq!(named(Some(35)), None);
-}
-
-fn commit_of(events: Vec<Arc<TraceEvent>>) -> Option<(Option<String>, Option<String>)> {
-    let timeline = Timeline::from_events(events);
-    let turns = turns_since(timeline.items(), None);
-    let edited = turns.iter().position(|turn| turn.edits);
-    let turn = turns.get(edited.or(turns.len().checked_sub(1))?)?;
-    let told = turn.answered.and_then(|answer| described(answer, &[]));
-    Some((told, turn.task.clone()))
-}
-
-#[test]
-fn what_the_agent_said_after_its_edits_describes_the_commit() {
-    let named = commit_of(vec![
-        told(TraceKind::Prompt, "Count the items", 10),
-        told(TraceKind::Message, "I will look at the cart first.", 11),
-        told(TraceKind::FileEdit, "cart.js", 12),
-        told(TraceKind::Message, "The cart counts each item once.", 13),
-    ]);
-    let (described, task) = named.unwrap();
-    assert_eq!(described.as_deref(), Some("The cart counts each item once"));
-    assert_eq!(task.as_deref(), Some("Count the items"));
-}
-
-#[test]
-fn without_a_word_after_the_edits_the_request_names_the_commit() {
-    for (name, events) in [
-        (
-            "the agent said what it would do and nothing after",
-            vec![
-                told(TraceKind::Prompt, "Count the items", 10),
-                told(TraceKind::Message, "I will count every item once.", 11),
-                told(TraceKind::FileEdit, "cart.js", 12),
-            ],
-        ),
-        (
-            "the agent ended with a question",
-            vec![
-                told(TraceKind::Prompt, "Count the items", 10),
-                told(TraceKind::FileEdit, "cart.js", 11),
-                told(TraceKind::Message, "Should the gifts count too?", 12),
-            ],
-        ),
-        (
-            "the edits were made by hand",
-            vec![
-                told(TraceKind::Prompt, "Count the items", 10),
-                told(TraceKind::Message, "The cart counts each item once.", 11),
-            ],
-        ),
-    ] {
-        let (described, task) = commit_of(events).unwrap();
-        assert_eq!(described, None, "{name}");
-        assert_eq!(task.as_deref(), Some("Count the items"), "{name}");
-    }
-}
-
-#[test]
-fn of_several_turns_with_edits_the_first_describes_the_commit() {
-    let (described, task) = commit_of(vec![
-        told(TraceKind::Prompt, "Count the items", 10),
-        told(TraceKind::FileEdit, "cart.js", 11),
-        told(TraceKind::Message, "The cart counts each item once.", 12),
-        told(TraceKind::Prompt, "Add the tax", 20),
-        told(TraceKind::FileEdit, "tax.js", 21),
-        told(TraceKind::Message, "Added the tax to the total.", 22),
-    ])
-    .unwrap();
-    assert_eq!(described.as_deref(), Some("The cart counts each item once"));
-    assert_eq!(task.as_deref(), Some("Count the items"));
-}
-
-#[test]
-fn a_yes_in_between_belongs_to_the_turn_and_thanks_after_it_do_not_describe() {
-    let (described, task) = commit_of(vec![
-        told(TraceKind::Prompt, "Add the tax", 10),
-        told(TraceKind::Message, "Should it be rounded to cents?", 11),
-        told(TraceKind::Prompt, "yes", 12),
-        told(TraceKind::FileEdit, "tax.js", 13),
-        told(TraceKind::Message, "Added the tax, rounded to cents.", 14),
-        told(TraceKind::Prompt, "thanks", 15),
-        told(
-            TraceKind::Message,
-            "You are welcome, ask me anything else.",
-            16,
-        ),
-    ])
-    .unwrap();
-    assert_eq!(
-        described.as_deref(),
-        Some("Added the tax, rounded to cents")
-    );
-    assert_eq!(task.as_deref(), Some("Add the tax"));
 }
 
 #[test]

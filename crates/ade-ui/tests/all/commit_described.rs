@@ -15,11 +15,11 @@ use crate::support::review::{Desk, FILE, desk};
 use crate::support::settings::click;
 use crate::support::{feed, frame, open, trace, wait_until};
 
-const TASK: &str = "Reword the notes of the harbor.";
-const NAMED: &str = "Reword the notes of the harbor";
+pub(crate) const TASK: &str = "Reword the notes of the harbor.";
+pub(crate) const NAMED: &str = "Reword the notes of the harbor";
 const ANSWER: &str = "Done. The notes of the harbor **greet** a guest who comes at night.\n\n\
                       Nothing else changed.";
-const DESCRIBED: &str = "The notes of the harbor greet a guest who comes at night";
+pub(crate) const DESCRIBED: &str = "The notes of the harbor greet a guest who comes at night";
 const DRAFTED: &str = "Greet the night guest in the notes";
 
 fn session(desk: &Desk, cx: &mut VisualTestContext) -> TaskSession {
@@ -28,7 +28,7 @@ fn session(desk: &Desk, cx: &mut VisualTestContext) -> TaskSession {
     })
 }
 
-fn turn(
+pub(crate) fn turn(
     shell: &Entity<Shell>,
     desk: &Desk,
     agent: AgentKind,
@@ -60,7 +60,7 @@ fn turn(
     feed(shell, cx, events);
 }
 
-fn proposed(desk: &Desk, cx: &mut VisualTestContext) -> Option<CommitWords> {
+pub(crate) fn proposed(desk: &Desk, cx: &mut VisualTestContext) -> Option<CommitWords> {
     frame(cx);
     desk.cockpit.read_with(cx, |cockpit, _| {
         let session = cockpit.state().session(desk.session)?;
@@ -68,7 +68,7 @@ fn proposed(desk: &Desk, cx: &mut VisualTestContext) -> Option<CommitWords> {
     })
 }
 
-fn committed(desk: &Desk, cx: &mut VisualTestContext) -> String {
+pub(crate) fn committed(desk: &Desk, cx: &mut VisualTestContext) -> String {
     click(ids::CHANGES_COMMIT, cx);
     desk.wait_for(cx, "the commit to be made", |view| view.files.is_empty());
     let message = desk.repo.git(&["log", "-1", "--format=%B"]);
@@ -177,6 +177,25 @@ fn a_key_in_the_task_and_in_the_answer_names_no_commit(cx: &mut TestAppContext) 
     cx.update(|window, _| {
         assert_eq!(window.find(ids::CHANGES_COMMIT).disabled(), Some(true));
     });
+}
+
+#[gpui_kit::test]
+fn the_last_words_after_the_last_edit_describe_the_commit(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let steps = [
+        (TraceKind::Prompt, TASK),
+        (
+            TraceKind::Message,
+            "The notes of the harbor are short today.",
+        ),
+        (TraceKind::FileEdit, FILE),
+        (TraceKind::Message, "The tests of the harbor run once more."),
+        (TraceKind::Message, ANSWER),
+    ];
+    turn(&shell, &desk, AgentKind::Shell, &steps, cx);
+    desk.edit(cx);
+    assert_eq!(committed(&desk, cx), DESCRIBED);
 }
 
 fn answers(mut stream: TcpStream, said: &str) {
