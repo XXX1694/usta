@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.14.0-beta, 1 January 2027
+
+- **The screen of your phone.** An iPhone on a cable shows its screen in Preview, and an Android phone with scrcpy is a smooth video. All of this was proven on pretended devices only: nobody has tried it with a phone in the hand yet.
+- **The night keeps its tasks.** A task that waited before it was read is told whole after a restart, a finished one stays in `Ready`, and `⌘Q` asks before it stops a task at work.
+- **An update that hangs goes back by itself.** When an update fails, Usta says why.
+- **The islands move whole.** The chat reaches from edge to edge while the side panel or a second chat comes and goes.
+
+### Added
+
+- An iPhone on a cable shows its screen in Preview once you choose it: a slow live picture, only to look at. A press on the camera keeps a picture in full size. macOS asks for the camera the first time, because to it the screen of an iPhone is one.
+- Over Wi-Fi, without that permission or with a locked iPhone, Preview says why there is no picture. Run and the log work all the same.
+- The screen of an Android phone on a cable is a live, smooth video when scrcpy is installed on the Mac (`brew install scrcpy`). Without it, or when it does not start or breaks off, screenshots stay as before and Usta says why. Nobody has tried it with a phone in the hand yet.
+- An update that hangs at its first start goes back by itself: when the new Usta does nothing for three minutes, the old one returns.
+- When you take Usta out of a project, it asks about a line in `.git/info/exclude` that an earlier Usta may have written: `With that line` takes it out too.
+
+### Changed
+
+- `⌘Q`, a logout and an update ask before they stop a task of the queue that is at work, also when nobody opened its session in this window.
+- A new version put in place at a quit is tried once more right there. If it does not begin, the old one is back before you open Usta.
+- An update that failed because Usta did not quit in time, or because another Usta was open, says why at the next start and is tried again.
+- While a new version is ready, Usta names the folder where its image lies.
+- Usta no longer writes into Claude settings that you made read-only. Its own agents are heard there all the same.
+- The tools that draw know the Russian and Kazakh words for an infographic, a picture, a scheme and a chart.
+
+### Fixed
+
+- A task of the night that waited for a sign-in or an answer before it had been read is told whole after a restart. Before, the agent could get a bare "continue" and the task would stand as done.
+- A restart right after an agent had read its task no longer risks telling it the same task again.
+- A task that was done stays in `Ready` when its agent is ended from outside, as when the Mac ends every program at once. Before, it could fall out of `Ready` unseen.
+- When GitHub refuses the download, Usta says so instead of blaming the connection.
+- While the side panel opens or closes, the chat reaches from the left edge of the window to the panel at every moment. Before, its island shrank in one step and stood on bare glass until the panel had come.
+- A second chat comes and goes beside the first the same way: the first gives way from edge to edge and is no longer cut off in the middle of its words.
+- The tab you leave with a click loses its bright word at once, also when the pointer rests.
+- Quit from the menu or with ⌘Q brings a window folded into the Dock up together with the question. The question stood in the folded window, and Usta seemed not to hear.
+- In a narrow window the button that puts the panel into a window of its own no longer hangs over the edge when the names of the tabs are long, as in Kazakh. It gives way there and stays in the palette.
+- A failed check in the chat keeps its words whole when a long line of the log stands beside them.
+
 ## 0.13.1-beta, 31 December 2026
 
 A small release about the voice. It was proven on recorded speech, not yet with a live microphone.
