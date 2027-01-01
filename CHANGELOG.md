@@ -70,9 +70,16 @@
 - The page of a release on GitHub begins with what you get from it, in three to seven plain lines, and only then says how to install it. The same lines stand there in Russian and in Kazakh, each under its own fold. This release is the first whose page is made so.
 - `Usta.dmg` is 0.8 MB smaller: four pictures of the demo stood in the program twice.
 - The three READMEs name one reason first: give the tasks in the evening, read in the morning what is done and what was checked.
+- An agent whose picture the renderer refuses is told so, with the reason, so that it can draw it again. Before, it heard that you see the picture. The same for a picture that paints nothing, is nearly all the colour of the page, takes longer than four seconds or breaks a limit: the limit is named.
+- A picture much wider than the chat is painted at the size it is shown, not at its full size.
 
 ### Fixed
 
+- A picture an agent draws is no longer an empty plate when its `<svg>` names its own colour (`fill` or `color`) or writes a link both as `href` and `xlink:href`. Usta wrote such an attribute twice, could not read its own picture and told the agent that you see it. Asked of a real Claude Code eleven times: it drew with Usta's tools each time, and three of the first five pictures were such empty plates.
+- A picture that cannot be drawn no longer stands in the chat as an empty plate. One quiet line says so in its place, and `Details` shows the renderer's reason. Such a line opens nothing large, by a click or by Enter.
+- A picture an agent draws in an ink as dark as the page is no longer black on black: what takes its ink from the `<svg>` is drawn in the ink of the page, but only when that hides nothing that was seen as the picture was written. Where parts as dark as the page are left, the agent is told and can draw it again, and a picture that would still be nearly invisible goes back to it. Of 51 trial pictures six were lit and none was made worse.
+- A picture can no longer hold Usta for seconds or take gigabytes of memory: it has limits of shapes, text, nesting, masks, gradients, patterns, dashes and style, and four seconds to be drawn. The more see-through shapes, gradients and patterns it has, the fewer pixels it is painted on, in the chat, opened large and copied.
+- A link or a style in a picture that is spelled with a backslash escape or with `image-set(…)` is left out, so that a picture saved as SVG fetches nothing when a browser opens it.
 - A server whose name only looks like Usta's (`usta__x`, `usta_`, a look-alike letter) is no longer taken for Usta's own. Before, its tools counted as Usta's and ran in Auto with nothing asked. Now its calls are asked about like those of any server, wear the plug and the line of a server with `This is not Usta’s own server.`, and its card in Connections says `Not Usta’s own server, although its name looks like Usta’s`.
 - The row of a command that an agent of another maker ran in a terminal of Usta keeps its output. Before, the agent could hear of the end of the command before the row was closed, and an agent that let the terminal go without waiting and ended its turn left a row with no output.
 - A host that was stopped right after it started leaves the sign of its life. Before, the next host could take the missing sign for an absence of ten minutes and hold a waiting queue back until you said go on, after nothing but an update.
@@ -92,6 +99,12 @@
 - In a plain Claude Code tab or in your own terminal, where Usta does not give its own server, a server named exactly `usta` with a tool named exactly like one of Usta's cannot be told from Usta's own by its name.
 - An earlier Usta that opens the same data does not know that you took Usta out of a project, and writes its lines back.
 - The Kazakh of the new words was read by no speaker yet.
+- A pattern in a picture needs `patternUnits="userSpaceOnUse"`; one that is sized by the shape it fills is refused, and the agent is told how to write it, with an example to copy. A tile whose own size is under a pixel, which would paint nothing, is refused as well; one that a transform shrinks under a pixel is not caught.
+- A picture with very many see-through shapes, gradients or patterns is soft when it is opened large and zoomed in.
+- A picture of thousands of large translucent shapes can keep the renderer busy long after Usta has stopped waiting for it: 21 seconds on the Mac where it was measured, more on a slower one. Until then a picture nobody has drawn yet waits.
+- The memory of a picture is bounded by counting its shapes, not by the system: a picture made for it took Usta to about 1.1 GB for two seconds.
+- Where black ink touches a bright shape or stands on one, the picture is left as it was written and the agent is told, also when the ink of the page would have read well: four of eight trial pictures that an earlier rule had lit.
+- Whether an agent still draws with Usta's tools where an artifact tool of its own competes was not seen: the sessions that were asked had none.
 
 ## 0.14.0-beta, 1 January 2027
 
