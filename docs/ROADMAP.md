@@ -6,7 +6,7 @@ Each phase is a vertical slice. A phase is Done only when every acceptance crite
 
 ## Phase 0 — Bootstrap
 
-Done. See `docs/PROGRESS.md`.
+Done. See `docs/history/PROGRESS-phases.md`.
 
 ## Phase 1 — Walking skeleton and cockpit shell
 
