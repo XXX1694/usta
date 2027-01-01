@@ -15,27 +15,27 @@ use crate::support::stand::{Stand, later, stand};
 use crate::support::{feed, frame, wait_until};
 use crate::wiped_hooks::{agent, begins, commands, is_ready};
 
-const WROTE: &str = "Usta made .claude/settings.local.json for its hooks. \
+pub const WROTE: &str = "Usta made .claude/settings.local.json for its hooks. \
      One line in .git/info/exclude keeps it out of git. \
      Settings → Projects → Remove… takes it all out again.";
 
-fn beside(stand: &Stand) -> Installer {
+pub fn beside(stand: &Stand) -> Installer {
     Installer::new(Forwarder::at(&stand.base.join("usta-data")))
 }
 
-fn said_at(id: &'static str, cx: &mut VisualTestContext) -> Option<String> {
+pub fn said_at(id: &'static str, cx: &mut VisualTestContext) -> Option<String> {
     cx.update(|window, _| {
         let found = window.try_find(id)?;
         Some(found.label().unwrap_or_default().to_owned())
     })
 }
 
-fn taken_out(stand: &Stand, cx: &mut VisualTestContext) -> usize {
+pub fn taken_out(stand: &Stand, cx: &mut VisualTestContext) -> usize {
     let cockpit = &stand.cockpit;
     cockpit.read_with(cx, |cockpit, _| cockpit.projects_taken_out())
 }
 
-fn leaves_all(stand: &Stand, count: usize, cx: &mut VisualTestContext) {
+pub fn leaves_all(stand: &Stand, count: usize, cx: &mut VisualTestContext) {
     settings_shown(stand, cx);
     click(ids::SETTINGS_LEAVE, cx);
     click(ids::QUESTION_ANSWER, cx);
@@ -44,7 +44,7 @@ fn leaves_all(stand: &Stand, count: usize, cx: &mut VisualTestContext) {
     });
 }
 
-fn is_installed(stand: &Stand, project: ProjectId, cx: &mut VisualTestContext) {
+pub fn is_installed(stand: &Stand, project: ProjectId, cx: &mut VisualTestContext) {
     wait_until(cx, "the hooks to be installed", |cx| {
         stand.health(project, cx) == Some(Health::Installed)
     });
@@ -141,8 +141,8 @@ fn settings_say_where_usta_stays_out_and_install_the_hooks_again(cx: &mut TestAp
     assert_eq!(
         told.as_deref(),
         Some(
-            "2 projects. Usta writes nothing into them, and a claude typed in their terminals \
-             is not heard."
+            "2 projects. Usta writes nothing into them by itself, keeps no files to go back to \
+             and does not hear a claude typed in their terminals."
         )
     );
 
@@ -236,8 +236,9 @@ fn a_leave_names_git_usta_takes_it_and_says_it_for_one_project_too(cx: &mut Test
 
     click(ids::SETTINGS_LEAVE, cx);
     let note = asked_with(cx);
-    let names_it = "In 1 project .git/usta goes too, with the earlier states of files \
-                    and the changes that were thrown away.";
+    let names_it = "In 1 project .git/usta is deleted too. “Go back to here” will no longer \
+                    work for the messages written until now, and the patches kept of discarded \
+                    changes go. This cannot be undone.";
     assert!(note.contains(names_it), "{note}");
     assert!(
         own.join("reverted/one.patch").is_file(),
@@ -255,7 +256,8 @@ fn a_leave_names_git_usta_takes_it_and_says_it_for_one_project_too(cx: &mut Test
     let of_one = cx.foreground_executor().block_test(looked).told_of_one();
     assert_eq!(
         of_one,
-        "The files on disk stay. Its .git/usta goes too, with the earlier states of its files \
-         and the changes that were thrown away."
+        "The files on disk stay. Its .git/usta is deleted too. “Go back to here” will no longer \
+         work for the messages written until now, and the patches kept of discarded changes go. \
+         This cannot be undone."
     );
 }

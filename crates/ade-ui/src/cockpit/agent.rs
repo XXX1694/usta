@@ -46,7 +46,7 @@ impl Hooks {
             has_its_own_line: has_its_own_status_line(root, SCRIPT_NAME),
             ground: None,
             failed: None,
-            wrote: Vec::new(),
+            wrote: installer.still_to_tell(root),
         }
     }
 }
@@ -70,6 +70,7 @@ impl Cockpit {
 
     pub fn install_hooks(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         self.reviewed.insert(project);
+        self.grounds.has_more_to_tell(project);
         self.look_at_hooks(project, Wanted::Asked, cx);
     }
 
@@ -131,14 +132,15 @@ impl Cockpit {
                     (Vec::new(), Some(said))
                 }
             };
-            Hooks {
-                leaves_a_trace: installer.would_take_something(&root),
-                stays_out: installer.was_taken_out_of(&root),
-                health: installer.health(&root),
-                has_its_own_line: has_its_own_status_line(&root, SCRIPT_NAME),
-                ground: failed.as_ref().and_then(|_| ade_project::look(&root)),
+            let ground = failed.as_ref().and_then(|_| ade_project::look(&root));
+            let told_now = Hooks {
+                ground,
                 failed,
-                wrote,
+                ..Hooks::rest(installer.health(&root), &installer, &root)
+            };
+            match wrote.is_empty() {
+                true => told_now,
+                false => Hooks { wrote, ..told_now },
             }
         });
         cx.spawn(async move |this, cx| {
@@ -156,7 +158,7 @@ impl Cockpit {
         self.health.insert(project, hooks.health);
         self.grounds.note_the_line(project, hooks.has_its_own_line);
         self.grounds.note_the_trace(project, hooks.leaves_a_trace);
-        self.grounds.note_the_leave(project, hooks.stays_out);
+        self.notes_the_leave(project, hooks.stays_out, cx);
         self.grounds.note_what_was_written(project, hooks.wrote);
         self.terminals.update(cx, |terminals, _| {
             terminals.note_the_status_line(project, hooks.has_its_own_line);

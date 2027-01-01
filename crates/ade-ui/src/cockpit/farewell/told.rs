@@ -96,6 +96,10 @@ impl Farewell {
         self.line_unmarked > 0
     }
 
+    pub fn deletes_what_cannot_come_back(&self) -> bool {
+        self.points_go > 0
+    }
+
     pub fn told(&self) -> String {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
         let whole = [say::settings::leaves(), say::settings::lines_stay_out()];

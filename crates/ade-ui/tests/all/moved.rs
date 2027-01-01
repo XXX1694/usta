@@ -16,14 +16,14 @@ use crate::support::settings::click;
 use crate::support::stand::{Stand, asked, later, stand};
 use crate::support::{feed, frame, session};
 
-fn tries(stand: &Stand, project: ProjectId, root: &Path, cx: &mut VisualTestContext) {
+pub fn tries(stand: &Stand, project: ProjectId, root: &Path, cx: &mut VisualTestContext) {
     cx.update(|window, cx| {
         projects::move_to(&stand.cockpit, project, root.to_owned(), window, cx).detach();
     });
     frame(cx);
 }
 
-fn place(stand: &Stand, project: ProjectId, cx: &mut VisualTestContext) -> PathBuf {
+pub fn place(stand: &Stand, project: ProjectId, cx: &mut VisualTestContext) -> PathBuf {
     stand.cockpit.read_with(cx, |cockpit, _| {
         cockpit.state().project(project).unwrap().root.clone()
     })

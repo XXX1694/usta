@@ -109,7 +109,8 @@ fn a_project_and_its_copy_that_is_a_project_too_are_asked_about_once(cx: &mut Te
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         Usta writes nothing there again until you install the hooks.\n\n\
+         Until you install the hooks again, Usta writes nothing there by itself and keeps no \
+         files to go back to.\n\n\
          1 file goes: it held only Usta's lines.\n\
          In the working copies 1 more file goes: it held only Usta's lines.\n\
          In 1 project Usta's line leaves .git/info/exclude."

@@ -31,6 +31,7 @@ pub(super) struct Grounds {
     with_its_own_line: HashSet<ProjectId>,
     with_a_trace: HashSet<ProjectId>,
     wrote: HashMap<ProjectId, Vec<Step>>,
+    told: HashSet<ProjectId>,
     look: Look,
     looking: HashSet<ProjectId>,
     stuck: HashSet<(ProjectId, PathBuf)>,
@@ -49,6 +50,7 @@ impl Default for Grounds {
             with_its_own_line: HashSet::new(),
             with_a_trace: HashSet::new(),
             wrote: HashMap::new(),
+            told: HashSet::new(),
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
             stuck: HashSet::new(),
@@ -69,10 +71,6 @@ impl Grounds {
         self.owed.remove(&project);
     }
 
-    pub(super) fn leaves(&mut self, project: ProjectId) {
-        self.left.insert(project);
-    }
-
     pub(super) fn was_left(&self, project: ProjectId) -> bool {
         self.left.contains(&project)
     }
@@ -85,9 +83,13 @@ impl Grounds {
     }
 
     pub(super) fn note_what_was_written(&mut self, project: ProjectId, wrote: Vec<Step>) {
-        if !wrote.is_empty() {
+        if !wrote.is_empty() && !self.told.contains(&project) {
             self.wrote.insert(project, wrote);
         }
+    }
+
+    pub(super) fn has_more_to_tell(&mut self, project: ProjectId) {
+        self.told.remove(&project);
     }
 
     pub(super) fn begins_anew(&mut self, project: ProjectId) {
@@ -134,9 +136,20 @@ impl Cockpit {
     }
 
     pub fn has_seen_what_usta_wrote_into(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        if self.grounds.wrote.remove(&project).is_some() {
-            cx.notify();
+        if self.grounds.wrote.remove(&project).is_none() {
+            return;
         }
+        self.grounds.told.insert(project);
+        let root = self.state.project(project).map(|known| known.root.clone());
+        if let (Some(installer), Some(root)) = (self.hooks.clone(), root) {
+            let told = cx.background_spawn(async move {
+                if let Err(error) = installer.has_told(&root) {
+                    tracing::warn!(%error, root = %root.display(), "what Usta wrote into a project will be told once more");
+                }
+            });
+            told.detach();
+        }
+        cx.notify();
     }
 
     pub fn is_out_of_reach(&self, project: ProjectId) -> bool {
@@ -203,6 +216,7 @@ impl Cockpit {
         self.grounds.seen_as.retain(|known, _| is_known(known));
         self.grounds.left.retain(is_known);
         self.grounds.wrote.retain(|known, _| is_known(known));
+        self.grounds.told.retain(is_known);
         self.grounds._next = Task::ready(());
         let stuck = self.grounds.stuck.clone();
         let asked: Vec<(ProjectId, PathBuf)> = projects

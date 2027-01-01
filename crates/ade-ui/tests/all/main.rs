@@ -313,6 +313,8 @@ mod spoken_search;
 mod starts;
 mod status_line;
 mod stays_out;
+mod stays_out_more;
+mod stays_out_points;
 mod steady;
 mod still_text;
 mod storage;

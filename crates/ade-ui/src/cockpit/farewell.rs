@@ -129,10 +129,10 @@ impl Cockpit {
         }
     }
 
-    fn has_left(&mut self, project: ProjectId, found: &Found) {
+    fn has_left(&mut self, project: ProjectId, found: &Found, cx: &mut Context<Self>) {
         self.health.insert(project, found.health);
         self.grounds.note_the_trace(project, found.trace);
-        self.grounds.note_the_leave(project, found.stays_out);
+        self.notes_the_leave(project, found.stays_out, cx);
     }
 
     pub fn leave_the_projects(&mut self, cx: &mut Context<Self>) {
@@ -171,6 +171,9 @@ impl Cockpit {
                 let name = format!("hooks-{}", root.display());
                 match Stays::after(&error) {
                     Stays::TheStates(place) => states_stay(name, &place),
+                    Stays::WhatIsNotUstas(place, stranger) => {
+                        what_is_not_ustas_stays(name, &place, &stranger)
+                    }
                     _ => Trouble::new(
                         name,
                         say::cockpit::ustas_lines_stay_in(),
@@ -197,7 +200,7 @@ impl Cockpit {
     fn leave(&mut self, project: &Project, installer: Installer, cx: &mut Context<Self>) {
         let (id, name, root) = (project.id, project.name.clone(), project.root.clone());
         let before = self.health.remove(&id);
-        self.grounds.leaves(id);
+        self.notes_the_leave(id, true, cx);
         let left = cx.background_spawn(async move {
             let ground = ade_project::look(&root);
             if ground.is_some_and(|ground| ground.is_out_of_reach()) {
@@ -223,7 +226,7 @@ impl Cockpit {
                 this.grounds.owes_nothing(id);
                 match left {
                     Left::NotThere => {
-                        this.grounds.note_the_leave(id, false);
+                        this.notes_the_leave(id, false, cx);
                         if let Some(before) = before {
                             this.health.insert(id, before);
                         }
@@ -237,9 +240,9 @@ impl Cockpit {
                             cx,
                         );
                     }
-                    Left::Whole(found) => this.has_left(id, &found),
+                    Left::Whole(found) => this.has_left(id, &found, cx),
                     Left::Lines(found, stays) => {
-                        this.has_left(id, &found);
+                        this.has_left(id, &found, cx);
                         this.report(lines_stay(id, stays), cx);
                     }
                 }
@@ -266,6 +269,7 @@ enum Left {
 enum Stays {
     At(PathBuf),
     TheStates(PathBuf),
+    WhatIsNotUstas(PathBuf, PathBuf),
     BehindAnotherUsta,
     Somewhere,
 }
@@ -275,6 +279,9 @@ impl Stays {
         match (error, error.place()) {
             (BridgeError::Held { .. }, _) => Self::BehindAnotherUsta,
             (BridgeError::StatesStay { path, .. }, _) => Self::TheStates(path.clone()),
+            (BridgeError::HoldsMore { path, stranger }, _) => {
+                Self::WhatIsNotUstas(path.clone(), stranger.clone())
+            }
             (_, Some(place)) => Self::At(place.to_path_buf()),
             (_, None) => Self::Somewhere,
         }
@@ -289,10 +296,23 @@ fn states_stay(name: String, place: &Path) -> Trouble {
     )
 }
 
+fn what_is_not_ustas_stays(name: String, place: &Path, stranger: &Path) -> Trouble {
+    let inside = stranger.strip_prefix(place).unwrap_or(stranger);
+    let inside = inside.display().to_string();
+    Trouble::new(
+        name,
+        say::cockpit::earlier_states_stay(),
+        say::cockpit::holds_more(home_path(place), inside),
+    )
+}
+
 fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
     let why = match stays {
         Stays::At(place) => say::cockpit::could_not_change(home_path(&place)),
         Stays::TheStates(place) => return states_stay(format!("hooks-{project}"), &place),
+        Stays::WhatIsNotUstas(place, stranger) => {
+            return what_is_not_ustas_stays(format!("hooks-{project}"), &place, &stranger);
+        }
         Stays::BehindAnotherUsta => say::cockpit::changes_it_elsewhere().to_owned(),
         Stays::Somewhere => return super::agent::lines_stay(project),
     };

@@ -261,3 +261,8 @@ ru = ".git/usta остался в проекте"
 with = ["path"]
 en = "Usta could not delete {path} now. Press Remove again later, or delete the folder yourself."
 ru = "Usta сейчас не смогла удалить {path}. Нажмите «Убрать» позже или удалите папку сами."
+
+[holds_more]
+with = ["path", "stranger"]
+en = "Usta did not delete {path}: {stranger} in it was not put there by Usta. Look at it, then delete the folder yourself."
+ru = "Usta не удалила {path}: {stranger} в ней положила не Usta. Посмотрите, что там, и удалите папку сами."

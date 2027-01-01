@@ -20,11 +20,15 @@ use crate::words::Words as _;
 const NOTHING: &str = "nothing-to-take-out";
 
 fn leaving_question(farewell: &Farewell) -> Question {
+    let weight = match farewell.deletes_what_cannot_come_back() {
+        true => Weight::Destructive,
+        false => Weight::Usual,
+    };
     Question {
         title: say::settings::take_out_of_projects(farewell.projects()).into(),
         note: farewell.told().into(),
         answer: say::settings::take_it_out(),
-        weight: Weight::Usual,
+        weight,
     }
 }
 

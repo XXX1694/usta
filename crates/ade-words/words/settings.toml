@@ -324,8 +324,8 @@ en = "Usta's lines in Claude settings"
 ru = "Строки Usta в настройках Claude"
 
 [stay_out_after]
-en = "After that Usta writes nothing there until you install the hooks again"
-ru = "После этого Usta ничего туда не запишет, пока вы снова не установите хуки"
+en = "After that Usta writes nothing there by itself and keeps no files to go back to, until you install the hooks again"
+ru = "После этого Usta сама ничего туда не пишет и не хранит файлы для возврата, пока вы снова не установите хуки"
 
 [taken_out]
 en = "Projects Usta was taken out of"
@@ -333,8 +333,8 @@ ru = "Проекты, из которых Usta убрана"
 
 [writes_nothing_there]
 with = ["n: count"]
-en = { one = "{n} project. Usta writes nothing into it, and a claude typed in its terminal is not heard.", other = "{n} projects. Usta writes nothing into them, and a claude typed in their terminals is not heard." }
-ru = { one = "{n} проект. Usta ничего в него не пишет, и claude, набранный в его терминале, не слышит.", few = "{n} проекта. Usta ничего в них не пишет, и claude, набранный в их терминалах, не слышит.", many = "{n} проектов. Usta ничего в них не пишет, и claude, набранный в их терминалах, не слышит." }
+en = { one = "{n} project. Usta writes nothing into it by itself, keeps no files to go back to and does not hear a claude typed in its terminal.", other = "{n} projects. Usta writes nothing into them by itself, keeps no files to go back to and does not hear a claude typed in their terminals." }
+ru = { one = "{n} проект. Usta сама ничего в него не пишет, не хранит файлы для возврата и не слышит claude, набранный в его терминале.", few = "{n} проекта. Usta сама ничего в них не пишет, не хранит файлы для возврата и не слышит claude, набранный в их терминалах.", many = "{n} проектов. Usta сама ничего в них не пишет, не хранит файлы для возврата и не слышит claude, набранный в их терминалах." }
 
 [remove]
 en = "Remove…"
@@ -418,8 +418,8 @@ ru = { one = "Папка git {n} проекта лежит в другом ме�
 
 [points_go]
 with = ["n: count"]
-en = { one = "In {n} project .git/usta goes too, with the earlier states of files and the changes that were thrown away.", other = "In {n} projects .git/usta goes too, with the earlier states of files and the changes that were thrown away." }
-ru = { one = "В {n} проекте удалится и .git/usta: прежние состояния файлов и отброшенные правки.", few = "В {n} проектах удалится и .git/usta: прежние состояния файлов и отброшенные правки.", many = "В {n} проектах удалится и .git/usta: прежние состояния файлов и отброшенные правки." }
+en = { one = "In {n} project .git/usta is deleted too. “Go back to here” will no longer work for the messages written until now, and the patches kept of discarded changes go. This cannot be undone.", other = "In {n} projects .git/usta is deleted too. “Go back to here” will no longer work for the messages written until now, and the patches kept of discarded changes go. This cannot be undone." }
+ru = { one = "В {n} проекте удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить.", few = "В {n} проектах удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить.", many = "В {n} проектах удалится и .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить." }
 
 [points_stay]
 with = ["n: count"]
@@ -436,8 +436,8 @@ en = "No project has a line of Usta in its settings"
 ru = "Строк Usta нет в настройках ни одного проекта"
 
 [lines_stay_out]
-en = "Usta writes nothing there again until you install the hooks."
-ru = "Usta ничего не запишет туда снова, пока вы не установите хуки."
+en = "Until you install the hooks again, Usta writes nothing there by itself and keeps no files to go back to."
+ru = "Пока вы снова не установите хуки, Usta сама ничего туда не пишет и не хранит файлы для возврата."
 
 [trusted_folders]
 en = "Trusted folders"

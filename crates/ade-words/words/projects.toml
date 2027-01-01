@@ -75,8 +75,8 @@ en = "Its git folder lies elsewhere, so Usta does not know its working copies. I
 ru = "Его папка git лежит в другом месте, и Usta не знает его рабочих копий. Если они есть, строки Usta в них останутся."
 
 [points_go]
-en = "Its .git/usta goes too, with the earlier states of its files and the changes that were thrown away."
-ru = "Удалится и его .git/usta: прежние состояния файлов и отброшенные правки."
+en = "Its .git/usta is deleted too. “Go back to here” will no longer work for the messages written until now, and the patches kept of discarded changes go. This cannot be undone."
+ru = "Удалится и его .git/usta. «Вернуться сюда» перестанет работать для уже написанных сообщений, патчи отменённых правок удалятся. Это нельзя отменить."
 
 [points_stay]
 en = "The earlier states of its files stay in .git/usta until you delete them."

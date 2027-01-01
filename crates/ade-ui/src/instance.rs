@@ -1,6 +1,8 @@
 use std::fs::{File, TryLockError};
 use std::io;
 use std::path::{Path, PathBuf};
+use std::thread;
+use std::time::Duration;
 
 use ade_core::{AgentKind, AgentStatus, disk};
 use gpui_kit::component::button::Button;
@@ -19,6 +21,8 @@ use crate::words::Words as _;
 use crate::{assets, ids, offscreen, shortcuts, theme};
 
 const LOCK_FILE: &str = "usta.lock";
+const LOOKS_AGAIN: u32 = 25;
+const BETWEEN_TWO_LOOKS: Duration = Duration::from_millis(10);
 const TITLE: &str = "Usta is already running";
 
 pub struct Instance {
@@ -42,8 +46,24 @@ pub(crate) fn lock_of(folder: &Path) -> PathBuf {
 
 fn lock(folder: &Path) -> Result<File, TryLockError> {
     let file = open(folder).map_err(TryLockError::Error)?;
-    file.try_lock()?;
+    asked_more_than_once(|| file.try_lock(), || thread::sleep(BETWEEN_TWO_LOOKS))?;
     Ok(file)
+}
+
+fn asked_more_than_once(
+    mut tries: impl FnMut() -> Result<(), TryLockError>,
+    mut waits: impl FnMut(),
+) -> Result<(), TryLockError> {
+    let mut looks = 0;
+    loop {
+        match tries() {
+            Err(TryLockError::WouldBlock) if looks < LOOKS_AGAIN => {
+                looks += 1;
+                waits();
+            }
+            answered => return answered,
+        }
+    }
 }
 
 fn open(folder: &Path) -> io::Result<File> {
@@ -164,3 +184,6 @@ fn open_refusal(folder: &Path, cx: &mut App) {
     .detach();
     cx.activate(true);
 }
+
+#[cfg(test)]
+mod tests;

@@ -1,10 +1,12 @@
+mod deeds;
+mod out;
+
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use ade_core::wish::{self, Act};
 use ade_core::{
     AgentStatus, BusEvent, BusRecv, Checkpoint, CheckpointNews, EventId, Foreseen, GoBack, Moment,
-    SessionId, TimelineItem, TraceEvent, TracePayload, WentBack,
+    SessionId, TimelineItem, TraceEvent, WentBack,
 };
 use ade_git::{Checkpoints, GitError};
 use ade_words as say;
@@ -29,6 +31,7 @@ pub enum BackStands {
 pub enum NoPoint {
     NoGit,
     NotKept,
+    TakenOut,
 }
 
 #[derive(Default)]
@@ -67,6 +70,10 @@ impl Backs {
         self.known.remove(&session);
         self.stands.remove(&session);
     }
+
+    fn knows_of(&self, session: SessionId) -> bool {
+        self.known.contains_key(&session) || self.stands.contains_key(&session)
+    }
 }
 
 pub fn hour(at: DateTime<Utc>) -> String {
@@ -75,6 +82,9 @@ pub fn hour(at: DateTime<Utc>) -> String {
 
 impl Cockpit {
     pub fn point_before(&self, event: &TraceEvent) -> Result<&Checkpoint, NoPoint> {
+        if self.keeps_no_points_for(event.session_id) {
+            return Err(NoPoint::TakenOut);
+        }
         let known = self.backs.known.get(&event.session_id);
         let known = known.ok_or(NoPoint::NotKept)?;
         let apart = |point: &Checkpoint| (point.taken_at - event.started_at).abs();
@@ -93,7 +103,7 @@ impl Cockpit {
         session: SessionId,
         asked_at: DateTime<Utc>,
     ) -> Option<(String, String)> {
-        let points = &self.backs.known.get(&session)?.points;
+        let points = &self.points_kept_for(session)?.points;
         let apart = |point: &&Checkpoint| (point.taken_at - asked_at).abs();
         let of_messages = || points.iter().filter(|point| point.moment == Moment::Before);
         let before = of_messages().min_by_key(apart)?;
@@ -122,12 +132,17 @@ impl Cockpit {
     }
 
     pub fn point_kept(&self, session: SessionId, id: &str) -> Option<&Checkpoint> {
-        let points = &self.backs.known.get(&session)?.points;
+        let points = &self.points_kept_for(session)?.points;
         points.iter().find(|point| point.id == id)
     }
 
     pub fn how_the_return_stands(&self, session: SessionId) -> Option<&BackStands> {
         self.backs.stands.get(&session)
+    }
+
+    fn points_kept_for(&self, session: SessionId) -> Option<&Known> {
+        let known = self.backs.known.get(&session);
+        known.filter(|_| !self.keeps_no_points_for(session))
     }
 
     pub fn somebody_works_beside(&self, session: SessionId) -> bool {
@@ -334,62 +349,4 @@ impl Cockpit {
             cx.notify();
         }
     }
-
-    pub fn deeds_since(&self, session: SessionId, since: DateTime<Utc>) -> Vec<&'static str> {
-        let items = self
-            .state
-            .timeline(session)
-            .map(|timeline| timeline.items());
-        let rows = items.into_iter().flatten().filter_map(|item| match item {
-            TimelineItem::Row(row) => Some(row.events()),
-            _ => None,
-        });
-        let commands = rows
-            .flatten()
-            .filter(|event| event.started_at >= since)
-            .filter_map(|event| match &event.payload {
-                TracePayload::Command { command, .. } => Some(command),
-                _ => None,
-            });
-        let mut deeds = Vec::new();
-        for command in commands {
-            for deed in wish::of(command).acts().iter().filter_map(deed_of) {
-                if !deeds.contains(&deed) {
-                    deeds.push(deed);
-                }
-            }
-        }
-        deeds
-    }
-}
-
-fn deed_of(act: &Act) -> Option<&'static str> {
-    Some(match act {
-        Act::Commit | Act::RewriteCommits => say::back::made_a_commit(),
-        Act::BringChanges
-        | Act::SwitchBranch
-        | Act::CreateBranch
-        | Act::DeleteBranch
-        | Act::ReplaceBranch
-        | Act::Tag
-        | Act::DeleteTag => say::back::changed_branches(),
-        Act::Push | Act::OverwriteBranch | Act::DeleteOnServer => say::back::sent_commits(),
-        Act::AddPackage
-        | Act::AddPackages(_)
-        | Act::InstallDependencies
-        | Act::RemovePackage
-        | Act::UpdatePackages => say::back::changed_packages(),
-        Act::StartContainers | Act::DeleteContainers => say::back::changed_containers(),
-        Act::ChangeData | Act::DeleteData | Act::ChangeDatabase => say::back::changed_a_database(),
-        Act::Publish => say::back::published(),
-        Act::Deploy
-        | Act::DeleteOnAServer
-        | Act::AnotherComputer
-        | Act::OpenPullRequest
-        | Act::MergePullRequest
-        | Act::ChangeGithub => say::back::changed_a_server(),
-        Act::SendData => say::back::sent_data(),
-        Act::InstallProgram | Act::RemoveProgram | Act::ChangeMac => say::back::changed_the_mac(),
-        _ => return None,
-    })
 }
