@@ -1,3 +1,4 @@
+use ade_core::forge::PrId;
 use ade_words as say;
 
 use super::next::Other;
@@ -6,7 +7,14 @@ use crate::publish::Sends;
 use crate::turning::{Deed, Stage};
 
 impl Other {
-    pub(super) fn label(self, sends: &Sends, base: &str, server: &str) -> String {
+    pub(super) fn label(
+        self,
+        sends: &Sends,
+        base: &str,
+        pr: Option<&PrId>,
+        told: Option<&str>,
+    ) -> String {
+        let server = pr.map_or("", |pr| pr.repo.kind.name());
         let said = match self {
             Other::Push => Deed::sending(sends.is_to_github).word(Stage::Rests),
             Other::OpenPr => say::acts::open_pr(),
@@ -22,7 +30,10 @@ impl Other {
             Other::Pr(PrOther::MergeAnyway) => say::pr::merge_anyway(),
             Other::Pr(PrOther::DeleteTheBranch) => say::pr::delete_the_branch(),
             Other::Pr(PrOther::CloseTheIssue) => say::issue::close_dots(),
-            Other::Pr(PrOther::WriteToTheIssue) => say::issue::write_there(),
+            Other::Pr(PrOther::WriteToTheIssue) => match told {
+                Some(when) => return say::issue::write_again(when),
+                None => say::issue::write_there(),
+            },
             Other::Pr(PrOther::StopFixing) => say::pr::stop_fixing(),
             Other::Pr(PrOther::AskToResolve) => say::next::ask_to_resolve(),
         };

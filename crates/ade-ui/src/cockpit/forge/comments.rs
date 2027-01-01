@@ -1,7 +1,9 @@
-use ade_core::forge::Kind;
-use ade_core::{Lack, SessionId};
+use ade_core::forge::{IssueLink, Kind};
+use ade_core::{Lack, SessionId, time};
 use ade_forge::Draft;
+use chrono::{DateTime, Utc};
 use gpui_kit::{AppContext as _, Context, Task};
+use tokio::sync::oneshot;
 
 use super::holds_a_key;
 use crate::cockpit::Cockpit;
@@ -10,7 +12,10 @@ use crate::cockpit::Cockpit;
 pub(crate) enum NotWritten {
     HoldsAKey,
     NoWayIn,
-    Unclear,
+    Refused(String),
+    Offline,
+    Limited,
+    Unclear(String),
 }
 
 impl From<Lack> for NotWritten {
@@ -19,15 +24,26 @@ impl From<Lack> for NotWritten {
             Lack::NoProgram | Lack::NoSignIn | Lack::SignInExpired | Lack::TooOld(_) => {
                 Self::NoWayIn
             }
-            _ => Self::Unclear,
+            Lack::NotAllowed(words) if !words.is_empty() => Self::Refused(words),
+            Lack::Offline => Self::Offline,
+            Lack::Limited { .. } => Self::Limited,
+            Lack::Said(words) => Self::Unclear(words),
+            _ => Self::Unclear(String::new()),
         }
     }
 }
 
 impl Cockpit {
     pub fn may_write_to_the_issue(&self, session: SessionId) -> bool {
-        let is_told = self.forge.issues.told.contains(&session);
-        self.issue_of(session).is_some() && !is_told
+        self.issue_of(session).is_some() && !self.is_writing_to_the_issue(session)
+    }
+
+    pub fn is_writing_to_the_issue(&self, session: SessionId) -> bool {
+        self.forge.issues.writing.contains(&session)
+    }
+
+    pub fn wrote_to_the_issue_at(&self, session: SessionId) -> Option<DateTime<Utc>> {
+        self.issue_of(session)?.told_at
     }
 
     pub(crate) fn has_no_way_in(&self, session: SessionId, kind: Kind) -> bool {
@@ -39,17 +55,21 @@ impl Cockpit {
     }
 
     pub(crate) fn writes_to_the_issue(
-        &self,
+        &mut self,
         session: SessionId,
         text: String,
-        cx: &Context<Self>,
-    ) -> Task<Result<(), NotWritten>> {
+        cx: &mut Context<Self>,
+    ) -> Option<Task<Result<(), NotWritten>>> {
+        if self.is_writing_to_the_issue(session) {
+            return None;
+        }
         let root = self.state().session(session);
         let root = root.map(|known| known.project_root.clone());
         let link = self.issue_of(session).cloned();
         let (Some(doors), Some(link), Some(root)) = (self.doors(), link, root) else {
-            return Task::ready(Err(NotWritten::NoWayIn));
+            return Some(Task::ready(Err(NotWritten::NoWayIn)));
         };
+        self.forge.issues.writing.insert(session);
         let sent = cx.background_spawn(async move {
             let secrets = ade_git::secrets_of(&root);
             let said = Draft {
@@ -63,16 +83,25 @@ impl Cockpit {
             door.comment(&link.id.repo, link.id.number, &said.body)?;
             Ok(())
         });
+        let (tells, told) = oneshot::channel();
         cx.spawn(async move |this, cx| {
             let sent = sent.await;
-            if sent.is_ok() {
-                this.update(cx, |this, cx| {
-                    this.forge.issues.told.insert(session);
-                    cx.notify();
-                })
+            let went = sent.is_ok();
+            this.update(cx, |this, cx| this.has_written(session, went, cx))
                 .ok();
-            }
-            sent
+            tells.send(sent).ok();
         })
+        .detach();
+        let unheard = || Err(NotWritten::Unclear(String::new()));
+        Some(cx.background_spawn(async move { told.await.unwrap_or_else(|_| unheard()) }))
+    }
+
+    fn has_written(&mut self, session: SessionId, went: bool, cx: &mut Context<Self>) {
+        self.forge.issues.writing.remove(&session);
+        if let Some(link) = self.issue_of(session).cloned().filter(|_| went) {
+            let told_at = Some(time::now());
+            self.links_an_issue(session, IssueLink { told_at, ..link }, cx);
+        }
+        cx.notify();
     }
 }

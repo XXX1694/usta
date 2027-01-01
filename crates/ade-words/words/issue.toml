@@ -208,3 +208,33 @@ ru = "Похоже на ключ. Уберите его перед отправ�
 with = ["server"]
 en = "{server} gave no clear answer. Look whether the comment is there before you send it again."
 ru = "{server} не дал ясного ответа. Проверьте, нет ли там комментария, прежде чем отправлять снова."
+
+[write_again]
+with = ["when"]
+en = "Comment again (sent at {when})…"
+ru = "Ещё комментарий (отправлен в {when})…"
+
+[one_went_already]
+with = ["when"]
+en = "A comment went to this issue at {when}. Everyone who sees the issue will read this one too."
+ru = "В это issue уже ушёл комментарий в {when}. Этот тоже прочтут все, кто видит issue."
+
+[comment_refused]
+with = ["server", "words"]
+en = "{server} did not take the comment: {words}"
+ru = "{server} не принял комментарий: {words}"
+
+[comment_offline]
+with = ["server"]
+en = "No connection to {server}. Look whether the comment is there before you send it again."
+ru = "Нет связи с {server}. Проверьте, нет ли там комментария, прежде чем отправлять снова."
+
+[comment_limited]
+with = ["server"]
+en = "{server} takes no more requests for now. Send the comment later."
+ru = "{server} пока не принимает запросы. Отправьте комментарий позже."
+
+[comment_said]
+with = ["server", "words"]
+en = "Look whether the comment is there before you send it again. {server} answered: {words}"
+ru = "Проверьте, нет ли там комментария, прежде чем отправлять снова. Ответ {server}: {words}"

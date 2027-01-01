@@ -97,6 +97,7 @@ mod tests {
                 id: IssueId { repo, number: 12 },
                 title: "Percent".to_owned(),
                 closed_at: None,
+                told_at: None,
             },
             author: Author {
                 login: "devon".to_owned(),

@@ -44,6 +44,7 @@ fn an_issue_that_stayed_open_after_the_merge_is_told_and_closed(cx: &mut TestApp
         id: IssueId::named("#12", repo.as_ref()).unwrap(),
         title: "Percent field accepts 120".to_owned(),
         closed_at: None,
+        told_at: None,
     };
     desk.cockpit.update(cx, |cockpit, cx| {
         cockpit.links_an_issue(desk.session, link, cx);

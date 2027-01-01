@@ -33,6 +33,8 @@ pub struct IssueLink {
     pub id: IssueId,
     pub title: String,
     pub closed_at: Option<DateTime<Utc>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub told_at: Option<DateTime<Utc>>,
 }
 
 impl IssueLink {

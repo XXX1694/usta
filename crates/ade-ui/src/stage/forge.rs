@@ -281,6 +281,7 @@ pub(super) fn began_from_an_issue(
         id,
         title: ASKED_THERE.to_owned(),
         closed_at: None,
+        told_at: None,
     };
     cockpit.links_an_issue(session, link, cx);
 }

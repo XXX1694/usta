@@ -173,8 +173,8 @@ impl Door for Server {
         Ok(())
     }
 
-    fn comment(&self, _repo: &Repo, issue: u64, text: &str) -> Result<(), Lack> {
-        self.hears(&format!("comment {issue}: {text}"));
+    fn comment(&self, repo: &Repo, issue: u64, text: &str) -> Result<(), Lack> {
+        self.hears(&format!("comment {issue} in {repo}: {text}"));
         self.does.lock().unwrap().clone()
     }
 }
@@ -214,9 +214,13 @@ pub fn stands_on_a_sent_branch(desk: &Desk) {
 }
 
 pub fn a_chat_in(desk: &Desk, cx: &mut VisualTestContext) -> SessionId {
-    let mut chat = TaskSession::new("Uneven splits", "Split by percent", &desk.repo.root);
+    a_chat_called(desk, SessionId::new(), cx)
+}
+
+fn a_chat_called(desk: &Desk, id: SessionId, cx: &mut VisualTestContext) -> SessionId {
+    let chat = TaskSession::new("Uneven splits", "Split by percent", &desk.repo.root);
+    let mut chat = chat.with_id(id);
     chat.project_id = Some(desk.project);
-    let id = chat.id;
     let told = BusRecv::Event(BusEvent::Session(Arc::new(chat)));
     desk.cockpit.update(cx, |cockpit, cx| {
         cockpit.receive(vec![told], cx);
@@ -239,10 +243,19 @@ pub fn followed_on<'a>(
     server: &Arc<Server>,
     bus: &EventBus,
 ) -> (Desk, Entity<Shell>, &'a mut VisualTestContext) {
+    followed_as(cx, server, bus, SessionId::new())
+}
+
+pub fn followed_as<'a>(
+    cx: &'a mut TestAppContext,
+    server: &Arc<Server>,
+    bus: &EventBus,
+    id: SessionId,
+) -> (Desk, Entity<Shell>, &'a mut VisualTestContext) {
     let (shell, cx) = open_on(cx, bus);
     let desk = desk(&shell, cx);
     stands_on_a_sent_branch(&desk);
-    let session = a_chat_in(&desk, cx);
+    let session = a_chat_called(&desk, id, cx);
     let desk = Desk { session, ..desk };
     desk.wait_for(cx, "the branch to be on the server", |view| {
         view.snapshot.upstream.is_some() && view.repo.is_some()

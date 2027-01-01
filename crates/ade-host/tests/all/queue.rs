@@ -65,6 +65,7 @@ async fn a_task_of_an_issue_brings_its_text_its_branch_and_its_link() {
         id: IssueId { repo, number: 12 },
         title: "Percent field accepts 120".to_owned(),
         closed_at: None,
+        told_at: None,
     };
     let issue = TaskIssue {
         link: link.clone(),

@@ -1,7 +1,9 @@
-use ade_core::SessionId;
 use ade_core::forge::IssueLink;
+use ade_core::{SessionId, time};
 use ade_words as say;
+use chrono::Local;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::input::TextareaState;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,6 +16,7 @@ use crate::forge::comment_about;
 use crate::panel::Panel;
 use crate::toasts::{self, Toast};
 use crate::tokens::space;
+use crate::trouble::when::until;
 use crate::words::Words as _;
 use crate::{ids, page};
 
@@ -27,7 +30,32 @@ struct IssueNote {
     link: IssueLink,
     text: Entity<TextareaState>,
     unsent: Option<NotWritten>,
-    is_sending: bool,
+    shown_as: Option<DialogId>,
+}
+
+fn why_not(why: &NotWritten, server: &str) -> String {
+    match why {
+        NotWritten::HoldsAKey => say::issue::comment_has_a_key().to_owned(),
+        NotWritten::NoWayIn => say::issue::copy_it_instead(server),
+        NotWritten::Refused(words) => say::issue::comment_refused(server, words),
+        NotWritten::Offline => say::issue::comment_offline(server),
+        NotWritten::Limited => say::issue::comment_limited(server),
+        NotWritten::Unclear(words) if !words.is_empty() => say::issue::comment_said(server, words),
+        NotWritten::Unclear(_) => say::issue::comment_may_be_there(server),
+    }
+}
+
+pub(super) fn when_a_comment_went(cockpit: &Cockpit, session: SessionId) -> Option<String> {
+    let at = cockpit.wrote_to_the_issue_at(session)?;
+    Some(until(at, time::now(), &Local))
+}
+
+fn outcome(sent: &Result<(), NotWritten>, link: &IssueLink) -> Toast {
+    let told = match sent {
+        Ok(()) => Toast::info(say::issue::comment_is_there(link.id.number)),
+        Err(why) => Toast::warning(why_not(why, link.id.repo.kind.name())),
+    };
+    told.key(KEY)
 }
 
 impl IssueNote {
@@ -39,48 +67,69 @@ impl IssueNote {
         self.text.read(cx).value().trim().to_owned()
     }
 
-    fn told(&self) -> String {
-        match &self.unsent {
-            None => say::issue::everyone_reads_it().to_owned(),
-            Some(NotWritten::HoldsAKey) => say::issue::comment_has_a_key().to_owned(),
-            Some(NotWritten::NoWayIn) => say::issue::copy_it_instead(self.server()),
-            Some(NotWritten::Unclear) => say::issue::comment_may_be_there(self.server()),
+    fn is_under_way(&self, cx: &App) -> bool {
+        self.cockpit.read(cx).is_writing_to_the_issue(self.session)
+    }
+
+    fn told(&self, cx: &App) -> String {
+        let went = when_a_comment_went(self.cockpit.read(cx), self.session);
+        match (&self.unsent, went) {
+            (Some(why), _) => why_not(why, self.server()),
+            (None, Some(when)) => say::issue::one_went_already(when),
+            (None, None) => say::issue::everyone_reads_it().to_owned(),
         }
     }
 
-    fn copies(&self, window: &mut Window, cx: &mut App) {
+    fn puts_away(&mut self, window: &mut Window, cx: &mut App) {
+        if let Some(shown) = self.shown_as.take() {
+            window.close_dialog_by_id(shown, cx);
+        }
+    }
+
+    fn copies(&mut self, window: &mut Window, cx: &mut App) {
         cx.write_to_clipboard(ClipboardItem::new_string(self.written(cx)));
-        window.close_dialog(cx);
+        self.puts_away(window, cx);
         let told = Toast::info(say::issue::comment_is_copied());
         toasts::push(told.key(KEY), window, cx);
     }
 
     fn sends(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let text = self.written(cx);
-        if self.is_sending || text.is_empty() {
+        let (session, text) = (self.session, self.written(cx));
+        if text.is_empty() {
             return;
         }
-        self.is_sending = true;
-        let session = self.session;
         let sending = self.cockpit.update(cx, |cockpit, cx| {
             cockpit.writes_to_the_issue(session, text, cx)
         });
+        let Some(sending) = sending else {
+            return;
+        };
+        let link = self.link.clone();
         cx.spawn_in(window, async move |this, cx| {
             let sent = sending.await;
-            this.update_in(cx, |this, window, cx| {
-                this.is_sending = false;
-                this.unsent = sent.err();
-                if this.unsent.is_none() {
-                    window.close_dialog(cx);
-                    let told = say::issue::comment_is_there(this.link.id.number);
-                    toasts::push(Toast::info(told).key(KEY), window, cx);
-                }
-                cx.notify();
-            })
-            .ok();
+            let heard = sent.clone();
+            let shown = this.update_in(cx, |this, window, cx| this.hears(heard, window, cx));
+            if !shown.unwrap_or(false) {
+                cx.update(|window, cx| toasts::push(outcome(&sent, &link), window, cx))
+                    .ok();
+            }
         })
         .detach();
         cx.notify();
+    }
+
+    fn hears(
+        &mut self,
+        sent: Result<(), NotWritten>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        match sent {
+            Ok(()) => self.puts_away(window, cx),
+            Err(why) => self.unsent = Some(why),
+        }
+        cx.notify();
+        self.shown_as.is_some()
     }
 
     fn answers(&self, cx: &Context<Self>) -> Div {
@@ -93,7 +142,7 @@ impl IssueNote {
             true => copy.commit(false, cx),
             false => copy.word(ink, cx),
         };
-        let rests = self.is_sending || self.written(cx).is_empty();
+        let rests = self.is_under_way(cx) || self.written(cx).is_empty();
         let send = (!only_copies).then(|| {
             Button::new(ids::ISSUE_NOTE_SEND)
                 .label(say::issue::sends())
@@ -103,7 +152,7 @@ impl IssueNote {
         let cancel = Button::new(ids::ISSUE_NOTE_CANCEL)
             .label(say::common::cancel())
             .word(ink, cx)
-            .on_click(|_, window, cx| window.close_dialog(cx));
+            .on_click(cx.listener(|note, _, window, cx| note.puts_away(window, cx)));
         h_flex()
             .w_full()
             .flex_wrap()
@@ -122,9 +171,9 @@ impl Render for IssueNote {
             .gap(space::S3)
             .child(lines(ids::ISSUE_NOTE, &self.text, title))
             .child(
-                page::hint(self.told(), cx)
+                page::hint(self.told(cx), cx)
                     .id(ids::ISSUE_NOTE_TOLD)
-                    .aria_label(self.told())
+                    .aria_label(self.told(cx))
                     .test_support(),
             )
             .child(self.answers(cx))
@@ -156,20 +205,28 @@ impl Panel {
             let field = text.clone();
             let note = cx.new(|cx| {
                 cx.observe(&text, |_, _, cx| cx.notify()).detach();
+                cx.observe(&cockpit, |_, _, cx| cx.notify()).detach();
                 IssueNote {
                     cockpit,
                     session,
                     link,
                     text,
                     unsent: has_no_way_in.then_some(NotWritten::NoWayIn),
-                    is_sending: false,
+                    shown_as: None,
                 }
             });
-            window.open_dialog(cx, move |dialog, window, cx| {
+            let (shown, left) = (note.clone(), note.downgrade());
+            let dialog = window.open_dialog(cx, move |dialog, window, cx| {
+                let left = left.clone();
                 dialogs::form(dialog, title.clone(), window, cx)
                     .on_ok(|_, _, _| false)
-                    .child(note.clone())
+                    .on_cancel(move |_, _, cx| {
+                        left.update(cx, |note, _| note.shown_as = None).ok();
+                        true
+                    })
+                    .child(shown.clone())
             });
+            note.update(cx, |note, _| note.shown_as = Some(dialog));
             field.focus_handle(cx).focus(window, cx);
         });
     }
