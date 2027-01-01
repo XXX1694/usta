@@ -237,9 +237,6 @@ impl Drive {
 }
 
 #[cfg(test)]
-mod nights;
-
-#[cfg(test)]
 mod tests {
     mod nights;
 
