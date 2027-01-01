@@ -280,6 +280,10 @@ class Person:
         cell = self.of("id:bar-version")
         self.asks("update", cell, rf"\({OFFERED}\), New version", 60)
 
+    def works_by_night(self):
+        night.Night(self).goes()
+        start.Start(self).goes()
+
     def goes(self, only):
         parts = {
             "claude": self.signs_in,
@@ -289,8 +293,7 @@ class Person:
             "servers": self.asks_for_servers,
             "page": self.asks_for_the_page,
             "language": self.asks_the_language_server,
-            "night": night.Night(self).goes,
-            "start": start.Start(self).goes,
+            "night": self.works_by_night,
         }
         for name, goes in parts.items():
             if not only or name in only:

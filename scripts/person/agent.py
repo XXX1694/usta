@@ -6,6 +6,8 @@ import sys
 import time
 from pathlib import Path
 
+sys.dont_write_bytecode = True
+
 import nights
 
 PORT = int(sys.argv[1])
