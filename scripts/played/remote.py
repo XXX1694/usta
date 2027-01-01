@@ -31,7 +31,10 @@ examples:
   scripts/play.sh list
 
 The answer is the path of the picture, one line, after the paths of whatever else the orders wrote.
-Nothing opens on the screen, and the run has a home and a store of its own that are gone afterwards.
+What every order answered stands beside it as <picture>.log. A play that fell ends with 1 and leaves
+what the window showed at its end as <picture>.fell.png; with 2 nothing was played.
+Nothing opens on the screen, and the run has a home and a store of its own that are gone afterwards,
+also after ctrl-c, a hang-up or a kill.
 Cargo builds Usta with the driver first, which takes a second when nothing changed.
 An order is one line of the driver: key, click, type, move, scroll, wait, next, screenshot, record.
 They are told in .claude/skills/verify-usta/SKILL.md.
