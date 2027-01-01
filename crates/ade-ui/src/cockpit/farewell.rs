@@ -121,6 +121,20 @@ impl Cockpit {
         .detach();
     }
 
+    pub fn install_where_taken_out(&mut self, cx: &mut Context<Self>) {
+        let known = self.state.projects().iter().map(|known| known.id);
+        let left: Vec<ProjectId> = known.filter(|id| self.grounds.was_left(*id)).collect();
+        for project in left {
+            self.install_hooks(project, cx);
+        }
+    }
+
+    fn has_left(&mut self, project: ProjectId, found: &Found) {
+        self.health.insert(project, found.health);
+        self.grounds.note_the_trace(project, found.trace);
+        self.grounds.note_the_leave(project, found.stays_out);
+    }
+
     pub fn leave_the_projects(&mut self, cx: &mut Context<Self>) {
         self.leaves_with(self.hooks.clone(), cx);
     }
@@ -150,9 +164,19 @@ impl Cockpit {
         };
         let others = self.roots_but(Some(&root));
         let job = cx.background_spawn(async move {
-            installer.remove_but(&root, &others).err().map(|error| {
+            let left = installer.remove_but(&root, &others);
+            installer.forgets_the_leave(&root);
+            left.err().map(|error| {
                 tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                Trouble::new(format!("hooks-{}", root.display()), say::cockpit::ustas_lines_stay_in(), say::cockpit::they_do_nothing_without())
+                let name = format!("hooks-{}", root.display());
+                match Stays::after(&error) {
+                    Stays::TheStates(place) => states_stay(name, &place),
+                    _ => Trouble::new(
+                        name,
+                        say::cockpit::ustas_lines_stay_in(),
+                        say::cockpit::they_do_nothing_without(),
+                    ),
+                }
             })
         });
         cx.spawn(async move |this, cx| {
@@ -161,6 +185,13 @@ impl Cockpit {
             }
         })
         .detach();
+    }
+
+    pub(super) fn stays_out_of(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let known = self.state.project(project).cloned();
+        if let (Some(known), Some(hooks)) = (known, self.hooks.clone()) {
+            self.leave(&known, hooks, cx);
+        }
     }
 
     fn leave(&mut self, project: &Project, installer: Installer, cx: &mut Context<Self>) {
@@ -172,13 +203,17 @@ impl Cockpit {
             if ground.is_some_and(|ground| ground.is_out_of_reach()) {
                 return Left::NotThere;
             }
-            let left = installer.remove(&root);
-            let (health, trace) = (installer.health(&root), installer.would_take_something(&root));
+            let left = installer.goes_out_of(&root);
+            let found = Found {
+                health: installer.health(&root),
+                trace: installer.would_take_something(&root),
+                stays_out: installer.was_taken_out_of(&root),
+            };
             match left {
-                Ok(()) => Left::Whole(health, trace),
+                Ok(()) => Left::Whole(found),
                 Err(error) => {
                     tracing::warn!(%error, root = %root.display(), "Claude Code hooks were not removed");
-                    Left::Lines(health, trace, Stays::after(&error))
+                    Left::Lines(found, Stays::after(&error))
                 }
             }
         });
@@ -188,6 +223,7 @@ impl Cockpit {
                 this.grounds.owes_nothing(id);
                 match left {
                     Left::NotThere => {
+                        this.grounds.note_the_leave(id, false);
                         if let Some(before) = before {
                             this.health.insert(id, before);
                         }
@@ -201,13 +237,9 @@ impl Cockpit {
                             cx,
                         );
                     }
-                    Left::Whole(health, trace) => {
-                        this.health.insert(id, health);
-                        this.grounds.note_the_trace(id, trace);
-                    }
-                    Left::Lines(health, trace, stays) => {
-                        this.health.insert(id, health);
-                        this.grounds.note_the_trace(id, trace);
+                    Left::Whole(found) => this.has_left(id, &found),
+                    Left::Lines(found, stays) => {
+                        this.has_left(id, &found);
                         this.report(lines_stay(id, stays), cx);
                     }
                 }
@@ -219,14 +251,21 @@ impl Cockpit {
     }
 }
 
+struct Found {
+    health: Health,
+    trace: bool,
+    stays_out: bool,
+}
+
 enum Left {
-    Whole(Health, bool),
-    Lines(Health, bool, Stays),
+    Whole(Found),
+    Lines(Found, Stays),
     NotThere,
 }
 
 enum Stays {
     At(PathBuf),
+    TheStates(PathBuf),
     BehindAnotherUsta,
     Somewhere,
 }
@@ -235,15 +274,25 @@ impl Stays {
     fn after(error: &BridgeError) -> Self {
         match (error, error.place()) {
             (BridgeError::Held { .. }, _) => Self::BehindAnotherUsta,
+            (BridgeError::StatesStay { path, .. }, _) => Self::TheStates(path.clone()),
             (_, Some(place)) => Self::At(place.to_path_buf()),
             (_, None) => Self::Somewhere,
         }
     }
 }
 
+fn states_stay(name: String, place: &Path) -> Trouble {
+    Trouble::new(
+        name,
+        say::cockpit::earlier_states_stay(),
+        say::cockpit::could_not_delete(home_path(place)),
+    )
+}
+
 fn lines_stay(project: ProjectId, stays: Stays) -> Trouble {
     let why = match stays {
         Stays::At(place) => say::cockpit::could_not_change(home_path(&place)),
+        Stays::TheStates(place) => return states_stay(format!("hooks-{project}"), &place),
         Stays::BehindAnotherUsta => say::cockpit::changes_it_elsewhere().to_owned(),
         Stays::Somewhere => return super::agent::lines_stay(project),
     };

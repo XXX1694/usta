@@ -323,9 +323,18 @@ ru = "Проекты"
 en = "Usta's lines in Claude settings"
 ru = "Строки Usta в настройках Claude"
 
-[written_again]
-en = "Usta writes them again when Claude Code is started"
-ru = "Usta запишет их снова при запуске Claude Code"
+[stay_out_after]
+en = "After that Usta writes nothing there until you install the hooks again"
+ru = "После этого Usta ничего туда не запишет, пока вы снова не установите хуки"
+
+[taken_out]
+en = "Projects Usta was taken out of"
+ru = "Проекты, из которых Usta убрана"
+
+[writes_nothing_there]
+with = ["n: count"]
+en = { one = "{n} project. Usta writes nothing into it, and a claude typed in its terminal is not heard.", other = "{n} projects. Usta writes nothing into them, and a claude typed in their terminals is not heard." }
+ru = { one = "{n} проект. Usta ничего в него не пишет, и claude, набранный в его терминале, не слышит.", few = "{n} проекта. Usta ничего в них не пишет, и claude, набранный в их терминалах, не слышит.", many = "{n} проектов. Usta ничего в них не пишет, и claude, набранный в их терминалах, не слышит." }
 
 [remove]
 en = "Remove…"
@@ -407,6 +416,11 @@ with = ["n: count"]
 en = { one = "The git folder of {n} project lies elsewhere, so Usta does not know its working copies. If there are any, Usta's lines stay in them.", other = "The git folders of {n} projects lie elsewhere, so Usta does not know their working copies. If there are any, Usta's lines stay in them." }
 ru = { one = "Папка git {n} проекта лежит в другом месте, и Usta не знает его рабочих копий. Если они есть, строки Usta в них останутся.", few = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся.", many = "Папки git {n} проектов лежат в другом месте, и Usta не знает их рабочих копий. Если они есть, строки Usta в них останутся." }
 
+[points_go]
+with = ["n: count"]
+en = { one = "In {n} project .git/usta goes too, with the earlier states of files and the changes that were thrown away.", other = "In {n} projects .git/usta goes too, with the earlier states of files and the changes that were thrown away." }
+ru = { one = "В {n} проекте удалится и .git/usta: прежние состояния файлов и отброшенные правки.", few = "В {n} проектах удалится и .git/usta: прежние состояния файлов и отброшенные правки.", many = "В {n} проектах удалится и .git/usta: прежние состояния файлов и отброшенные правки." }
+
 [points_stay]
 with = ["n: count"]
 en = { one = "In {n} project the earlier states of files stay in .git/usta until you delete them.", other = "In {n} projects the earlier states of files stay in .git/usta until you delete them." }
@@ -421,9 +435,9 @@ ru = { one = "{n} сессия открыта: она продолжится, и
 en = "No project has a line of Usta in its settings"
 ru = "Строк Usta нет в настройках ни одного проекта"
 
-[lines_come_again]
-en = "Usta writes its lines again when Claude Code is started there."
-ru = "Usta запишет свои строки снова, когда там запустят Claude Code."
+[lines_stay_out]
+en = "Usta writes nothing there again until you install the hooks."
+ru = "Usta ничего не запишет туда снова, пока вы не установите хуки."
 
 [trusted_folders]
 en = "Trusted folders"

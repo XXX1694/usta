@@ -312,6 +312,7 @@ mod spoken_names;
 mod spoken_search;
 mod starts;
 mod status_line;
+mod stays_out;
 mod steady;
 mod still_text;
 mod storage;

@@ -252,3 +252,12 @@ ru = "Слияние с {other} завершено, {commit}."
 [merge_given_up]
 en = "The merge was given up"
 ru = "Слияние отменено"
+
+[earlier_states_stay]
+en = ".git/usta stays in the project"
+ru = ".git/usta остался в проекте"
+
+[could_not_delete]
+with = ["path"]
+en = "Usta could not delete {path} now. Press Remove again later, or delete the folder yourself."
+ru = "Usta сейчас не смогла удалить {path}. Нажмите «Убрать» позже или удалите папку сами."

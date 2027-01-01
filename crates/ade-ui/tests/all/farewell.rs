@@ -59,7 +59,7 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         Usta writes its lines again when Claude Code is started there.\n\n\
+         Usta writes nothing there again until you install the hooks.\n\n\
          2 files go: they held only Usta's lines.\n\
          1 file cannot be changed and stays as it is.\n\
          In 1 project .git/info/exclude has a line for this file that Usta has no note of: \
@@ -340,7 +340,7 @@ fn usta_leaves_the_copies_of_a_project_too_and_then_its_line(cx: &mut TestAppCon
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         Usta writes its lines again when Claude Code is started there.\n\n\
+         Usta writes nothing there again until you install the hooks.\n\n\
          1 file goes: it held only Usta's lines.\n\
          In the working copies 1 more file goes: it held only Usta's lines.\n\
          In 1 project Usta's line leaves .git/info/exclude."

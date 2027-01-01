@@ -5,13 +5,14 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_bridge::Health;
+use ade_bridge::{Health, Step};
 use ade_core::{Project, ProjectId};
 use ade_project::Ground;
 use ade_words as say;
 use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
+use super::agent::Wanted;
 use crate::fault::{Fault, about_ground};
 use crate::sight;
 
@@ -29,6 +30,7 @@ pub(super) struct Grounds {
     left: HashSet<ProjectId>,
     with_its_own_line: HashSet<ProjectId>,
     with_a_trace: HashSet<ProjectId>,
+    wrote: HashMap<ProjectId, Vec<Step>>,
     look: Look,
     looking: HashSet<ProjectId>,
     stuck: HashSet<(ProjectId, PathBuf)>,
@@ -46,6 +48,7 @@ impl Default for Grounds {
             left: HashSet::new(),
             with_its_own_line: HashSet::new(),
             with_a_trace: HashSet::new(),
+            wrote: HashMap::new(),
             look: Rc::new(|root| Box::pin(async move { ade_project::look(&root) })),
             looking: HashSet::new(),
             stuck: HashSet::new(),
@@ -72,6 +75,19 @@ impl Grounds {
 
     pub(super) fn was_left(&self, project: ProjectId) -> bool {
         self.left.contains(&project)
+    }
+
+    pub(super) fn note_the_leave(&mut self, project: ProjectId, stays_out: bool) {
+        match stays_out {
+            true => self.left.insert(project),
+            false => self.left.remove(&project),
+        };
+    }
+
+    pub(super) fn note_what_was_written(&mut self, project: ProjectId, wrote: Vec<Step>) {
+        if !wrote.is_empty() {
+            self.wrote.insert(project, wrote);
+        }
     }
 
     pub(super) fn begins_anew(&mut self, project: ProjectId) {
@@ -102,6 +118,27 @@ impl Cockpit {
         self.grounds.known.get(&project)
     }
 
+    pub fn was_taken_out_of(&self, project: ProjectId) -> bool {
+        self.grounds.was_left(project)
+    }
+
+    pub fn projects_taken_out(&self) -> usize {
+        let known = self.state.projects().iter();
+        known
+            .filter(|known| self.grounds.was_left(known.id))
+            .count()
+    }
+
+    pub fn what_usta_wrote_into(&self, project: ProjectId) -> Option<&[Step]> {
+        self.grounds.wrote.get(&project).map(Vec::as_slice)
+    }
+
+    pub fn has_seen_what_usta_wrote_into(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        if self.grounds.wrote.remove(&project).is_some() {
+            cx.notify();
+        }
+    }
+
     pub fn is_out_of_reach(&self, project: ProjectId) -> bool {
         self.ground_of(project).is_some_and(Ground::is_out_of_reach)
     }
@@ -123,10 +160,7 @@ impl Cockpit {
 
     pub(super) fn owe_hooks(&mut self, project: ProjectId, health: Health) {
         match health {
-            Health::Installed => {
-                self.grounds.left.remove(&project);
-                self.grounds.owed.remove(&project)
-            }
+            Health::Installed => self.grounds.owed.remove(&project),
             Health::Unreadable => self.grounds.owed.insert(project),
             Health::Missing | Health::Outdated => false,
         };
@@ -167,6 +201,8 @@ impl Cockpit {
         self.grounds.known.retain(|known, _| is_known(known));
         self.grounds.stuck.retain(|(known, _)| is_known(known));
         self.grounds.seen_as.retain(|known, _| is_known(known));
+        self.grounds.left.retain(is_known);
+        self.grounds.wrote.retain(|known, _| is_known(known));
         self.grounds._next = Task::ready(());
         let stuck = self.grounds.stuck.clone();
         let asked: Vec<(ProjectId, PathBuf)> = projects
@@ -304,8 +340,11 @@ impl Cockpit {
 
     fn ground_is_firm(&mut self, project: ProjectId, cx: &mut Context<Self>) {
         self.reviewed.insert(project);
-        let owes = self.grounds.owed.remove(&project);
-        self.look_at_hooks(project, owes, cx);
+        let wanted = match self.grounds.owed.remove(&project) {
+            true => Wanted::Unasked,
+            false => Wanted::Look,
+        };
+        self.look_at_hooks(project, wanted, cx);
         self.refresh_setup(project, cx);
         self.follow_git(&[], cx);
     }

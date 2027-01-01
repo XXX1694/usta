@@ -680,13 +680,16 @@ Code: `ade-ui/src/editor/follow.rs`, `ade-ui/src/editor/document/contest.rs`, `a
 
 ## projects
 
-Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`
+Code: `ade-ui/src/projects.rs`, `ade-ui/src/projects`, `ade-ui/src/project`, `ade-project/src/detect.rs`, `ade-bridge/src/install.rs`, `ade-bridge/src/install`, `ade-git/src/checkpoint/alone.rs`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `project-add` | 0.1.0 | `ade-ui/tests/all/projects.rs::adding_a_folder_detects_its_stack_and_a_missing_folder_is_reported` |
+| `project-wrote` | 0.15.0 | `ade-ui/tests/all/stays_out.rs::the_page_of_a_new_project_says_once_what_usta_wrote_into_it` |
 | `project-order` | 0.1.0 | `ade-ui/tests/all/projects.rs::projects_are_registered_once_reordered_and_removed_with_their_sessions` |
 | `project-remove` | 0.1.0 | `ade-ui/tests/all/ground.rs::usta_leaves_every_project_on_one_press_and_takes_nothing_else_along` |
+| `project-states` | 0.15.0 | `ade-bridge/tests/all/own_states.rs::a_leave_takes_git_usta_last_and_the_project_is_as_it_was_before_usta` |
+| `project-out` | 0.15.0 | `ade-ui/tests/all/stays_out.rs::a_claude_begun_after_usta_was_taken_out_is_heard_and_writes_nothing` |
 | `project-page` | 0.1.0 | `ade-ui/tests/all/project_edits.rs::half_written_forms_wait_in_their_own_project` |
 | `project-inside` | 0.2.0 | `ade-ui/tests/all/ground.rs::a_folder_inside_a_project_is_added_only_when_it_is_meant` |
 

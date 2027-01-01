@@ -75,7 +75,7 @@ pub(super) fn projects(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
     let own_lines = Line::setting(
         say::settings::own_lines,
         Aside {
-            regret: Some(say::settings::written_again().into()),
+            regret: Some(say::settings::stay_out_after().into()),
             told: None,
         },
         leave,
@@ -83,6 +83,27 @@ pub(super) fn projects(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
     );
     let rows = [own_lines]
         .into_iter()
+        .chain(taken_out(cockpit, cx))
         .chain(trusted::rows(cockpit, window, cx));
     Isle::of(Chapter::Projects, rows)
+}
+
+fn taken_out(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Line> {
+    let count = cockpit.read(cx).projects_taken_out();
+    if count == 0 {
+        return None;
+    }
+    let target = cockpit.clone();
+    let again = Button::new(ids::SETTINGS_INSTALL_AGAIN)
+        .label(say::trouble::install_hooks())
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
+        .on_click(move |_, _, cx| {
+            target.update(cx, |cockpit, cx| cockpit.install_where_taken_out(cx));
+        });
+    let aside = Aside {
+        regret: Some(say::settings::writes_nothing_there(count).into()),
+        told: None,
+    };
+    Some(Line::setting(say::settings::taken_out, aside, again, cx))
 }

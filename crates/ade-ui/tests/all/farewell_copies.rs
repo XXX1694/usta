@@ -109,7 +109,7 @@ fn a_project_and_its_copy_that_is_a_project_too_are_asked_about_once(cx: &mut Te
     assert_eq!(
         asked_with(cx),
         "Usta's lines leave .claude/settings.local.json, everything of yours stays. \
-         Usta writes its lines again when Claude Code is started there.\n\n\
+         Usta writes nothing there again until you install the hooks.\n\n\
          1 file goes: it held only Usta's lines.\n\
          In the working copies 1 more file goes: it held only Usta's lines.\n\
          In 1 project Usta's line leaves .git/info/exclude."
@@ -138,14 +138,14 @@ fn what_usta_kept_of_a_folder_that_is_gone_is_looked_at_when_the_window_starts(
         let texts = records.map(|record| fs::read_to_string(record.unwrap().path()).unwrap());
         texts.collect::<Vec<String>>().concat()
     };
-    assert!(!kept().contains("missed_since"));
+    assert!(!kept().contains("\"missed\":"));
 
     stand
         .cockpit
         .update(cx, |cockpit, cx| cockpit.use_hooks(installer, cx));
     later(cx);
 
-    assert!(kept().contains("missed_since"), "the thirty days began");
+    assert!(kept().contains("\"missed\":"), "the thirty days began");
 }
 
 #[gpui_kit::test]

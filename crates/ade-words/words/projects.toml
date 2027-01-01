@@ -74,6 +74,10 @@ ru = "В его рабочих копиях файлы, где были одни
 en = "Its git folder lies elsewhere, so Usta does not know its working copies. If there are any, Usta's lines stay in them."
 ru = "Его папка git лежит в другом месте, и Usta не знает его рабочих копий. Если они есть, строки Usta в них останутся."
 
+[points_go]
+en = "Its .git/usta goes too, with the earlier states of its files and the changes that were thrown away."
+ru = "Удалится и его .git/usta: прежние состояния файлов и отброшенные правки."
+
 [points_stay]
 en = "The earlier states of its files stay in .git/usta until you delete them."
 ru = "Прежние состояния его файлов останутся в .git/usta, пока вы их не удалите."

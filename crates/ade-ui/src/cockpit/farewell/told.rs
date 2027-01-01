@@ -24,6 +24,7 @@ pub struct Farewell {
     pub projects: usize,
     pub copies_unknown: usize,
     pub points: usize,
+    pub points_go: usize,
     pub sessions: usize,
     pub not_copies: Vec<PathBuf>,
 }
@@ -77,6 +78,7 @@ impl Farewell {
             projects: steps.stands_for(projects),
             copies_unknown: usize::from(steps.may_have_copies_nobody_finds() && !told.is_empty()),
             points: usize::from(steps.keeps_earlier_states()),
+            points_go: usize::from(steps.takes_earlier_states()),
             sessions: 0,
             not_copies: steps.not_its_copies().to_vec(),
         }
@@ -96,7 +98,7 @@ impl Farewell {
 
     pub fn told(&self) -> String {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
-        let whole = [say::settings::leaves(), say::settings::lines_come_again()];
+        let whole = [say::settings::leaves(), say::settings::lines_stay_out()];
         let apart = [
             said(self.gone, say::settings::go),
             said(self.anew, say::settings::written_anew),
@@ -108,6 +110,7 @@ impl Farewell {
             said(self.line, say::settings::line_stays),
             said(self.line_unmarked, say::settings::line_unmarked),
             said(self.copies_unknown, say::settings::copies_unknown),
+            said(self.points_go, say::settings::points_go),
             said(self.points, say::settings::points_stay),
             said(self.sessions, say::settings::sessions_go_on),
             self.told_of_the_strangers(),
@@ -159,11 +162,13 @@ impl Farewell {
         let of_unknown =
             (self.copies_unknown > 0).then(|| say::projects::copies_unknown().to_owned());
         let of_the_points = (self.points > 0).then(|| say::projects::points_stay().to_owned());
+        let of_points_that_go = (self.points_go > 0).then(|| say::projects::points_go().to_owned());
         let more = of_the_copies
             .into_iter()
             .chain(of_unread)
             .chain(of_the_line)
             .chain(of_unknown)
+            .chain(of_points_that_go)
             .chain(of_the_points)
             .chain(self.told_of_the_strangers());
         std::iter::once(settings.to_owned())
@@ -190,6 +195,7 @@ impl Sum for Farewell {
             projects: sum.projects + one.projects,
             copies_unknown: sum.copies_unknown + one.copies_unknown,
             points: sum.points + one.points,
+            points_go: sum.points_go + one.points_go,
             sessions: sum.sessions + one.sessions,
             not_copies: [sum.not_copies, one.not_copies].concat(),
         })
