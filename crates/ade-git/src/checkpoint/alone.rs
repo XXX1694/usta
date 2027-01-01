@@ -68,7 +68,7 @@ pub fn earlier_states(git_dir: &Path) -> EarlierStates {
         return EarlierStates::None;
     }
     let is_held = match File::open(git_dir.join(LOCK)) {
-        Ok(alone) => is_free(&alone).is_err(),
+        Ok(alone) => alone.try_lock_shared().is_err(),
         Err(error) => error.kind() != io::ErrorKind::NotFound,
     };
     match is_held || git_is_at_work(git_dir) {
@@ -140,6 +140,16 @@ mod tests {
         kept_in(room.path());
         assert_eq!(earlier_states(room.path()), EarlierStates::CanGo);
         assert!(!room.path().join(LOCK).exists(), "a look writes nothing");
+        File::create(room.path().join(LOCK)).unwrap();
+        let looks = File::open(room.path().join(LOCK)).unwrap();
+        looks.try_lock_shared().unwrap();
+        let asked = earlier_states(room.path());
+        assert_eq!(
+            asked,
+            EarlierStates::CanGo,
+            "two looks do not stand in each other's way"
+        );
+        drop(looks);
 
         forgets_earlier_states(room.path()).unwrap();
 
@@ -158,6 +168,11 @@ mod tests {
         let refused = forgets_earlier_states(room.path());
         assert!(matches!(refused, Err(StatesStay::Held)), "{refused:?}");
         assert!(room.path().join("usta/reverted/one.patch").is_file());
+        let looks = File::open(room.path().join(LOCK)).unwrap();
+        assert!(
+            looks.try_lock_shared().is_err(),
+            "a look is not let in either"
+        );
 
         drop(keeper);
         forgets_earlier_states(room.path()).unwrap();
