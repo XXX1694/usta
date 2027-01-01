@@ -187,9 +187,12 @@ mod tests {
         let room = tempfile::tempdir().unwrap();
         kept_in(room.path());
         let keeper = RefCell::new(Some(alone_in(room.path()).unwrap()));
-        let until_it_is_kept = || keeper.borrow_mut().take().is_some();
+        let until_it_is_free = || {
+            drop(keeper.borrow_mut().take());
+            true
+        };
 
-        forgets_once_free(room.path(), until_it_is_kept).unwrap();
+        forgets_once_free(room.path(), until_it_is_free).unwrap();
 
         assert!(keeper.borrow().is_none(), "the keeper had to let go first");
         assert!(!room.path().join("usta").exists());
