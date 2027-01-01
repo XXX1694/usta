@@ -34,7 +34,7 @@ const BEFORE_A_NAME: [char; 3] = ['(', '"', '\''];
 const AFTER_A_NAME: [char; 8] = ['.', ',', ':', ';', ')', '"', '\'', '!'];
 const FOLDER: char = '/';
 const EMPTY_AT_MOST: usize = 3;
-const EMPTY: [&str; 64] = [
+const EMPTY: [&str; 66] = [
     "done",
     "all",
     "set",
@@ -91,6 +91,8 @@ const EMPTY: [&str; 64] = [
     "утро",
     "вечер",
     "спасибо",
+    "буду",
+    "краток",
     "дайын",
     "бәрі",
     "жасалды",

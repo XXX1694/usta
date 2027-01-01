@@ -20,7 +20,7 @@ const LEADS: [&str; 17] = [
     "потом",
     "тогда",
 ];
-const OPENS: [&str; 53] = [
+const OPENS: [&str; 56] = [
     "i'll",
     "i will",
     "i'm going to",
@@ -37,7 +37,10 @@ const OPENS: [&str; 53] = [
     "we'll",
     "we will",
     "feel free",
-    "if you",
+    "if you want",
+    "if you'd like",
+    "if you would like",
+    "if you need",
     "tell me",
     "just say",
     "just ask",

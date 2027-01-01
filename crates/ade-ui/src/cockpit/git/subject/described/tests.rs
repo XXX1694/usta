@@ -72,6 +72,10 @@ fn a_word_that_says_nothing_and_a_greeting_are_passed_over() {
             "Done with the cart and its tax.",
             Some("Done with the cart and its tax"),
         ),
+        (
+            "Буду краток: корзина считает каждый товар один раз.",
+            Some("корзина считает каждый товар один раз"),
+        ),
         ("Done.", None),
         ("Готово.", None),
         ("Дайын!", None),
