@@ -108,6 +108,7 @@ ade-devices/src/setting.rs
 ade-devices/src/tree.rs
 ade-devices/src/web/
 ade-draw/src/ask
+ade-draw/src/card.rs
 ade-draw/src/chart/
 ade-draw/src/diagram/
 ade-draw/src/mermaid

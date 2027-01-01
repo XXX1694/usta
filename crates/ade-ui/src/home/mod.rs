@@ -16,7 +16,7 @@ mod keys;
 mod lanes;
 pub(crate) mod leaf;
 mod line;
-mod night;
+pub(crate) mod night;
 mod nowhere;
 mod opening;
 mod overview;

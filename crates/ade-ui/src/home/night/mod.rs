@@ -1,4 +1,5 @@
 mod bars;
+pub(crate) mod picture;
 mod rung;
 mod scale;
 mod top;

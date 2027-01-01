@@ -218,13 +218,17 @@ impl Night {
         self.done + self.failed + self.stopped + self.skipped
     }
 
+    pub fn all(self) -> usize {
+        self.over() + self.works
+    }
+
     pub fn told(self, when: When) -> String {
         let when = match when {
             When::Overnight => say::queue::overnight(),
             When::Away => say::queue::while_away(),
             When::Lately => say::queue::lately(),
         };
-        let all = self.over() + self.works;
+        let all = self.all();
         if self.checked == all {
             return say::queue::all_are_good(when, all);
         }

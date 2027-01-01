@@ -22,6 +22,14 @@ ru = "Скопировать утренний итог"
 en = "night report queue results"
 ru = "ночь отчёт очередь итоги"
 
+[copy_the_night_picture]
+en = "Copy the night as a picture"
+ru = "Скопировать ночь картинкой"
+
+[copy_the_night_picture_also]
+en = "card image share post queue numbers"
+ru = "карточка изображение поделиться пост очередь числа"
+
 [next_needs_you]
 en = "Next that needs you"
 ru = "Следующая, где ждут вас"

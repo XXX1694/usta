@@ -27,7 +27,7 @@ pub(super) fn hex(ink_of: Ink, cx: &App) -> String {
     written(ink(ink_of, cx))
 }
 
-pub(super) fn written(colour: Hsla) -> String {
+pub(crate) fn written(colour: Hsla) -> String {
     let Rgba { r, g, b, .. } = colour.into();
     let part = |share: f32| (share.clamp(0.0, 1.0) * 255.0).round() as u8;
     format!("#{:02x}{:02x}{:02x}", part(r), part(g), part(b))

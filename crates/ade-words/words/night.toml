@@ -48,3 +48,25 @@ ru = "Пропущена"
 with = ["file"]
 en = "{file} committed"
 ru = "{file} в коммите"
+
+[card_night]
+en = "Night queue"
+ru = "Ночная очередь"
+
+[card_queue]
+en = "Queue"
+ru = "Очередь"
+
+[card_done]
+with = ["n: count"]
+en = { one = "task done", other = "tasks done" }
+ru = { one = "задача готова", few = "задачи готовы", many = "задач готово" }
+
+[card_checked]
+with = ["n: count"]
+en = { one = "passed its checks", other = "passed their checks" }
+ru = { one = "прошла проверки", few = "прошли проверки", many = "прошли проверки" }
+
+[card_worked]
+en = "of agent work"
+ru = "работы агентов"

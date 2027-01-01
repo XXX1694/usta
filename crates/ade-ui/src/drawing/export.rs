@@ -21,7 +21,8 @@ use crate::toasts::{self, Toast};
 
 const ROOM: f32 = 600.0;
 const SHARP: f32 = 2.0;
-const FONT: &str = "-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
+pub(crate) const FONT: &str =
+    "-apple-system, '.SF NS', 'SF Pro Text', 'Helvetica Neue', Arial, sans-serif";
 const MONO: &str = "ui-monospace, '.SF NS Mono', 'SF Mono', Menlo, monospace";
 
 fn body_of(kind: Kind) -> Option<String> {
@@ -47,7 +48,7 @@ fn written(sheet: &Sheet, figure: &Figure, cx: &App) -> String {
     svg(figure, &sheet.drawing.title, &palette)
 }
 
-fn png(text: &str, renderer: &SvgRenderer) -> Result<Vec<u8>> {
+pub(crate) fn png(text: &str, renderer: &SvgRenderer) -> Result<Vec<u8>> {
     let read = renderer.parse_svg(text.as_bytes())?;
     let image = renderer.render_parsed(&read, SvgSize::ScaleFactor(SHARP / 2.0))?;
     let size = image.size(0);

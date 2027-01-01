@@ -15,7 +15,7 @@ use crate::ids;
 use crate::shortcuts::CopyMorning;
 
 impl Desk<'_> {
-    fn summary(&mut self, tongue: Tongue) -> Option<String> {
+    pub(super) fn summary(&mut self, tongue: Tongue) -> Option<String> {
         let cockpit = self
             .shell
             .read_with(self.cx, |shell, _| shell.cockpit().clone());
@@ -43,12 +43,12 @@ fn proven(morning: BusEvent, task: &QueuedTask) -> BusEvent {
     BusEvent::QueueMorning(Arc::new(morning))
 }
 
-struct Night<'a> {
-    desk: Desk<'a>,
-    tasks: Vec<QueuedTask>,
+pub(super) struct Night<'a> {
+    pub(super) desk: Desk<'a>,
+    pub(super) tasks: Vec<QueuedTask>,
 }
 
-fn a_night_in_two_projects(cx: &mut TestAppContext) -> Night<'_> {
+pub(super) fn a_night_in_two_projects(cx: &mut TestAppContext) -> Night<'_> {
     time::hold(time::now());
     let mut desk = desk(cx);
     let atlas = Project::new("atlas", "/work/atlas");

@@ -1,3 +1,4 @@
+use std::fmt::Write as _;
 use std::sync::LazyLock;
 
 use gpui_kit::{
@@ -12,6 +13,7 @@ enum Step {
     Curve(Spot, Spot, Spot),
 }
 
+pub const FIELD: [f32; 4] = [40.0, 32.0, 460.0, 460.0];
 pub const FEATHERS: usize = 5;
 pub const PUPIL: Spot = (301.5, 178.1);
 pub const HIGH: f32 = 428.0;
@@ -67,6 +69,25 @@ static BORDER: LazyLock<Vec<Spot>> = LazyLock::new(|| {
 });
 static OUTLINE: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(HEAD_FROM, &HEAD));
 static SLIT: LazyLock<Vec<Spot>> = LazyLock::new(|| flat(EYE_FROM, &EYE));
+
+pub fn written() -> String {
+    let mut text = String::new();
+    for (from, steps) in [(HEAD_FROM, &HEAD[..]), (EYE_FROM, &EYE[..])] {
+        let _ = write!(text, "M{} {}", from.0, from.1);
+        for step in steps {
+            let _ = match *step {
+                Step::Line((x, y)) | Step::Tip(_, (x, y)) => write!(text, "L{x} {y}"),
+                Step::Curve(first, second, to) => write!(
+                    text,
+                    "C{} {} {} {} {} {}",
+                    first.0, first.1, second.0, second.1, to.0, to.1
+                ),
+            };
+        }
+        text.push('Z');
+    }
+    text
+}
 
 fn along(from: Spot, first: Spot, second: Spot, to: Spot, share: f32) -> Spot {
     let rest = 1.0 - share;
@@ -326,6 +347,16 @@ mod tests {
     use super::*;
 
     const SQUARE: [Spot; 4] = [(0.0, 0.0), (10.0, 0.0), (10.0, 10.0), (0.0, 10.0)];
+
+    #[test]
+    fn the_mark_is_written_as_the_icon_draws_it() {
+        let icon = include_str!("../../../../assets/icon/usta-mark.svg");
+        let outline = format!(" d=\"{}\"", written());
+        assert!(icon.contains(&outline), "{outline}");
+        let [left, top, wide, high] = FIELD;
+        let field = format!("viewBox=\"{left} {top} {wide} {high}\"");
+        assert!(icon.contains(&field), "{field}");
+    }
 
     #[test]
     fn a_light_runs_along_the_border_and_over_its_end() {
