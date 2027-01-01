@@ -937,3 +937,11 @@ The strip, the list of projects and the heads are under Spacing and size, Column
 - **Voice:** the microphone is a switch. At rest quiet, "Dictate" with its key; while it is on it wears the accent and says "Finish dictation". The line under the field says what goes on: turning the microphone on, listening and in which language, a download with its percent and a way out, finishing, or the reason.
 - `Spot` names a place and a `Page`: how the text there is read, where the cursor stands, how a range is changed. `Page::unless` sends the words into the kept draft while the field shows something else.
 - Keys: ⌘D, Dictate, everywhere outside the text of the code editor; F4 the same.
+
+## Since 0.14.0
+
+- A screen that is only looked at has no buttons of the device, no `Take over`, no cursor and no tip about touches. Its one act, the picture, is an icon in the strip of Preview, between `Point` and the board.
+- **A new version proves itself in three steps**: it begins beside the old one, it begins in its place, it stays with its history open. Each failure brings the old one back, and only a program that holds the pulse may be ended for it.
+- **A question about a thing Usta cannot know** leaves it alone by its first answer and offers the other as a second button, instead of guessing.
+- The sheets of the islands fill their room at every moment of a motion; what is written on them is laid out once and slides.
+- A row of tabs that has no room gives up, in this order: its air, its numbers, its long words, the button beside it.

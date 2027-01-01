@@ -26,6 +26,7 @@ pub(super) struct Shown {
     pub lines: Vec<&'static str>,
 }
 
+const JANUARY: usize = 0;
 const DECEMBER: usize = 11;
 
 static OLDEST_FIRST: &[Version] = &[
@@ -150,6 +151,15 @@ static OLDEST_FIRST: &[Version] = &[
             say::versions::one_press,
             say::versions::words_as_said,
             say::versions::language_by_ear,
+        ],
+    },
+    Version {
+        tag: "0.14.0-beta.42",
+        day: Some(Day(1, JANUARY)),
+        lines: &[
+            say::versions::phone_screens,
+            say::versions::night_is_kept,
+            say::versions::goes_back,
         ],
     },
 ];
