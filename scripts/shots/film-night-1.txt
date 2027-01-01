@@ -1,0 +1,23 @@
+# only films
+# scene queue
+wait 800
+record start @OUT@ fps=30
+wait 1800
+key cmd-shift-n
+wait 1000
+type delay=55 @TASK@
+wait 700
+click id:new-task-tonight
+wait 1500
+click id:new-task-check
+wait 900
+key down
+wait 350
+key down
+wait 500
+key enter
+wait 800
+click id:new-task-command
+type delay=55 flutter test
+wait 2400
+record stop

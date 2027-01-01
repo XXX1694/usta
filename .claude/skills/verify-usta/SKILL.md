@@ -50,6 +50,7 @@ Real work instead of a demo: `--data /tmp/usta-proof/usta.db <throwaway folder>`
 - `key`, `click`, `move`, `type`, `scroll`, `drag`, `down`, `up`, `resize`, `find`, `windows`, `target` come from the driver of GPUI Kit.
 - `wait <ms>` moves the clock of the script, `rest <ms>` the one on the wall, `next` plays one step of a scene, `repeat <n> <order>`, `carry <x> <y> <file>` and `carry drop` bring files.
 - `record start <file.mp4>` and `record stop` make a film.
+- `scripts/films.sh <program> <folder>` plays `scripts/shots/film-night-*.txt`, `film-preview.txt` and `film-merge.txt` in English, Russian and Kazakh and joins the parts of a film: the films of `promo/catalogue`. `scripts/themes.sh` takes the pictures of `themes`.
 - The environment: `USTA_LOOK`, `USTA_TONGUE`, `USTA_TEXT`, `USTA_DENSITY`, `USTA_MOTION`, `USTA_TIPS`, `USTA_STAGE_SERVICES`, `USTA_CROWD=<n>` (n more sessions in the scene, for a crowded strip); for the glass `USTA_DESK` (`white`, `black`, `picture`: what is painted behind the window, since a picture never has the blur of macOS), `USTA_GLASS`, `USTA_TRANSPARENCY=reduced`, `USTA_CONTRAST=more`.
 
 ## Evidence
