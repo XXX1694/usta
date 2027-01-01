@@ -1,4 +1,5 @@
 # scene collide
+scroll id:home-scroll 0 -2000 pixel
 wait 500
 click id:collision-00000001-0000-4000-8000-000000000000-00000002-0000-4000-8000-000000000000
 wait 900
