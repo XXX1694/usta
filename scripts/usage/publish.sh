@@ -10,8 +10,11 @@ bot="github-actions[bot]"
 python3 "$here/test_page.py"
 gh api --paginate "repos/$repository/releases?per_page=100" \
   --jq '.[] | select(.draft | not) | .tag_name as $tag | .assets[] | [$tag, .name, .download_count] | @tsv' > "$room/counts"
-gh api "repos/$repository" --jq '["repository", "stars", .stargazers_count] | @tsv' >> "$room/counts" \
-  || echo "the stars were not told this hour, the rest goes on"
+if gh api "repos/$repository" --jq '["repository", "stars", .stargazers_count] | @tsv' > "$room/stars"; then
+  cat "$room/stars" >> "$room/counts"
+else
+  echo "the stars were not told this hour, the rest goes on"
+fi
 if ! grep -q '^usage	' "$room/counts"; then
   echo "there is no release named usage, so there is nothing to count yet"
   exit 0
