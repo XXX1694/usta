@@ -297,9 +297,8 @@ impl Render for Shell {
             self.panel.clone().into_any_element()
         } else if in_session {
             let zones = std::mem::take(&mut zones);
-            self.session
-                .update(cx, |chat, cx| chat.lies_beside(zones, live, cx));
-            self.chats(columns.center, window, cx)
+            let stretch = self.tells_the_chat(zones, live, (&moving, lies), columns.center, cx);
+            self.chats(columns.center, stretch, window, cx)
         } else if matches!(shown, CenterView::Project(_)) {
             self.project.clone().into_any_element()
         } else if shown == CenterView::Board {
