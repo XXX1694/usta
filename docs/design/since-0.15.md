@@ -28,6 +28,13 @@ What reaches further than one surface went elsewhere: that a part of a line goes
 - **A fact about a project that is no fault** is a quiet line under the tabs of its page, in the ink of remarks, with at most one word-button at its right (`project/came.rs`): what Usta wrote, and that Usta stays out.
 - **A theme of the gallery keeps the meanings of Usta**: amber waits, red failed, green passed, one accent that is none of them, no glow and no gradient. The check holds the first half, a person the second.
 
+### Only on this Mac
+
+- **The chapter `Only on this Mac`** is a list of rows like every chapter: a setting, then its lines, each a name of 160 and its words, then one quiet word button at the right end (`Copy the numbers`, `Copy the answers`). No table, no bars: a week is a sentence, the same that is copied.
+- What is counted and how long answers are kept stand in the hint under each switch, in meta, where a person reads before switching: no row and no control was added for it. The fourteen names there are made from the same list the weeks use.
+- A row of an answer ends in a muted word `Forget`, as a trusted folder does. `Forget the answers` is a muted word left of `Copy the answers`; it asks once in the common question of a deed that cannot be undone, with the destructive answer.
+- **The card of the week** is an island 640 wide at most, centred under the lanes and so standing right over the command island of the same width: the question in body, a field of two lines that grows to eight with the microphone of every long field, a line in meta that says where the answer stays, and three buttons at the right end in rising weight: a muted word, a word, and the one filled button that is dull while the field is empty.
+
 ### The menu bar
 
 - **The sign in the menu bar** is the mark of Usta as a template picture of 18 points, so macOS tints it for a light and a dark bar, with the count of those who wait as plain digits beside it. No colour, no badge, no motion.

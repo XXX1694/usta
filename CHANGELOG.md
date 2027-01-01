@@ -8,6 +8,7 @@
 - **`Remove…` holds.** Usta writes nothing into a project it was taken out of until you install its hooks again.
 - **Themes of the community.** `Settings` → `Look` opens a gallery of themes people made, with the rules for sending your own.
 - **A sign in the menu bar** says who waits while the window is closed. It is off until you switch it on: nobody has seen it in a real menu bar yet.
+- **Only on this Mac.** Usta counts which parts you open and asks once a week what was in the way. None of it leaves this Mac.
 
 ### Added
 
@@ -38,6 +39,13 @@
 - After you add a project, its page says once what Usta wrote there: whether it made `.claude/settings.local.json` or added its hooks to yours, and the line in `.git/info/exclude`. The line is gone once you have left the page, and it waits for that first look also over a quit of Usta.
 - `Settings` → `Projects` shows the projects Usta was taken out of, with `Install hooks` for all of them. The page of such a project says so and has the same button.
 - `Settings` → `Look` → `Community themes` opens a folder of the repository with themes people made, a picture of each and the rules for sending your own. The first three are Qongyr, a warm dark one, Zhusan, a grey-green dark one, and Tuman, a cool light one. A theme from there is added with `Add theme…`, as any theme file, and brings colours only: your density and your font stay as you set them.
+
+#### Only on this Mac
+
+- `Settings` has a chapter `Only on this Mac`. It shows how many times a week you opened each of fourteen parts of Usta, the last eight weeks a line each, and copies the lines as text. The words under the switch name all fourteen before anything is counted: New task, Preview, Editor, Send to phone, Device board, Voice, Variants, Changes, Terminal, Team, Commits, Files, Services, Command palette. These numbers leave this Mac in no request.
+- `Count what I open` there stops the counting. After that `Forget the numbers` empties what was counted.
+- At most once in seven days a quiet card on Home asks `What was in the way this week?`: not in your first week, never while an agent works or anything stands under `Needs you`, never between 23:00 and 07:00. Once you are writing in it, it stays until you are done. `Not now` asks again a week later, `Don't ask again` switches it off, and `Settings` switches it on again.
+- Your answers are kept with their day on this Mac only, stand in the same chapter and are copied from there. `Forget` at the end of a row drops that answer, `Forget the answers` drops them all after asking once. What you forget stands in no file afterwards: not in the history, not in the log beside it, not in a copy of it. While the copy you could go back to is busy or cannot be opened, Usta says `Could not be forgotten`, forgets nothing and tries again with your next press; that copy is never taken away for a forgetting. The last 52 answers are kept, older ones leave by themselves. The field of the card takes dictation like any field.
 
 #### For whoever helps to build Usta
 

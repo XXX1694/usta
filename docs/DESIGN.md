@@ -21,7 +21,7 @@ This file holds what is true of every screen, and stays under 500 lines (`ade-co
 | 0.7.0: a pull request, the guard, hints, Settings → Shortcuts, the demo, services and logs, the status bar, the road of Changes, the first message, the night, the queue and its morning | `docs/design/since-0.7.md` |
 | 0.8.0 to 0.11.0: the sheet of a pull request, the editor with its tree and its search, a dispute, the phone, several ways, schedules, the line of work | `docs/design/since-0.8-0.11.md` |
 | 0.12.0 to 0.14.0: the sign of a session, a pill, the warm sheet, several answers; Home as islands, the command island, the message box as an island, the voice, a phone by cable; a screen that is only looked at | `docs/design/since-0.12-0.14.md` |
-| 0.15.0: the request and the card of an MCP server, the sign of the servers in the head of a session, the bar of the calls; the line under the name of a chat, the comment for an issue, the card of the night; a fact on the page of a project, a theme of the gallery; the sign in the menu bar | `docs/design/since-0.15.md` |
+| 0.15.0: the request and the card of an MCP server, the sign of the servers in the head of a session, the bar of the calls; the line under the name of a chat, the comment for an issue, the card of the night; a fact on the page of a project, a theme of the gallery; the chapter `Only on this Mac` and the card of the week; the sign in the menu bar | `docs/design/since-0.15.md` |
 
 A later file overrules an earlier one, and this file overrules them all. At a release a rule of every screen comes here; a rule of one surface goes into a new `docs/design/since-<version>.md` or into its row of `components.md`.
 
