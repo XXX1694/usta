@@ -127,7 +127,7 @@ A rule without a check is a wish. When a mistake repeats, encode it (`correct-us
 | `ElementId` from domain ids | Review and UI tests |
 | One test binary per crate; new file wired in `tests/all` | `whole` test in each crate |
 | Feature map kept true with person-facing changes | `ade-core` `feature_map` tests; `scripts/map-walk.sh` and the daily workflow `map`; `verify-usta` map files |
-| A change of scripts, docs or the map is checked on its own branch | `scripts/touched.sh` counts them as `ade-core`; `ade-core` `touched::` |
+| A change of scripts or the map is checked on its own branch; a push that changes only documents (`docs/`, a `.md` of the root) starts no check, on `beta` neither, and is read by the next check that runs | `scripts/touched.sh` counts all three as `ade-core`, `ade-core` `touched::`; `paths-ignore` in `check.yml` leaves a push of documents out |
 | Phase / PR green | `scripts/check.sh`, CI (`lint`, `crates`, `window`) |
 | GUI launches | `cargo run -p ade-ui -- --smoke` under `timeout 60` |
 | No AI attribution on commits or PRs | Review; `.claude/settings.json` clears commit/PR attribution |
