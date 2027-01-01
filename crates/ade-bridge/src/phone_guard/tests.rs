@@ -125,6 +125,8 @@ fn emulators_and_reading_pass() {
     }
 }
 
+const UNTIL_IT_ANSWERS: Duration = Duration::from_secs(120);
+
 fn program(folder: &Path, name: &str, says: &str) -> Program {
     let path = folder.join(name);
     std::fs::write(&path, format!("#!/bin/sh\necho '{says}'\n")).unwrap();
@@ -139,14 +141,18 @@ async fn a_command_that_names_nothing_stops_only_while_a_phone_is_plugged_in() {
     const WIRE: &str = "+-o Root  <class IORegistryEntry>\n  +-o iPhone@01100000  <class IOUSB>";
     let folder = tempfile::tempdir().unwrap();
     let place = folder.path();
-    let bare = Sockets::default();
+    let bare = Sockets {
+        looks_for: UNTIL_IT_ANSWERS,
+        ..Sockets::default()
+    };
     let quiet = Sockets {
         adb: Some(program(place, "adb-none", NONE)),
         ioreg: Some(program(place, "ioreg-none", "+-o Root")),
+        ..bare.clone()
     };
     let android = Sockets {
         adb: Some(program(place, "adb-one", ONE)),
-        ioreg: None,
+        ..bare.clone()
     };
     let iphone = Sockets {
         ioreg: Some(program(place, "ioreg-one", WIRE)),
@@ -190,6 +196,7 @@ async fn programs_that_do_not_answer_count_as_a_phone_before_the_hook_gives_up()
     let sockets = Sockets {
         adb: Some(Program::at(silent.clone())),
         ioreg: Some(Program::at(silent)),
+        ..Sockets::default()
     };
     let input = json!({ "command": "flutter run" });
     let since = Instant::now();
