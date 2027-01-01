@@ -8,7 +8,7 @@ from pathlib import Path
 
 sys.dont_write_bytecode = True
 
-import nights
+import night_agent
 
 PORT = int(sys.argv[1])
 NOTES = sys.argv[2]
@@ -55,7 +55,7 @@ def opens_the_page():
 
 
 if Path.cwd().resolve() != Path(NOTES).parent / "Work" / "harbour":
-    nights.works(os.environ["USTA_SESSION"], Path.cwd(), SAID, Path(NOTES).with_name("tide-is-in"))
+    night_agent.works(os.environ["USTA_SESSION"], Path.cwd(), SAID, Path(NOTES).with_name("tide-is-in"))
     sys.exit()
 print("The pier is open", flush=True)
 while not is_served():
