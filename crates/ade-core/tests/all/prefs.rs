@@ -298,3 +298,19 @@ fn a_key_that_cannot_be_read_costs_only_itself_and_stays_in_the_file() {
     assert_eq!(kept["keys"]["NewSession"], "cmd-t");
     assert!(kept["keys"].get("ShowTeam").is_none());
 }
+
+#[test]
+fn the_sign_in_the_menu_bar_is_on_until_a_person_turns_it_off() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    assert!(Prefs::default().menu_bar);
+    let written = [
+        ("{}", true),
+        (r#"{ "menu_bar": "perhaps" }"#, true),
+        (r#"{ "menu_bar": false }"#, false),
+    ];
+    for (text, is_on) in written {
+        fs::write(&file, text).unwrap();
+        assert_eq!(Prefs::load(&file).unwrap().menu_bar, is_on, "{text}");
+    }
+}
