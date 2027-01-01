@@ -237,6 +237,9 @@ mod tests {
         kept_in(git_dir);
         let keeper = RefCell::new(Some(alone_in(git_dir).unwrap()));
         let meanwhile_begun_anew = || {
+            let Some(keeper) = keeper.borrow_mut().take() else {
+                return true;
+            };
             fs::rename(git_dir.join("usta"), git_dir.join("taken-away")).unwrap();
             fs::create_dir_all(git_dir.join("usta/checkpoints/objects")).unwrap();
             fs::write(
@@ -245,7 +248,7 @@ mod tests {
             )
             .unwrap();
             fs::write(git_dir.join(LOCK), "").unwrap();
-            drop(keeper.borrow_mut().take());
+            drop(keeper);
             true
         };
 
