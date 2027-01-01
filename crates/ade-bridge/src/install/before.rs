@@ -10,6 +10,7 @@ use ade_project::safe::{private_folder, replace_as};
 use chrono::TimeDelta;
 use serde::{Deserialize, Serialize};
 
+use super::steps::Step;
 use crate::error::BridgeError;
 use crate::forwarder::Forwarder;
 
@@ -82,6 +83,8 @@ pub(super) struct Before {
     missed: Option<Missed>,
     #[serde(default, skip_serializing)]
     missed_since: Option<u64>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    untold: Vec<Step>,
 }
 
 pub(super) struct Alone {
@@ -143,16 +146,52 @@ impl Shelf {
     }
 
     pub fn keeps(&self, root: &Path, settings: Was, excluded: Option<Excluded>) -> io::Result<()> {
-        let before = Before {
+        let untold = self.still_to_tell(root);
+        self.writes(&Before {
             root: known(root),
             settings,
             excluded,
             missed: None,
             missed_since: None,
-        };
-        let text = serde_json::to_string(&before)?;
+            untold,
+        })
+    }
+
+    fn writes(&self, before: &Before) -> io::Result<()> {
+        let text = serde_json::to_string(before)?;
         private_folder(&self.folder)?;
-        replace_as(&self.place_of(root), text.as_bytes(), Some(ONLY_THE_PERSON))
+        let place = place_in(&self.folder, &before.root);
+        replace_as(&place, text.as_bytes(), Some(ONLY_THE_PERSON))
+    }
+
+    pub fn still_to_tell(&self, root: &Path) -> Vec<Step> {
+        self.holds(root).map(|old| old.untold).unwrap_or_default()
+    }
+
+    pub fn owes_the_telling_of(&self, root: &Path, told: &[Step]) {
+        let Some(old) = self.holds(root).filter(|_| !told.is_empty()) else {
+            return;
+        };
+        self.tells_later(Before {
+            untold: told.to_vec(),
+            ..old
+        });
+    }
+
+    pub fn has_told(&self, root: &Path) {
+        let owed = |old: &Before| !old.untold.is_empty();
+        if let Some(old) = self.holds(root).filter(owed) {
+            self.tells_later(Before {
+                untold: Vec::new(),
+                ..old
+            });
+        }
+    }
+
+    fn tells_later(&self, before: Before) {
+        if let Err(error) = self.writes(&before) {
+            tracing::warn!(kind = ?error.kind(), "what Usta still has to tell of a project was not written down");
+        }
     }
 
     pub fn forgets(&self, root: &Path) {

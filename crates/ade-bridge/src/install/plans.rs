@@ -191,6 +191,10 @@ impl Installer {
         match trees::earlier_states(root) {
             States::Go(git) => steps.takes_the_states(git),
             States::Stay => steps.keeps_states = true,
+            States::HoldMore { own, stranger } => {
+                steps.keeps_states = true;
+                steps.holds_more = Some((own, stranger));
+            }
             States::None => {}
         }
         Ok(steps)

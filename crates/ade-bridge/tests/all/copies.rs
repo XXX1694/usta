@@ -17,7 +17,7 @@ pub fn room() -> (tempfile::TempDir, PathBuf) {
     (room, at)
 }
 
-fn git_in(folder: &Path, args: &[&str]) -> String {
+pub fn git_in(folder: &Path, args: &[&str]) -> String {
     let done = Command::new("git")
         .args(args)
         .current_dir(folder)

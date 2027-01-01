@@ -173,3 +173,33 @@ fn a_folder_behind_a_closed_door_is_not_gone() {
     assert_eq!(forgot, [0, 0], "nobody saw that it is gone");
     assert_eq!(kept(&home), 1);
 }
+
+#[test]
+fn one_look_counts_a_week_and_not_a_second_more_or_less() {
+    let (_room, room) = room();
+    let (home, project, away) = (room.join("home"), room.join("shop"), room.join("moved"));
+    theirs_in(&project);
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    let first = SystemTime::now() + DAY;
+    let the_rest_of_thirty_days_in_four_looks = 23 * DAY / 4;
+
+    fs::rename(&project, &away).unwrap();
+    assert_eq!(installer.forgets_folders_long_gone(first), 0);
+    let mut looked = first + 100 * DAY;
+    assert_eq!(
+        installer.forgets_folders_long_gone(looked),
+        0,
+        "a hundred days between two looks count as a week"
+    );
+    for _ in 0..4 {
+        looked += the_rest_of_thirty_days_in_four_looks;
+        let forgotten = installer.forgets_folders_long_gone(looked);
+        assert_eq!(forgotten, 0, "a week and less than 23 days are not yet 30");
+    }
+    assert_eq!(kept(&home), 1, "thirty days to the second are not more");
+
+    looked += Duration::from_secs(1);
+    assert_eq!(installer.forgets_folders_long_gone(looked), 1);
+    assert_eq!(kept(&home), 0);
+}

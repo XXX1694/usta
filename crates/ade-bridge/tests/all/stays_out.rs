@@ -201,3 +201,21 @@ fn an_install_nobody_asked_for_never_wins_against_a_leave_at_the_same_moment() {
         assert!(installer.was_taken_out_of(&project));
     }
 }
+
+#[test]
+fn a_copy_of_a_project_that_was_left_gets_no_line_in_git_when_only_the_line_is_asked_for() {
+    let (_room, room) = room();
+    let (home, project, copy) = (room.join("home"), room.join("shop"), room.join("slot"));
+    repository(&project);
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+    installer.goes_out_of(&project).unwrap();
+    copy_of(&project, &copy, "task");
+    let excluded = fs::read_to_string(project.join(EXCLUDE)).unwrap_or_default();
+
+    installer.hides_its_settings(&copy).unwrap();
+
+    let now = fs::read_to_string(project.join(EXCLUDE)).unwrap_or_default();
+    assert_eq!(now, excluded, "nothing came into the repository");
+    assert_eq!(fs::read_dir(home.join("bridge/before")).unwrap().count(), 0);
+}

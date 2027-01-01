@@ -8,6 +8,7 @@ mod going;
 mod heirs;
 mod keepsake;
 mod mine;
+mod out;
 mod points;
 mod shadow;
 mod stands;
@@ -30,6 +31,7 @@ pub use alone::{EarlierStates, StatesStay, earlier_states, forgets_earlier_state
 pub use apart::Apart;
 pub(crate) use heirs::hand_over;
 pub use keepsake::Keepsake;
+pub use out::keeps_no_points_where;
 pub(crate) use shadow::{NOBODY, fed, quoted};
 pub use stands::Stand;
 pub use texts::TextThen;
@@ -44,6 +46,7 @@ const AT_WORK_AGAIN: &str = "At work again";
 
 #[derive(Clone, Debug)]
 pub struct Checkpoints {
+    asked: PathBuf,
     root: PathBuf,
     git_dir: PathBuf,
     common: PathBuf,
@@ -59,6 +62,7 @@ impl Checkpoints {
         }
         let repository = repo::open(folder)?;
         Ok(Self {
+            asked: folder.to_path_buf(),
             root: repo::root(&repository)?,
             git_dir: repo::git_dir(&repository)?,
             common: repo::common_dir(&repository)?,
@@ -169,11 +173,11 @@ impl Checkpoints {
     }
 
     fn open(&self) -> Result<Shadow, GitError> {
-        Shadow::open(&self.root, &self.git_dir, &self.common)
+        Shadow::open(&self.asked, &self.root, &self.git_dir, &self.common)
     }
 
     fn existing(&self) -> Result<Option<Shadow>, GitError> {
-        Shadow::existing(&self.root, &self.git_dir, &self.common)
+        Shadow::existing(&self.asked, &self.root, &self.git_dir, &self.common)
     }
 
     fn take_up(&self, shadow: &Shadow) -> Result<Seen, GitError> {

@@ -12,7 +12,7 @@ use crate::taken_back::tree;
 const OWN: &str = ".git/usta";
 const THROWN_AWAY: &str = "usta/reverted/20270101T000000Z-1.patch";
 
-fn works_in(folder: &Path, session: &str) {
+pub fn works_in(folder: &Path, session: &str) {
     let points = Checkpoints::of(folder, session).unwrap();
     fs::write(folder.join("a.txt"), format!("changed by {session}\n")).unwrap();
     points.take("before the turn").unwrap();

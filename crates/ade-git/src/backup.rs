@@ -8,6 +8,7 @@ use ade_core::disk;
 use chrono::{DateTime, NaiveDateTime, TimeDelta, Utc};
 
 use crate::error::GitError;
+use crate::own::Own;
 
 const OWN_FILE: u32 = 0o600;
 const STAMP: &str = "%Y%m%dT%H%M%SZ";
@@ -53,7 +54,7 @@ pub(crate) fn hand_over(from: &Path, to: &Path) -> Result<(), GitError> {
 }
 
 fn shelf(git_dir: &Path) -> PathBuf {
-    git_dir.join("usta").join("reverted")
+    Own::ThrownAway.within(git_dir)
 }
 
 struct Kept {

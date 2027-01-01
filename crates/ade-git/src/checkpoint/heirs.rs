@@ -13,7 +13,7 @@ pub(crate) fn hand_over(
     (slot, own): (&Path, &Path),
     (project, common): (&Path, &Path),
 ) -> Result<(), GitError> {
-    let left = || Shadow::existing(slot, own, common);
+    let left = || Shadow::existing(slot, slot, own, common);
     let Some(shadow) = left()? else {
         return Ok(());
     };
@@ -25,7 +25,7 @@ pub(crate) fn hand_over(
     if points.is_empty() {
         return Ok(());
     }
-    let heir = Shadow::open(project, common, common)?;
+    let heir = Shadow::open(project, project, common, common)?;
     move_over(&shadow.own(OBJECTS), &heir.own(OBJECTS))?;
     heir.inherits_what_was_saved_by_hand(&shadow)?;
     heir.run(&["update-ref", "--stdin"], &points)?;

@@ -99,6 +99,7 @@ impl Checkpoints {
     ) -> Result<(), GitError> {
         let common = Self::at_the_project(project, session)?.common;
         let place = Self {
+            asked: into.to_path_buf(),
             root: repo::root(&repo::open(into)?)?,
             git_dir: common.clone(),
             common,

@@ -4,12 +4,13 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use ade_project::safe::replace;
+use serde::{Deserialize, Serialize};
 
 use super::before::{Alone, Before, Excluded, Shelf, Was};
 use super::trees::{self, EARLIER_STATES};
 use crate::error::BridgeError;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum Does {
     Makes,
     Changes,
@@ -18,7 +19,7 @@ pub enum Does {
     Removes,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Step {
     pub path: PathBuf,
     pub does: Does,
@@ -63,6 +64,7 @@ pub struct Steps {
     pub(super) unread_copies: Vec<PathBuf>,
     pub(super) may_have_copies: bool,
     pub(super) keeps_states: bool,
+    pub(super) holds_more: Option<(PathBuf, PathBuf)>,
     pub(super) first: Option<(Was, Option<Excluded>)>,
     pub(super) comes: Option<OfTheLine>,
     pub(super) goes: Option<OfTheLine>,
@@ -97,6 +99,7 @@ impl Steps {
             unread_copies: Vec::new(),
             may_have_copies: false,
             keeps_states: false,
+            holds_more: None,
             first: None,
             comes: None,
             goes: None,
@@ -183,8 +186,12 @@ impl Steps {
     pub(super) fn does(mut self) -> Result<(), BridgeError> {
         let of_the_copies = std::mem::take(&mut self.of_the_copies);
         let left = of_the_copies.into_iter().map(Steps::does);
-        let is_of_the_states =
-            |error: &BridgeError| matches!(error, BridgeError::StatesStay { .. });
+        let is_of_the_states = |error: &BridgeError| {
+            matches!(
+                error,
+                BridgeError::StatesStay { .. } | BridgeError::HoldsMore { .. }
+            )
+        };
         let (kept_states, stayed): (Vec<BridgeError>, Vec<BridgeError>) =
             left.filter_map(Result::err).partition(is_of_the_states);
         let stayed = stayed.into_iter().next();
@@ -222,11 +229,23 @@ impl Steps {
     }
 
     fn lets_the_states_go(&self) -> Option<BridgeError> {
+        if let Some((path, stranger)) = self.holds_more.clone() {
+            return Some(BridgeError::HoldsMore { path, stranger });
+        }
         let deed = self.states.as_ref()?;
         let error = deed.is_done().err()?;
-        Some(BridgeError::StatesStay {
-            path: deed.step.path.clone(),
-            reason: error.to_string(),
+        let path = deed.step.path.clone();
+        let told = error.get_ref();
+        let found: Option<&ade_git::StatesStay> = told.and_then(|told| told.downcast_ref());
+        Some(match found {
+            Some(ade_git::StatesStay::HoldsMore(stranger)) => BridgeError::HoldsMore {
+                path,
+                stranger: stranger.clone(),
+            },
+            _ => BridgeError::StatesStay {
+                path,
+                reason: error.to_string(),
+            },
         })
     }
 
@@ -271,8 +290,9 @@ impl Steps {
 
     fn remembers(&self, settings: Was, excluded: Option<Excluded>) {
         if let Err(error) = self.shelf.keeps(&self.root, settings, excluded) {
-            tracing::warn!(%error, "what stood in the settings before Usta was not kept");
+            tracing::warn!(kind = ?error.kind(), "what stood in the settings before Usta was not kept");
         }
+        self.shelf.has_told(&self.root);
     }
 
     fn steps_back(&self, done: &[&Deed], stood: Vec<(PathBuf, Option<Before>)>) {
@@ -291,7 +311,7 @@ impl Steps {
                 Some(stood) => {
                     let kept = self.shelf.keeps(&root, stood.settings, stood.excluded);
                     if let Err(error) = kept {
-                        tracing::warn!(%error, "what stood in the settings before Usta was not kept");
+                        tracing::warn!(kind = ?error.kind(), "what stood in the settings before Usta was not kept");
                     }
                 }
                 None => self.shelf.forgets(&root),

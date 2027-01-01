@@ -197,6 +197,7 @@ impl Bridge {
         if forwarder.write_script()? {
             forwarder.let_macos_look();
         }
+        install::is_known_to_the_points(&forwarder);
         let key = Key::new()?;
         let (incoming, received) = mpsc::unbounded_channel();
         let checks = Checks::of(Approvals::at(home), shell, incoming.clone());

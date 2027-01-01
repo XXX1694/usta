@@ -10,6 +10,8 @@ pub enum GitError {
     NotARepository(PathBuf),
     #[error("there is no folder at {0}")]
     NoFolder(PathBuf),
+    #[error("Usta was taken out of {0} and keeps no earlier states of files there")]
+    TakenOut(PathBuf),
     #[error("nobody agreed to these settings of git in this folder:\n{}", listed(.0))]
     Untrusted(Vec<FolderCommand>),
     #[error("the repository at {0} cannot be read")]
