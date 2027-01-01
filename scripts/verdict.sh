@@ -2,6 +2,15 @@
 set -eu
 
 kinds="unmet edge harm test rule map dead proof style"
+said='
+  "head: " + .headRefOid,
+  "fork: " + (.isCrossRepository | tostring),
+  (if .isCrossRepository then empty else .body end),
+  ([.comments[] | {at: .createdAt, by: .authorAssociation, body}]
+    + [.reviews[] | {at: .submittedAt, by: .authorAssociation, body}]
+    | sort_by(.at) | .[]
+    | select(.by == "OWNER" or .by == "MEMBER" or .by == "COLLABORATOR")
+    | .body)'
 
 usage() {
   echo "usage: verdict.sh <pr>               the verdicts of the review at a pull request; fails while none of them stands" >&2
@@ -10,12 +19,7 @@ usage() {
 }
 
 text_of() {
-  gh pr view "$1" --json headRefOid,isCrossRepository,body,comments,reviews --jq '
-    "head: " + .headRefOid,
-    (if .isCrossRepository then empty else .body end),
-    (.comments[], .reviews[]
-      | select(.authorAssociation == "OWNER" or .authorAssociation == "MEMBER" or .authorAssociation == "COLLABORATOR")
-      | .body)'
+  gh pr view "$1" --json headRefOid,isCrossRepository,body,comments,reviews --jq "$said"
 }
 
 judged() {
@@ -65,6 +69,7 @@ judged() {
       return required " required, " fixed " fixed, " optional " optional"
     }
     NR == 1 { head = substr($0, 7); next }
+    NR == 2 { from_a_fork = $0 == "fork: true"; next }
     { sub(/[ \t\r]+$/, "") }
     !inside && $0 == "```verdict" { inside = 1; blocks++; lines[blocks] = 0; next }
     inside && $0 == "```" { inside = 0; next }
@@ -87,7 +92,8 @@ judged() {
         for (at = 1; at <= lines[block]; at++) print line[block, at]
         print "```"
       }
-      if (!blocks) says("no verdict of a review stands at it")
+      if (!blocks && from_a_fork) says("no verdict of a review stands at it: the description of a pull request from a fork is not read, nor the words of somebody who may not write to the repository")
+      else if (!blocks) says("no verdict of a review stands at it")
       else if (!chosen) says("the verdict read " value(blocks, "read") ", the head is " substr(head, 1, 7) ": a commit after a review is reviewed again")
       else {
         sum = weighed(chosen)
@@ -101,15 +107,28 @@ judged() {
 case "$1" in
 --findings)
   shift
-  [ $# -gt 0 ] || set -- $(gh pr list --state merged --base beta --limit 30 --json number --jq '.[].number')
+  if [ $# -eq 0 ]; then
+    merged="$(gh pr list --state merged --base beta --limit 30 --json number --jq '.[].number')" || {
+      echo "the merged pull requests cannot be read" >&2
+      exit 2
+    }
+    set -- $merged
+  fi
+  unread=0
   for pr in "$@"; do
-    text_of "$pr" | judged "$pr" findings
+    if text="$(text_of "$pr")"; then
+      printf '%s\n' "$text" | judged "$pr" findings
+    else
+      echo "PR $pr cannot be read" >&2
+      unread=2
+    fi
   done
+  exit "$unread"
   ;;
 -*) usage ;;
 *)
   [ $# -eq 1 ] || usage
   text="$(text_of "$1")" || { echo "PR $1 cannot be read" >&2; exit 2; }
-  echo "$text" | judged "$1" verdict
+  printf '%s\n' "$text" | judged "$1" verdict
   ;;
 esac

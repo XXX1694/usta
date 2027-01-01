@@ -20,4 +20,4 @@ The test that fails without this change, what you ran, a picture for a change on
 
 ## Review · Ревью
 
-Not the author's to fill in. Whoever reviews leaves the verdict here or in a comment, in the form of `.claude/skills/review-usta/SKILL.md`; `./scripts/verdict.sh <number>` reads it. · Заполняет не автор. Тот, кто проверял, оставляет вердикт здесь или в комментарии, в форме из `.claude/skills/review-usta/SKILL.md`; его читает `./scripts/verdict.sh <номер>`.
+Not the author's to fill in. Whoever reviews leaves the verdict in a comment, or here unless the pull request comes from a fork, in the form of `.claude/skills/review-usta/SKILL.md`; `./scripts/verdict.sh <number>` reads it. · Заполняет не автор. Тот, кто проверял, оставляет вердикт в комментарии, а если ветка в этом репозитории, то можно и здесь, в форме из `.claude/skills/review-usta/SKILL.md`; его читает `./scripts/verdict.sh <номер>`.

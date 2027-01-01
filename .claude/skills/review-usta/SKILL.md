@@ -35,7 +35,7 @@ Prefer empirical proof over abstract disagreement; when two designs fight, ask f
 
 Findings only, most serious first. Each one: file and line, what is wrong, how to show it. Do not praise.
 
-Then the verdict, in exactly this form. It stands at the pull request, in its description or in a comment of somebody who may write to the repository, and `./scripts/verdict.sh <pr>` reads it and fails while none stands:
+Then the verdict, in exactly this form. It stands at the pull request, in a comment or a review of somebody who may write to the repository, or in the description unless the pull request comes from a fork. `./scripts/verdict.sh <pr>` reads it and fails while none stands:
 
 ```verdict
 read: 9b1d2e0
@@ -48,7 +48,7 @@ R2 | rule | crates/ade-ui/src/board/card.rs:40 | the word "Retry" stands in the 
 O1 | dead | crates/ade-core/src/team.rs:12 | `old_bars` has no caller | left
 ```
 
-- `read` is the commit you read, and it must be the head when the pull request merges: a commit after a review is reviewed again, and the new verdict repeats every line with its state now.
+- `read` is the commit you read, and it must be the head when the pull request merges: a commit after a review is reviewed again, and the new verdict repeats every line with its state now. It is a new comment: of the verdicts that read the head the latest comment or review counts, the description only when there is none.
 - `reviewer` is never `author`. Say who each is so that another can tell them apart: a session, an agent, a person.
 - A finding is one line: `R` (required) or `O` (optional) and its number, the kind, the place, what is wrong, then `open`, `fixed <commit>` or, for an optional one only, `left`. Nothing found is `required: 0` and `optional: 0`.
 - The first round has its findings `open`. A required one that is `open` holds the merge.
