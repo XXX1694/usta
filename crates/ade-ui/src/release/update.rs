@@ -9,7 +9,7 @@ use gpui_kit::{App, AppContext as _, Context, Entity, Global, Pixels, Point, Tas
 use super::ahead::Ahead;
 use super::flight::{Flight, Slot};
 use super::frame::{self, Frame};
-use super::hands::{Brought, Hands, Way};
+use super::hands::{Brought, Hands, Way, offer_in};
 use super::known::{is_due, is_put_off, is_shown, newer, note};
 use super::stage::{Stage, Trouble};
 use super::stays::Stays;
@@ -105,6 +105,10 @@ impl Update {
 
     pub(super) fn way(&self) -> Option<Way> {
         self.way
+    }
+
+    pub(super) fn room(&self) -> Option<&Path> {
+        self.hands.as_ref()?.room.as_deref()
     }
 
     pub(super) fn hands(&self) -> Option<Hands> {
@@ -258,7 +262,7 @@ impl Update {
                     let Ok(asked) = this.update(cx, |update, cx| update.ask(cx)) else {
                         return;
                     };
-                    offered(&asked.await, &here)
+                    offer_in(&asked.await, &here)
                 }
             };
             let brought = cx.background_spawn(async move {
@@ -390,13 +394,4 @@ pub(super) fn flies_once(cx: &mut App) {
         update.flies_since = Some(since);
         cx.notify();
     });
-}
-
-fn offered(heard: &Heard, here: &Release) -> Result<Offer, Fault> {
-    let Heard::Answer(answer) = heard else {
-        return Err(Fault::Stopped { at: 0 });
-    };
-    Offer::from_answer(answer)
-        .filter(|offer| offer.release.is_newer_than(here))
-        .ok_or(Fault::AnotherVersion)
 }

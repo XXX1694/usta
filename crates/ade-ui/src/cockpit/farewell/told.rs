@@ -20,6 +20,7 @@ pub struct Farewell {
     pub unread: usize,
     pub line: usize,
     pub line_goes: usize,
+    pub line_unmarked: usize,
     pub projects: usize,
     pub copies_unknown: usize,
     pub points: usize,
@@ -47,6 +48,7 @@ impl Farewell {
             Some(Does::Trims) => (0, 0, 0, 1),
             None => (0, 0, 0, 0),
         };
+        let is_unmarked = steps.keeps_an_unmarked_line_in_git();
         let said_with_the_file = back + gone + anew + trimmed > 0 && steps.keeps_the_line_in_git();
         let gone_in_copies = of_a_copy
             .clone()
@@ -67,7 +69,10 @@ impl Farewell {
             gone_in_copies,
             folders: usize::from(only_a_folder),
             unread,
-            line: usize::from(steps.keeps_its_own_line_in_git() || said_with_the_file),
+            line: usize::from(
+                steps.keeps_its_own_line_in_git() || said_with_the_file && !is_unmarked,
+            ),
+            line_unmarked: usize::from(said_with_the_file && is_unmarked),
             line_goes: usize::from(line_goes),
             projects: steps.stands_for(projects),
             copies_unknown: usize::from(steps.may_have_copies_nobody_finds() && !told.is_empty()),
@@ -85,6 +90,10 @@ impl Farewell {
         self.projects
     }
 
+    pub fn asks_about_a_line(&self) -> bool {
+        self.line_unmarked > 0
+    }
+
     pub fn told(&self) -> String {
         let said = |count: usize, words: fn(usize) -> String| (count > 0).then(|| words(count));
         let whole = [say::settings::leaves(), say::settings::lines_come_again()];
@@ -97,6 +106,7 @@ impl Farewell {
             said(self.unread, say::settings::stay_as_they_are),
             said(self.line_goes, say::settings::line_goes),
             said(self.line, say::settings::line_stays),
+            said(self.line_unmarked, say::settings::line_unmarked),
             said(self.copies_unknown, say::settings::copies_unknown),
             said(self.points, say::settings::points_stay),
             said(self.sessions, say::settings::sessions_go_on),
@@ -141,7 +151,11 @@ impl Farewell {
         };
         let of_unread =
             (self.unread > 0 && !only_unread).then(|| say::settings::stay_as_they_are(self.unread));
-        let of_the_line = (self.line > 0).then(|| say::projects::line_stays().to_owned());
+        let of_the_line = match (self.line, self.line_unmarked) {
+            (1.., _) => Some(say::projects::line_stays().to_owned()),
+            (_, 1..) => Some(say::projects::line_unmarked().to_owned()),
+            _ => None,
+        };
         let of_unknown =
             (self.copies_unknown > 0).then(|| say::projects::copies_unknown().to_owned());
         let of_the_points = (self.points > 0).then(|| say::projects::points_stay().to_owned());
@@ -172,6 +186,7 @@ impl Sum for Farewell {
             unread: sum.unread + one.unread,
             line: sum.line + one.line,
             line_goes: sum.line_goes + one.line_goes,
+            line_unmarked: sum.line_unmarked + one.line_unmarked,
             projects: sum.projects + one.projects,
             copies_unknown: sum.copies_unknown + one.copies_unknown,
             points: sum.points + one.points,

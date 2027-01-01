@@ -358,6 +358,10 @@ ru = "Usta пишет только внутри проекта. Поставьт
 en = "Claude settings here are a link"
 ru = "Настройки Claude здесь лежат по ссылке"
 
+[claude_settings_are_read_only]
+en = "Claude settings here may only be read"
+ru = "Настройки Claude здесь только для чтения"
+
 [usta_writes_through_no_link]
 en = "Usta leaves it alone. Its agents are heard, a claude typed in a terminal here is not."
 ru = "Usta его не трогает. Её агентов слышно, а claude, набранный здесь в терминале, нет."

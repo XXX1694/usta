@@ -9,7 +9,7 @@ use super::isle::Isle;
 use super::line::Line;
 use super::trusted;
 use crate::cockpit::{Cockpit, Farewell};
-use crate::dialogs::{Question, Weight, ask};
+use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::ids;
 use crate::page::Aside;
 use crate::toasts::{self, Toast};
@@ -34,8 +34,19 @@ fn ask_to_leave(cockpit: Entity<Cockpit>, farewell: Farewell, window: &mut Windo
         toasts::push(nothing, window, cx);
         return cockpit.update(cx, |cockpit, cx| cockpit.look_at_the_traces(cx));
     }
-    ask(leaving_question(&farewell), window, cx, move |_, cx| {
+    let question = leaving_question(&farewell);
+    let other = cockpit.clone();
+    let leaves = move |_: &mut Window, cx: &mut App| {
         cockpit.update(cx, |cockpit, cx| cockpit.leave_the_projects(cx));
+    };
+    if !farewell.asks_about_a_line() {
+        return ask(question, window, cx, leaves);
+    }
+    let with_the_line = say::settings::with_the_line();
+    ask_with_another_way(question, with_the_line, window, cx, leaves, move |_, cx| {
+        other.update(cx, |cockpit, cx| {
+            cockpit.leave_the_projects_and_unmarked_lines(cx);
+        });
     });
 }
 

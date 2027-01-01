@@ -54,8 +54,9 @@ struct Ground {
 }
 
 fn brings_them_along(hooks: &Installer, root: &Path) -> bool {
-    let is_linked = ade_project::look(root) == Some(ade_project::Ground::LinkedSettings);
-    is_linked && hooks.health(root) != Health::Outdated
+    let ground = ade_project::look(root);
+    let is_left_alone = ground.is_some_and(|ground| ground.leaves_the_settings_alone());
+    is_left_alone && hooks.health(root) != Health::Outdated
 }
 
 fn not_ready(error: &GitError) -> QueueReason {

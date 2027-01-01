@@ -115,7 +115,7 @@ impl Cockpit {
         let root = &self.state.project(project)?.root;
         let ground = self.ground_of(project)?;
         let is_heard = self.hook_health(project) == Some(Health::Installed);
-        if is_heard && *ground == Ground::LinkedSettings {
+        if is_heard && ground.leaves_the_settings_alone() {
             return None;
         }
         Some(about_ground(ground, project, root))
@@ -263,8 +263,8 @@ impl Cockpit {
 
     fn look_again_later(&mut self, cx: &mut Context<Self>) {
         let waits = self.grounds.known.values().any(Ground::keeps_usta_deaf);
-        let is_linked = |ground: &Ground| *ground == Ground::LinkedSettings;
-        if !waits && !self.grounds.known.values().any(is_linked) {
+        let mut known = self.grounds.known.values();
+        if !waits && !known.any(Ground::leaves_the_settings_alone) {
             self.grounds.looks = 0;
             return;
         }

@@ -80,6 +80,10 @@ ru = "Настройки Claude Code не читаются"
 en = "Claude settings are a link"
 ru = "Настройки Claude лежат по ссылке"
 
+[settings_are_read_only]
+en = "Claude settings are read-only"
+ru = "Настройки Claude только для чтения"
+
 [hooks_off]
 en = "Claude Code hooks are off"
 ru = "Хуки Claude Code выключены"

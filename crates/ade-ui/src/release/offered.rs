@@ -11,6 +11,7 @@ use super::told::{Act, Told, told};
 use super::{perform, window};
 use crate::cockpit::Cockpit;
 use crate::feather::feather;
+use crate::format::home_path;
 use crate::ids;
 use crate::quit::Holding;
 use crate::tokens::{Type, feather as measure, size, space};
@@ -43,6 +44,9 @@ pub(super) fn said(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Said> {
         && let Some(headline) = headline(cx)
     {
         told.line = headline;
+    }
+    if let Some(room) = own.room().filter(|_| own.face().staged().is_some()) {
+        told.why = Some(say::update::why_ready(home_path(room)));
     }
     let spoken = match told.act {
         Some(Act::Restart) => say::update::is_ready(&version),

@@ -393,6 +393,15 @@ with = ["n: count"]
 en = { one = "In {n} project the line for this file stays in .git/info/exclude.", other = "In {n} projects the line for this file stays in .git/info/exclude." }
 ru = { one = "В {n} проекте строка об этом файле останется в .git/info/exclude.", few = "В {n} проектах строка об этом файле останется в .git/info/exclude.", many = "В {n} проектах строка об этом файле останется в .git/info/exclude." }
 
+[line_unmarked]
+with = ["n: count"]
+en = { one = "In {n} project .git/info/exclude has a line for this file that Usta has no note of: an earlier Usta wrote it, or you did. It stays unless you say otherwise.", other = "In {n} projects .git/info/exclude has a line for this file that Usta has no note of: an earlier Usta wrote it, or you did. It stays unless you say otherwise." }
+ru = { one = "В {n} проекте в .git/info/exclude есть строка об этом файле, о которой у Usta нет записи: её добавила прежняя Usta или вы. Она останется, если вы не решите иначе.", few = "В {n} проектах в .git/info/exclude есть строка об этом файле, о которой у Usta нет записи: её добавила прежняя Usta или вы. Она останется, если вы не решите иначе.", many = "В {n} проектах в .git/info/exclude есть строка об этом файле, о которой у Usta нет записи: её добавила прежняя Usta или вы. Она останется, если вы не решите иначе." }
+
+[with_the_line]
+en = "With that line"
+ru = "Вместе со строкой"
+
 [copies_unknown]
 with = ["n: count"]
 en = { one = "The git folder of {n} project lies elsewhere, so Usta does not know its working copies. If there are any, Usta's lines stay in them.", other = "The git folders of {n} projects lie elsewhere, so Usta does not know their working copies. If there are any, Usta's lines stay in them." }

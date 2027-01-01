@@ -37,7 +37,7 @@ impl Cockpit {
             false => Vec::new(),
         };
         if old_stands && stay.is_empty() {
-            self.drop_hooks(old.clone(), cx);
+            self.drop_hooks(old.clone(), self.hooks.clone(), cx);
         }
         self.take_sessions_along(moved, &old, &new, stay, cx);
         self.grounds.begins_anew(moved);

@@ -1,15 +1,19 @@
+use std::sync::{Mutex, PoisonError};
+
 use ade_core::journal;
-use ade_release::{Arrival, Opens, Plan, Signer, Web};
+use ade_release::{Arrival, Opens, Plan, Pulse, Signer, Web};
 use anyhow::{Context as _, Result};
 use gpui_kit::{App, AppContext as _};
 
 use super::door;
 use super::hands::{Grounds, Hands};
-use super::stays::has_to_tidy_first;
+use super::stays::{has_to_tidy_first, shows_that_it_lives};
 use super::update::{unfolds, watch};
 use crate::launch::Launch;
 use crate::trouble::report::Versions;
 use crate::{about, instance, offscreen};
+
+static PULSE: Mutex<Option<Pulse>> = Mutex::new(None);
 
 fn signer() -> Signer {
     match offscreen::pretended_web() {
@@ -43,8 +47,12 @@ pub(crate) fn looks_after_a_new_version(launch: &Launch) {
     else {
         return;
     };
-    let new = Arrival::of(&program, &room).filter(Arrival::has_nobody_to_look_after_it);
+    let new = Arrival::of(&program, &room).filter(Arrival::is_new);
     let Some(new) = new else { return };
+    *PULSE.lock().unwrap_or_else(PoisonError::into_inner) = Some(Pulse::of(&new));
+    if !new.has_nobody_to_look_after_it() {
+        return;
+    }
     let plan = Plan::looks_after(&new, &instance::lock_of(&home), arguments(launch));
     if let Err(error) = plan.begin(&program) {
         tracing::warn!(%error, "nobody looks after the new version");
@@ -67,6 +75,10 @@ pub(crate) fn learns_the_version(launch: &Launch, cx: &mut App) {
     if let Some(room) = launch.update_room() {
         has_to_tidy_first(cx);
         unfolds(&room, cx);
+    }
+    let pulse = PULSE.lock().unwrap_or_else(PoisonError::into_inner).take();
+    if let Some(pulse) = pulse {
+        shows_that_it_lives(pulse, cx);
     }
     let read = cx.background_spawn(async { Versions::read(None) });
     let watched = door().zip(hands_for(launch));

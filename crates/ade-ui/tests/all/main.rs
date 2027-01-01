@@ -128,6 +128,7 @@ mod far_reopen;
 mod far_terminal;
 mod farewell;
 mod farewell_copies;
+mod farewell_lines;
 mod feed_keys;
 mod field;
 mod files_care;
