@@ -1,6 +1,6 @@
 # The sign in the menu bar
 
-With the window closed, a sign in the menu bar of macOS says how many agents work and who waits, opens Usta on the one who waits, and takes an answer where Home would take it.
+With the window closed, a sign in the menu bar of macOS says how many agents work and who waits, opens Usta on the one who waits, and takes an answer where Home would take it. It is off until the person switches it on.
 
 ## Sub-features
 
@@ -9,12 +9,12 @@ With the window closed, a sign in the menu bar of macOS says how many agents wor
 - `bar-open`: a press on a session opens Usta on that session; `Open Usta` and a click on Usta in the Dock open it on Home.
 - `bar-answer`: `Allow` and `Deny` stand under a request that Home would let one grant and that is read whole in at most three lines, with what it leads to; the answers of a question stand under it. Everything else is only opened.
 - `bar-guard`: the sign can say one thing to the host, a plain answer to a card it was shown. It starts no terminal, types nothing, stops nothing and changes no mode.
-- `bar-off`: `Sign in the menu bar` under `Settings` > `System`, on until the person turns it off.
+- `bar-off`: `Sign in the menu bar` under `Settings` > `System`, off until the person turns it on. Who never touched the switch has chosen nothing: the setting is kept empty, so another usual value would reach them later.
 
 ## How to get to it (user POV)
 
-- Leave agents at work and close the window: `cmd-q`, then `Leave them working`. Or let the queue run with the window closed.
-- The switch: `Settings` > `System` > `Sign in the menu bar`, `id:settings-menu-bar`.
+- First switch it on: `Settings` > `System` > `Sign in the menu bar`, `id:settings-menu-bar`. It is off in a fresh Usta.
+- Then leave agents at work and close the window: `cmd-q`, then `Leave them working`. Or let the queue run with the window closed.
 
 ## Driving it with the driver
 

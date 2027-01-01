@@ -187,7 +187,7 @@ fn a_window_started_apart_from_the_sign_gets_its_wishes_whole_and_another_parent
 }
 
 #[gpui_kit::test]
-fn the_switch_stands_in_settings_on_and_only_a_real_window_asks_for_the_sign(
+fn the_switch_stands_in_settings_off_and_only_a_real_window_asks_for_the_sign(
     cx: &mut TestAppContext,
 ) {
     let (shell, cx) = open(cx, None);
@@ -202,13 +202,12 @@ fn the_switch_stands_in_settings_on_and_only_a_real_window_asks_for_the_sign(
             (prefs::current(cx).menu_bar, is_wanted(cx), outfit.menu_bar)
         })
     };
+    cx.update(|_, cx| may_be_lit(cx));
     assert_eq!(
         worn(cx),
-        (true, false, false),
-        "a test is no window of a person"
+        (None, false, false),
+        "nobody chose yet, and the sign is off until somebody does"
     );
-    cx.update(|_, cx| may_be_lit(cx));
-    assert_eq!(worn(cx), (true, true, true));
     assert!(cx.update(|window, _| {
         window
             .try_find(ids::setting_name("Sign in the menu bar"))
@@ -216,8 +215,29 @@ fn the_switch_stands_in_settings_on_and_only_a_real_window_asks_for_the_sign(
     }));
     cx.update(|window, cx| window.click(ids::SETTINGS_MENU_BAR, cx));
     frame(cx);
-    assert_eq!(worn(cx), (false, false, false), "the person turned it off");
+    assert_eq!(
+        worn(cx),
+        (Some(true), true, true),
+        "the person turned it on"
+    );
     cx.update(|window, cx| window.click(ids::SETTINGS_MENU_BAR, cx));
     frame(cx);
-    assert_eq!(worn(cx), (true, true, true));
+    assert_eq!(worn(cx), (Some(false), false, false));
+}
+
+#[gpui_kit::test]
+fn a_window_of_a_test_asks_for_no_sign_even_when_the_switch_is_on(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let home = cockpit(&shell, cx);
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.menu_bar = Some(true)));
+    let worn = |cx: &mut gpui_kit::VisualTestContext| {
+        home.read_with(cx, |cockpit, cx| {
+            let terminals = cockpit.terminals().read(cx);
+            let outfit = terminals.outfit("/tmp/usta/worktrees".into(), Default::default(), cx);
+            (is_wanted(cx), outfit.menu_bar)
+        })
+    };
+    assert_eq!(worn(cx), (false, false), "a test is no window of a person");
+    cx.update(|_, cx| may_be_lit(cx));
+    assert_eq!(worn(cx), (true, true));
 }

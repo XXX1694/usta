@@ -931,7 +931,7 @@ Code: `ade-host/src/lamp`, `ade-host/src/lamp.rs`, `ade-host/src/serve/lamp.rs`,
 | `bar-open` | 0.15.0 | `ade-ui/tests/all/menu_bar_talks.rs::usta_opened_from_the_sign_stands_on_the_session_once_it_is_known` |
 | `bar-answer` | 0.15.0 | `ade-ui/tests/all/menu_bar.rs::a_request_home_would_grant_is_read_whole_and_answered_in_one_press` |
 | `bar-guard` | 0.15.0 | `ade-host/src/windows/lamp/tests.rs::the_sign_may_say_nothing_but_a_plain_answer_to_a_card_of_its_menu` |
-| `bar-off` | 0.15.0 | `ade-ui/tests/all/menu_bar_talks.rs::the_switch_stands_in_settings_on_and_only_a_real_window_asks_for_the_sign` |
+| `bar-off` | 0.15.0 | `ade-ui/tests/all/menu_bar_talks.rs::the_switch_stands_in_settings_off_and_only_a_real_window_asks_for_the_sign` |
 
 ## notices-and-sounds
 

@@ -51,7 +51,7 @@ pub fn may_be_lit(cx: &mut App) {
 }
 
 pub fn is_wanted(cx: &App) -> bool {
-    cx.has_global::<MayBeLit>() && prefs::read(cx).menu_bar
+    cx.has_global::<MayBeLit>() && prefs::read(cx).shows_a_sign_in_the_menu_bar()
 }
 
 struct Told {

@@ -12,8 +12,8 @@ pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {
     let control = switch(
         ids::SETTINGS_MENU_BAR,
         say::settings::menu_bar(),
-        chosen.menu_bar,
-        |prefs, on| prefs.menu_bar = on,
+        chosen.shows_a_sign_in_the_menu_bar(),
+        |prefs, on| prefs.menu_bar = Some(on),
     );
     Line::setting(say::settings::menu_bar, aside, control, cx)
 }
