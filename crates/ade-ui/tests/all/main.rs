@@ -271,6 +271,7 @@ mod readiness;
 mod readiness_steps;
 mod release_scripts;
 mod release_signing;
+mod release_words;
 mod report;
 mod review_edit;
 mod roles;

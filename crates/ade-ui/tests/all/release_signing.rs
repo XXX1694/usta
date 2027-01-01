@@ -172,56 +172,6 @@ fn the_page_of_a_release_says_what_macos_will_say() {
     assert!(checked.contains("checked by Apple") && !checked.contains("Open Anyway"));
 }
 
-fn whats_new(yard: &Yard, version: &str) -> String {
-    let told = yard.run("release/whats-new.sh", &[version]);
-    assert!(told.status.success(), "{told:?}");
-    String::from_utf8(told.stdout).unwrap()
-}
-
-fn points(page: &str) -> Vec<&str> {
-    page.lines().filter(|line| line.starts_with("- ")).collect()
-}
-
-#[test]
-fn the_page_of_a_release_begins_with_what_a_person_gets() {
-    let yard = Yard::with(&[]);
-    let many: String = (1..=9).map(|n| format!("- Thing {n}.\n")).collect();
-    let journal = format!(
-        "# Changelog\n\n## 9.9.9-beta, today\n\nA small release.\n\n### Added\n\n- A door.\n\n\
-         ### Fixed\n\n- A window.\n\n### Known limits\n\n- No roof.\n\n\
-         ## 9.9.8-beta, before\n\n{many}\n### Added\n\n- A detail.\n"
-    );
-    fs::write(yard.path("CHANGELOG.md"), journal).unwrap();
-    let headlines = "9.9.9|en|A house\n9.9.9|ru|Дом\n9.9.8|en|Things\n";
-    fs::write(yard.path("scripts/release/headlines.txt"), headlines).unwrap();
-    fs::write(yard.path("bin/xcrun.ticket"), "").unwrap();
-    let told = yard.run("release/notes.sh", &["Usta.dmg", "9.9.9"]);
-    let page = String::from_utf8(told.stdout).unwrap();
-    let begins = "<!-- usta en: A house -->\n<!-- usta ru: Дом -->\n\
-                  ## A house · Дом\n\nA small release.\n\n- A door.\n- A window.\n\n";
-    assert!(page.starts_with(begins), "{page}");
-    assert!(page.find("- A window.") < page.find("Download `Usta.dmg`"));
-    let page = whats_new(&yard, "9.9.8");
-    assert_eq!(points(&page).len(), 7, "{page}");
-    assert!(!page.contains("A detail") && !page.contains("A small release"));
-    assert_eq!(whats_new(&yard, "9.9"), "");
-}
-
-#[test]
-fn the_journal_of_this_version_gives_three_to_seven_lines_without_inner_names() {
-    let yard = Yard::with(&[]);
-    let journal = include_str!("../../../../CHANGELOG.md");
-    fs::write(yard.path("CHANGELOG.md"), journal).unwrap();
-    let page = whats_new(&yard, env!("CARGO_PKG_VERSION"));
-    let points = points(&page);
-    assert!((3..=7).contains(&points.len()), "{page}");
-    for point in points {
-        for inner in ["ade-", "::", ".rs", ".sh", "Б-"] {
-            assert!(!point.contains(inner), "{inner} in {point}");
-        }
-    }
-}
-
 #[test]
 fn what_github_built_and_checked_is_signed_here_and_goes_out() {
     let yard = a_yard_with_a_tag();
