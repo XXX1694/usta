@@ -1,8 +1,10 @@
 use ade_words::{Tongue, demo, said_in};
 
+use crate::fact::Line;
+
 type Phrase = fn() -> &'static str;
 
-const MINUTE: [Phrase; 38] = [
+const KNOWN: [Phrase; 53] = [
     demo::minute_task,
     demo::minute_face_id_on_the_screen,
     demo::minute_step_port,
@@ -41,10 +43,29 @@ const MINUTE: [Phrase; 38] = [
     demo::minute_night_refunds,
     demo::minute_night_invoices,
     demo::minute_night_swims,
+    demo::line_carrying_on,
+    demo::line_reading_the_message,
+    demo::line_refused,
+    demo::line_waiting_for_answer,
+    demo::line_ready_for_review,
+    demo::line_done,
+    demo::line_replaying,
+    demo::line_reading_the_sign_in,
+    demo::line_walking_through,
+    demo::line_share_the_phone,
+    demo::line_three_devices,
+    demo::line_opening_on_phone,
+    demo::line_reading_the_phone,
+    demo::line_typing_email,
+    demo::line_tapping_sign_in,
 ];
 
 pub(super) fn in_the_tongue(english: &str) -> &str {
-    let mut known = MINUTE.iter();
+    let mut known = KNOWN.iter();
     let known = known.find(|phrase| said_in(Tongue::English, **phrase) == english);
     known.map_or(english, |phrase| phrase())
+}
+
+pub(super) fn line(english: &str) -> Line {
+    Line::recalled(in_the_tongue(english))
 }

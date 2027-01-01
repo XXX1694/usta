@@ -5,8 +5,8 @@ use chrono::{DateTime, Utc};
 use super::beat::{Call, Cue, Move, Night, Role, Shows, Telling, Who};
 use super::minute_night;
 use super::teller::Teller;
+use super::tongue::{in_the_tongue, line};
 use crate::bus::BusEvent;
-use crate::fact::Line;
 use crate::ids::SessionId;
 use crate::reply::UserReply;
 use crate::session::{AgentStatus, PermissionMode};
@@ -166,7 +166,7 @@ impl Player {
         }
         teller.works(BACK_TO_WORK);
         if refused {
-            teller.say(REFUSED);
+            teller.say(in_the_tongue(REFUSED));
         }
         let events = teller.take_events();
         self.goes_on();
@@ -187,7 +187,7 @@ impl Teller {
     fn works(&mut self, activity: &str) {
         self.session.agent_status = AgentStatus::Working;
         let now = self.now;
-        self.session.goes_back_to(Line::recalled(activity), now);
+        self.session.goes_back_to(line(activity), now);
         self.session.asks_for_nothing();
     }
 }

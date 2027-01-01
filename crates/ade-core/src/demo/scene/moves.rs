@@ -3,10 +3,9 @@ use serde_json::json;
 
 use super::beat::{Move, Who};
 use super::teller::Teller;
-use super::tongue::in_the_tongue;
+use super::tongue::{in_the_tongue, line};
 use crate::deeds::{self, Tense};
 use crate::demo::script::Step;
-use crate::fact::Line;
 use crate::session::{AgentStatus, GateStatus};
 use crate::trace::{ToolStatus, TraceKind, TracePayload};
 
@@ -188,13 +187,13 @@ impl Teller {
                 self.request(request, author.as_ref());
                 self.session.agent_status = AgentStatus::NeedsYou;
                 let now = self.now;
-                self.session.goes_back_to(WAITING, now);
-                self.session.asks_for(Line::recalled(*attention));
+                self.session.goes_back_to(line(WAITING), now);
+                self.session.asks_for(line(attention));
             }
             Move::Turns { status, activity } => {
                 self.session.agent_status = *status;
                 let now = self.now;
-                self.session.goes_back_to(Line::recalled(*activity), now);
+                self.session.goes_back_to(line(activity), now);
                 self.session.asks_for_nothing();
             }
             Move::Calls(..) | Move::Shows(_) | Move::Tells(_) | Move::Queues(_) | Move::Rests => {}
@@ -206,9 +205,8 @@ impl Teller {
                 self.question(question, (options, about), None);
                 self.session.agent_status = AgentStatus::NeedsYou;
                 let now = self.now;
-                self.session.goes_back_to(WAITING, now);
-                self.session
-                    .asks_for(Line::recalled(in_the_tongue(question)));
+                self.session.goes_back_to(line(WAITING), now);
+                self.session.asks_for(line(question));
             }
             Move::Hires(by, hire) => self.hires(*by, hire),
             Move::Writes {
