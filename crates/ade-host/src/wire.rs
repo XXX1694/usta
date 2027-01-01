@@ -8,6 +8,7 @@ use serde_json::Value;
 use uuid::Uuid;
 
 use crate::frame::Frame;
+use crate::lamp::Roll;
 
 pub use said::{
     Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Outfit, Protocol, Refusal, Seen, Shades,
@@ -65,6 +66,7 @@ pub enum ToWindow {
     Queued(Uuid, Option<DraftRefused>),
     Falls(Falls),
     Guests(usize),
+    Roll(Roll),
 }
 
 mod kind {
@@ -102,6 +104,7 @@ mod kind {
     pub(super) const QUEUED: u8 = 79;
     pub(super) const FALLS: u8 = 78;
     pub(super) const GUESTS: u8 = 80;
+    pub(super) const ROLL: u8 = 81;
 }
 
 fn json(kind: u8, said: &impl Serialize) -> Result<Frame, WireError> {
@@ -253,6 +256,7 @@ impl ToWindow {
             ToWindow::Queued(request, refused) => json(kind::QUEUED, &(request, refused)),
             ToWindow::Falls(falls) => json(kind::FALLS, falls),
             ToWindow::Guests(count) => json(kind::GUESTS, count),
+            ToWindow::Roll(roll) => json(kind::ROLL, roll),
         }
     }
 
@@ -300,6 +304,7 @@ impl ToWindow {
             }
             kind::FALLS => ToWindow::Falls(told(&frame.body)?),
             kind::GUESTS => ToWindow::Guests(told(&frame.body)?),
+            kind::ROLL => ToWindow::Roll(told(&frame.body)?),
             _ => return Ok(None),
         }))
     }

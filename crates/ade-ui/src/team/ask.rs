@@ -5,8 +5,8 @@ use std::rc::Rc;
 use ade_core::team::Entry;
 use ade_core::wish::Consequence;
 use ade_core::{
-    AskedKind, EventId, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload,
-    UserReply, Wish,
+    EventId, OnePress, PermissionDecision, Picture, SessionId, TraceEvent, TracePayload, UserReply,
+    Wish,
 };
 use ade_words as say;
 use gpui_kit::component::button::Button;
@@ -53,16 +53,13 @@ fn read(event: &TraceEvent) -> Option<Asked> {
             let asked = asked.as_ref();
             let text = asked.map_or(detail.as_str(), |asked| asked.text.as_str());
             let wish = Wish::asked(tool, detail, asked);
-            let is_plain = asked.is_some_and(|asked| {
-                let is_command = asked.kind == AskedKind::Command;
-                is_command && asked.hidden == 0 && asked.notes.is_empty() && !asked.in_terminal
-            });
+            let is_plain = OnePress::of(event).is_some();
             (
                 request_id,
                 wish.wants(),
                 text,
                 wish.consequences(),
-                is_plain && wish.may_be_allowed_beside_the_chat(),
+                is_plain,
             )
         }
         TracePayload::Question {

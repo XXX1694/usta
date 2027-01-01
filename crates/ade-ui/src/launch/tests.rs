@@ -167,3 +167,23 @@ fn the_tool_server_mode_needs_a_home_and_a_session() {
     assert!(parse(&["--mcp", "--home", "/tmp/usta"]).is_err());
     assert!(parse(&["--mcp", "--session", "s-1", "--home"]).is_err());
 }
+
+#[test]
+fn the_sign_of_the_menu_bar_is_told_whether_it_is_shown_and_a_window_where_to_stand() {
+    let lit = parse(&["--menu-bar", "shown", "--data", "/tmp/usta/test.db"]).unwrap_or_default();
+    assert_eq!(lit.lamp, Some(Lit::Shown));
+    assert_eq!(
+        lit.prefs_file(),
+        Some(PathBuf::from("/tmp/usta/settings.json"))
+    );
+    let unseen = parse(&["--menu-bar", "unseen"]).unwrap_or_default();
+    assert_eq!(unseen.lamp, Some(Lit::Unseen));
+    assert!(parse(&["--menu-bar"]).is_err());
+    assert!(parse(&["--menu-bar", "loud"]).is_err());
+    assert_eq!(parse(&[]).unwrap_or_default().lamp, None);
+    let id = SessionId::new();
+    let shown = parse(&["--show", &id.to_string()]).unwrap_or_default();
+    assert_eq!(shown.shows, Some(id));
+    assert!(parse(&["--show"]).is_err());
+    assert!(parse(&["--show", "a session"]).is_err());
+}

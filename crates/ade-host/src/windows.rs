@@ -1,3 +1,5 @@
+mod lamp;
+
 use std::collections::{BTreeSet, HashMap, VecDeque};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -212,6 +214,16 @@ impl Windows {
         written: &[u8],
         clerk: &Clerk,
     ) -> Result<u64, &'static str> {
+        self.takes(window, (number, written), clerk, may_come)
+    }
+
+    fn takes(
+        &self,
+        window: Option<WindowId>,
+        (number, written): (u64, &[u8]),
+        clerk: &Clerk,
+        may: impl FnOnce(&BusEvent, &Shown) -> Result<(), &'static str>,
+    ) -> Result<u64, &'static str> {
         let mut all = held(&self.all);
         let known = window.and_then(|window| all.known.get_mut(&window));
         let known = known.ok_or(NO_HELLO)?;
@@ -226,7 +238,7 @@ impl Windows {
             tracing::warn!(%error, "a window said what the host cannot read");
             NOT_READ
         });
-        let taken = read.and_then(|event| may_come(&event, &bridge.shown).map(|()| event));
+        let taken = read.and_then(|event| may(&event, &bridge.shown).map(|()| event));
         let arrives = bridge.arrives.clone();
         known.heard = number;
         match taken {
@@ -241,6 +253,18 @@ impl Windows {
                 Err(why)
             }
         }
+    }
+
+    #[cfg(test)]
+    pub(crate) fn bridges(&self) -> usize {
+        let all = held(&self.all);
+        let stand = all.known.values().filter(|known| known.bridge.is_some());
+        stand.count()
+    }
+
+    #[cfg(test)]
+    pub(crate) fn remembered(&self) -> usize {
+        held(&self.all).known.len()
     }
 
     pub(crate) fn goes(&self, window: WindowId, outbox: &Arc<Outbox>) {

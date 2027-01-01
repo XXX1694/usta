@@ -6,7 +6,7 @@ use std::time::Duration;
 use ade_core::{EventBus, MacNow, WindowId};
 use ade_forge::{Door, Doors, Kind, Lack};
 use ade_host::wire::{ToHost, When};
-use ade_host::{Lid, Mac, Place, run_feeling};
+use ade_host::{Lamp, Lid, Mac, Place, run_feeling};
 use tokio::net::UnixStream;
 use tokio::task::JoinHandle;
 
@@ -79,7 +79,7 @@ impl House {
     pub async fn stands() -> Self {
         let folder = tempfile::tempdir().unwrap();
         let place = Place::of(folder.path());
-        Self::at(folder, place, Arc::new(NoDoors)).await
+        Self::at(folder, place, Arc::new(NoDoors), None).await
     }
 
     pub async fn keeping(folder: tempfile::TempDir) -> Self {
@@ -89,10 +89,21 @@ impl House {
     pub async fn keeping_with(folder: tempfile::TempDir, doors: Arc<dyn Doors>) -> Self {
         let store = folder.path().join("usta.db");
         let place = Place::of(folder.path()).keeping(&store);
-        Self::at(folder, place, doors).await
+        Self::at(folder, place, doors, None).await
     }
 
-    async fn at(folder: tempfile::TempDir, place: Place, doors: Arc<dyn Doors>) -> Self {
+    pub async fn keeping_with_a_lamp(folder: tempfile::TempDir, lamp: Lamp) -> Self {
+        let store = folder.path().join("usta.db");
+        let place = Place::of(folder.path()).keeping(&store);
+        Self::at(folder, place, Arc::new(NoDoors), Some(lamp)).await
+    }
+
+    async fn at(
+        folder: tempfile::TempDir,
+        place: Place,
+        doors: Arc<dyn Doors>,
+        lamp: Option<Lamp>,
+    ) -> Self {
         std::fs::create_dir_all(&place.folder).unwrap();
         let bus = EventBus::new(64);
         let (own, heard) = (place.clone(), bus.clone());
@@ -105,6 +116,7 @@ impl House {
             doors,
             room: Arc::new(move |_| Some(free.load(Ordering::SeqCst))),
             lid: Box::new(lid.clone()),
+            lamp,
         };
         let host =
             tokio::spawn(async move { run_feeling(&own, None, heard, PATIENCE, || {}, mac).await });

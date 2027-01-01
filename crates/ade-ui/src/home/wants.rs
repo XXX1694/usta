@@ -1,42 +1,34 @@
 use ade_core::asked::revealed;
+use ade_core::one_press::{Asks, PLAN_TOOL};
 use ade_core::wish::Consequence;
-use ade_core::{Asked, AskedKind, EventId, TimelineItem, TraceEvent, TracePayload, Wish};
+use ade_core::{EventId, OnePress, TimelineItem, TraceEvent, TracePayload, Wish};
 use ade_words as say;
 
 use super::Entry;
 use crate::cockpit::CockpitState;
 use crate::signal::asked_at_the_end;
 
-const PLAN_TOOL: &str = "ExitPlanMode";
-const MOST_OPTIONS: usize = 6;
-const LONGEST: usize = 400;
-
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Choice {
-    pub(super) card: EventId,
-    pub(super) request: String,
-    pub(super) options: Vec<String>,
+pub(crate) struct Choice {
+    pub(crate) card: EventId,
+    pub(crate) request: String,
+    pub(crate) options: Vec<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct Grant {
-    pub(super) card: EventId,
-    pub(super) request: String,
+pub(crate) struct Grant {
+    pub(crate) card: EventId,
+    pub(crate) request: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
-pub(super) struct Wants {
-    pub(super) title: String,
-    pub(super) command: Option<String>,
-    pub(super) follows: Vec<Consequence>,
-    pub(super) choice: Option<Choice>,
-    pub(super) grant: Option<Grant>,
-    pub(super) is_shown: bool,
-}
-
-fn may_be_granted_here(asked: &Asked) -> bool {
-    let is_whole = asked.hidden == 0 && asked.notes.is_empty();
-    asked.kind == AskedKind::Command && is_whole && !asked.in_terminal
+pub(crate) struct Wants {
+    pub(crate) title: String,
+    pub(crate) command: Option<String>,
+    pub(crate) follows: Vec<Consequence>,
+    pub(crate) choice: Option<Choice>,
+    pub(crate) grant: Option<Grant>,
+    pub(crate) is_shown: bool,
 }
 
 impl Wants {
@@ -52,29 +44,25 @@ impl Wants {
         choice.or(self.grant.as_ref().map(|grant| grant.card))
     }
 
-    fn of_event(event: &TraceEvent) -> Option<Self> {
+    pub(crate) fn of_event(event: &TraceEvent) -> Option<Self> {
+        let one_press = OnePress::of(event);
+        let (request, answered) = match one_press {
+            Some(OnePress { request, asks, .. }) => (request, Some(asks)),
+            None => (String::new(), None),
+        };
         match &event.payload {
-            TracePayload::Question {
-                request_id,
-                question,
-                options,
-                several,
-                ..
-            } => {
-                let options: Vec<String> = options
-                    .iter()
-                    .map(|option| revealed(option).into_owned())
-                    .collect();
-                let length = options.iter().map(String::len).sum::<usize>() + question.len();
-                let may_be_chosen = several.is_none() && !event.is_shown_elsewhere();
-                let fits = !options.is_empty() && options.len() <= MOST_OPTIONS;
-                Some(Self {
-                    title: revealed(question.trim()).into_owned(),
-                    choice: (fits && may_be_chosen && length <= LONGEST).then(|| Choice {
+            TracePayload::Question { question, .. } => {
+                let choice = match answered {
+                    Some(Asks::Question { options, .. }) => Some(Choice {
                         card: event.id,
-                        request: request_id.clone(),
+                        request,
                         options,
                     }),
+                    _ => None,
+                };
+                Some(Self {
+                    title: revealed(question.trim()).into_owned(),
+                    choice,
                     ..Self::default()
                 })
             }
@@ -82,28 +70,25 @@ impl Wants {
                 Some(Self::said(say::signal::plan_ready().to_owned()))
             }
             TracePayload::Permission {
-                request_id,
                 tool,
                 detail,
                 asked,
                 ..
             } => {
                 let wish = Wish::asked(tool, detail, asked.as_ref());
-                let is_plain = asked.as_ref().is_some_and(may_be_granted_here);
-                let may_be_granted = is_plain && wish.may_be_allowed_beside_the_chat();
                 let text = asked
                     .as_ref()
                     .map_or(detail.as_str(), |asked| asked.shown());
                 let text = revealed(text.trim()).into_owned();
-                let has_text = !text.is_empty();
+                let is_granted = matches!(answered, Some(Asks::Command(_)));
                 Some(Self {
                     title: wish.wants(),
-                    command: has_text.then_some(text),
+                    command: (!text.is_empty()).then_some(text),
                     follows: wish.consequences(),
                     choice: None,
-                    grant: (may_be_granted && has_text).then(|| Grant {
+                    grant: is_granted.then_some(Grant {
                         card: event.id,
-                        request: request_id.clone(),
+                        request,
                     }),
                     is_shown: false,
                 })

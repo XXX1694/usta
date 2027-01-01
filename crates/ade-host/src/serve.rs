@@ -1,3 +1,5 @@
+mod comes;
+mod lamp;
 mod rests;
 
 use std::io;
@@ -8,9 +10,6 @@ use std::time::Duration;
 use ade_bridge::Bridge;
 use ade_core::EventBus;
 use ade_project::Approvals;
-use tokio::io::{AsyncWriteExt as _, BufReader};
-use tokio::net::UnixStream;
-use tokio::net::unix::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::signal::unix::{SignalKind, signal};
 use tokio::sync::watch;
 use tokio::time::{MissedTickBehavior, interval, timeout};
@@ -20,11 +19,10 @@ use crate::clerk::{Clerk, Errand};
 use crate::copies::knows_the_trusted_folders;
 use crate::door::Door;
 use crate::falls::Fell;
-use crate::frame::{Frame, LONGEST_FROM_A_WINDOW};
-use crate::greeting::is_met;
 use crate::guests::Guests;
+use crate::lamp::calls_the_roll;
 use crate::lock::Lock;
-use crate::outbox::{Next, Outbox};
+use crate::outbox::Outbox;
 use crate::phone::Phone;
 use crate::place::Place;
 use crate::queue::Grounds;
@@ -76,6 +74,7 @@ pub async fn run_feeling(
         doors,
         room,
         lid,
+        lamp,
     } = mac;
     knows_the_trusted_folders(&place.data);
     let tools = Arc::<FarTools>::default();
@@ -92,7 +91,11 @@ pub async fn run_feeling(
     let needs = who_needs_more(needs, phone.need.clone());
     let (awake, lid_closed) = keeps_this_mac_awake(needs, lid, &place.folder);
     let mut door = Door::opens(place, lock)?;
-    let windows = watch::Sender::new(0);
+    let (windows, lamp_wanted) = (watch::Sender::new(0), watch::Sender::new(false));
+    let rolls = lamp.as_ref().map(|_| {
+        let there = Arc::clone(&seats);
+        calls_the_roll(&bus, move |session| there.has_lost_its_agent(session))
+    });
     let grounds = bridge.as_ref().map(|bridge| Grounds {
         seats: Arc::clone(&seats),
         checks: bridge.own_checks(),
@@ -105,6 +108,7 @@ pub async fn run_feeling(
         stands: awake.stands.clone(),
         need: need.clone(),
         lid_closed,
+        lamp: lamp_wanted.clone(),
         feels,
         room,
         data: place.data.clone(),
@@ -129,6 +133,9 @@ pub async fn run_feeling(
         everyone: watch::Sender::new(None),
         fell,
     });
+    let lit = lamp
+        .zip(rolls)
+        .map(|(lamp, rolls)| lamp::keeps(Arc::clone(&host), lamp, rolls, lamp_wanted.subscribe()));
     let mut told = [
         signal(SignalKind::terminate())?,
         signal(SignalKind::interrupt())?,
@@ -143,7 +150,7 @@ pub async fn run_feeling(
     let why = loop {
         tokio::select! {
             stream = door.comes() => {
-                tokio::spawn(lets_in(Arc::clone(&host), stream));
+                tokio::spawn(comes::lets_in(Arc::clone(&host), stream));
             }
             _ = looks.tick() => {
                 door.stands_again();
@@ -157,7 +164,7 @@ pub async fn run_feeling(
         }
     };
     let lock = door.closes();
-    drop(phone);
+    drop((phone, lit));
     host.clerk.lets_the_queue_rest().await;
     host.lets_everyone_go();
     let guests = match &host.guests {
@@ -186,37 +193,6 @@ async fn stands_at_its_socket(
         .map_err(io::Error::other)?;
     bridge.address().announce()?;
     Ok(bridge)
-}
-
-fn refusal(why: impl ToString) -> ToWindow {
-    ToWindow::Refused(Refusal {
-        terminal: None,
-        event: None,
-        why: why.to_string(),
-    })
-}
-
-async fn turns_away(mut stream: UnixStream, why: impl ToString) {
-    let said = refusal(why)
-        .frame()
-        .ok()
-        .and_then(|frame| frame.bytes().ok());
-    if let Some(said) = said {
-        let _ = timeout(LAST_WORDS, stream.write_all(&said)).await;
-    }
-}
-
-async fn lets_in(host: Arc<Host>, mut stream: UnixStream) {
-    let hello = match is_met(&mut stream, host.seats.sessions()).await {
-        Ok(hello) => hello,
-        Err(refused) => {
-            tracing::warn!(%refused, "who knocked at the host is not let in");
-            return turns_away(stream, refused).await;
-        }
-    };
-    host.windows.send_modify(|count| *count += 1);
-    serve(&host, hello, stream).await;
-    host.windows.send_modify(|count| *count -= 1);
 }
 
 impl Host {
@@ -305,86 +281,4 @@ impl Host {
             }
         }
     }
-}
-
-async fn hears(host: &Host, who: &Hello, reads: OwnedReadHalf, outbox: &Arc<Outbox>) {
-    let mut reads = BufReader::new(reads);
-    loop {
-        let frame = match Frame::read_up_to(&mut reads, LONGEST_FROM_A_WINDOW).await {
-            Ok(Some(frame)) => frame,
-            Ok(None) => return,
-            Err(error) => {
-                tracing::warn!(%error, "a window stopped in the middle of a word");
-                return;
-            }
-        };
-        match ToHost::read(&frame) {
-            Ok(Some(said)) => host.does(said, who, outbox),
-            Ok(None) => {}
-            Err(error) => outbox.say(refusal(error)),
-        }
-    }
-}
-
-async fn says(host: &Host, mut writes: OwnedWriteHalf, outbox: &Arc<Outbox>) -> io::Result<()> {
-    loop {
-        let said = match outbox.comes().await {
-            Next::Say(said) => said,
-            Next::ShowAnew(terminal) => {
-                match host.seats.seat(terminal) {
-                    Some(seat) => seat.shows(outbox),
-                    None => outbox.forgets(terminal),
-                }
-                continue;
-            }
-            Next::Nothing => return writes.shutdown().await,
-        };
-        let frame = said.frame().map_err(io::Error::other)?;
-        writes.write_all(&frame.bytes()?).await?;
-    }
-}
-
-async fn serve(host: &Host, who: Hello, stream: UnixStream) {
-    let outbox = Arc::<Outbox>::default();
-    let (reads, writes) = stream.into_split();
-    let mut everyone = host.everyone.subscribe();
-    let leaves = async {
-        let told = everyone.wait_for(Option::is_some).await;
-        if let Some((why, stopped)) = told.ok().and_then(|told| *told) {
-            outbox.say(ToWindow::Leaving(why, stopped));
-        }
-        outbox.closes();
-        std::future::pending::<()>().await;
-    };
-    let falls = async {
-        if let Some(fell) = &host.fell {
-            fell.is_told_to(&outbox).await;
-        }
-        std::future::pending::<()>().await;
-    };
-    let mut count = host.guests.as_ref().map(|guests| guests.count());
-    let guests = async {
-        if let Some(count) = &mut count {
-            while count.changed().await.is_ok() {
-                outbox.say(ToWindow::Guests(*count.borrow_and_update()));
-            }
-        }
-        std::future::pending::<()>().await;
-    };
-    let ledger = host.clerk.ledger();
-    host.known
-        .welcomes(who.window, &outbox, ledger, |heard, refused, ledger| {
-            host.welcome(heard, refused, ledger)
-        });
-    tokio::select! {
-        () = hears(host, &who, reads, &outbox) => {}
-        _ = says(host, writes, &outbox) => {}
-        () = leaves => {}
-        () = falls => {}
-        () = guests => {}
-        () = outbox.lets_go() => {}
-    }
-    host.known.goes(who.window, &outbox);
-    host.tools.are_taken_back_by(&outbox);
-    host.seats.is_left_by(&outbox);
 }

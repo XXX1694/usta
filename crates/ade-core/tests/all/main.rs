@@ -41,6 +41,7 @@ mod lack;
 mod letters;
 mod line_of_work;
 mod minute;
+mod one_press;
 mod open_files;
 mod phone_scenes;
 mod pointed;

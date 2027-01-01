@@ -355,6 +355,7 @@ impl Drive {
 
     pub(super) async fn wears(&mut self, outfit: Outfit) {
         self.hears_from_a_window_of_the_lid(outfit.lid_closed);
+        self.hears_of_the_lamp(outfit.menu_bar);
         if self.outfit.as_ref() == Some(&outfit) {
             return;
         }

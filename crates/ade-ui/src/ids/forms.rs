@@ -132,6 +132,7 @@ pub const SETTINGS_REDUCE_MOTION: &str = "settings-reduce-motion";
 pub const SETTINGS_MOTION_SYSTEM: &str = "settings-motion-system";
 pub const SETTINGS_SYSTEM_NOTES: &str = "settings-system-notes";
 pub const SETTINGS_LID_CLOSED: &str = "settings-lid-closed";
+pub const SETTINGS_MENU_BAR: &str = "settings-menu-bar";
 pub const SETTINGS_THEME: &str = "settings-theme";
 pub const SETTINGS_BY_DAY: &str = "settings-by-day";
 pub const SETTINGS_BY_NIGHT: &str = "settings-by-night";

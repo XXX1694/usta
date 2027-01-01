@@ -530,6 +530,7 @@ dependencies = [
  "anyhow",
  "block2 0.6.2",
  "chrono",
+ "dispatch2",
  "futures-channel",
  "gpui-kit",
  "image",

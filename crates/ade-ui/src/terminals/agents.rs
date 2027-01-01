@@ -13,8 +13,8 @@ use super::lent::Lent;
 use super::preset::{Host, Offer, Preset, ToolServer, agent_command, resume_command};
 use super::run::PUSH_TAB;
 use super::{Launch, TabId, Terminals};
-use crate::prefs;
 use crate::terminal::TerminalView;
+use crate::{menu_bar, prefs};
 
 const HISTORY_BESIDE_THE_CHAT: usize = 3_000;
 
@@ -128,6 +128,7 @@ impl Terminals {
             worktrees,
             phone,
             lid_closed: prefs::read(cx).lid_closed,
+            menu_bar: menu_bar::is_wanted(cx),
         }
     }
 

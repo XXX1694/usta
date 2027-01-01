@@ -1,13 +1,13 @@
 use std::path::PathBuf;
 
-use ade_core::{Scene, journal};
+use ade_core::{Scene, SessionId, journal};
 use ade_release::Plan;
 use anyhow::{Context as _, Result, bail};
 
 use crate::carried::{self, Board};
-use crate::closed;
 use crate::cockpit::Person;
-use crate::storage;
+use crate::menu_bar::{self, Lit};
+use crate::{closed, sounds, storage, tools};
 
 const WORKTREES: &str = "worktrees";
 const PERSON: &str = "person";
@@ -21,6 +21,8 @@ const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
 const IPHONE_NEEDS: &str = "`--iphone-screen` needs an iPhone and its name";
 const BOARD_NEEDS: &str = "`--read-pasteboard` needs a name, a count and a folder";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
+const LAMP_NEEDS: &str = "`--menu-bar` needs `shown` or `unseen`";
+const SHOW_NEEDS: &str = "`--show` needs the id of a session";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Launch {
@@ -36,6 +38,8 @@ pub struct Launch {
     pub finish: Option<Plan>,
     pub only_begins: bool,
     pub sounds: Option<PathBuf>,
+    pub lamp: Option<Lit>,
+    pub shows: Option<SessionId>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -115,6 +119,14 @@ impl Launch {
                     launch.finish = Some(plan.context(PLAN_NEEDS)?);
                 }
                 ade_release::BEGINS => launch.only_begins = true,
+                ade_host::lamp::FLAG => {
+                    let how = args.next().and_then(|how| Lit::named(&how));
+                    launch.lamp = Some(how.with_context(|| format!("{LAMP_NEEDS}\n{USAGE}"))?);
+                }
+                menu_bar::SHOW => {
+                    let session = args.next().and_then(|id| id.parse().ok());
+                    launch.shows = Some(session.with_context(|| format!("{SHOW_NEEDS}\n{USAGE}"))?);
+                }
                 ade_mcp::PROXY_FLAG => proxying = true,
                 ade_mcp::HOME_FLAG => home = args.next().map(PathBuf::from),
                 ade_mcp::SESSION_FLAG => session = args.next(),
@@ -129,6 +141,22 @@ impl Launch {
             launch.proxy = Some(Proxying { home, session });
         }
         Ok(launch)
+    }
+
+    pub fn helps(&self) -> Option<Result<()>> {
+        if let Some(proxying) = &self.proxy {
+            return Some(tools::serve(proxying));
+        }
+        if let Some(screening) = &self.screen {
+            return Some(screening.serves());
+        }
+        if let Some(board) = &self.fetch {
+            return Some(carried::serve(board).context("reading the pasteboard"));
+        }
+        if let Some(folder) = &self.sounds {
+            return Some(sounds::write_into(folder).context("writing the sounds"));
+        }
+        self.lamp.map(|lit| menu_bar::serve(lit, self))
     }
 
     pub fn bridge_home(&self) -> Option<PathBuf> {
