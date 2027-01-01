@@ -1,17 +1,26 @@
 use std::fs;
+use std::io;
 use std::os::unix::fs::symlink;
+use std::os::unix::process::CommandExt as _;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Output, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
+use crate::own_process::ran_in_its_own_process;
 use crate::played::{DRAWS, HANGS, SAYS_ITS_SCENES, SYSTEM, Stage, answered, root, said};
 use crate::script::{known_to_macos, script};
 use crate::walked::Yard;
 
 const LOOKS_AGAIN: Duration = Duration::from_millis(20);
 const AT_MOST: Duration = Duration::from_secs(60);
-const STOPS: [(&str, i32); 3] = [("HUP", 129), ("INT", 130), ("TERM", 143)];
+const STOPS: [(&str, i32); 3] = [
+    ("HUP", libc::SIGHUP),
+    ("INT", libc::SIGINT),
+    ("TERM", libc::SIGTERM),
+];
+const ENDED_BY_A_STOP: i32 = 128;
+const A_STOP_COMES_WITHIN: &str = "30";
 const SAYS_WHO_COMMITS: &str =
     r#"(cd "$HOME" && git config user.name && git config user.email) > "$0.who""#;
 
@@ -38,6 +47,20 @@ fn sends(signal: &str, pid: &str) {
     assert!(sent.status.success(), "{sent:?}");
 }
 
+fn hears_a_stop_whoever_started_the_tests(play: &mut Command) -> &mut Command {
+    ade_core::ready_to_fork();
+    unsafe {
+        play.pre_exec(|| {
+            for (_, stop) in STOPS {
+                if libc::signal(stop, libc::SIG_DFL) == libc::SIG_ERR {
+                    return Err(io::Error::last_os_error());
+                }
+            }
+            Ok(())
+        })
+    }
+}
+
 struct Hanging {
     stage: Stage,
     play: Child,
@@ -50,6 +73,7 @@ impl Hanging {
         let stage = Stage::whose_usta(HANGS);
         let mut play = stage.asks(&["scene", "home", "--patience", seconds]);
         let play = play.stdout(Stdio::piped()).stderr(Stdio::piped());
+        let play = hears_a_stop_whoever_started_the_tests(play);
         let play = play.spawn().unwrap();
         comes("the program", || !stage.read("room").trim().is_empty());
         let usta = stage.read("pid").trim().to_owned();
@@ -82,16 +106,34 @@ fn left_behind(usta: &str, room: &Path) -> (bool, bool) {
     left
 }
 
-#[test]
-fn a_stop_from_outside_ends_the_program_it_started_and_removes_the_room() {
-    for (signal, code) in STOPS {
-        let (told, usta, room, _stage) = Hanging::with_patience("600").stopped_by(signal);
+fn every_stop_ends_the_program_and_removes_the_room() {
+    for (signal, number) in STOPS {
+        let hanging = Hanging::with_patience(A_STOP_COMES_WITHIN);
+        let (told, usta, room, _stage) = hanging.stopped_by(signal);
         let (outlived, stayed) = left_behind(&usta, &room);
-        assert_eq!(told.status.code(), Some(code), "{signal}: {}", said(&told));
+        let code = Some(ENDED_BY_A_STOP + number);
+        assert_eq!(told.status.code(), code, "{signal}: {}", said(&told));
         assert!(!said(&told).contains("Traceback"), "{}", said(&told));
         assert!(!outlived, "the program outlived a {signal}");
         assert!(!stayed, "a {signal} left {}", room.display());
     }
+}
+
+#[test]
+fn a_stop_from_outside_ends_the_program_it_started_and_removes_the_room() {
+    every_stop_ends_the_program_and_removes_the_room();
+}
+
+#[test]
+fn a_stop_is_heard_whatever_the_one_who_started_the_tests_ignores() {
+    if ran_in_its_own_process() {
+        return;
+    }
+    for (signal, number) in STOPS {
+        let before = unsafe { libc::signal(number, libc::SIG_IGN) };
+        assert_ne!(before, libc::SIG_ERR, "{signal}");
+    }
+    every_stop_ends_the_program_and_removes_the_room();
 }
 
 #[test]
@@ -173,7 +215,7 @@ signal.signal(signal.SIGTERM, stopped)
 stage.subprocess.Popen = StoppedHalfway
 told = Path(tempfile.mkdtemp()) / "told"
 try:
-    stage.started(Path("/bin/sleep"), ["600"], {}, told, 600, told)
+    stage.started(Path("/bin/sleep"), ["60"], {}, told, 5, told)
 except SystemExit as stop:
     print("the command ends with", stop.code)
 try:
