@@ -24,7 +24,7 @@ use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const OWN_SERVER: &str = "usta";
+pub(super) const OWN_SERVER: &str = "usta";
 const MOST_WARNINGS: usize = 3;
 
 fn project_now(cockpit: &Cockpit, connections: &Connections) -> Option<ProjectId> {

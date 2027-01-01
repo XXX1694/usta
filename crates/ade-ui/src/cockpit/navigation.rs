@@ -1,4 +1,4 @@
-use ade_core::SessionId;
+use ade_core::{ProjectId, SessionId};
 use ade_words as say;
 use gpui_kit::{App, Context, FocusHandle};
 
@@ -182,6 +182,12 @@ impl Cockpit {
 
     pub fn show_usage(&mut self, cx: &mut Context<Self>) {
         self.show_a_chapter(Chapter::Usage, cx);
+    }
+
+    pub fn show_connections_of(&mut self, project: ProjectId, cx: &mut Context<Self>) {
+        let connections = self.connections().clone();
+        connections.update(cx, |connections, cx| connections.choose(project, cx));
+        self.show_a_chapter(Chapter::Connections, cx);
     }
 
     pub fn show_the_version(&mut self, cx: &mut Context<Self>) {

@@ -2,6 +2,7 @@ use gpui_kit::ElementId;
 
 use super::scoped;
 
+pub const SESSION_MCP: &str = "session-mcp";
 pub const CONNECTIONS_HEAD: &str = "connections-head";
 pub const CONNECTIONS_PROJECT: &str = "connections-project";
 pub const CONNECTIONS_CHECK: &str = "connections-check";

@@ -47,3 +47,6 @@ not_checked_here = "{name} мұнда қосылған-қосылмағаны ә
 claude_cannot_open_it = "{name} қосылмаған, сондықтан Claude сілтемені аша алмайды."
 sign_in_for_the_task = "Claude сілтемені аша алуы үшін кіріңіз: {name}."
 jira_is_not_read_only = "Jira-да тек оқу рұқсаты жоқ, сондықтан Claude тапсырмаларды өзгерте де алады."
+so_many_connected = "MCP: {n} қосылған"
+so_many_need_a_sign_in = "MCP: {n} серверге кіру керек"
+open_the_connections = "Осы жобаның қосылымдарын ашу"

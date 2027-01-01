@@ -939,6 +939,7 @@ Code: `ade-ui/src/connections`, `ade-services/src/mcp`
 | `conn-check` | 0.7.0 | `ade-ui/tests/all/connections.rs::settings_ask_nobody_until_check_is_pressed` |
 | `conn-add` | 0.7.0 | `ade-ui/tests/all/connections.rs::a_connection_shows_its_whole_command_before_it_runs` |
 | `conn-sentry` | 0.7.0 | `ade-ui/tests/all/connections.rs::sentry_is_not_connected_without_its_project` |
+| `conn-sign` | 0.13.2 | `ade-ui/tests/all/connections_sign.rs::the_sign_follows_the_last_check_of_its_project_and_opens_it` |
 
 ## usage
 

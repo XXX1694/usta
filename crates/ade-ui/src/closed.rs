@@ -69,6 +69,7 @@ const OF_THE_LINKS: &[&str] = &[
     ids::SERVICES,
     ids::SERVICES_ALL,
     ids::CONNECTIONS_HEAD,
+    ids::SESSION_MCP,
     ids::ADD_A_LOG,
     ids::TASK_LINK,
 ];
