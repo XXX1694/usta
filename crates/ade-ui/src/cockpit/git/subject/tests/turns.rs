@@ -1,13 +1,22 @@
+use std::path::Path;
 use std::sync::Arc;
 
 use ade_core::{SessionId, Stage, Timeline, TraceEvent, TraceKind, TracePayload};
 use chrono::DateTime;
 
 use super::super::described::described;
-use super::super::{to_commit, turns_since};
+use super::super::{Work, to_commit, turns_since};
 
 const CART: [&str; 2] = ["cart.js", "tax.js"];
 const NOTES: [&str; 1] = ["src/notes.txt"];
+const HARBOR: &str = "/work/harbor";
+
+fn work<'a>(root: &'a str, opened: &'a str) -> Work<'a> {
+    Work {
+        root: Path::new(root),
+        opened: Path::new(opened),
+    }
+}
 
 fn told(kind: TraceKind, said: &str, at: i64) -> Arc<TraceEvent> {
     let payload = match kind {
@@ -33,9 +42,20 @@ fn talk(steps: &[(TraceKind, &str)]) -> Timeline {
 }
 
 fn commit_of(talk: &Timeline, changed: &[&str]) -> Option<(Option<String>, Option<String>)> {
-    let turn = to_commit(turns_since(talk.items(), None), changed)?;
+    let harbor = work(HARBOR, HARBOR);
+    let turn = to_commit(turns_since(talk.items(), None), changed, &harbor)?;
     let told = turn.answered.and_then(|answer| described(answer, changed));
     Some((told, turn.task))
+}
+
+fn names_it(work: &Work<'_>, edited: &str, changed: &[&str]) -> bool {
+    let talk = talk(&[
+        (TraceKind::Prompt, "Reword the notes"),
+        (TraceKind::FileEdit, edited),
+        (TraceKind::Message, "The notes greet a guest at night."),
+    ]);
+    let turn = to_commit(turns_since(talk.items(), None), changed, work);
+    turn.is_some_and(|turn| turn.answered.is_some())
 }
 
 fn named(steps: &[(TraceKind, &str)], changed: &[&str]) -> (Option<String>, Option<String>) {
@@ -52,7 +72,8 @@ fn a_commit_is_named_after_what_was_asked_since_the_last_one() {
         told(TraceKind::FileEdit, "tax.js", 31),
     ]);
     let named = |committed: Option<i64>| {
-        let turn = to_commit(turns_since(timeline.items(), committed), &CART);
+        let harbor = work(HARBOR, HARBOR);
+        let turn = to_commit(turns_since(timeline.items(), committed), &CART, &harbor);
         turn.and_then(|turn| turn.task)
     };
     assert_eq!(named(None).as_deref(), Some("Count the items"));
@@ -169,24 +190,84 @@ fn a_turn_whose_edits_are_not_in_the_commit_does_not_name_it() {
 
 #[test]
 fn a_file_is_known_by_its_whole_path_from_the_folder_of_the_work() {
+    let harbor = work(HARBOR, HARBOR);
+    for (edited, is_in_the_commit) in [
+        ("src/notes.txt", true),
+        ("./src/notes.txt", true),
+        ("src/./notes.txt", true),
+        ("docs/../src/notes.txt", true),
+        ("/work/harbor/src/notes.txt", true),
+        ("/work/harbor/./src/notes.txt", true),
+        ("notes.txt", false),
+        ("docs/src/notes.txt", false),
+        ("/work/harbor/other/src/notes.txt", false),
+        ("/work/harbor/mysrc/notes.txt", false),
+        ("/work/harbor/docs/notes.txt", false),
+        ("/work/harbor/src/old-notes.txt", false),
+        ("/work/harbor-old/src/notes.txt", false),
+        ("/elsewhere/src/notes.txt", false),
+        ("../harbor-old/src/notes.txt", false),
+        ("/src/notes.txt", false),
+        ("", false),
+    ] {
+        let named = names_it(&harbor, edited, &NOTES);
+        assert_eq!(named, is_in_the_commit, "{edited}");
+    }
+    let at_the_top = ["Cargo.toml", "README.md"];
+    for (edited, is_in_the_commit) in [
+        ("Cargo.toml", true),
+        ("/work/harbor/README.md", true),
+        ("/work/harbor/crates/cart/Cargo.toml", false),
+        ("/work/harbor/docs/README.md", false),
+        ("crates/cart/Cargo.toml", false),
+    ] {
+        let named = names_it(&harbor, edited, &at_the_top);
+        assert_eq!(named, is_in_the_commit, "{edited}");
+    }
+}
+
+#[test]
+fn the_folder_of_the_work_may_be_spelled_in_two_ways() {
+    let linked = work("/private/work/harbor", HARBOR);
     for (edited, is_in_the_commit) in [
         ("src/notes.txt", true),
         ("/work/harbor/src/notes.txt", true),
-        ("notes.txt", false),
-        ("docs/src/notes.txt", false),
-        ("/work/harbor/docs/notes.txt", false),
-        ("/work/harbor/src/old-notes.txt", false),
-        ("", false),
+        ("/private/work/harbor/src/notes.txt", true),
+        ("/work/harbor/other/src/notes.txt", false),
+        ("/private/work/harbor/other/src/notes.txt", false),
+        ("/work/src/notes.txt", false),
+        ("/private/work/harbor-old/src/notes.txt", false),
     ] {
-        let (described, _) = named(
-            &[
-                (TraceKind::Prompt, "Reword the notes"),
-                (TraceKind::FileEdit, edited),
-                (TraceKind::Message, "The notes greet a guest at night."),
-            ],
-            &NOTES,
-        );
-        assert_eq!(described.is_some(), is_in_the_commit, "{edited}");
+        let named = names_it(&linked, edited, &NOTES);
+        assert_eq!(named, is_in_the_commit, "{edited}");
+    }
+}
+
+#[test]
+fn a_project_deeper_in_the_repository_is_counted_from_the_top_of_it() {
+    let deeper = work(HARBOR, "/work/harbor/app");
+    let of_the_app = ["app/src/notes.txt"];
+    for (edited, changed, is_in_the_commit) in [
+        ("src/notes.txt", &of_the_app[..], true),
+        ("/work/harbor/app/src/notes.txt", &of_the_app, true),
+        ("src/notes.txt", &NOTES, false),
+        ("/work/harbor/app/src/notes.txt", &NOTES, false),
+        ("../src/notes.txt", &NOTES, true),
+        ("/work/harbor/src/notes.txt", &NOTES, true),
+    ] {
+        let named = names_it(&deeper, edited, changed);
+        assert_eq!(named, is_in_the_commit, "{edited} in {changed:?}");
+    }
+    let deeper_and_linked = work("/private/work/harbor", "/work/harbor/app");
+    for (edited, changed, is_in_the_commit) in [
+        ("src/notes.txt", &NOTES[..], false),
+        ("/work/harbor/app/src/notes.txt", &NOTES, false),
+        ("src/notes.txt", &of_the_app, false),
+        ("/private/work/harbor/app/src/notes.txt", &of_the_app, true),
+        ("/private/work/harbor/src/notes.txt", &NOTES, true),
+    ] {
+        let named = names_it(&deeper_and_linked, edited, changed);
+        assert_eq!(named, is_in_the_commit, "{edited} in {changed:?}");
     }
 }
 

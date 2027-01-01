@@ -1,7 +1,7 @@
 mod described;
 
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Component, Path, PathBuf};
 
 use ade_core::stays_here::{names_a_sign_in, stays_here};
 use ade_core::timeline::target_of;
@@ -22,7 +22,6 @@ const QUOTE: char = '"';
 const GOES_ON: char = '\\';
 const PICTURE: &str = "[Image #";
 const PICTURE_ENDS: char = ']';
-const FOLDER: char = '/';
 const ENDS: [char; 5] = ['.', '!', '?', ',', ':'];
 const CONSENTS: [&str; 20] = [
     "ok",
@@ -213,7 +212,11 @@ impl Cockpit {
             return None;
         }
         let items = self.state.timeline(session.id)?.items();
-        to_commit(turns_since(items, committed), changed)
+        let work = Work {
+            root: &git.snapshot.root,
+            opened: &session.project_root,
+        };
+        to_commit(turns_since(items, committed), changed, &work)
     }
 
     pub(in crate::cockpit) fn commit_words(&self, session: &TaskSession) -> Option<CommitWords> {
@@ -279,17 +282,42 @@ fn edited_by(item: &TimelineItem) -> Vec<&str> {
     }
 }
 
-fn is_among(changed: &HashSet<&str>, edited: &str) -> bool {
-    let is_whole = Path::new(edited).is_absolute();
-    let mut ends = edited
-        .match_indices(FOLDER)
-        .map(|(at, _)| &edited[at + 1..]);
-    changed.contains(edited) || (is_whole && ends.any(|end| changed.contains(end)))
+struct Work<'a> {
+    root: &'a Path,
+    opened: &'a Path,
 }
 
-fn to_commit<'a>(mut turns: Vec<Turn<'a>>, changed: &[&str]) -> Option<Turn<'a>> {
-    let changed: HashSet<&str> = changed.iter().copied().collect();
-    let is_in_it = |path: &&str| is_among(&changed, path);
+fn plain(path: &Path) -> PathBuf {
+    let mut plain = PathBuf::new();
+    for part in path.components() {
+        match part {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                plain.pop();
+            }
+            other => plain.push(other),
+        }
+    }
+    plain
+}
+
+impl Work<'_> {
+    fn path_in_git(&self, edited: &str) -> Option<PathBuf> {
+        let whole = plain(&self.opened.join(edited));
+        let is_one_folder = self.opened.file_name() == self.root.file_name();
+        let as_opened = || whole.strip_prefix(self.opened).ok();
+        let under_git = whole.strip_prefix(self.root).ok();
+        let inside = under_git.or_else(|| as_opened().filter(|_| is_one_folder));
+        inside.map(Path::to_path_buf)
+    }
+}
+
+fn to_commit<'a>(mut turns: Vec<Turn<'a>>, changed: &[&str], work: &Work<'_>) -> Option<Turn<'a>> {
+    let changed: HashSet<&Path> = changed.iter().map(|file| Path::new(*file)).collect();
+    let is_in_it = |edited: &&str| {
+        let path = work.path_in_git(edited);
+        path.is_some_and(|path| changed.contains(path.as_path()))
+    };
     let still_there = turns
         .iter()
         .position(|turn| turn.edited.iter().any(is_in_it));

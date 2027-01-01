@@ -82,3 +82,28 @@ fn edits_that_are_not_in_the_commit_leave_its_name_to_the_first_request(cx: &mut
     assert_eq!(words.request, None, "the line says it all");
     assert_eq!(committed(&desk, cx), NAMED);
 }
+
+#[gpui_kit::test]
+fn a_file_of_the_same_name_in_another_folder_is_another_file(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, cx);
+    let elsewhere = desk.repo.root.join("other").join(FILE);
+    let here = desk.repo.root.join(FILE);
+    let (elsewhere, here) = (elsewhere.to_string_lossy(), here.to_string_lossy());
+    let steps = [
+        (TraceKind::Prompt, COUNT),
+        (TraceKind::FileEdit, &*elsewhere),
+        (TraceKind::Message, COUNTED),
+        (TraceKind::Prompt, TASK),
+        (TraceKind::FileEdit, &*here),
+        (TraceKind::Message, GREETS),
+    ];
+    turn(&shell, &desk, AgentKind::Shell, &steps, cx);
+    let view = desk.edit(cx);
+    let changed: Vec<&str> = view.files.iter().map(|file| file.path.as_str()).collect();
+    assert_eq!(changed, [FILE], "nothing of the other folder is changed");
+    let words = proposed(&desk, cx).unwrap();
+    assert_eq!(words.subject, DESCRIBED);
+    assert_eq!(words.request.as_deref(), Some(TASK));
+    assert_eq!(committed(&desk, cx), DESCRIBED);
+}
