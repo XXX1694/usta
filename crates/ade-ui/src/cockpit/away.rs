@@ -1,12 +1,10 @@
-use ade_core::{SessionId, time};
-use chrono::{DateTime, Days, Local, NaiveDateTime, NaiveTime, TimeDelta, Utc};
+use ade_core::{SessionId, night, time};
+use chrono::{DateTime, Local, NaiveDateTime, TimeDelta, Utc};
 use gpui_kit::Context;
 
 use super::Cockpit;
 
 const LONG: TimeDelta = TimeDelta::minutes(10);
-const A_NIGHT: TimeDelta = TimeDelta::hours(4);
-const DEEP_NIGHT: u32 = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Absence {
@@ -33,12 +31,10 @@ impl Absence {
             self.from.with_timezone(&Local),
             self.to.with_timezone(&Local),
         );
-        let deep = NaiveTime::from_hms_opt(DEEP_NIGHT, 0, 0).unwrap_or_default();
-        let left = from.date_naive();
-        let nights = [left, left + Days::new(1)].map(|day| day.and_time(deep));
+        let nights = night::deep_hours_after(self.from, &Local);
         let is_covered =
-            |night: &NaiveDateTime| (from.naive_local()..=to.naive_local()).contains(night);
-        self.to - self.from >= A_NIGHT && nights.iter().any(is_covered)
+            |deep: &NaiveDateTime| (from.naive_local()..=to.naive_local()).contains(deep);
+        self.to - self.from >= night::LASTS && nights.iter().any(is_covered)
     }
 
     pub fn seconds(&self) -> u64 {

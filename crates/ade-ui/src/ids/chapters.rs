@@ -12,6 +12,7 @@ pub const SETTINGS_TERMINAL_CHAPTER: &str = "settings-terminal-chapter";
 pub const SETTINGS_SYSTEM_CHAPTER: &str = "settings-system-chapter";
 pub const SETTINGS_PROJECTS_CHAPTER: &str = "settings-projects-chapter";
 pub const SETTINGS_USAGE_CHAPTER: &str = "settings-usage-chapter";
+pub const SETTINGS_HERE_CHAPTER: &str = "settings-here-chapter";
 pub const SETTINGS_USTA_CHAPTER: &str = "settings-usta-chapter";
 pub const SETTINGS_SHORTCUTS_CHAPTER: &str = "settings-shortcuts-chapter";
 
@@ -25,5 +26,6 @@ pub const SETTINGS_TO_TERMINAL: &str = "settings-to-terminal";
 pub const SETTINGS_TO_SYSTEM: &str = "settings-to-system";
 pub const SETTINGS_TO_PROJECTS: &str = "settings-to-projects";
 pub const SETTINGS_TO_USAGE: &str = "settings-to-usage";
+pub const SETTINGS_TO_HERE: &str = "settings-to-here";
 pub const SETTINGS_TO_USTA: &str = "settings-to-usta";
 pub const SETTINGS_TO_SHORTCUTS: &str = "settings-to-shortcuts";

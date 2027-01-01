@@ -69,7 +69,7 @@ use crate::queue::morning::{Night, When};
 use crate::release::count;
 use crate::tips::{self, Tip};
 use crate::tokens::{Type, home as measure, island, leaf as paper, sheet, size, space};
-use crate::{first_tasks, ids, motion, page, surface};
+use crate::{first_tasks, ids, motion, page, surface, week};
 
 const PLACE: &str = "home";
 
@@ -331,7 +331,6 @@ fn home(
         }
         None => (Some(sentence), None),
     };
-    let notice = count::say_it_on_home(window, cx);
     let top = sentence.map(|sentence| {
         let top = surface::island(Material::Card, cx)
             .id(ids::HOME_TOP)
@@ -349,9 +348,10 @@ fn home(
     let body = v_flex()
         .w_full()
         .children(top)
-        .children(notice)
+        .children(count::say_it_on_home(window, cx))
         .children(above)
-        .child(lanes);
+        .child(lanes)
+        .children(week::card(cockpit, window, cx));
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
     let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx);

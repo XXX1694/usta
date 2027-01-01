@@ -11,6 +11,7 @@ use crate::rested::rested;
 use crate::session::TaskSession;
 use crate::time;
 use crate::unsent::Unsent;
+use crate::week::WeekAsk;
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -58,7 +59,16 @@ pub enum StoreAsk {
         session: SessionId,
         link: Box<IssueLink>,
     },
+    Week {
+        ask: WeekAsk,
+    },
     Flush,
+}
+
+impl StoreAsk {
+    pub fn is_lost_on_an_earlier_host(&self) -> bool {
+        matches!(self, StoreAsk::Week { .. })
+    }
 }
 
 impl Store {
@@ -82,6 +92,7 @@ impl Store {
                 None => self.forget_pr(*session),
             },
             StoreAsk::Issue { session, link } => self.keep_issue(*session, link),
+            StoreAsk::Week { ask } => self.keeps_of_the_week(ask),
             StoreAsk::Flush => Ok(()),
             StoreAsk::ChangeOver { file } => self.change_over(file, time::now()).map(drop),
         }

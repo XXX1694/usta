@@ -34,7 +34,7 @@ Read the file of the feature in [references/features](references/features/README
 - `wait <ms>` moves the clock of the script, `rest <ms>` the one on the wall, `next` plays one step of a scene, `repeat <n> <order>`, `carry <x> <y> <file>` and `carry drop` bring files.
 - `record start <file.mp4>` and `record stop` make a film, `--film` records all the orders. `@OUT@` in an order is the path of the picture without `.png`.
 - `scripts/films.sh <program> <folder>` plays `scripts/shots/film-night-*.txt`, `film-preview.txt` and `film-merge.txt` in English, Russian and Kazakh and joins the parts of a film: the films of `promo/catalogue`. `scripts/themes.sh` takes the pictures of `themes`.
-- A word for the stage goes with `--set` or `# env`: `USTA_TEXT`, `USTA_DENSITY`, `USTA_MOTION`, `USTA_STAGE_SERVICES`, `USTA_CROWD=<n>` (n more sessions in the scene, for a crowded strip); for the glass `USTA_DESK` (`white`, `black`, `picture`: what is painted behind the window, since a picture never has the blur of macOS), `USTA_GLASS`, `USTA_TRANSPARENCY=reduced`, `USTA_CONTRAST=more`.
+- A word for the stage goes with `--set` or `# env`: `USTA_TEXT`, `USTA_DENSITY`, `USTA_MOTION`, `USTA_STAGE_SERVICES`, `USTA_STAGE_WEEK=asks` (nobody of the scene works or waits and the first start lies a month back, for the card of the week), `USTA_CROWD=<n>` (n more sessions in the scene, for a crowded strip); for the glass `USTA_DESK` (`white`, `black`, `picture`: what is painted behind the window, since a picture never has the blur of macOS), `USTA_GLASS`, `USTA_TRANSPARENCY=reduced`, `USTA_CONTRAST=more`.
 
 ## When it says no
 

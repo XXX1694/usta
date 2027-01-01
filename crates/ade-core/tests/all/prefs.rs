@@ -53,6 +53,8 @@ fn saved_settings_come_back_and_leave_nothing_else_in_the_folder() {
         status_bar: false,
         counts_me: false,
         menu_bar: Some(true),
+        counts_what_opens: false,
+        asks_what_was_in_the_way: false,
         tongue: Some(Tongue::Russian),
         keys,
         ..Prefs::default()
@@ -340,4 +342,21 @@ fn who_never_chose_about_the_sign_keeps_no_choice_when_another_setting_is_saved(
         prefs.save(&file).unwrap();
         assert_eq!(Prefs::load(&file).unwrap().menu_bar, Some(chosen));
     }
+}
+
+#[test]
+fn what_stays_on_this_mac_is_counted_and_asked_unless_the_file_says_no_or_is_unclear() {
+    let folder = tempfile::tempdir().unwrap();
+    let file = folder.path().join("settings.json");
+    fs::write(&file, r#"{ "sounds": false }"#).unwrap();
+    let usual = Prefs::load(&file).unwrap();
+    assert!(usual.counts_what_opens && usual.asks_what_was_in_the_way);
+    fs::write(
+        &file,
+        r#"{ "counts_what_opens": "perhaps", "asks_what_was_in_the_way": false }"#,
+    )
+    .unwrap();
+    let chosen = Prefs::load(&file).unwrap();
+    assert!(!chosen.counts_what_opens, "an unclear word counts nothing");
+    assert!(!chosen.asks_what_was_in_the_way);
 }

@@ -31,3 +31,4 @@ Steps:
 
 - No run of an agent may count as a person. `--smoke`, `--demo`, `--gallery` and `--data` never ask.
 - A person who already has sessions never sees Welcome; Home must still show the line once, or they stay uncounted.
+- What Usta counts for the person alone, how often the large parts are opened, is in no request: see [only-on-this-mac](only-on-this-mac.md).

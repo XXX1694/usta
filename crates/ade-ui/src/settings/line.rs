@@ -5,16 +5,17 @@ use gpui_kit::{App, Div, ElementId, SharedString, Stateful};
 use crate::page::{self, Aside};
 
 pub(crate) struct Line {
-    said: String,
+    said: SharedString,
     drawn: Stateful<Div>,
 }
 
 impl Line {
     pub(crate) fn told(said: impl Into<String>, drawn: Stateful<Div>) -> Self {
-        Self {
-            said: said.into().to_lowercase(),
-            drawn,
-        }
+        Self::sought_as(said.into().to_lowercase().into(), drawn)
+    }
+
+    pub(super) fn sought_as(said: SharedString, drawn: Stateful<Div>) -> Self {
+        Self { said, drawn }
     }
 
     pub(crate) fn under_a_rule(self, cx: &App) -> Self {

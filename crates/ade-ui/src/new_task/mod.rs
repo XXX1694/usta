@@ -9,6 +9,7 @@ mod told;
 mod view;
 mod when;
 
+use ade_core::week::Opened;
 use ade_core::{
     AfterRule, ProjectId, QueueDraft, QueueTaskId, QueuedTask, RoutineDays, RoutineId, TaskAfter,
     TaskCheck, TaskPlace,
@@ -23,7 +24,7 @@ use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, Subscription, Wi
 use self::issue::Sighted;
 use self::list::List;
 use crate::cockpit::{CenterView, Choices, Cockpit};
-use crate::{demo, dialogs, layout_memory, prefs};
+use crate::{demo, dialogs, layout_memory, prefs, week};
 
 const AT_NIGHT: &str = "02:00";
 const MOST_LINES: usize = 6;
@@ -91,6 +92,7 @@ pub fn open(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) {
         (Some(put_by.draft), (put_by.ticks, put_by.stays_one))
     });
     if let Some(form) = show(cockpit, Purpose::Add, draft, window, cx) {
+        week::opened(Opened::Queue, cockpit.read(cx).pen(), cx);
         form.update(cx, |form, cx| {
             form.stands_as_it_was_put_by(was, window, cx);
         });

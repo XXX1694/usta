@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::{
@@ -51,6 +52,17 @@ pub fn kept(count: usize) -> Kept {
 }
 
 impl Kept {
+    pub fn a_way_back(&self) -> PathBuf {
+        let taken = time::now() - chrono::Duration::days(1);
+        let schema = self.store.schema_version().unwrap() - 1;
+        let when = taken.format("%Y%m%d-%H%M%S-%3f");
+        let copies = self.folder.path().join("copies");
+        std::fs::create_dir_all(&copies).unwrap();
+        let copy = copies.join(format!("usta-v{schema}-{when}.db"));
+        std::fs::copy(self.folder.path().join("usta.db"), &copy).unwrap();
+        copy
+    }
+
     pub fn loses(&self, table: &str) {
         let done = std::process::Command::new("/usr/bin/sqlite3")
             .arg(self.folder.path().join("usta.db"))
