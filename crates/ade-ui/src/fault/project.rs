@@ -85,6 +85,14 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
         )
         .mended_by(Mend::Reveal(settings_file(root)))
         .quiet(),
+        Ground::LockedSettings => Fault::new(
+            "settings-locked",
+            IconName::FileLock,
+            say::fault::claude_settings_are_read_only,
+            say::fault::usta_writes_through_no_link,
+        )
+        .mended_by(Mend::Reveal(settings_file(root)))
+        .quiet(),
         Ground::BrokenSettings { line, said } => {
             let file = settings_file(root);
             Fault::new(
@@ -185,6 +193,7 @@ mod tests {
             Ground::InTheCloud,
             Ground::Silent("Input/output error (os error 5)".to_owned()),
             Ground::LinkedSettings,
+            Ground::LockedSettings,
         ]
     }
 

@@ -112,9 +112,9 @@ impl Machine for ThisMac {
                 .phones
                 .android(whose, device, name.trim())
                 .unwrap_or_else(|| self.emulator(name.trim())),
-            Some((IOS, udid)) => self.simulator(udid.trim()).map_err(|error| {
-                let of_a_phone = self.phones.iphone(device);
-                of_a_phone.unwrap_or(error)
+            Some((IOS, udid)) => self.phones.iphone(whose, device).unwrap_or_else(|| {
+                self.simulator(udid.trim())
+                    .map_err(|error| self.phones.why_no_iphone(device).unwrap_or(error))
             }),
             _ => Err(DeviceError::Refused(format!(
                 "There is no device {device}. See list_devices."

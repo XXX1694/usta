@@ -18,6 +18,7 @@ const SOUNDS_NEED: &str = "`--write-sounds` needs a folder";
 const PLAN_NEEDS: &str = "`--finish-update` needs a plan";
 pub const USAGE: &str = "usage: ade-ui [--smoke] [--demo [--scene <name>]] [--gallery] [--data <file>] [project folder]...";
 const SCREEN_NEEDS: &str = "`--simulator-screen` needs a simulator and a port";
+const IPHONE_NEEDS: &str = "`--iphone-screen` needs an iPhone and its name";
 const BOARD_NEEDS: &str = "`--read-pasteboard` needs a name, a count and a folder";
 const PROXY_NEEDS: &str = "`--mcp` needs `--home <folder>` and `--session <id>`";
 
@@ -38,9 +39,21 @@ pub struct Launch {
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Screening {
-    pub simulator: String,
-    pub port: String,
+pub enum Screening {
+    Simulator { udid: String, port: String },
+    Iphone { udid: String, name: String },
+}
+
+impl Screening {
+    pub fn serves(&self) -> Result<()> {
+        match self {
+            Screening::Simulator { udid, port } => {
+                ade_devices::ios::serve_screen(udid, port).context("showing the simulator's screen")
+            }
+            Screening::Iphone { udid, name } => ade_devices::phones::serve_screen(udid, name)
+                .context("showing the screen of the iPhone"),
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -70,10 +83,16 @@ impl Launch {
                     launch.data = Some(PathBuf::from(file));
                 }
                 ade_devices::ios::SCREEN_FLAG => {
-                    let (Some(simulator), Some(port)) = (args.next(), args.next()) else {
+                    let (Some(udid), Some(port)) = (args.next(), args.next()) else {
                         bail!("{SCREEN_NEEDS}\n{USAGE}");
                     };
-                    launch.screen = Some(Screening { simulator, port });
+                    launch.screen = Some(Screening::Simulator { udid, port });
+                }
+                ade_devices::phones::SCREEN_FLAG => {
+                    let (Some(udid), Some(name)) = (args.next(), args.next()) else {
+                        bail!("{IPHONE_NEEDS}\n{USAGE}");
+                    };
+                    launch.screen = Some(Screening::Iphone { udid, name });
                 }
                 carried::DOOR => {
                     let (Some(name), Some(written), Some(folder)) =
@@ -327,13 +346,22 @@ mod tests {
         let helping = parse(&["--simulator-screen", "udid", "port"]).unwrap_or_default();
         assert_eq!(
             helping.screen,
-            Some(Screening {
-                simulator: "udid".to_owned(),
+            Some(Screening::Simulator {
+                udid: "udid".to_owned(),
                 port: "port".to_owned(),
             })
         );
         assert_eq!(parse(&[]).unwrap_or_default().screen, None);
         assert!(parse(&["--simulator-screen", "udid"]).is_err());
+    }
+
+    #[test]
+    fn the_iphone_helper_mode_takes_any_name_of_a_phone() {
+        let helping = parse(&["--iphone-screen", "udid", "--my phone"]).unwrap_or_default();
+        let udid = "udid".to_owned();
+        let name = "--my phone".to_owned();
+        assert_eq!(helping.screen, Some(Screening::Iphone { udid, name }));
+        assert!(parse(&["--iphone-screen", "udid"]).is_err());
     }
 
     #[test]

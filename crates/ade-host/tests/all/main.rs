@@ -5,6 +5,7 @@ mod own_process;
 
 mod awake;
 mod bases;
+mod cut;
 mod door;
 mod ends;
 mod events;

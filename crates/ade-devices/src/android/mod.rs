@@ -14,6 +14,7 @@ mod input;
 mod keys;
 mod link;
 mod live;
+mod mirror;
 mod phone;
 mod reader;
 mod settings;
@@ -184,7 +185,9 @@ impl Sdk {
     }
 
     pub fn attach_a_phone(&self, serial: &str) -> Result<AndroidDevice, DeviceError> {
-        Link::to_a_phone(&self.adb, serial).map(AndroidDevice::over)
+        let mut link = Link::to_a_phone(&self.adb, serial)?;
+        link.streams = self.reads_fast;
+        Ok(AndroidDevice::over(link))
     }
 
     pub(crate) fn by_cable(&self, serial: &str) -> Result<AndroidByCable, DeviceError> {

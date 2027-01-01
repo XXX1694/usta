@@ -14,8 +14,15 @@ use crate::{ids, layout_memory};
 
 fn body(why: Option<&SharedString>, news: &[SharedString], cx: &App) -> impl IntoElement + use<> {
     let is_silent = why.is_none() && news.is_empty();
+    let said: Vec<&str> = why
+        .into_iter()
+        .chain(news)
+        .map(SharedString::as_ref)
+        .collect();
+    let said = SharedString::from(said.join("\n"));
     v_flex()
         .id(ids::RELEASE_NEWS)
+        .aria_label(said)
         .w_full()
         .gap(space::S2)
         .children(why.map(|why| div().text_color(cx.theme().foreground).child(why.clone())))

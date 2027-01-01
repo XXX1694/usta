@@ -73,7 +73,7 @@ fn points_at_what_was_seen(steps: &[Step]) -> bool {
 pub(super) fn play(toolbox: &Toolbox, asked: &Asked, stop: &Stop) -> Result<Reply, String> {
     let bench = toolbox.bench(asked.session);
     let given = &asked.arguments["steps"];
-    let nothing_started = bench.work().screens.is_empty();
+    let nothing_started = !bench.work().has_one_to_act_on();
     if nothing_started && opens_first(given).is_some_and(|target| web_address(target).is_ok()) {
         start(&bench, WEB)?;
     }

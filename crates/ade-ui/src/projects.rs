@@ -354,15 +354,33 @@ pub fn confirm_removal(
             let Some(name) = known.map(|project| project.name.clone()) else {
                 return;
             };
+            let asks_about_a_line = farewell.asks_about_a_line();
             let question = Question {
                 title: say::projects::remove_from_usta(name).into(),
                 note: told_before_removal(&cockpit, project, farewell, cx).into(),
                 answer: say::projects::remove_project(),
                 weight: Weight::Destructive,
             };
-            ask(question, window, cx, move |_, cx| {
+            let other = cockpit.clone();
+            let removes = move |_: &mut Window, cx: &mut App| {
                 cockpit.update(cx, |cockpit, cx| cockpit.remove_project(project, cx));
-            });
+            };
+            if !asks_about_a_line {
+                return ask(question, window, cx, removes);
+            }
+            let with_the_line = say::settings::with_the_line();
+            ask_with_another_way(
+                question,
+                with_the_line,
+                window,
+                cx,
+                removes,
+                move |_, cx| {
+                    other.update(cx, |cockpit, cx| {
+                        cockpit.remove_project_and_its_unmarked_line(project, cx);
+                    });
+                },
+            );
         })
         .ok();
     });

@@ -107,6 +107,18 @@ async fn a_host_that_stops_lets_go_of_who_is_done_and_cuts_who_works() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn who_is_done_stays_ready_when_its_agent_is_ended_from_outside() {
+    let mut yard = Yard::opens().await;
+    let done = is_done(&mut yard, "it is ended from outside").await;
+    let agent = yard.terminal_of(done).await.unwrap();
+    yard.window.attaches(agent).await;
+    std::fs::write(yard.at("ends"), "").unwrap();
+    let ends = ends_of(&mut yard, 1).await;
+    assert!(!ends[0].by_usta, "{ends:?}");
+    comes("the task to be ready", || is_only_ready(&yard, done)).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_way_the_person_did_not_take_is_over_and_not_ready() {
     let mut yard = Yard::opens().await;
     let draft = ways(&yard, "Fix the total", &["", "Keep the names"]);

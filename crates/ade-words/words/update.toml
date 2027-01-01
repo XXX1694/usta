@@ -107,6 +107,11 @@ with = ["percent"]
 en = "Stopped at {percent}%"
 ru = "Обрыв на {percent}%"
 
+[refused]
+room = { px = 130, face = "note" }
+en = "GitHub said no"
+ru = "GitHub отказал"
+
 [needs_room]
 with = ["size"]
 en = "Needs {size}"
@@ -194,6 +199,15 @@ ru = "Это не тот файл, что был опубликован. Usta е
 [why_stopped]
 en = "The connection broke off. The next try goes on from there."
 ru = "Связь оборвалась. Следующая попытка продолжит с этого места."
+
+[why_refused]
+en = "GitHub answered but did not give the new version. Try again later, sometimes it wants an hour of rest."
+ru = "GitHub ответил, но новую версию не отдал. Попробуйте позже, иногда ему нужен час отдыха."
+
+[why_ready]
+with = ["folder"]
+en = "The new version is loaded and checked. Its image lies in {folder} until it has started."
+ru = "Новая версия загружена и проверена. Её образ лежит в {folder}, пока она не запустится."
 
 [why_no_room]
 with = ["folder", "size"]

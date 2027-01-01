@@ -1,6 +1,6 @@
 "NSAppleEventsUsageDescription" = "Программа, которую вы запустили в Usta, хочет управлять другим приложением.";
 "NSMicrophoneUsageDescription" = "Usta слушает, пока вы диктуете; программа, которую вы запустили, тоже может пользоваться микрофоном.";
-"NSCameraUsageDescription" = "Программа, которую вы запустили в Usta, хочет видеть камеру.";
+"NSCameraUsageDescription" = "Usta показывает экран iPhone на кабеле, а для macOS это камера; программа, которую вы запустили, тоже может пользоваться камерой.";
 "NSDesktopFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы на рабочем столе.";
 "NSDocumentsFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы в «Документах».";
 "NSDownloadsFolderUsageDescription" = "Вашему проекту или программе, которую вы запустили в Usta, нужны файлы в «Загрузках».";

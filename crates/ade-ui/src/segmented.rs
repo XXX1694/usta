@@ -82,6 +82,26 @@ impl Segment {
     }
 }
 
+pub fn fits_at_its_shortest(segments: &[Segment], room: Pixels, window: &Window, cx: &App) -> bool {
+    let words = segments.iter().map(|segment| {
+        let word = segment.shorter.as_ref().unwrap_or(&segment.label);
+        let signs = (size::DOT + space::S1) * segment.signs.len() as f32;
+        px(width_of(
+            word,
+            face::META.px(),
+            FontWeight::MEDIUM,
+            window,
+            cx,
+        )) + signs
+    });
+    let air = air_between(segments.len(), space::S1);
+    words.fold(air, |sum, word| sum + word) <= room
+}
+
+fn air_between(count: usize, pad: Pixels) -> Pixels {
+    (pad * 2. + space::S1) * count.saturating_sub(1) as f32
+}
+
 fn usual_pad() -> Pixels {
     space::S2 + space::S0_5
 }
@@ -112,10 +132,9 @@ pub fn segmented_within(
     (window, cx): (&Window, &App),
 ) -> Tabs {
     let mut segments: Vec<Segment> = segments.into_iter().collect();
-    let gaps = segments.len().saturating_sub(1) as f32;
     let fits = |segments: &[Segment], pad: Pixels| {
         let words = segments.iter().map(|segment| segment.width(window, cx));
-        let air = (pad * 2. + space::S1) * gaps;
+        let air = air_between(segments.len(), pad);
         words.fold(air, |sum, word| sum + word) <= room
     };
     let pad = match fits(&segments, usual_pad()) {
@@ -195,9 +214,17 @@ fn track(
                 .px(pad)
                 .rounded(radius::MD)
                 .text_color(if missing { idle } else { quiet })
+                .when(!missing, |tab| {
+                    tab.hover(move |tab| {
+                        let tab = tab.text_color(bright);
+                        match chosen {
+                            true => tab,
+                            false => tab.bg(hover.opacity(HOVERED)),
+                        }
+                    })
+                })
                 .when(!missing && !chosen, |tab| {
-                    tab.hover(move |tab| tab.text_color(bright).bg(hover.opacity(HOVERED)))
-                        .active(move |tab| tab.bg(pressed))
+                    tab.active(move |tab| tab.bg(pressed))
                 })
                 .focus_visible(move |tab| tab.shadow(focus.clone()))
                 .styles(move |styles| styles.selected(move |tab| tab.text_color(bright)))

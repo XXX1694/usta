@@ -34,6 +34,7 @@ pub(crate) struct Screen {
     pub id: String,
     pub platform: &'static str,
     pub label: String,
+    pub is_only_shown: bool,
     name: OnceLock<String>,
     pub live: Live,
     pub eyes: Eyes,
@@ -56,11 +57,13 @@ impl Drop for Lease {
 impl Screen {
     pub(crate) fn start(id: &str, device: Box<dyn Device>) -> Arc<Self> {
         let (platform, label, given) = (device.platform(), device.label(), device.live());
+        let is_only_shown = device.is_only_shown();
         let device = Arc::new(Mutex::new(device));
         Arc::new(Self {
             id: id.to_owned(),
             platform,
             label,
+            is_only_shown,
             name: OnceLock::new(),
             live: given.unwrap_or_else(|| polled(Arc::clone(&device), "", NO_STREAM)),
             device,

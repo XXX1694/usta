@@ -59,8 +59,7 @@ pub fn run(launch: Launch) -> Result<()> {
         return tools::serve(proxying);
     }
     if let Some(screening) = &launch.screen {
-        return ade_devices::ios::serve_screen(&screening.simulator, &screening.port)
-            .context("showing the simulator's screen");
+        return screening.serves();
     }
     if let Some(board) = &launch.fetch {
         return carried::serve(board).context("reading the pasteboard");

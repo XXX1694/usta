@@ -384,6 +384,14 @@ impl ScreenView {
         self.bench.acts.news()
     }
 
+    pub fn is_only_shown(&self) -> bool {
+        self.screen.is_only_shown
+    }
+
+    pub fn keeps_a_still(&self) -> Result<String, String> {
+        self.bench.keeps_a_still(&self.screen)
+    }
+
     pub fn live(&self) -> &Live {
         &self.screen.live
     }

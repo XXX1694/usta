@@ -131,6 +131,22 @@ pub trait Foot: Styled + Sized {
 
 impl<T: Styled> Foot for T {}
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Stretch {
+    pub left: Pixels,
+    pub right: Pixels,
+}
+
+impl Stretch {
+    pub fn beyond<E: Styled>(self, sheet: E) -> E {
+        sheet.left(-self.left).right(-self.right)
+    }
+
+    pub fn within<E: Styled>(self, inside: E) -> E {
+        inside.left(self.left).right(self.right)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Seam {
     Left,

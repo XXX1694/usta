@@ -62,7 +62,8 @@ fn the_question_before_usta_leaves_says_what_is_not_given_back_whole_and_it_is_s
          Usta writes its lines again when Claude Code is started there.\n\n\
          2 files go: they held only Usta's lines.\n\
          1 file cannot be changed and stays as it is.\n\
-         In 1 project the line for this file stays in .git/info/exclude."
+         In 1 project .git/info/exclude has a line for this file that Usta has no note of: \
+         an earlier Usta wrote it, or you did. It stays unless you say otherwise."
     );
     click(ids::QUESTION_ANSWER, cx);
 
@@ -166,8 +167,9 @@ fn the_question_before_a_project_goes_says_what_becomes_of_its_settings(cx: &mut
         (
             blog,
             "older copies go now. The files on disk stay, only .claude/settings.local.json \
-             goes: it held nothing but Usta's lines. The line for it stays in \
-             .git/info/exclude.",
+             goes: it held nothing but Usta's lines. In .git/info/exclude there is a line \
+             for it that Usta has no note of: an earlier Usta wrote it, or you did. It stays \
+             unless you say otherwise.",
         ),
     ] {
         cx.update(|window, cx| projects::confirm_removal(&stand.cockpit, project, window, cx));

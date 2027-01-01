@@ -302,9 +302,20 @@ fn on_a_phone(
         Surface::IosSim => say::wired::no_iphone_screen(&on.name),
         _ => say::wired::nothing_on_screen().to_owned(),
     };
-    let help = div()
+    let why = cockpit.why_no_picture(session).map(|why| {
+        div()
+            .id(ids::PREVIEW_NO_PICTURE)
+            .child(say::again(why).into_owned())
+            .test_support()
+    });
+    let help = v_flex()
+        .max_w(width::NOTE)
+        .items_center()
+        .text_center()
+        .gap(space::S1)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
+        .children(why)
         .child(say::wired::iphone_runs_it());
     let help = (surface == Surface::IosSim).then(|| help.into_any_element());
     Some(Stage::filled(

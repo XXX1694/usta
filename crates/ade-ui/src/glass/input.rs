@@ -40,6 +40,10 @@ impl Wheels {
 }
 
 impl Screen {
+    pub(super) fn takes_a_hand(&self) -> bool {
+        self.can_be_touched() && self.status().source.grip.fingers > 0
+    }
+
     pub(super) fn send(&self, touch: Touch, cx: &mut Context<Self>) {
         self.live.hand().send(Act::Touch(touch));
         self.touches
@@ -55,7 +59,7 @@ impl Screen {
         self.focus.focus(window, cx);
         cx.stop_propagation();
         let place = self.place_at(event.position).filter(|at| at.is_inside());
-        let Some(at) = place.filter(|_| self.can_be_touched()) else {
+        let Some(at) = place.filter(|_| self.takes_a_hand()) else {
             return;
         };
         self.pointer = Some(at);
@@ -176,7 +180,7 @@ impl Screen {
     }
 
     pub(super) fn rolled(&mut self, event: &ScrollEvent, _: &mut Window, cx: &mut Context<Self>) {
-        let Some(laid) = self.laid.get().filter(|_| self.can_be_touched()) else {
+        let Some(laid) = self.laid.get().filter(|_| self.takes_a_hand()) else {
             return;
         };
         let Some(at) = laid.share_at(event.position).filter(|at| at.is_inside()) else {

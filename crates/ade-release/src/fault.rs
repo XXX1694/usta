@@ -13,6 +13,8 @@ pub enum Fault {
     Cancelled,
     #[error("the download stopped at {at}%")]
     Stopped { at: u8 },
+    #[error("GitHub did not give the file")]
+    Refused,
     #[error("the file is not the one that was published")]
     Damaged,
     #[error("{} needs {needs} bytes of free space", folder.display())]
@@ -63,6 +65,7 @@ impl Fault {
         match self {
             Fault::Cancelled => "cancelled",
             Fault::Stopped { .. } => "stopped",
+            Fault::Refused => "refused",
             Fault::Damaged => "damaged",
             Fault::NoRoom { .. } => "no room",
             Fault::NoRights { .. } => "no rights",

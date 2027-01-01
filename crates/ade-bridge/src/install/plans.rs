@@ -13,6 +13,7 @@ use super::trees::{self, Trees};
 use super::{Health, Installer, unusable};
 use crate::error::BridgeError;
 
+const ONLY_TO_BE_READ: &str = "it may only be read, and Usta leaves such a file alone";
 const OLD_LINES_BEHIND: &str = "it is a link, and the file behind it holds lines of an older Usta: \
      take every hook that names usta-hook out of it, or put a file in the place of the link";
 
@@ -35,6 +36,9 @@ impl Installer {
         let found = text_of(&path)?;
         let mut settings = parsed(&path, found.as_deref())?;
         let had_ours = self.holds_ours(&settings);
+        if !had_ours && ade_project::may_only_be_read(&path) {
+            return Err(unusable(&path, ONLY_TO_BE_READ));
+        }
         let stood = settings.clone();
         let bare = self.trimmed(found.as_deref(), &mut settings);
         self.adds_its_groups(&path, &mut settings)?;
@@ -132,7 +136,7 @@ impl Installer {
         let a_tree_needs_the_line = a_copy_keeps_its_file || beside.iter().any(has_a_file);
         let mut steps = self.would_leave(root)?;
         if let Some(trees) = &trees {
-            lets_the_line_go((root, trees), a_tree_needs_the_line, &mut steps);
+            self.lets_the_line_go((root, trees), a_tree_needs_the_line, &mut steps);
             steps.not_its_copies.clone_from(&trees.strangers);
         } else {
             steps.may_have_copies = trees::may_have_copies_nobody_finds(root);
@@ -215,19 +219,30 @@ impl Installer {
         self.strip(settings);
         layout::without_ours(found?, line_is_ours, settings)
     }
-}
 
-fn lets_the_line_go((root, trees): (&Path, &Trees), a_tree_needs_it: bool, steps: &mut Steps) {
-    let noted = steps.shelf.holds(&trees.home);
-    let excluded = noted.and_then(|noted| noted.excluded);
-    let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);
-    steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(trees);
-    steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
-    let noted_at = trees.noted_apart_from(root);
-    if let (Line::Kept, Then::Forgets, None) = (line, &steps.then, &noted_at) {
-        steps.then = Then::Notes(Was::Unknown, excluded);
+    fn lets_the_line_go(
+        &self,
+        (root, trees): (&Path, &Trees),
+        a_tree_needs_it: bool,
+        steps: &mut Steps,
+    ) {
+        let noted = steps.shelf.holds(&trees.home);
+        let noted = noted.and_then(|noted| noted.excluded);
+        let was_here = steps.does_to(&Self::settings_path(root)).is_some();
+        let is_a_question = noted.is_none() && was_here;
+        let could_go = is_a_question && out_of_git::could_go(trees, a_tree_needs_it);
+        let is_taken = could_go && self.takes_unmarked_lines;
+        let excluded = noted.or(is_taken.then_some(out_of_git::UNMARKED));
+        let line = out_of_git::lets_go(trees, excluded, a_tree_needs_it, steps);
+        steps.keeps_the_line = line != Line::Taken && out_of_git::holds_the_line(trees);
+        steps.keeps_its_own_line = line == Line::Kept && steps.keeps_the_line;
+        steps.keeps_an_unmarked_line = could_go && !is_taken;
+        let noted_at = trees.noted_apart_from(root);
+        if let (Line::Kept, Then::Forgets, None) = (line, &steps.then, &noted_at) {
+            steps.then = Then::Notes(Was::Unknown, excluded);
+        }
+        steps.goes = excluded.map(|excluded| OfTheLine { excluded, noted_at });
     }
-    steps.goes = excluded.map(|excluded| OfTheLine { excluded, noted_at });
 }
 
 pub(super) fn is_a_link(path: &Path) -> bool {

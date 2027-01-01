@@ -82,6 +82,7 @@ const CHANGES: [&str; 14] = [
     "put",
     "rm",
 ];
+const SCREEN_OF_AN_IPHONE: &str = "--iphone-screen";
 const OF_AN_IPHONE: [&str; 6] = ["install", "uninstall", "launch", "reboot", "to", "unpair"];
 const ENDS_A_PHONE: [&str; 3] = [
     "android.intent.action.master_clear",
@@ -246,6 +247,7 @@ impl Shell {
             "flutter" => builds::by_flutter(args),
             "gradle" | "gradlew" => builds::by_gradle(args, inside.serial.as_deref()),
             "xcodebuild" => builds::by_xcodebuild(args),
+            _ if args.iter().any(|word| word == SCREEN_OF_AN_IPHONE) => Some(Harm::ToAPhone),
             _ if builds::is_a_kit(name) => builds::by_a_kit(args),
             _ if builds::only_knows_phones(name, args) => Some(Harm::ToAPhone),
             _ => None,

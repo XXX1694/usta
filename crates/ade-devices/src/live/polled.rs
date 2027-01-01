@@ -25,19 +25,27 @@ type Shared = Arc<Mutex<Box<dyn Device>>>;
 
 type Carry = Box<dyn FnMut(Act, &Feed) -> Result<(), DeviceError> + Send>;
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Shift {
+    #[default]
+    Works,
+    StandsAside,
+    IsOver,
+}
+
 #[derive(Default)]
 struct Relief {
-    is_here: Mutex<bool>,
+    shift: Mutex<Shift>,
     bell: Arc<Bell>,
 }
 
 impl Relief {
-    fn is_here(&self) -> MutexGuard<'_, bool> {
-        self.is_here.lock().unwrap_or_else(PoisonError::into_inner)
+    fn shift(&self) -> MutexGuard<'_, Shift> {
+        self.shift.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn comes(&self) {
-        *self.is_here() = true;
+    fn turns(&self, shift: Shift) {
+        *self.shift() = shift;
         self.bell.ring();
     }
 }
@@ -57,13 +65,22 @@ impl StandIn {
         self.feed.work_through(source(why));
     }
 
+    pub(crate) fn steps_aside(&self, better: Source) {
+        self.relief.turns(Shift::StandsAside);
+        self.feed.work_through(better);
+    }
+
+    pub(crate) fn steps_in(&self) {
+        self.relief.turns(Shift::Works);
+    }
+
     pub(crate) fn is_relieved_by(
         &self,
         better: Source,
         carry: impl FnMut(Act, &Feed) -> Result<(), DeviceError> + Send + 'static,
     ) {
         let mut way = self.way.lock().unwrap_or_else(PoisonError::into_inner);
-        self.relief.comes();
+        self.relief.turns(Shift::IsOver);
         *way = Box::new(carry);
         self.feed.work_through(better);
     }
@@ -119,11 +136,18 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
     let mut last: Option<Arc<Frame>> = None;
     let mut resting = true;
     let mut failures = 0;
-    while !wish.closed && !*relief.is_here() {
-        let pause = match wish.pace {
-            Pace::Full => FULL,
-            Pace::Low => LOW,
-            Pace::Paused => {
+    while !wish.closed {
+        let shift = *relief.shift();
+        if shift == Shift::IsOver {
+            return;
+        }
+        let pause = match (shift, wish.pace) {
+            (Shift::Works, Pace::Full) => FULL,
+            (Shift::Works, Pace::Low) => LOW,
+            _ => {
+                if shift == Shift::StandsAside {
+                    (last, failures) = (None, 0);
+                }
                 if !resting {
                     locked(device).rest();
                     resting = true;
@@ -149,8 +173,8 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
             Ok(None) => failures = 0,
             Err((why, error)) => {
                 failures += 1;
-                let is_relieved = relief.is_here();
-                if failures == PATIENCE && !*is_relieved {
+                let shift = relief.shift();
+                if failures == PATIENCE && *shift == Shift::Works {
                     tracing::warn!(%error, "the pictures of a device stopped");
                     feed.say(State::Lost {
                         why: why.to_owned(),
@@ -164,8 +188,8 @@ fn watch(device: &Shared, feed: &Feed, relief: &Relief) {
 }
 
 fn show(frame: Frame, last: &mut Option<Arc<Frame>>, feed: &Feed, relief: &Relief) {
-    let is_relieved = relief.is_here();
-    if *is_relieved {
+    let shift = relief.shift();
+    if *shift != Shift::Works {
         return;
     }
     if last.as_deref() == Some(&frame) {
@@ -226,7 +250,12 @@ impl Carrier {
     }
 
     fn look_again(&self, feed: &Feed) {
-        if self.pressed.is_some() || feed.is_over() || feed.wish().pace == Pace::Paused {
+        let is_working = *self.relief.shift() == Shift::Works;
+        if !is_working
+            || self.pressed.is_some()
+            || feed.is_over()
+            || feed.wish().pace == Pace::Paused
+        {
             return;
         }
         let taken = locked(&self.device).frame();

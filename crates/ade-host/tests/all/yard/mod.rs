@@ -64,6 +64,7 @@ $more"
   case "$text" in
   *crash*) exit 3 ;;
   *'hangs up'*) trap 'exit 3' HUP ;;
+  *'is ended from outside'*) (until [ -e '@ROOT@/ends' ]; do sleep 0.05; done; kill -TERM $$) > /dev/null 2>&1 & ;;
   continue)
     [ ! -e '@ROOT@/falls-again' ] || exit 3
     while [ -e '@ROOT@/holds-on' ]; do sleep 0.05; done

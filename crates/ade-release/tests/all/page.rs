@@ -13,6 +13,7 @@ pub struct Serves {
     pub waits: Option<Duration>,
     pub answers: Option<&'static str>,
     pub knows_no_ranges: bool,
+    pub refuses_the_rest: bool,
 }
 
 pub struct Page {
@@ -70,7 +71,9 @@ fn answer(mut guest: TcpStream, serves: &Serves, heard: &Mutex<Vec<String>>) {
         .and_then(|it| it.trim_end_matches('-').parse::<usize>().ok());
     let told = format!("{first} {}", range.unwrap_or_default());
     heard.lock().unwrap().push(told.trim().to_owned());
-    if let Some(status) = serves.answers {
+    let has_no_rest = from.filter(|_| serves.refuses_the_rest);
+    let has_no_rest = has_no_rest.map(|_| "416 Range Not Satisfiable");
+    if let Some(status) = serves.answers.or(has_no_rest) {
         write!(
             guest,
             "HTTP/1.1 {status}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"

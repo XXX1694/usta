@@ -82,6 +82,10 @@ ru = "Прежние состояния его файлов останутся �
 en = "The line for it stays in .git/info/exclude."
 ru = "Строка о нём останется в .git/info/exclude."
 
+[line_unmarked]
+en = "In .git/info/exclude there is a line for it that Usta has no note of: an earlier Usta wrote it, or you did. It stays unless you say otherwise."
+ru = "В .git/info/exclude есть строка о нём, о которой у Usta нет записи: её добавила прежняя Usta или вы. Она останется, если вы не решите иначе."
+
 [remove_from_usta]
 with = ["name"]
 en = "Remove {name} from Usta?"

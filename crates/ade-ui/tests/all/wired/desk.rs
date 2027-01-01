@@ -19,6 +19,7 @@ use crate::support::{cockpit, frame, open, use_plain_shell, wait_until};
 
 pub const ANDROID: &str = "android:R58N12ABCDE";
 pub const IPHONE: &str = "ios:00008120-000A1C2E3F40001E";
+pub const OTHER_IPHONE: &str = "ios:00008120-000B2D3F4A51002F";
 pub const RUNS: &str = "./flutter run";
 pub const FLUTTER: &str = "stty -icanon -echo\necho \"asked $*\"\n\
     echo 'flutter: cart opened'\n\
@@ -29,8 +30,19 @@ pub const FLUTTER: &str = "stty -icanon -echo\necho \"asked $*\"\n\
 pub const NOT_SIGNED: &str = "echo 'Error: Signing for \"Runner\" requires a development team. Select \
                           a development team in the Signing & Capabilities editor.'\nexit 1\n";
 
+const XCRUN: &str = "for last in \"$@\"; do :; done\ncp \"$1/iphones\" \"$last\"\n";
+const HELPER: &str = "while letter=$(dd bs=1 count=1 2>/dev/null); [ -n \"$letter\" ]; do\n\
+    [ \"$letter\" = p ] || cat \"$1/shot\"\ndone\n";
+
+fn pretended(folder: &Path, name: &str, text: &str) -> Program {
+    written_in(folder, name, text);
+    let script = folder.join(name).to_string_lossy().into_owned();
+    let folder = folder.to_string_lossy().into_owned();
+    Program::at("/bin/sh").with(&[&script, &folder])
+}
+
 pub struct Desk {
-    _home: TempDir,
+    pub home: TempDir,
     pub folder: TempDir,
     pub shell: Entity<Shell>,
     pub cockpit: Entity<Cockpit>,
@@ -51,6 +63,17 @@ impl Machine for Harbor {
 
     fn start(&self, device: &str) -> Result<Box<dyn Device>, DeviceError> {
         self.screens.start(device)
+    }
+
+    fn start_for(
+        &self,
+        whose: Option<SessionId>,
+        device: &str,
+    ) -> Result<Box<dyn Device>, DeviceError> {
+        match device == IPHONE || device == OTHER_IPHONE {
+            true => self.phones.start_for(whose, device),
+            false => self.screens.start(device),
+        }
     }
 
     fn lets_in(&self, session: SessionId, phone: &str) {
@@ -132,12 +155,14 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
     std::fs::set_permissions(root.join("flutter"), executable).unwrap();
     let notes = Notes::default();
     notes.show_a_phone_screen();
-    let xcrun = Program::at("/usr/bin/false");
+    let xcrun = pretended(home.path(), "xcrun", XCRUN);
+    let lookout = Lookout::with(None, Some(xcrun));
+    let lookout = lookout.screened_by(pretended(home.path(), "helper", HELPER));
     let machine = Arc::new(Harbor {
         screens: TwoPhones {
             notes: notes.clone(),
         },
-        phones: ThisMac::default().seeing_phones_by(Lookout::with(None, Some(xcrun))),
+        phones: ThisMac::default().seeing_phones_by(lookout),
     });
     let toolbox = Toolbox::on(EventBus::new(256), home.path(), machine);
     let cockpit = cockpit(&shell, cx);
@@ -160,7 +185,7 @@ pub fn desk<'a>(flutter: &str, cx: &'a mut TestAppContext) -> (Desk, &'a mut Vis
         })
     });
     let desk = Desk {
-        _home: home,
+        home,
         folder,
         shell,
         cockpit,

@@ -90,6 +90,7 @@ impl Stand {
             forgets: Arc::new(move || {
                 swept.fetch_add(1, Ordering::SeqCst);
             }),
+            room: Some(PathBuf::from("/work/update")),
         };
         let door: release::Door = Arc::new(move || heard.lock().unwrap().clone());
         cx.update(|_, cx| release::watch("0.2.0", Some("31"), door, hands, cx));

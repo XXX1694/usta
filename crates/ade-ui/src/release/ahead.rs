@@ -12,6 +12,7 @@ use super::update::{Shared, Update, flies_once};
 use crate::prefs::AppPrefs;
 use crate::{layout_memory, prefs};
 
+const QUIT: &str = "quit";
 static OUT: Stage = Stage::Out;
 
 #[derive(Default)]
@@ -37,10 +38,10 @@ fn is_refused(there: &Release, cx: &App) -> bool {
     kept.and_then(|tag| Release::tagged(&tag)).as_ref() == Some(there)
 }
 
-pub(super) fn hears_what_came_of_it(has_come_back: bool, cx: &mut App) {
+pub(super) fn hears_what_came_of_it(is_condemned: bool, cx: &mut App) {
     layout_memory::change(cx, |kept| {
         let left = kept.release_left.take();
-        if has_come_back {
+        if is_condemned {
             kept.release_refused = left.or_else(|| kept.release.clone());
         }
     });
@@ -110,7 +111,12 @@ impl Update {
 
     fn has_room_for(&self, there: &Release) -> bool {
         match &self.stage {
-            Stage::Out | Stage::Failed(Trouble::Fault(Fault::Stopped { .. })) => true,
+            Stage::Out => true,
+            Stage::Failed(Trouble::Fault(fault)) => match fault {
+                Fault::Stopped { .. } | Fault::Refused | Fault::Taken { .. } => true,
+                Fault::Tool { tool } => *tool == QUIT,
+                _ => false,
+            },
             Stage::Ready(staged) => staged.release != *there,
             _ => false,
         }

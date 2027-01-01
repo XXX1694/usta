@@ -104,7 +104,7 @@ impl Drive {
                 None => self.prepares(id),
             },
             Rise::GoesOn(why) => match session {
-                Some(session) => self.goes_on_talking(id, &session, why),
+                Some(session) => self.goes_on_talking(id, &session, why).await,
                 None => self.prepares(id),
             },
             Rise::AsksTheTalk(why) => self.asks_the_talk(id, &task, session, why).await,
@@ -157,11 +157,14 @@ impl Drive {
         let known = self.desk.asks(move |store| store.send(&key)).await;
         let typed = known.ok().flatten().and_then(|send| send.typed_at);
         let was_heard = match typed {
-            Some(typed) => self.desk.was_told(&session, words.text(), typed).await,
+            Some(typed) => {
+                self.desk.was_told(&session, words.text(), typed).await
+                    || task.started_at.is_none() && self.heard_the_task(task, &session, typed).await
+            }
             None => false,
         };
         if !was_heard && !is_the_task {
-            return self.goes_on_talking(id, &session, why);
+            return self.goes_on_talking(id, &session, why).await;
         }
         if !was_heard {
             return self.starts_again(id, session.id, None, Some(why));
@@ -174,8 +177,11 @@ impl Drive {
         self.was_cut(id, Some(session)).await;
     }
 
-    fn goes_on_talking(&mut self, id: QueueTaskId, session: &TaskSession, why: SendWhy) {
-        let conversation = session.agent_session.clone();
+    async fn goes_on_talking(&mut self, id: QueueTaskId, session: &TaskSession, why: SendWhy) {
+        let Some(task) = self.task(id).cloned() else {
+            return;
+        };
+        let conversation = self.talk_that_knows(&task, session).await;
         self.starts_again(id, session.id, conversation.as_deref(), Some(why));
     }
 
@@ -211,6 +217,12 @@ impl Drive {
     }
 
     async fn was_cut(&mut self, id: QueueTaskId, session: Option<Arc<TaskSession>>) {
+        let not_begun = self.task(id).filter(|task| task.started_at.is_none());
+        if let Some((task, session)) = not_begun.cloned().zip(session.as_ref())
+            && self.talk_that_knows(&task, session).await.is_some()
+        {
+            self.moves(id, QueueNews::Heard).await;
+        }
         let news = QueueNews::Fell(Cause::Cut);
         let moved = self.moves_with(id, news, Some(RunWhy::Mend)).await;
         let Some(moved) = moved.filter(|moved| moved.task.step == QueueStep::Starting) else {
@@ -219,13 +231,15 @@ impl Drive {
         let Some(session) = session else {
             return self.prepares(id);
         };
-        let conversation = session.agent_session.clone();
+        let conversation = self.talk_that_knows(&moved.task, &session).await;
         self.starts_again(id, session.id, conversation.as_deref(), moved.sends);
     }
 }
 
 #[cfg(test)]
 mod tests {
+    mod nights;
+
     use ade_core::{Base, Engine, ProjectId, QueueDraft, QueueReason};
     use ade_project::Check;
     use ade_project::gates::Outcome;

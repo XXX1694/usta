@@ -74,9 +74,11 @@ pub(super) fn listened_to(
     };
     let pointing = screen.read(cx).pointing().clone();
     let reads = view.clone();
-    pointing.update(cx, |pointing, _| {
-        pointing.reads_with(Arc::new(move || reads.sketch()));
-    });
+    if !view.is_only_shown() {
+        pointing.update(cx, |pointing, _| {
+            pointing.reads_with(Arc::new(move || reads.sketch()));
+        });
+    }
     cx.subscribe_in(
         &pointing,
         window,

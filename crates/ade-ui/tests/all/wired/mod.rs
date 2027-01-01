@@ -14,6 +14,7 @@ use crate::support::settings::click;
 use crate::support::{frame, wait_until};
 
 mod desk;
+mod iphone;
 
 #[gpui_kit::test]
 fn phones_stand_by_cable_each_with_its_state(cx: &mut TestAppContext) {

@@ -17,6 +17,8 @@ use super::screen::Screen;
 use crate::gatekeeper::Gatekeeper;
 
 const AGENT: &str = "usta";
+const STILL: &str = "still";
+const NOT_KEPT: &str = "The picture could not be written to the disk.";
 const MOST_DEVICES: usize = 4;
 pub(crate) const TOO_MANY: &str = "Four devices are already started in Usta. Stop one with \
                                    device_stop in the session that started it.";
@@ -38,14 +40,22 @@ impl Work {
         self.screens.iter().find(|screen| screen.id == id)
     }
 
+    pub(crate) fn has_one_to_act_on(&self) -> bool {
+        self.screens.iter().any(|screen| !screen.is_only_shown)
+    }
+
     pub(crate) fn chosen(&self, wanted: Option<&str>) -> Result<&Arc<Screen>, Choice> {
         let Some(wanted) = wanted else {
             return self.active().ok_or(Choice::Nothing);
         };
         if let Some(screen) = self.find(wanted) {
-            return Ok(screen);
+            return match screen.is_only_shown {
+                true => Err(Choice::OnlyShown),
+                false => Ok(screen),
+            };
         }
-        let mut of_kind = self.screens.iter().filter(|screen| {
+        let to_act_on = self.screens.iter().filter(|screen| !screen.is_only_shown);
+        let mut of_kind = to_act_on.filter(|screen| {
             screen.platform == wanted
                 || wanted
                     .split_once(':')
@@ -64,6 +74,7 @@ pub(crate) enum Choice {
     Nothing,
     Unknown,
     Several,
+    OnlyShown,
 }
 
 pub(crate) struct Bench {
@@ -199,13 +210,23 @@ impl Bench {
     }
 
     pub(crate) fn attach(&self, work: &mut Work, screen: Arc<Screen>) {
-        work.active = Some(screen.id.clone());
+        if !screen.is_only_shown {
+            work.active = Some(screen.id.clone());
+        }
         work.screens.push(screen);
         self.moved(work);
     }
 
     pub(crate) fn choose(&self, work: &mut Work, id: &str) {
         work.active = Some(id.to_owned());
+    }
+
+    pub(crate) fn keeps_a_still(&self, screen: &Screen) -> Result<String, String> {
+        let taken = screen.device().still().map_err(|error| error.to_string())?;
+        let kept = self.keep(&mut self.work(), STILL, &taken);
+        let kept = kept.ok_or(NOT_KEPT)?;
+        self.step(screen.platform, "screenshot", STILL, Some(kept.clone()));
+        Ok(kept)
     }
 
     pub(crate) fn let_go(&self, id: &str) -> Result<(), DeviceError> {
@@ -217,7 +238,9 @@ impl Bench {
         let at = work.screens.iter().position(|screen| screen.id == id)?;
         let screen = work.screens.remove(at);
         if work.active.as_deref() == Some(id) {
-            work.active = work.screens.last().map(|screen| screen.id.clone());
+            let mut left = work.screens.iter().rev();
+            let left = left.find(|screen| !screen.is_only_shown);
+            work.active = left.map(|screen| screen.id.clone());
         }
         self.release();
         self.moved(work);
@@ -236,15 +259,19 @@ impl Bench {
                 error.to_string()
             })?;
         let screen = Screen::start(id, started);
-        if screen.platform != WEB {
-            if self.names.of(id).is_none() {
-                self.names.learn(&self.machine.list_for(Some(self.session)));
-            }
-            if let Some(name) = self.names.of(id) {
-                screen.call_it(name);
-            }
+        if screen.platform != WEB
+            && let Some(name) = self.names.of(id).or_else(|| self.name_in_the_list(id))
+        {
+            screen.call_it(name);
         }
         Ok(screen)
+    }
+
+    fn name_in_the_list(&self, id: &str) -> Option<String> {
+        let listed = self.machine.list_for(Some(self.session));
+        self.names.learn(&listed);
+        let found = listed.iter().find(|listed| listed.id == id);
+        found.map(|listed| deeds::spoken_device(&listed.name))
     }
 
     pub(crate) fn send_away(&self, screen: &Screen) {

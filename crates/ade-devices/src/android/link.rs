@@ -14,6 +14,7 @@ pub(super) struct Link {
     adb: Program,
     serial: String,
     pub(super) reads_fast: bool,
+    pub(super) streams: bool,
     is_a_phone: bool,
 }
 
@@ -28,6 +29,7 @@ impl Link {
             adb: adb.clone(),
             serial: serial.to_owned(),
             reads_fast: false,
+            streams: false,
             is_a_phone: false,
         })
     }
@@ -40,6 +42,7 @@ impl Link {
             adb: adb.clone(),
             serial: serial.to_owned(),
             reads_fast: false,
+            streams: false,
             is_a_phone: true,
         })
     }

@@ -43,6 +43,11 @@ pub fn runs(program: &str, with: &[&str], paths: &[&Path]) {
     assert!(done.status.success(), "{program}: {said}");
 }
 
+pub fn ends(pid: i32) {
+    let pid = pid.to_string();
+    runs("/bin/kill", &["-9", &pid], &[]);
+}
+
 const KNOWN_TO_MACOS: &str = "usta-stand-ins/apps";
 const PROGRAM: &str = "Contents/MacOS/Usta";
 const INFO: &str = "Contents/Info.plist";
