@@ -202,9 +202,9 @@ pub(crate) fn is_where_people_write(server: &str) -> bool {
     PEOPLE_WRITE_THERE.iter().any(|place| known.contains(place))
 }
 
-pub fn touch_of(name: &str) -> Touch {
+pub fn touch_of(server: &str, name: &str) -> Touch {
     let words = reads::spelled(name);
-    if reads::only_reads(name, &words) {
+    if reads::only_reads(name, reads::after_the_server(&words, server)) {
         return Touch::Reads;
     }
     let has = |known: &[&str]| words.iter().any(|word| known.contains(&word.as_str()));
@@ -212,7 +212,7 @@ pub fn touch_of(name: &str) -> Touch {
         let word = word.as_str();
         DOES_MORE.contains(&word) && !SAYS_TOO_LITTLE.contains(&word)
     });
-    match changes && !has(&LOOKS) {
+    match changes && !has(&reads::LOOKS_FIRST) {
         true => Touch::Changes,
         false => Touch::Unsaid,
     }

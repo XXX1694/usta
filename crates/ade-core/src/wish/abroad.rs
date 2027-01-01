@@ -23,7 +23,7 @@ impl Abroad {
         if deeds::is_ours(tool) || server == TOOLS_OF_GEMINI_ITSELF {
             return None;
         }
-        let touch = touch_of(name);
+        let touch = touch_of(server, name);
         Some(Self {
             server: revealed(&deeds::server(server)).into_owned(),
             touch,

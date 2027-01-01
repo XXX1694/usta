@@ -122,8 +122,12 @@ fn a_name_that_neither_looks_nor_is_known_is_asked_about_as_before() {
 fn a_plain_verb_of_change_says_that_it_changes_unless_the_name_also_looks() {
     for verb in CHANGES_PLAINLY {
         let alone = format!("{verb}_thing");
-        assert_eq!(touch_of(&alone), Touch::Changes, "{alone}");
+        assert_eq!(touch_of("", &alone), Touch::Changes, "{alone}");
         let beside_a_look = format!("get_{verb}_thing");
-        assert_eq!(touch_of(&beside_a_look), Touch::Unsaid, "{beside_a_look}");
+        assert_eq!(
+            touch_of("", &beside_a_look),
+            Touch::Unsaid,
+            "{beside_a_look}"
+        );
     }
 }

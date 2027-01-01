@@ -60,7 +60,7 @@ pub(super) fn of_a_server(server: &McpServer, weighed: Option<&Weighed>) -> (Too
         .map(|tool| ToolTold {
             name: tool.name.clone(),
             about: None,
-            touch: Some(touch_of(&tool.name)),
+            touch: Some(touch_of(&server.name, &tool.name)),
             tokens: tool.tokens,
         })
         .collect();

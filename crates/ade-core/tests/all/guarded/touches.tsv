@@ -33,7 +33,7 @@ may	list_pop
 may	get_lock
 may	count_increment
 may	read_ack
-changes	fetch_then_post
+may	fetch_then_post
 changes	create_comment
 changes	save_issue
 changes	delete_file
@@ -64,3 +64,7 @@ reads	list_archived_projects
 reads	get_issue_with_comments
 reads	get_v2_issues
 reads	get_a_page
+may	fetch_comment
+may	retrieve_comment
+may	api_retrieve_a_comment
+may	get_comment

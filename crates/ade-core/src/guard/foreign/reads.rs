@@ -1,6 +1,6 @@
 use super::DOES_MORE;
 
-const LOOKS_FIRST: [&str; 12] = [
+pub(super) const LOOKS_FIRST: [&str; 12] = [
     "count", "describe", "fetch", "find", "get", "list", "lookup", "read", "retrieve", "search",
     "show", "view",
 ];
@@ -117,6 +117,15 @@ pub(super) fn spelled(name: &str) -> Vec<String> {
     }
     words.retain(|word| !word.is_empty());
     words
+}
+
+pub(super) fn after_the_server<'a>(words: &'a [String], server: &str) -> &'a [String] {
+    let own = spelled(server);
+    let says_nothing = |word: &&String| {
+        own.contains(word) && !is_a_look(word.as_str()) && !is_a_change(word.as_str())
+    };
+    let skipped = words.iter().take_while(says_nothing).count();
+    &words[skipped..]
 }
 
 pub(super) fn only_reads(name: &str, words: &[String]) -> bool {

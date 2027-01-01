@@ -9,9 +9,11 @@ use gpui_kit::{Bounds, ElementId, Pixels, TestAppContext, VisualTestContext, px,
 
 use crate::chat_calls::{Chat, call, chat};
 use crate::support::pointer::bounds;
+use crate::support::settings::choose;
 use crate::support::{feed, frame, later, open_session, project, session, wait_until};
 
 const WIDTHS: [f32; 6] = [1440., 1200., 1080., 980., 920., 880.];
+const OF_THE_MENU_THE_LAST_OF_FOUR: usize = 4;
 
 fn at(second: i64, event: TraceEvent, lasted: Option<i64>) -> TraceEvent {
     let began = DateTime::from_timestamp(1_790_100_000 + second, 0).unwrap();
@@ -65,6 +67,31 @@ fn a_call_that_comes_while_the_feed_is_open_joins_it_after_a_breath(cx: &mut Tes
     let told = chat.label(ids::CHAT_CALLS_COUNT);
     let wanted = format!("{} MCP calls · ", all + 3);
     assert!(told.starts_with(&wanted), "{told}");
+}
+
+#[gpui_kit::test]
+fn the_chooser_shows_a_mark_nobody_sees_in_the_name_of_a_server(cx: &mut TestAppContext) {
+    let mut chat = chat(cx);
+    chat.opens_the_feed();
+    let all = chat.calls.len();
+    let of = chat.of.clone();
+    let turned = call(&of, "ab\u{202e}dc: get_page", ToolStatus::Completed);
+    let turned = at(0, turned, Some(300));
+    tells(&mut chat, &turned);
+    waits_for(&mut chat, all + 1);
+
+    choose(
+        ids::CHAT_CALLS_SERVER,
+        OF_THE_MENU_THE_LAST_OF_FOUR,
+        chat.cx,
+    );
+    let view = chat.view.clone();
+    wait_until(chat.cx, "the one call of that server", |cx| {
+        frame(cx);
+        view.read_with(cx, |view, _| view.calls_shown()) == Some((1, all + 1))
+    });
+    assert!(chat.is_there(ids::timeline_row(turned.id)));
+    assert_eq!(chat.label(ids::CHAT_CALLS_SERVER), "Ab⟨U+202E⟩dc");
 }
 
 #[gpui_kit::test]

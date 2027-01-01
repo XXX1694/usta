@@ -24,6 +24,9 @@ const WITH_MARKS: &str = "usta\u{200b}: https://b.example/mcp (HTTP) - ✔ Conne
     docs: https://docs.example/mcp (HTTP) - ✔ Connected\n";
 const TWO_OF_A_KIND: &str = "claude.ai Linear: https://mcp.linear.app/mcp - ✔ Connected\n\
     linear: https://mcp.linear.app/mcp/readonly (HTTP) - ! Needs authentication\n";
+const A_NAMESAKE_ALONE: &str = "usta: /usr/bin/usta mcp - ✔ Connected\n";
+const WITH_A_HIDDEN_ERROR: &str =
+    "gone: https://g.example/mcp (HTTP) - ✘ Failed to connect — refu\u{200b}sed\n";
 const ONE_OF_OTHERS: &str = "docs: https://docs.example/mcp (HTTP) - ✔ Connected\n";
 
 fn report(rows: &[(&str, &str)]) -> String {
@@ -168,6 +171,54 @@ fn marks_nobody_sees_in_a_name_are_shown_on_its_card(cx: &mut TestAppContext) {
     let hidden = |text: &&String| text.contains(['\u{200b}', '\u{202e}']);
     let kept: Vec<&String> = written.iter().filter(hidden).collect();
     assert!(kept.is_empty(), "{kept:?}");
+}
+
+#[gpui_kit::test]
+fn marks_nobody_sees_in_what_claude_said_of_an_error_are_shown(cx: &mut TestAppContext) {
+    let shared = json!({ "gone": { "url": "https://g.example/mcp" } });
+    let (desk, cx) = desk_of(stand(WITH_A_HIDDEN_ERROR, shared, &report(&[])), cx);
+    check(&desk, cx);
+    let card = label(ids::connection("mcp-gone"), cx).unwrap();
+    assert!(card.contains("refu⟨U+200B⟩sed"), "{card}");
+    let written = drawn(cx);
+    let hidden: Vec<&String> = written
+        .iter()
+        .filter(|text| text.contains('\u{200b}'))
+        .collect();
+    assert!(hidden.is_empty(), "{hidden:?}");
+}
+
+#[gpui_kit::test]
+fn a_namesake_that_stands_alone_is_offered_the_count(cx: &mut TestAppContext) {
+    let shared = json!({ "usta": { "command": "/usr/bin/usta" } });
+    let (desk, cx) = desk_of(stand(A_NAMESAKE_ALONE, shared, &report(&[])), cx);
+    check(&desk, cx);
+    let theirs = label(ids::connection("mcp-usta"), cx).unwrap();
+    assert!(theirs.contains(NOT_OURS), "{theirs}");
+    let offered = label(ids::CONNECTIONS_COUNT, cx);
+    assert_eq!(offered.as_deref(), Some("Count the tools"));
+}
+
+#[gpui_kit::test]
+fn a_tool_named_after_its_own_server_is_told_by_the_rest_of_its_name(cx: &mut TestAppContext) {
+    let shared = json!({ "docs": { "url": "https://docs.example/mcp" } });
+    let counted = report(&[
+        ("mcp__docs__docs_search_pages", "docs"),
+        ("mcp__docs__docs_delete_page", "docs"),
+        ("mcp__docs__wiki_search_pages", "docs"),
+    ]);
+    let (desk, cx) = desk_of(stand(ONE_OF_OTHERS, shared, &counted), cx);
+    check(&desk, cx);
+    count(&desk, cx);
+    press(ids::connection_tools("mcp-docs"), cx);
+    for (tool, told) in [
+        ("docs_search_pages", "docs_search_pages, reads, by its name"),
+        ("docs_delete_page", "docs_delete_page, changes"),
+        ("wiki_search_pages", "wiki_search_pages, may change"),
+    ] {
+        let said = label(ids::connection_tool("mcp-docs", tool), cx);
+        assert_eq!(said.as_deref(), Some(told));
+    }
 }
 
 #[gpui_kit::test]
