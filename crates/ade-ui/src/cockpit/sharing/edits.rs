@@ -59,7 +59,8 @@ impl Edit {
             self.went_at = went.then_some(now);
             let seen = self.seen.as_ref();
             let left_nothing = seen.is_some_and(|seen| seen.went_nowhere(looked));
-            self.was_taken_back = went && left_nothing && rests;
+            let may_be_stashed = looked.elsewhere.has_a_stash_since(self.made_at.timestamp());
+            self.was_taken_back = went && left_nothing && !may_be_stashed && rests;
         }
         self.has_landed != had_landed
     }
@@ -223,8 +224,8 @@ mod tests {
             dirty: &[&str],
         ) {
             let elsewhere = Elsewhere {
-                stash: None,
                 head_went: Some("the commit before".to_owned()),
+                ..Elsewhere::default()
             };
             let gone = HashSet::new();
             let looked = Looked {

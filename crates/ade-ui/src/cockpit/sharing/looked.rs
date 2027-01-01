@@ -104,6 +104,7 @@ mod tests {
         Elsewhere {
             stash: stash.map(str::to_owned),
             head_went: head_went.map(str::to_owned),
+            ..Elsewhere::default()
         }
     }
 

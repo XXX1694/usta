@@ -176,6 +176,36 @@ fn a_look_while_the_stash_is_young_does_not_say_where_the_edit_went() {
 }
 
 #[test]
+fn a_stash_that_gave_an_edit_back_is_known_to_have_come_since_the_edit() {
+    let (repo, seen) = with_an_edit();
+    assert!(!seen.elsewhere.has_a_stash_since(0), "there is no stash");
+    repo.git(&["stash", "--quiet"]);
+    repo.git(&["stash", "apply", "--quiet"]);
+    let made_at = stash_made_at(&repo);
+    time::hold(at(made_at + 10));
+    let (given_back, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert_eq!(given_back.files.len(), 1, "the edit is in sight again");
+
+    repo.git(&["checkout", "--quiet", "--", MENU]);
+    let (now, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert!(now.is_clean(), "the edit is out of sight");
+    assert!(
+        now.elsewhere.took_nothing_since(&given_back.elsewhere),
+        "nothing took it in this look"
+    );
+    let kept = repo.git(&["stash", "show", "-p"]);
+    assert!(kept.contains("cappuccino"), "and a copy lies in the stash");
+    let stash = &now.elsewhere;
+    assert!(stash.has_a_stash_since(made_at - 60), "an edit made before");
+    assert!(stash.has_a_stash_since(made_at), "or in the same second");
+    assert!(!stash.has_a_stash_since(made_at + 1), "not one made after");
+
+    repo.git(&["stash", "drop", "--quiet"]);
+    let (emptied, ()) = look(&repo.root, |_| Ok(())).unwrap();
+    assert!(!emptied.elsewhere.has_a_stash_since(made_at - 60));
+}
+
+#[test]
 fn a_young_stash_is_known_by_its_commit_even_when_refs_are_packed() {
     let (repo, _) = with_an_edit();
     repo.git(&["stash", "--quiet"]);

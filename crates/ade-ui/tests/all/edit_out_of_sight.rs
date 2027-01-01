@@ -1,4 +1,4 @@
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ade_core::{
@@ -10,7 +10,7 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::collisions::{Desk, edit, stand};
 use crate::support::board::label;
-use crate::support::repo::{Repo, commit_all_at, git, write};
+use crate::support::repo::{Repo, asked, commit_all_at, git, write};
 use crate::support::{frame, session, trace, wait_until};
 
 const MENU: &str = "src/menu.js";
@@ -36,6 +36,17 @@ fn said_at(of: &TaskSession, file: &str, ago: TimeDelta) -> Vec<BusEvent> {
     edit.finished_at = Some(edit.started_at);
     let asked = BusEvent::Trace(Arc::new(asked.finished()));
     vec![asked, BusEvent::Trace(Arc::new(edit))]
+}
+
+fn stash_of_some_seconds_ago(root: &Path) {
+    let made_at = time::now() - TimeDelta::seconds(5);
+    let dated = format!("{} +0000", made_at.timestamp());
+    let mut stash = asked(root, &["stash", "--quiet"]);
+    let stash = stash
+        .env("GIT_AUTHOR_DATE", &dated)
+        .env("GIT_COMMITTER_DATE", &dated);
+    let made = stash.output().unwrap();
+    assert!(made.status.success(), "the stash was not made");
 }
 
 fn said(of: &TaskSession, file: &str) -> Vec<BusEvent> {
@@ -104,6 +115,16 @@ impl Edited<'_> {
         self.waits_for_git_to_show(0);
     }
 
+    fn comes_back_into_sight(&mut self) {
+        let (cockpit, known) = (self.desk.cockpit.clone(), self.of.clone());
+        wait_until(self.desk.cx, "git to show the edit again", |cx| {
+            cockpit.read_with(cx, |cockpit, _| {
+                cockpit.has_loose_work(&known) == Some(true)
+            })
+        });
+        self.waits_for_git_to_show(1);
+    }
+
     fn says_that_the_work_lives_on(&mut self) {
         let cockpit = self.desk.cockpit.clone();
         cockpit.update(self.desk.cx, |_, cx| cx.notify());
@@ -122,6 +143,41 @@ fn an_edit_that_went_into_the_stash_is_not_taken_for_undone(cx: &mut TestAppCont
 
     seen.says_that_the_work_lives_on();
     assert_eq!(git(&seen.root, &["stash", "list"]).lines().count(), 1);
+}
+
+#[gpui_kit::test]
+fn an_edit_thrown_away_while_its_copy_lies_in_the_stash_is_not_taken_for_undone(
+    cx: &mut TestAppContext,
+) {
+    let mut seen = edited(MENU, cx);
+
+    stash_of_some_seconds_ago(&seen.root);
+    seen.is_out_of_sight();
+    seen.says_that_the_work_lives_on();
+
+    git(&seen.root, &["stash", "apply", "--quiet"]);
+    seen.comes_back_into_sight();
+    git(&seen.root, &["checkout", "--quiet", "--", MENU]);
+    seen.is_out_of_sight();
+
+    seen.says_that_the_work_lives_on();
+    let kept = git(&seen.root, &["stash", "show", "-p"]);
+    assert!(kept.contains("cappuccino"), "the stash holds the copy");
+}
+
+#[gpui_kit::test]
+fn an_edit_thrown_away_after_the_stash_was_emptied_holds_no_change(cx: &mut TestAppContext) {
+    let mut seen = edited(MENU, cx);
+
+    stash_of_some_seconds_ago(&seen.root);
+    seen.is_out_of_sight();
+    git(&seen.root, &["stash", "pop", "--quiet"]);
+    seen.comes_back_into_sight();
+    git(&seen.root, &["checkout", "--quiet", "--", MENU]);
+    seen.is_out_of_sight();
+
+    seen.waits_for_the_row(NOTHING_LEFT);
+    assert_eq!(git(&seen.root, &["stash", "list"]), "");
 }
 
 #[gpui_kit::test]
