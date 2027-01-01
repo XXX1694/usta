@@ -1,7 +1,7 @@
 use std::fs;
 
 use ade_core::Lack;
-use ade_services::{Known, McpServers, SentryPlace, Standing, TaskLink, signs_in};
+use ade_services::{Known, McpServers, SentryPlace, Standing, TaskLink, Transport, signs_in};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
@@ -54,6 +54,32 @@ fn every_state_is_read_and_a_strange_line_is_shown_as_it_came() {
     let linear = told.of_the(Known::Linear).unwrap();
     assert_eq!(linear.standing, Standing::Connected);
     assert!(told.of_the(Known::Figma).is_none());
+}
+
+#[test]
+fn each_server_says_how_claude_reaches_it() {
+    let told = said();
+    let reached = |name: &str| {
+        let mut servers = told.servers.iter();
+        servers
+            .find(|server| server.name == name)
+            .unwrap()
+            .transport
+    };
+    for (name, wanted) in [
+        ("jira", Some(Transport::Http)),
+        ("team: notes", Some(Transport::Sse)),
+        ("claude.ai Linear", Some(Transport::Http)),
+        ("assets", Some(Transport::Stdio)),
+        ("drafts", Some(Transport::Stdio)),
+        ("empty", None),
+    ] {
+        assert_eq!(reached(name), wanted, "{name}");
+    }
+    let socket = McpServers::said("live: wss://live.example/mcp (WS) - ✔ Connected\n", &[]);
+    assert_eq!(socket.servers[0].transport, Some(Transport::WebSocket));
+    let unmarked = McpServers::said("live: WSS://live.example/mcp - ✔ Connected\n", &[]);
+    assert_eq!(unmarked.servers[0].transport, Some(Transport::WebSocket));
 }
 
 #[test]

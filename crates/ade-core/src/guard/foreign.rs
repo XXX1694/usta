@@ -164,7 +164,7 @@ pub(crate) fn is_where_people_write(server: &str) -> bool {
     PEOPLE_WRITE_THERE.iter().any(|place| known.contains(place))
 }
 
-pub(crate) fn touch_of(name: &str) -> Touch {
+pub fn touch_of(name: &str) -> Touch {
     if only_looks(name) {
         return Touch::Reads;
     }

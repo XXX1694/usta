@@ -1,5 +1,5 @@
 use ade_core::{Lack, Program};
-use ade_services::ToolWeights;
+use ade_services::{ToolWeights, WeighedTool};
 use tempfile::TempDir;
 
 use crate::pretend::{Pretend, Says};
@@ -31,6 +31,42 @@ fn the_report_of_claude_code_is_added_up_by_server() {
     let empty = ToolWeights::said("## Context Usage\n\n**Tokens:** 1k / 200k").unwrap();
     assert_eq!(empty, ToolWeights::default());
     assert_eq!(ToolWeights::said("Unknown command: /context"), None);
+}
+
+#[test]
+fn the_tools_of_a_server_are_those_of_the_report_under_the_name_claude_lists_it_by() {
+    let report = "## Context Usage\n\n### MCP Tools\n\n\
+        | Tool | Server | Tokens |\n|------|--------|--------|\n\
+        | mcp__alpha__tool_0 | alpha | 235 |\n\
+        | mcp__claude_ai_Mail__send_message | claude.ai Mail | 1.2k |\n\
+        | mcp__plugin_work_linear__save_issue | plugin:work:linear | n/a |\n\
+        | mcp__alpha__list__all | alpha | ~165 |\n";
+    let told = ToolWeights::said(report).unwrap();
+    let tool = |server: &str, name: &str, tokens| WeighedTool {
+        server: server.to_owned(),
+        name: name.to_owned(),
+        tokens,
+    };
+    let of = |server: &str| told.tools_of(server).cloned().collect::<Vec<_>>();
+    assert_eq!(
+        of("alpha"),
+        [
+            tool("alpha", "tool_0", Some(235)),
+            tool("alpha", "list__all", Some(165)),
+        ]
+    );
+    assert_eq!(
+        of("claude.ai Mail"),
+        [tool("claude.ai Mail", "send_message", Some(1_200))]
+    );
+    assert_eq!(
+        of("plugin:work:linear"),
+        [tool("plugin:work:linear", "save_issue", None)]
+    );
+    assert_eq!(of("beta"), []);
+    assert_eq!(told.weight_of("claude.ai Mail"), Some(1_200));
+    assert_eq!(told.weight_of("plugin:work:linear"), None);
+    assert_eq!(told.tools.len(), 4, "the head of the table is no tool");
 }
 
 #[test]

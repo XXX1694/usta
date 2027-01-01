@@ -1,13 +1,24 @@
 use ade_core::veil::scrubbed;
 
 use super::known::Known;
-use super::{McpServer, Standing};
+use super::{McpServer, Standing, Transport};
 
 const BEFORE_THE_STATE: &str = " - ";
 const BEFORE_THE_DETAIL: &str = " — ";
 const AFTER_THE_NAME: &str = ": ";
 const TARGETS: [&str; 3] = [": http", ": /", ": ${"];
-const WAYS: [&str; 4] = [" (HTTP)", " (SSE)", " (WS)", " (stdio)"];
+const WAYS: [(&str, Transport); 4] = [
+    (" (HTTP)", Transport::Http),
+    (" (SSE)", Transport::Sse),
+    (" (WS)", Transport::WebSocket),
+    (" (stdio)", Transport::Stdio),
+];
+const BY_THE_ADDRESS: [(&str, Transport); 4] = [
+    ("https://", Transport::Http),
+    ("http://", Transport::Http),
+    ("wss://", Transport::WebSocket),
+    ("ws://", Transport::WebSocket),
+];
 const OPTION: &str = "--";
 const HIDDEN: char = '…';
 
@@ -95,9 +106,8 @@ pub(super) fn read(line: &str, names: &[String]) -> Result<McpServer, String> {
     let Some((head, said, standing)) = split(line) else {
         return Err(as_it_came(line, names));
     };
-    let head = WAYS
-        .iter()
-        .fold(head, |head, way| head.strip_suffix(way).unwrap_or(head));
+    let marked = WAYS.iter().find(|(way, _)| head.ends_with(way));
+    let head = marked.map_or(head, |(way, _)| &head[..head.len() - way.len()]);
     let (name, target) = named(head, names);
     let detail = said.split_once(BEFORE_THE_DETAIL).map(|(_, detail)| detail);
     let detail = detail.map(|detail| without_addresses(&scrubbed(detail.trim())));
@@ -110,8 +120,21 @@ pub(super) fn read(line: &str, names: &[String]) -> Result<McpServer, String> {
         },
         known,
         standing,
+        transport: marked.map(|(_, transport)| *transport).or(by_the(target)),
         detail: detail.filter(|detail| !detail.is_empty()),
     })
+}
+
+fn by_the(target: &str) -> Option<Transport> {
+    let target = target.trim();
+    let by_the_address = BY_THE_ADDRESS.iter().find(|(begins, _)| {
+        let begun = target.get(..begins.len());
+        begun.is_some_and(|begun| begun.eq_ignore_ascii_case(begins))
+    });
+    match by_the_address {
+        Some((_, transport)) => Some(*transport),
+        None => (!target.is_empty()).then_some(Transport::Stdio),
+    }
 }
 
 fn as_it_came(line: &str, names: &[String]) -> String {
