@@ -26,14 +26,15 @@ const OF_USTA: usize = 10;
 const OF_THE_MENU_ALL: usize = 1;
 const OF_THE_MENU_USTA: usize = 3;
 
-struct Chat<'a> {
-    shell: Entity<Shell>,
-    view: Entity<SessionView>,
-    calls: Vec<(EventId, &'static str, bool)>,
-    cx: &'a mut VisualTestContext,
+pub struct Chat<'a> {
+    pub shell: Entity<Shell>,
+    pub view: Entity<SessionView>,
+    pub of: TaskSession,
+    pub calls: Vec<(EventId, &'static str, bool)>,
+    pub cx: &'a mut VisualTestContext,
 }
 
-fn call(of: &TaskSession, tool: &str, status: ToolStatus) -> TraceEvent {
+pub fn call(of: &TaskSession, tool: &str, status: ToolStatus) -> TraceEvent {
     let event = crate::support::trace(of, TraceKind::ToolCall, tool);
     event.with_payload(TracePayload::Tool {
         tool: tool.to_owned(),
@@ -59,7 +60,7 @@ fn turn(of: &TaskSession, number: usize) -> Vec<(TraceEvent, i64)> {
     told
 }
 
-fn chat(cx: &mut TestAppContext) -> Chat<'_> {
+pub fn chat(cx: &mut TestAppContext) -> Chat<'_> {
     let harbor = project("harbor_app");
     let of = session(&harbor, "Biometric unlock", AgentStatus::Idle);
     let known = vec![
@@ -104,18 +105,19 @@ fn chat(cx: &mut TestAppContext) -> Chat<'_> {
     Chat {
         shell,
         view,
+        of,
         calls,
         cx,
     }
 }
 
 impl Chat<'_> {
-    fn is_there(&mut self, id: impl Into<ElementId>) -> bool {
+    pub fn is_there(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 
-    fn label(&mut self, id: impl Into<ElementId>) -> String {
+    pub fn label(&mut self, id: impl Into<ElementId>) -> String {
         let id = id.into();
         self.cx.update(|window, _| {
             let found = window.try_find(id);
@@ -125,18 +127,18 @@ impl Chat<'_> {
         })
     }
 
-    fn click(&mut self, id: impl Into<ElementId>) {
+    pub fn click(&mut self, id: impl Into<ElementId>) {
         let id = id.into();
         self.cx.update(|window, cx| window.click(id, cx));
         settle(self.cx);
     }
 
-    fn opens_the_feed(&mut self) {
+    pub fn opens_the_feed(&mut self) {
         self.cx.dispatch_action(ShowMcpCalls);
         self.shows(self.calls.len());
     }
 
-    fn shows(&mut self, wanted: usize) {
+    pub fn shows(&mut self, wanted: usize) {
         let (view, all) = (self.view.clone(), self.calls.len());
         wait_until(self.cx, &format!("{wanted} of {all} calls"), |cx| {
             frame(cx);

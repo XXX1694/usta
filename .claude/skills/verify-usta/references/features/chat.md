@@ -7,7 +7,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 - `chat-text`: text, tables and code of the agent; links open web addresses only.
 - `chat-steps`: what was done, in plain words, unfolds in place.
 - `chat-mcp`: a call of an MCP server says whether it runs, waits for your permission, is done or failed, and how long it took. Unfolded: server and tool, who called it (the main agent or a helper), what went in and what came back or the error; long parts are cut, `Show whole` shows all, keys and passwords stay hidden. A folded step counts the errors of MCP.
-- `chat-calls`: `MCP calls of this conversation` in `cmd-k`, or the plug in the bar of `cmd-f`, leaves only the calls of MCP servers in the place of the chat, by the time they began, also those of pages not read yet and of helpers. The bar counts them, the failed ones and the time they took together; it narrows them to one server and to `Errors only`. A call is the same row as in the chat and unfolds the same way. `escape` or the cross gives the chat back.
+- `chat-calls`: `MCP calls of this conversation` in `cmd-k`, or the plug in the bar of `cmd-f`, leaves only the calls of MCP servers in the place of the chat, by the time they began, also those of pages not read yet and of helpers. The bar counts them, the failed ones and the time they took together; where the bar is narrow whole parts go, the time first, then the failed ones, never the count, and the tooltip keeps the whole sentence. It narrows them to one server and to `Errors only`. A call is the same row as in the chat and unfolds the same way. `escape` or the cross gives the chat back.
 - `chat-line`: one line with the eagle says what is done now and for how long; when the words or the step change, the beginning they keep stands, the end that changed leaves upwards and only then the new end comes from below.
 - `chat-helpers`: every helper has an entry with its role, steps and report.
 - `chat-tasks`: the task list of the agent stands pinned on top.
@@ -49,4 +49,4 @@ Steps:
 - Not every step of an agent is a row: work of one kind joins into one line.
 - What a drawing, a card of the device board or a rule says is not searched, and of a long output only what the unfolded line shows.
 - What a command prints of a private file never stands here, only in the terminal.
-- The calls are read from the whole conversation each time one comes or ends; a conversation of many thousand steps was not timed with them open.
+- The calls are read from the whole conversation two seconds after it changed, as find does, and what is shown stays meanwhile: a new call joins after that breath, a call that ends says so at once. Every row is built in every frame, so a conversation with thousands of calls is slow with them open.

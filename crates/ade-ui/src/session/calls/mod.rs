@@ -9,6 +9,7 @@ use gpui_kit::{Context, KeyDownEvent, ScrollHandle, Task, Window};
 
 use super::SessionView;
 use super::walk::Spot;
+use crate::tokens::waits;
 
 pub(super) struct Calls {
     session: SessionId,
@@ -145,10 +146,22 @@ impl SessionView {
         let Some(calls) = self.calls.as_mut().filter(own) else {
             return;
         };
-        match calls.reading.is_some() {
-            true => calls.is_behind = true,
-            false => self.reads_the_calls(cx),
+        if std::mem::replace(&mut calls.is_behind, true) {
+            return;
         }
+        cx.spawn(async move |view, cx| {
+            cx.background_executor()
+                .timer(waits::FIND_AFTER_A_STEP)
+                .await;
+            view.update(cx, |view, cx| {
+                let own = |calls: &&Calls| calls.session == session && calls.is_behind;
+                if view.calls.as_ref().filter(own).is_some() {
+                    view.reads_the_calls(cx);
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     fn reads_the_calls(&mut self, cx: &mut Context<Self>) {
@@ -171,9 +184,6 @@ impl SessionView {
                 };
                 calls.reading = None;
                 calls.read = Some(read);
-                if calls.is_behind {
-                    view.reads_the_calls(cx);
-                }
                 cx.notify();
             })
             .ok();

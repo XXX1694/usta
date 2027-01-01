@@ -1,7 +1,9 @@
+use ade_core::asked::revealed;
 use ade_core::{CallFeed, Shown, deeds};
 use ade_words as say;
 use ade_words::figures;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Selectable as _, Sizable as _, h_flex};
@@ -18,7 +20,10 @@ use crate::{fill, ids};
 
 const EVERY_SERVER: usize = 0;
 
-pub(super) fn summed(shown: &Shown) -> String {
+const BETWEEN: &str = " · ";
+const BEFORE: &str = "· ";
+
+fn summed(shown: &Shown) -> Vec<String> {
     let lasted = u64::try_from(shown.lasted.num_milliseconds()).unwrap_or_default();
     let failed = (shown.failed > 0).then(|| say::called::so_many_failed(shown.failed));
     let lasted = (lasted > 0).then(|| say::called::lasted_in_all(figures::moment(lasted)));
@@ -27,7 +32,21 @@ pub(super) fn summed(shown: &Shown) -> String {
         failed,
         lasted,
     ];
-    parts.into_iter().flatten().collect::<Vec<_>>().join(" · ")
+    parts.into_iter().flatten().collect()
+}
+
+fn yielding(parts: Vec<String>) -> impl Iterator<Item = impl IntoElement> {
+    parts.into_iter().enumerate().map(|(at, part)| {
+        let part = SharedString::from(match at {
+            0 => part,
+            _ => format!("{BEFORE}{part}"),
+        });
+        div()
+            .flex_none()
+            .whitespace_nowrap()
+            .child(part.clone())
+            .test_text(part)
+    })
 }
 
 fn servers(feed: &CallFeed, chosen: Option<&str>, cx: &Context<SessionView>) -> Option<AnyElement> {
@@ -41,7 +60,7 @@ fn servers(feed: &CallFeed, chosen: Option<&str>, cx: &Context<SessionView>) -> 
     let named = names.clone();
     let options = Options::named(current, &all, move |option| match option {
         EVERY_SERVER => say::called::all_servers().to_owned(),
-        option => deeds::server(&named[option - 1]),
+        option => revealed(&deeds::server(&named[option - 1])).into_owned(),
     });
     let view = cx.entity();
     let picks = choice(
@@ -61,10 +80,11 @@ impl SessionView {
     pub(in crate::session) fn calls_bar(&self, cx: &Context<Self>) -> Option<AnyElement> {
         let calls = self.calls.as_ref()?;
         let feed = calls.read.as_deref();
-        let told = match feed {
+        let parts = match feed {
             Some(feed) => summed(&feed.shown(&calls.chosen)),
-            None => say::called::reading_the_chat().to_owned(),
+            None => vec![say::called::reading_the_chat().to_owned()],
         };
+        let told = parts.join(BETWEEN);
         let only_failed = calls.chosen.only_failed;
         let is_tight = composer::room(self.room.get() - layout::HEAD_TAKES) <= Room::Tight;
         let chosen = calls.chosen.server.as_deref();
@@ -87,16 +107,19 @@ impl SessionView {
             }))
             .children(inline)
             .child(
-                div()
+                h_flex()
                     .id(ids::CHAT_CALLS_COUNT)
                     .flex_1()
                     .min_w_0()
-                    .truncate()
+                    .h(size::BODY_LINE)
+                    .flex_wrap()
+                    .overflow_hidden()
+                    .gap_x(space::S1)
                     .type_body()
                     .tabular()
                     .role(Role::Status)
                     .aria_label(told.clone())
-                    .child(SharedString::from(told.clone()))
+                    .children(yielding(parts))
                     .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
                     .test_support(),
             )
