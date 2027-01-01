@@ -3,11 +3,13 @@ use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent, SessionId, TaskSession};
 use ade_ui::{Shell, ids};
+use ade_words as say;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     ElementId, Entity, Modifiers, Pixels, TestAppContext, VisualTestContext, point, px,
 };
 
+use crate::support::board::label;
 use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, open, open_session, project, session};
 
@@ -49,6 +51,17 @@ impl Crowd {
 
     fn pill(&self, at: usize) -> ElementId {
         ids::pill(self.sessions[at].id)
+    }
+
+    fn runs_its_sign(&self, at: usize, cx: &mut VisualTestContext) -> bool {
+        let id = self.sessions[at].id;
+        self.shell.read_with(cx, |shell, cx| {
+            shell.strip().read(cx).running_of(id).is_some()
+        })
+    }
+
+    fn spoken(&self, at: usize, cx: &mut VisualTestContext) -> String {
+        label(cx, self.pill(at)).unwrap_or_default()
     }
 }
 
@@ -140,6 +153,26 @@ fn a_pointer_left_over_the_list_holds_it_for_five_seconds_only(cx: &mut TestAppC
     assert_eq!(crowd.listed(cx), [0, 1, 2]);
     wait(200, cx);
     assert_eq!(crowd.listed(cx), [1, 0, 2]);
+}
+
+#[gpui_kit::test]
+fn a_pill_held_in_its_place_wears_its_new_state_at_once(cx: &mut TestAppContext) {
+    let (crowd, cx) = crowd(3, cx);
+    let works = say::signal::spoken_working();
+    assert!(
+        crowd.runs_its_sign(1, cx),
+        "a pill that works runs its sign"
+    );
+    assert!(crowd.spoken(1, cx).contains(works));
+    cx.update(|window, cx| window.hover(crowd.pill(0), cx));
+    crowd.turns(1, AgentStatus::ReadyForReview, cx);
+    assert_eq!(crowd.listed(cx), [0, 1, 2], "it stands where it stood");
+    assert!(!crowd.runs_its_sign(1, cx), "its sign stands still at once");
+    let told = crowd.spoken(1, cx);
+    assert!(!told.is_empty() && !told.contains(works), "{told}");
+    assert!(crowd.runs_its_sign(2, cx), "who works beside it goes on");
+    wait(5_100, cx);
+    assert_eq!(crowd.listed(cx), [0, 2, 1], "then it goes to its own place");
 }
 
 #[gpui_kit::test]
