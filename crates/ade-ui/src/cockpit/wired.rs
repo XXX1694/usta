@@ -1,6 +1,7 @@
+mod iphone;
 mod workshop;
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::time::Duration;
 
 use ade_core::{ProjectId, RunsOn, SessionId, Surface};
@@ -28,6 +29,8 @@ pub(super) struct Wired {
     looking: Option<(Vec<Make>, Task<()>)>,
     comes: Option<(SessionId, String)>,
     refused: HashMap<SessionId, String>,
+    unseen: HashMap<SessionId, String>,
+    seeks: HashSet<SessionId>,
     bench: Bench,
 }
 
@@ -121,7 +124,8 @@ impl Cockpit {
 
     pub fn use_phones(&mut self, roll: Roll, cx: &mut Context<Self>) {
         if self.wired.roll != roll {
-            self.wired.roll = roll;
+            let before = std::mem::replace(&mut self.wired.roll, roll);
+            self.looks_again_for_iphones(&before, cx);
             cx.notify();
         }
     }
@@ -198,6 +202,7 @@ impl Cockpit {
             kept.runs_on.extend(chosen);
         });
         self.wired.refused.remove(&session);
+        self.wired.unseen.remove(&session);
         let after = wanted.as_ref().map(|on| on.device.as_str());
         if let Some(before) = before.filter(|on| on.is_a_phone && Some(on.device.as_str()) != after)
         {
@@ -239,7 +244,7 @@ impl Cockpit {
             return then(self, window, cx);
         };
         if is_an_iphone(on) {
-            toolbox.open_the_way_to_a_phone(session, &on.device);
+            self.shows_an_iphone(session, &on.device, cx);
             return then(self, window, cx);
         }
         self.wired.comes = Some((session, on.name.clone()));
@@ -289,9 +294,7 @@ impl Cockpit {
         }
         if is_an_iphone(&on) {
             self.wired.refused.remove(&session);
-            if let Some(toolbox) = &self.devices.toolbox {
-                toolbox.open_the_way_to_a_phone(session, &on.device);
-            }
+            self.shows_an_iphone(session, &on.device, cx);
             return false;
         }
         if self.stands_on_screen(session, &on.device).is_some() {

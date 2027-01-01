@@ -12,6 +12,7 @@ mod reloads;
 mod run_control;
 mod runtime;
 pub(crate) mod services;
+mod still;
 mod terminal;
 mod trees;
 mod turn;

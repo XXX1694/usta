@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use ade_core::SessionId;
 use ade_devices::android::{Sdk, is_emulator};
-use ade_devices::phones::{Lookout, Make, Phone, Way};
+use ade_devices::phones::{Lookout, Make, Phone, Snag, Way};
 use ade_devices::{ByCable, Device, DeviceError};
 
 use super::cable::AtHand;
@@ -15,16 +15,15 @@ const FRESH_FOR: Duration = Duration::from_secs(5);
 const NOT_CHOSEN: &str = "The person has to choose it in Preview first.";
 const CHOSEN: &str = "The person chose it. Start it with device_start and open the app of this \
                       project; other apps stay with the person.";
-const CHOSEN_IPHONE: &str = "The person chose it. Usta does not show its screen yet, so it \
-                             cannot be started or touched: use device_run, device_install, \
-                             device_logs, device_link, device_get, device_put and device_app.";
+const CHOSEN_IPHONE: &str = "The person chose it. Its screen stands in Preview for the person \
+                             alone, so it cannot be started, read or touched: use device_run, \
+                             device_install, device_logs, device_link, device_get, device_put \
+                             and device_app.";
 const NONE_CHOSEN: &str = "The person has not chosen a phone. Ask them to choose it in Preview \
                            first.";
 const SEVERAL: &str = "The person chose several phones. Pass device with the id from list_devices.";
 const NO_PHONE: &str = "This tool is for a phone. On an emulator use adb -s emulator-<port> from \
                         the shell, on a simulator xcrun simctl.";
-const NO_SCREEN_YET: &str =
-    "The person runs the project on it with Run. Usta does not show its screen yet.";
 
 type Seen = HashMap<Make, (Instant, Vec<Phone>)>;
 
@@ -48,11 +47,7 @@ fn over(phone: &Phone) -> String {
 }
 
 fn told(phone: &Phone) -> &'static str {
-    match (phone.stopped_by(), phone.make) {
-        (Some(snag), _) => snag.told(),
-        (None, Make::Android) => NOT_CHOSEN,
-        (None, Make::Iphone) => NO_SCREEN_YET,
-    }
+    phone.stopped_by().map_or(NOT_CHOSEN, Snag::told)
 }
 
 fn listed(phone: &Phone, is_chosen: bool) -> Listed {
@@ -88,6 +83,10 @@ impl Phones {
         if let Some((_, phones)) = known.filter(|(at, _)| at.elapsed() < FRESH_FOR) {
             return phones;
         }
+        self.looks(make)
+    }
+
+    fn looks(&self, make: Make) -> Vec<Phone> {
         let phones = self.lookout().look(&[make]).phones;
         self.seen().insert(make, (Instant::now(), phones.clone()));
         phones
@@ -193,9 +192,26 @@ impl Phones {
         Ok(AtHand { id, name, cable })
     }
 
-    pub(super) fn iphone(&self, id: &str) -> Option<DeviceError> {
+    pub(super) fn iphone(
+        &self,
+        whose: Option<SessionId>,
+        id: &str,
+    ) -> Option<Result<Box<dyn Device>, DeviceError>> {
+        if !self.is_chosen(whose, id) {
+            return None;
+        }
+        let phones = self.looks(Make::Iphone);
+        let phone = phones.iter().find(|phone| phone.id() == id);
+        let missing = || DeviceError::Refused(Snag::Away.told().to_owned());
+        let screen = phone
+            .ok_or_else(missing)
+            .and_then(|phone| self.lookout().screen_of(phone));
+        Some(screen.map(|screen| Box::new(screen) as Box<dyn Device>))
+    }
+
+    pub(super) fn why_no_iphone(&self, id: &str) -> Option<DeviceError> {
         self.is_known(Make::Iphone, id)
-            .then(|| DeviceError::Refused(NO_SCREEN_YET.to_owned()))
+            .then(|| DeviceError::Refused(NOT_CHOSEN.to_owned()))
     }
 }
 

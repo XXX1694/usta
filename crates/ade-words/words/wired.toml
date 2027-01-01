@@ -89,6 +89,14 @@ with = ["name"]
 en = "{name} has no picture here yet"
 ru = "{name}: картинки здесь пока нет"
 
+[take_a_picture]
+en = "Take a picture"
+ru = "Сделать снимок"
+
+[picture_not_taken]
+en = "The picture was not taken"
+ru = "Снимок не сделан"
+
 [iphone_runs_it]
 en = "Run puts the project on it, the log stands below"
 ru = "Run запускает на нём проект, журнал стоит ниже"

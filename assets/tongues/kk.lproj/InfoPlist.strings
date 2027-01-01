@@ -1,6 +1,6 @@
 "NSAppleEventsUsageDescription" = "Usta ішінде сіз іске қосқан бағдарлама басқа қолданбаны басқарғысы келеді.";
 "NSMicrophoneUsageDescription" = "Дауыспен жазғанда Usta тыңдайды; сіз іске қосқан бағдарлама да микрофонды қолдана алады.";
-"NSCameraUsageDescription" = "Usta ішінде сіз іске қосқан бағдарлама камераны қолданғысы келеді.";
+"NSCameraUsageDescription" = "Usta кабельдегі iPhone экранын көрсетеді, ал macOS оны камера деп біледі; сіз іске қосқан бағдарлама да камераны қолдана алады.";
 "NSDesktopFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Desktop қалтасындағы файлдар керек.";
 "NSDocumentsFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Documents қалтасындағы файлдар керек.";
 "NSDownloadsFolderUsageDescription" = "Жобаңызға немесе Usta ішінде сіз іске қосқан бағдарламаға Downloads қалтасындағы файлдар керек.";
