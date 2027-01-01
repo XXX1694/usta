@@ -19,6 +19,7 @@ TONGUES = ROOT / "crates/ade-words/src/tongue.rs"
 WHETHER_TO_BUILD = "--builds"
 STANDARD_INPUT = "-"
 NO_PICTURE = "No picture: "
+ENDS = (signal.SIGHUP, signal.SIGINT, signal.SIGTERM)
 EXAMPLES = """
 examples:
   scripts/play.sh scene home
@@ -76,7 +77,8 @@ def asked_for(told):
     common.add_argument("--out", default=str(PICTURES), help="a folder, or the file of the picture (.png)")
     common.add_argument("--program", help="an ade-ui built with the driver, played as it is")
     common.add_argument("--as-it-is", action="store_true", help="play target/debug/ade-ui without building it first")
-    common.add_argument("--patience", type=int, default=120, help="seconds one start may take")
+    common.add_argument("--patience", type=int, metavar="seconds",
+                        help=f"how long one start may take: {stage.A_PLAY}, and {stage.A_FILM} when it records a film")
     common.add_argument("--film", action="store_true", help="record the orders into a film beside the picture")
     common.add_argument("--set", action="append", default=[], metavar="NAME=value",
                         help="one more word for the stage, as USTA_CROWD=4 or USTA_STAGE_SERVICES=fell")
@@ -161,12 +163,16 @@ def main(told):
     print("\n".join(str(file) for file in made))
 
 
-def stopped(*_):
-    sys.exit(143)
+def stopped(by, _):
+    for end in ENDS:
+        signal.signal(end, signal.SIG_IGN)
+    sys.exit(128 + by)
 
 
 if __name__ == "__main__":
-    signal.signal(signal.SIGTERM, stopped)
+    for end in ENDS:
+        if signal.getsignal(end) != signal.SIG_IGN:
+            signal.signal(end, stopped)
     try:
         main(sys.argv[1:])
     except (Refused, Fell) as said:

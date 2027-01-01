@@ -44,6 +44,8 @@ mod minute;
 mod open_files;
 mod phone_scenes;
 mod played;
+mod played_room;
+mod played_verdict;
 mod pointed;
 mod prefs;
 mod program;

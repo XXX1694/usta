@@ -12,7 +12,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent.parent
 SHOTS = ROOT / "scripts/shots"
 ROOMS = "/tmp"
-SOCKET_AT_MOST = 100
 STORY = "minute"
 BUILD = "cargo build -p ade-ui --features driver"
 PNG = b"\x89PNG\r\n\x1a\n"
@@ -25,8 +24,12 @@ NO_DRIVER = "this build has no driver"
 ASKS_FOR_A_SCENE = "needs one of: "
 NO_METAL = "not implemented"
 SYSTEM = "/usr/bin:/bin:/usr/sbin:/sbin"
+WHO_COMMITS = "[user]\n\tname = Ada\n\temail = ada@example.invalid\n"
+A_PLAY, A_FILM = 120, 300
+LONGER_THAN_THE_PATIENCE = 5
+FELL = ".fell.png"
 OF_THE_STAGE = re.compile(r"USTA_[A-Z_]+=\S*")
-IN_COLOUR = re.compile(r"\x1b\[[0-9;]*m")
+IN_COLOUR = re.compile(rb"\x1b\[[0-9;]*m")
 LAST_LINES = 12
 A_LONG_LINE = 240
 A_LONG_ANSWER = 600
@@ -131,16 +134,20 @@ def kept(program):
 
 @contextlib.contextmanager
 def room():
-    here = Path(tempfile.mkdtemp(prefix="usta-play-", dir=ROOMS)).resolve()
+    made = []
     try:
-        yield here
+        made.append(tempfile.mkdtemp(prefix="usta-play-", dir=ROOMS))
+        yield Path(made[0]).resolve()
     finally:
-        shutil.rmtree(here, ignore_errors=True)
+        for here in made:
+            shutil.rmtree(here, ignore_errors=True)
 
 
 def sealed(here, home):
     (here / "tmp").mkdir(exist_ok=True)
     home.mkdir(parents=True, exist_ok=True)
+    if not (home / ".gitconfig").exists():
+        (home / ".gitconfig").write_text(WHO_COMMITS)
     return {
         "HOME": str(home),
         "USER": "ada",
@@ -199,39 +206,47 @@ def with_a_film(around, here):
 
 
 def started(program, where, around, script, patience, told):
+    begun = []
     with open(told, "ab") as heard:
-        usta = subprocess.Popen(
-            [str(program), *where],
-            cwd=ROOT,
-            env={**around, "USTA_SCRIPT": str(script)},
-            stdin=subprocess.DEVNULL,
-            stdout=heard,
-            stderr=subprocess.STDOUT,
-            start_new_session=True,
-        )
         try:
+            usta = subprocess.Popen(
+                [str(program), *where],
+                cwd=ROOT,
+                env={**around, "USTA_SCRIPT": str(script)},
+                stdin=subprocess.DEVNULL,
+                stdout=heard,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+                preexec_fn=lambda: signal.alarm(patience + LONGER_THAN_THE_PATIENCE),
+            )
+            begun.append(usta)
             return usta.wait(timeout=patience)
         except subprocess.TimeoutExpired:
             return None
         finally:
-            with contextlib.suppress(ProcessLookupError, PermissionError):
-                os.killpg(usta.pid, signal.SIGKILL)
-            usta.wait()
+            for usta in begun:
+                with contextlib.suppress(ProcessLookupError, PermissionError):
+                    os.killpg(usta.pid, signal.SIGKILL)
+                usta.wait()
+
+
+def heard_in(told):
+    return IN_COLOUR.sub(b"", told.read_bytes()).decode(errors="replace")
 
 
 def last_of(told):
-    said = IN_COLOUR.sub("", told.read_text(errors="replace")).splitlines()
+    said = heard_in(told).splitlines()
     return "\n".join(f"    {line[:A_LONG_LINE]}" for line in said[-LAST_LINES:])
 
 
 def judged(ended, told, patience, log):
-    said = told.read_text(errors="replace").splitlines()
+    said = heard_in(told).splitlines()
     if any(NO_DRIVER in line for line in said):
         raise Refused(
             "this build of Usta has no driver: another cargo build or test replaced the program. "
             f"Build it: {BUILD}"
         )
-    shutil.copyfile(told, log)
+    log.write_bytes(IN_COLOUR.sub(b"", told.read_bytes()))
     if ended is None:
         raise Fell(
             f"Usta did not answer in {patience} s and was stopped. A `wait` passes on the clock of the script, "
@@ -245,14 +260,11 @@ def judged(ended, told, patience, log):
             mac = " A picture needs a Mac: without Metal the driver plays and cannot draw." * (NO_METAL in error)
             raise Fell(f"the order `{answer.get('line')}` failed: {error}.{mac} What every order answered: {log}")
     if ended != 0:
-        raise Fell(f"Usta ended with {ended} before the picture. The last it said:\n{last_of(told)}\nAll of it: {log}")
+        raise Fell(f"Usta ended with {ended} and not with 0. The last it said:\n{last_of(told)}\nAll of it: {log}")
 
 
 def dressed(play, here, asked, film):
     door = here / "s"
-    if len(os.fsencode(door)) > SOCKET_AT_MOST:
-        long = len(os.fsencode(door))
-        raise Refused(f"the socket of the driver would stand at {door}: {long} letters, and it takes {SOCKET_AT_MOST}")
     where, around = staged(play, here)
     motion = "whole" if film else "reduced"
     around.update({"USTA_TONGUE": asked.tongue, "USTA_LOOK": asked.look, "USTA_MOTION": motion})
@@ -263,37 +275,48 @@ def dressed(play, here, asked, film):
     return where, around
 
 
+def patience_of(asked, filmed):
+    return asked or (A_FILM if filmed else A_PLAY)
+
+
 def played(play, program, picture, asked):
     if re.search(r"\s", str(picture)):
         raise Refused(
             f"the driver reads the path of a picture as one word, and `{picture}` has a space in it: "
             "choose another --out"
         )
-    log = picture.with_suffix(".log")
+    log, fallen = picture.with_suffix(".log"), picture.with_suffix(FELL)
     picture.parent.mkdir(parents=True, exist_ok=True)
-    for old in (picture, log):
+    for old in (picture, log, fallen):
         old.unlink(missing_ok=True)
     began = time.time()
+    filmed = asked.film or play.is_filmed()
+    patience = patience_of(asked.patience, filmed)
     with room() as here:
-        where, around = dressed(play, here, asked, asked.film or play.is_filmed())
+        where, around = dressed(play, here, asked, filmed)
         told, script = here / "told", here / "script.txt"
 
         def starts(orders, more):
             script.write_text(orders)
-            ended = started(program, where, {**around, **more}, script, asked.patience, told)
-            judged(ended, told, asked.patience, log)
+            ended = started(program, where, {**around, **more}, script, patience, told)
+            judged(ended, told, patience, log)
 
         if play.first:
             first = SHOTS / "first" / f"{play.first}.txt"
             if not first.is_file():
                 raise Refused(f"the orders ask for a first start `{play.first}`, and there is no {first}")
             starts(lines_of([OPENS, *orders_in(first.read_text()), "quit"]), {})
-        starts(play.script(picture, asked.film), {"USTA_TIPS": "1"} if play.tips else {})
+        try:
+            starts(play.script(picture, asked.film), {"USTA_TIPS": "1"} if play.tips else {})
+        except Fell as said:
+            if not picture.is_file():
+                raise
+            picture.replace(fallen)
+            raise Fell(f"{said}\nWhat the window showed at the end: {fallen}") from None
         if not (picture.is_file() and picture.read_bytes()[: len(PNG)] == PNG):
             raise Fell(
                 f"Usta ended well and left no picture at {picture}. Do the orders end it before their end, "
                 f"with `quit`? The last it said:\n{last_of(told)}\nAll of it: {log}"
             )
-    log.unlink()
     written = [file for file in picture.parent.glob(f"{picture.stem}*") if file.stat().st_mtime >= began - 1]
-    return [*sorted(file for file in written if file != picture), picture]
+    return [*sorted(file for file in written if file not in (picture, log)), picture]

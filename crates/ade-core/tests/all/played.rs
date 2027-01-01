@@ -7,12 +7,12 @@ use tempfile::TempDir;
 
 use crate::script::script;
 
-const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-const SAYS_ITS_SCENES: &str = r#"case "$1 ${2:-}" in "--scene ")
+pub(crate) const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
+pub(crate) const SAYS_ITS_SCENES: &str = r#"case "$1 ${2:-}" in "--scene ")
   echo 'usta: `--scene` needs one of: home, chat, saves, asks, permission, preview' >&2
   exit 1 ;;
 esac"#;
-const DRAWS: &str = r#"env > "$0.saw"
+pub(crate) const DRAWS: &str = r#"env > "$0.saw"
 echo "$*" > "$0.asked"
 { cat "$USTA_SCRIPT"; echo "--"; } >> "$0.scripts"
 sed -n 's/^screenshot //p' "$USTA_SCRIPT" | while read -r to; do
@@ -21,61 +21,71 @@ done
 echo '{"ok":true}'"#;
 const HAS_NO_DRIVER: &str = r#"echo "usta: GPUI_KIT_DRIVER asks for a run without a window, but this build has no driver and would open a real one" >&2
 exit 1"#;
-const HANGS: &str = r#"echo "$$" > "$0.pid"
+pub(crate) const HANGS: &str = r#"echo "$$" > "$0.pid"
 echo "$TMPDIR" > "$0.room"
 echo "still opening the harbour"
 exec sleep 600"#;
-const FORGETS_THE_PICTURE: &str = r#"echo '{"ok":true}'"#;
+pub(crate) const FORGETS_THE_PICTURE: &str = r#"echo '{"ok":true}'"#;
 const STUMBLES: &str = r#"echo '{"ok":true}'
 echo '{"ok":false,"error":"no element matches id:nowhere","line":"click id:nowhere"}'
 exit 1"#;
 const BUILDS_IT: &str = "cargo build -p ade-ui --features driver";
-const PLAYED_AND_FELL: i32 = 1;
+pub(crate) const PLAYED_AND_FELL: i32 = 1;
 const NOT_PLAYED: i32 = 2;
+pub(crate) const SYSTEM: &str = "/usr/bin:/bin:/usr/sbin:/sbin";
 
-fn root() -> PathBuf {
+pub(crate) fn root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-struct Stage {
-    room: TempDir,
+pub(crate) struct Stage {
+    pub(crate) room: TempDir,
 }
 
 impl Stage {
-    fn whose_usta(does: &str) -> Self {
-        let room = tempfile::tempdir().unwrap();
-        script(
-            &room.path().join("ade-ui"),
-            &format!("{SAYS_ITS_SCENES}\n{does}"),
-        );
-        Self { room }
+    pub(crate) fn whose_usta(does: &str) -> Self {
+        let stage = Self {
+            room: tempfile::tempdir().unwrap(),
+        };
+        stage.now_does(does);
+        stage
     }
 
-    fn beside(&self, ending: &str) -> PathBuf {
+    pub(crate) fn now_does(&self, does: &str) {
+        script(
+            &self.room.path().join("ade-ui"),
+            &format!("{SAYS_ITS_SCENES}\n{does}"),
+        );
+    }
+
+    pub(crate) fn beside(&self, ending: &str) -> PathBuf {
         self.room.path().join(format!("ade-ui.{ending}"))
     }
 
-    fn read(&self, ending: &str) -> String {
+    pub(crate) fn read(&self, ending: &str) -> String {
         fs::read_to_string(self.beside(ending)).unwrap_or_default()
     }
 
-    fn picture(&self, name: &str) -> PathBuf {
+    pub(crate) fn picture(&self, name: &str) -> PathBuf {
         self.room.path().join("out").join(name)
     }
 
-    fn plays(&self, asked: &[&str]) -> Output {
-        Command::new(root().join("scripts/play.sh"))
-            .args(asked)
+    pub(crate) fn asks(&self, asked: &[&str]) -> Command {
+        let mut play = Command::new(root().join("scripts/play.sh"));
+        play.args(asked)
             .arg("--program")
             .arg(self.room.path().join("ade-ui"))
             .arg("--out")
             .arg(self.room.path().join("out"))
-            .env("USTA_SESSION", "of the person")
-            .output()
-            .unwrap()
+            .env("USTA_SESSION", "of the person");
+        play
     }
 
-    fn saw(&self) -> BTreeMap<String, String> {
+    pub(crate) fn plays(&self, asked: &[&str]) -> Output {
+        self.asks(asked).output().unwrap()
+    }
+
+    pub(crate) fn saw(&self) -> BTreeMap<String, String> {
         let saw = self.read("saw");
         let pairs = saw.lines().filter_map(|line| line.split_once('='));
         pairs
@@ -91,17 +101,17 @@ impl Stage {
     }
 }
 
-fn said(told: &Output) -> String {
+pub(crate) fn said(told: &Output) -> String {
     String::from_utf8_lossy(&told.stderr).into_owned()
 }
 
-fn answered(told: &Output) -> Vec<PathBuf> {
+pub(crate) fn answered(told: &Output) -> Vec<PathBuf> {
     assert!(told.status.success(), "{}", said(told));
     let paths = String::from_utf8_lossy(&told.stdout).into_owned();
     paths.lines().map(PathBuf::from).collect()
 }
 
-fn refused(told: &Output, code: i32, words: &[&str]) {
+pub(crate) fn refused(told: &Output, code: i32, words: &[&str]) {
     assert_eq!(told.status.code(), Some(code), "{}", said(told));
     assert!(told.stdout.is_empty(), "{told:?}");
     for word in words {
@@ -366,42 +376,4 @@ fn a_feature_of_the_code_plays_in_a_project_and_a_home_made_for_it() {
     let into_the_project = ["wait 2500", "wait 6000", "click id:home-start", "wait 3000"];
     assert_eq!(stage.scripts()[0][..4], into_the_project);
     assert!(!room.exists(), "{} is left behind", room.display());
-}
-
-#[test]
-fn the_whole_table_of_pictures_is_taken_through_the_remote() {
-    let takes = |stage: &Stage| {
-        Command::new("/bin/sh")
-            .arg(root().join("scripts/shots.sh"))
-            .arg(stage.room.path().join("ade-ui"))
-            .arg(stage.room.path().join("out"))
-            .env("PLAY", "scripts/shots/asks.txt scripts/shots/tip-*.txt")
-            .env("TONGUES", "en ru")
-            .output()
-            .unwrap()
-    };
-    let stage = Stage::whose_usta(DRAWS);
-    let told = takes(&stage);
-    let listed = String::from_utf8_lossy(&told.stdout).into_owned();
-    assert!(told.status.success(), "{listed}{}", said(&told));
-    let tips = fs::read_dir(root().join("scripts/shots")).unwrap();
-    let tips = tips.filter(|file| {
-        let name = file.as_ref().unwrap().file_name();
-        name.to_string_lossy().starts_with("tip-")
-    });
-    assert_eq!(listed.lines().count(), (1 + tips.count()) * 2, "{listed}");
-    assert!(
-        listed.starts_with("ok en/black/asks-1440x900.png\n"),
-        "{listed}"
-    );
-    assert!(stage.picture("ru/black/asks-1440x900.png").exists());
-
-    let stage = Stage::whose_usta(FORGETS_THE_PICTURE);
-    let told = takes(&stage);
-    let listed = String::from_utf8_lossy(&told.stdout).into_owned();
-    assert_eq!(told.status.code(), Some(1), "{listed}");
-    assert!(
-        listed.starts_with("none en/black/asks-1440x900.png\n"),
-        "{listed}"
-    );
 }

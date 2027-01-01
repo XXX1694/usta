@@ -1,6 +1,7 @@
 use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::process::Command;
 
 const HEADINGS: [&str; 4] = [
     "Sub-features",
@@ -268,6 +269,51 @@ fn every_picture_of_the_map_has_a_stage_that_is_there() {
             let ground = head.strip_prefix("# ground ").unwrap();
             let made = root().join(format!("scripts/shots/ground/{ground}.sh"));
             assert!(made.exists(), "{name} stands on {ground}");
+        }
+    }
+}
+
+fn options_of(program: &str, asked: &[&str]) -> BTreeSet<String> {
+    let told = Command::new(root().join(program)).args(asked).output();
+    let told = told.unwrap_or_else(|error| panic!("{program}: {error}"));
+    assert!(told.status.success(), "{told:?}");
+    options_in(&String::from_utf8_lossy(&told.stdout))
+}
+
+fn options_in(text: &str) -> BTreeSet<String> {
+    let is_of_a_name = |letter: char| letter.is_ascii_lowercase() || letter == '-';
+    let words = text.split(|letter: char| !is_of_a_name(letter));
+    let options = words.filter(|word| word.starts_with("--") && word.len() > 2);
+    options.map(str::to_owned).collect()
+}
+
+#[test]
+fn every_option_the_skill_names_is_one_the_command_takes() {
+    let (play, walk) = ("scripts/play.sh", "scripts/map-walk.sh");
+    let mut of_the_play = options_of(play, &["scene", "--help"]);
+    of_the_play.extend(options_of(play, &["steps", "--help"]));
+    let of_the_walk = options_of(walk, &["--help"]);
+    assert!(of_the_play.contains("--as-it-is") && of_the_walk.contains("--quick"));
+    let told = [
+        "SKILL.md",
+        "references/features/README.md",
+        "references/daily-walk.md",
+    ];
+    for file in told {
+        let text = skill(file);
+        for said in quoted(&text).flat_map(str::lines).map(str::trim) {
+            let known: Vec<_> = match said {
+                said if said.starts_with(play) => of_the_play.iter().collect(),
+                said if said.starts_with(walk) => of_the_walk.iter().collect(),
+                said if said.starts_with("--") => of_the_play.union(&of_the_walk).collect(),
+                _ => continue,
+            };
+            for option in options_in(said) {
+                assert!(
+                    known.contains(&&option),
+                    "{file} promises `{option}` in `{said}`"
+                );
+            }
         }
     }
 }

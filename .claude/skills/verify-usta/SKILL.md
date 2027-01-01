@@ -17,7 +17,7 @@ scripts/play.sh scene asking next 'wait 1200' --film
 scripts/play.sh list
 ```
 
-It lets cargo build Usta with the driver (a second when nothing changed), opens it in a home, a store and a temporary folder of its own, plays, and removes them. The picture is under `target/shots`, or where `--out` says. Open it with Read and look before you claim anything. `scripts/play.sh scene --help` names every option.
+It lets cargo build Usta with the driver (a second when nothing changed; `--as-it-is` plays the program that is there), opens it in a home, a store and a temporary folder of its own, plays, and removes them. The picture is under `target/shots`, or where `--out` says, and what every order answered stands beside it as `<picture>.log`. Open the picture with Read and look before you claim anything. `scripts/play.sh scene --help` names every option.
 
 Read the file of the feature in [references/features](references/features/README.md) before driving. It says how a person gets there, which scene shows it and what goes wrong.
 
@@ -30,14 +30,20 @@ Read the file of the feature in [references/features](references/features/README
 
 ## Orders
 
-- `key`, `click`, `move`, `type`, `scroll`, `drag`, `down`, `up`, `resize`, `find`, `windows`, `target` come from the driver of GPUI Kit.
+- `key`, `click`, `move`, `type`, `scroll`, `drag`, `down`, `up`, `resize`, `find`, `windows`, `target` come from the driver of GPUI Kit. Each order answers with one line, and `find`, `windows` and `target` are asked for their answer: read it in `<picture>.log`, which is there after every play.
 - `wait <ms>` moves the clock of the script, `rest <ms>` the one on the wall, `next` plays one step of a scene, `repeat <n> <order>`, `carry <x> <y> <file>` and `carry drop` bring files.
 - `record start <file.mp4>` and `record stop` make a film, `--film` records all the orders. `@OUT@` in an order is the path of the picture without `.png`.
 - A word for the stage goes with `--set` or `# env`: `USTA_TEXT`, `USTA_DENSITY`, `USTA_MOTION`, `USTA_STAGE_SERVICES`, `USTA_CROWD=<n>` (n more sessions in the scene, for a crowded strip); for the glass `USTA_DESK` (`white`, `black`, `picture`: what is painted behind the window, since a picture never has the blur of macOS), `USTA_GLASS`, `USTA_TRANSPARENCY=reduced`, `USTA_CONTRAST=more`.
 
 ## When it says no
 
-It ends with 2 when nothing was played and with 1 when the play fell, and one line says why and what to do: an unknown scene with the ones there are, a build without the driver with the command that builds it, the order that failed with the answer of the window, a play that did not end in time with its last words. What every order answered stays beside the place of the picture, as `<picture>.log`.
+It ends with 2 when nothing was played and with 1 when the play fell, and one line says why and what to do: an unknown scene with the ones there are, a build without the driver with the command that builds it, the order that failed with the answer of the window, a play that did not end in time with its last words. What every order answered stays beside the place of the picture, as `<picture>.log`. A play that fell leaves no picture at that place: what the window showed at its end is kept as `<picture>.fell.png`, and the line of the error names it.
+
+One start may take 120 seconds, and 300 when it records a film: every frame of a film is drawn on the wall. `--patience <seconds>` gives more.
+
+## It ends what it started
+
+At its end, at a failure, when the patience runs out, at `ctrl-c`, at a hang-up and at a `kill` the command stops the program by the number it was started with and removes the room. A program whose command was killed outright ends by itself five seconds after the patience. Should you ever end an Usta yourself, end it by the number it was started with, never by its name: the Usta of the person has the same one.
 
 ## Evidence
 
