@@ -1,6 +1,9 @@
+use std::fs;
+use std::os::unix::fs::PermissionsExt as _;
+
 use ade_core::time;
 use ade_core::week::{KEPT_ANSWERS, Opened, Week, WeekAsk};
-use ade_ui::{ids, prefs};
+use ade_ui::{ids, prefs, toasts};
 use chrono::{DateTime, Local, Utc};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
@@ -12,6 +15,7 @@ use crate::week::{at_the_chapter, copied, is_there, label, noon};
 
 const EARLIER: &str = "The panel jumps when I change the tab.";
 const LATER: &str = "The queue began an hour late.";
+const REFUSED: &str = "Could not be forgotten. Details are in the log.";
 const PARTS: [&str; 14] = [
     "New task",
     "Preview",
@@ -122,6 +126,48 @@ fn one_answer_is_forgotten_from_its_row_and_the_others_stay(cx: &mut TestAppCont
     );
     click(ids::SETTINGS_COPY_ANSWERS, cx);
     assert_eq!(copied(cx), text, "what was forgotten is not copied");
+}
+
+fn is_told(cx: &mut VisualTestContext, words: &str) -> bool {
+    let shown = cx.update(|_, cx| toasts::shown(cx));
+    shown.iter().any(|toast| *toast.message() == *words)
+}
+
+#[gpui_kit::test]
+fn an_answer_the_way_back_cannot_forget_keeps_its_row_and_the_way_back_stays(
+    cx: &mut TestAppContext,
+) {
+    let kept = kept(0);
+    let at = time::now() - chrono::Duration::days(2);
+    answered(&kept, at, EARLIER);
+    let way_back = kept.a_way_back();
+    let is_open_to = |mode| {
+        let closed = fs::Permissions::from_mode(mode);
+        fs::set_permissions(&way_back, closed).unwrap();
+    };
+    is_open_to(0o000);
+    let (shell, cx) = open(cx, &kept, &[]);
+    cx.executor().allow_parking();
+    at_the_chapter(&shell, cx);
+    let row = row_of(at);
+    wait_until(cx, "the answer on the page", |cx| is_there(cx, row.clone()));
+    let forget = ids::forget_answer(at.timestamp_millis());
+
+    click(forget.clone(), cx);
+    wait_until(cx, "the forgetting to be answered", |cx| {
+        is_told(cx, REFUSED) || !is_there(cx, row.clone())
+    });
+    assert!(is_told(cx, REFUSED), "the person is told");
+    assert!(is_there(cx, row.clone()), "the row stays to be forgotten");
+    assert_eq!(kept_words(&kept), [EARLIER]);
+    assert!(way_back.exists(), "the way back stays");
+
+    is_open_to(0o600);
+    click(forget, cx);
+    wait_until(cx, "the answer to be forgotten", |cx| {
+        kept_words(&kept).is_empty() && !is_there(cx, row.clone())
+    });
+    assert!(way_back.exists(), "the way back stays");
 }
 
 #[gpui_kit::test]
