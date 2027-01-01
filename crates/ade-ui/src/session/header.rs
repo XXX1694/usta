@@ -15,6 +15,7 @@ use super::{SessionView, composer, run};
 use crate::bar;
 use crate::cockpit::Cockpit;
 use crate::column_head::{self, Rule};
+use crate::connections;
 use crate::figures::quiet_stat;
 use crate::forge::PrMood;
 use crate::ids;
@@ -124,6 +125,7 @@ impl SessionView {
             h_flex()
                 .flex_none()
                 .gap(space::S0_5)
+                .children(connections::sign(&self.cockpit, session, tight, cx))
                 .children(project.map(|_| run::run_button(&self.cockpit, id, cx).text_color(quiet)))
                 .children(phone::sign(&self.cockpit, id, tight, window, cx))
                 .children((!tight).then(|| {

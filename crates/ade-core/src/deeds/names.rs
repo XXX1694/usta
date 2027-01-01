@@ -1,6 +1,8 @@
 use ade_words::{self as say, Tongue, said_in};
 use serde_json::Value;
 
+use super::whose::{SERVER, namesake, spelled_out};
+
 const WEB: &str = "web";
 const LONG_ID: usize = 12;
 
@@ -161,11 +163,23 @@ pub(super) fn numbers(text: &str) -> Vec<i32> {
         .collect()
 }
 
-pub fn server(name: &str) -> String {
+fn bare(name: &str) -> &str {
     let name = name.strip_prefix("claude_ai_").unwrap_or(name);
-    let name = name
-        .strip_prefix("plugin_")
-        .map_or(name, |plugin| plugin.split('_').next().unwrap_or(plugin));
+    name.strip_prefix("plugin_")
+        .map_or(name, |plugin| plugin.split('_').next().unwrap_or(plugin))
+}
+
+pub fn looks_like_ours(server: &str) -> bool {
+    namesake(server)
+        .or_else(|| namesake(bare(server)))
+        .is_some()
+}
+
+pub fn server(name: &str) -> String {
+    if looks_like_ours(name) && name != SERVER {
+        return spelled_out(name);
+    }
+    let name = bare(name);
     if is_an_id(name) {
         return english(say::deeds::connector).to_owned();
     }

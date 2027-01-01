@@ -22,7 +22,7 @@ One picture: `scripts/feature.sh services`.
 
 Preconditions:
 
-- Scene `preview` with `USTA_STAGE_SERVICES=well`, `fell`, `taken`, `asks`, `off`, `far` or `linked`.
+- Scene `preview` with `USTA_STAGE_SERVICES=well`, `fell`, `taken`, `asks`, `off`, `far`, `linked` or `namesake`.
 
 Steps:
 

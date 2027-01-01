@@ -1026,3 +1026,26 @@ ru = "Можно отказать, агент спросит, что дальш�
 with = ["names", "n: count"]
 en = { one = "{names} and {n} more", other = "{names} and {n} more" }
 ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{names} и ещё {n}" }
+
+[reads_from_a_server]
+with = ["server"]
+en = "By its name it reads from the MCP server {server}."
+ru = "Судя по названию, читает с MCP-сервера {server}."
+
+[changes_on_a_server]
+with = ["server"]
+en = "Changes data on the MCP server {server}."
+ru = "Меняет данные на MCP-сервере {server}."
+
+[may_change_on_a_server]
+with = ["server"]
+en = "May change data on the MCP server {server}."
+ru = "Может изменить данные на MCP-сервере {server}."
+
+[others_can_read_it]
+en = "Other people can read it there."
+ru = "Это смогут прочитать другие люди."
+
+[not_our_own_server]
+en = "This is not Usta’s own server."
+ru = "Это не сервер самой Usta."

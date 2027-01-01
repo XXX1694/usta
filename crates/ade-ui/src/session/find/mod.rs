@@ -103,6 +103,7 @@ impl SessionView {
         let Some(session) = self.shown else {
             return;
         };
+        self.leaves_the_calls();
         if self
             .find
             .as_ref()

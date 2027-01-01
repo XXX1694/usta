@@ -115,9 +115,9 @@ fn settings_ask_nobody_until_check_is_pressed(cx: &mut TestAppContext) {
         ("GitHub", "GitHub, anya, Connected"),
         ("GitLab", "GitLab, glab is not on this Mac"),
         ("Docker", "Docker, Running"),
-        ("Linear", "Linear, Sign in needed"),
+        ("Linear", "Linear, Sign in needed, HTTP, mcp.linear.app"),
         ("Jira", "Jira, Not connected"),
-        ("mcp-docs", "docs, docs.example, Connected"),
+        ("mcp-docs", "docs, Connected, HTTP, docs.example"),
     ] {
         assert_eq!(label(ids::connection(name), cx), wanted);
     }

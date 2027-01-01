@@ -173,10 +173,9 @@ pub fn uncapitalized(text: &str) -> String {
 
 pub fn tool_label(tool: &str) -> String {
     let tool = revealed(tool);
-    let mut parts = tool.split("__");
-    match (parts.next(), parts.next(), parts.next()) {
-        (Some("mcp"), Some(server), Some(name)) => format!("{server}: {name}"),
-        _ => tool.to_string(),
+    match deeds::of_a_server(&tool) {
+        Some((server, name)) => format!("{server}: {name}"),
+        None => tool.into_owned(),
     }
 }
 

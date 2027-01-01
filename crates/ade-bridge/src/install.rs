@@ -9,6 +9,7 @@ mod trees;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use ade_core::deeds;
 use ade_core::guard::ON_A_PHONE;
 use ade_core::guard::foreign::QUIET_TOOLS;
 use serde_json::{Map, Value, json};
@@ -73,17 +74,16 @@ pub struct Installer {
     takes_unmarked_lines: bool,
 }
 
-fn own_quiet_tools() -> String {
-    let judged = [OPENS].into_iter().chain(ON_A_PHONE);
-    let judged: Vec<&str> = judged.collect();
-    format!("mcp__usta__(?!({})$).*", judged.join("|"))
+fn own_quiet_tools() -> impl Iterator<Item = String> {
+    let is_judged = |tool: &&str| *tool == OPENS || ON_A_PHONE.contains(tool);
+    let quiet = deeds::own_tools().filter(move |tool| !is_judged(tool));
+    quiet.map(deeds::spoken)
 }
 
 fn all_the_rest() -> String {
-    let own = own_quiet_tools();
-    let judged = [COMMAND_TOOL, EDITING_TOOLS, own.as_str()];
-    let quiet = QUIET_TOOLS.into_iter().chain(judged);
-    let quiet: Vec<&str> = quiet.collect();
+    let judged = [COMMAND_TOOL, EDITING_TOOLS].map(str::to_owned);
+    let quiet = QUIET_TOOLS.into_iter().map(str::to_owned);
+    let quiet: Vec<String> = quiet.chain(judged).chain(own_quiet_tools()).collect();
     format!("^(?!({})$)", quiet.join("|"))
 }
 

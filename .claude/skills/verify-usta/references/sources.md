@@ -327,6 +327,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
 | `chat-mcp` | 0.13.0 | `ade-ui/tests/all/server_calls.rs::a_call_alone_says_its_server_tool_state_and_time` |
+| `chat-calls` | 0.15.0 | `ade-ui/tests/all/chat_calls.rs::the_feed_holds_every_call_of_a_recorded_session` |
 | `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |
@@ -364,6 +365,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | - | - | - |
 | `card-allow` | 0.1.0 | `ade-ui/tests/all/window_cards.rs::a_permission_card_sends_the_decision_the_user_clicked` |
 | `card-words` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::a_card_says_what_the_command_will_do` |
+| `card-server` | 0.15.0 | `ade-ui/tests/all/cards_server.rs::a_call_of_a_server_says_where_it_goes_and_whether_it_changes` |
 | `card-always` | 0.2.0 | `ade-ui/tests/all/window_requests.rs::a_card_says_what_allow_always_will_do_under_that_button` |
 | `card-auto` | 0.6.2 | `ade-ui/tests/all/cards_auto.rs::the_word_is_there_only_where_auto_is_a_step_forward` |
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
@@ -964,6 +966,9 @@ Code: `ade-ui/src/connections`, `ade-services/src/mcp`
 | `conn-check` | 0.7.0 | `ade-ui/tests/all/connections.rs::settings_ask_nobody_until_check_is_pressed` |
 | `conn-add` | 0.7.0 | `ade-ui/tests/all/connections.rs::a_connection_shows_its_whole_command_before_it_runs` |
 | `conn-sentry` | 0.7.0 | `ade-ui/tests/all/connections.rs::sentry_is_not_connected_without_its_project` |
+| `conn-cards` | 0.15.0 | `ade-ui/tests/all/connections_cards.rs::each_card_says_its_state_where_it_comes_from_and_what_to_do` |
+| `conn-tools` | 0.15.0 | `ade-ui/tests/all/connections_cards.rs::the_tools_of_a_card_are_those_its_server_lists` |
+| `conn-sign` | 0.15.0 | `ade-ui/tests/all/connections_sign.rs::the_sign_follows_the_last_check_of_its_project_and_opens_it` |
 
 ## usage
 

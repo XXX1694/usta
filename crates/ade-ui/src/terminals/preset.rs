@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use ade_core::{AgentKind, TaskSession};
+use ade_core::{AgentKind, TaskSession, deeds};
 use ade_host::launch::{CLAUDE, CODEX, Conversation, Kit, OF_THE_SESSION, ToolKit, tab_line};
 use ade_terminal::Command;
 
@@ -116,12 +116,12 @@ pub struct ToolServer {
 
 impl ToolServer {
     fn kit(&self, unasked: bool) -> ToolKit {
-        let server = ade_mcp::catalog::SERVER;
+        let every_own = || deeds::own_tools().map(deeds::spoken).collect::<Vec<_>>();
         ToolKit {
             config: ade_mcp::registration(&self.program, &self.home, OF_THE_SESSION),
             allowed: match unasked {
-                true => format!("mcp__{server}__*"),
-                false => ade_mcp::drawing::allowed(server),
+                true => every_own().join(","),
+                false => ade_mcp::drawing::allowed(ade_mcp::catalog::SERVER),
             },
         }
     }
@@ -323,8 +323,27 @@ mod tests {
         let drawing = "mcp__usta__draw_diagram,mcp__usta__draw_chart,mcp__usta__draw_picture,\
                        mcp__usta__suggest_rule";
         assert!(asked.args[3].ends_with(&format!(" --allowedTools '{drawing}'")));
-        assert!(unasked.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
-        assert!(resumed.args[3].ends_with(" --allowedTools 'mcp__usta__*'"));
+        let every_own: Vec<String> = ade_mcp::catalog::entries()
+            .iter()
+            .map(|entry| format!("mcp__usta__{}", entry.name))
+            .collect();
+        let every_own = every_own.join(",");
+        assert!(every_own.contains("mcp__usta__device_tap,"), "{every_own}");
+        let by_their_names = format!(" --allowedTools '{every_own}'");
+        assert!(
+            unasked.args[3].ends_with(&by_their_names),
+            "{:?}",
+            unasked.args[3]
+        );
+        assert!(
+            resumed.args[3].ends_with(&by_their_names),
+            "{:?}",
+            resumed.args[3]
+        );
+        assert!(
+            !unasked.args[3].contains('*'),
+            "no name is allowed by its beginning"
+        );
         let through_a_shell = std::process::Command::new("/bin/sh")
             .args([
                 "-c",
@@ -335,7 +354,10 @@ mod tests {
             .unwrap();
         let words = String::from_utf8(through_a_shell.stdout).unwrap();
         let words: Vec<&str> = words.lines().collect();
-        assert_eq!(words[words.len() - 2..], ["--allowedTools", "mcp__usta__*"]);
+        assert_eq!(
+            words[words.len() - 2..],
+            ["--allowedTools", every_own.as_str()]
+        );
     }
 
     #[test]

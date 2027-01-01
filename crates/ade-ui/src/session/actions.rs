@@ -18,6 +18,7 @@ impl SessionView {
             self.expanded.insert(key);
         }
         self.walk.stand(key.into());
+        self.walks_the_calls();
         self.folds.turn(key, opens, cx);
         if ix < self.list.item_count() {
             self.goes_elsewhere();

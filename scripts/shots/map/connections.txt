@@ -1,2 +1,6 @@
 # scene preview
 # env USTA_STAGE_SERVICES=linked
+key cmd-,
+wait 900
+click id:settings-to-connections
+wait 900

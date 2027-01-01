@@ -6,4 +6,5 @@ mod new_rule;
 mod notes;
 mod others;
 mod prices;
+mod servers;
 mod weight;

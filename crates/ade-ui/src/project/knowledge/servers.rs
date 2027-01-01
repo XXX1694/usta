@@ -1,8 +1,5 @@
-use std::sync::LazyLock;
-
 use ade_core::{Lack, ProjectId};
-use ade_mcp::catalog;
-use ade_project::knowledge::{Price, tokens};
+use ade_project::knowledge::{Owner, Price};
 use ade_services::ToolWeights;
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -11,10 +8,7 @@ use chrono::Local;
 use super::line::{Act, Fold, Line, Section};
 use super::lines::{Unfolded, of_a_source};
 use crate::cockpit::Looked;
-use crate::connections::{Connections, Weighed};
-
-static OF_USTA: LazyLock<usize> =
-    LazyLock::new(|| catalog::as_sent().iter().map(|tool| tokens(tool)).sum());
+use crate::connections::{Connections, Weighed, warning_of, weight_of_usta};
 
 #[derive(Clone, Debug, Default)]
 pub struct Weighing {
@@ -52,7 +46,7 @@ fn long(id: &str, said: impl Into<String>) -> Line {
 pub(super) fn servers(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {
     let counted = unfolded.weighing.told();
     let counted = counted.map_or(&[][..], |told| &told.servers);
-    let prices = looked.known.prices(counted, *OF_USTA);
+    let prices = looked.known.prices(counted, weight_of_usta());
     if prices.servers.is_empty() {
         return Vec::new();
     }
@@ -86,10 +80,17 @@ fn row(looked: &Looked, at: usize, price: &Price) -> Line {
     };
     let known = price.tokens.map(weight);
     let unknown = || say::knowledge::no_data().to_owned();
+    let is_ours = price
+        .source
+        .is_some_and(|source| source.owner == Owner::Usta);
+    let warning = warning_of(price.name).filter(|_| !is_ours);
+    let notes = [line.note.as_deref(), warning].into_iter().flatten();
+    let notes = notes.collect::<Vec<_>>().join(" · ");
     Line {
         id: format!("{}-{at}-{}", Fold::Servers.id(), price.name),
         is_inside: true,
         right: price.is_on().then(|| known.unwrap_or_else(unknown)),
+        note: Some(notes).filter(|notes| !notes.is_empty()),
         ..line
     }
 }

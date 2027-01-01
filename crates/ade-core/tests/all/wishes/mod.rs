@@ -369,16 +369,22 @@ fn a_wish_is_kept_as_it_is_without_the_command() {
 
 #[test]
 fn no_word_promises_that_a_command_is_harmless() {
-    let promises = ["only", "just", "safe", "только", "безопасн"];
+    let begun = ["only", "just", "safe", "только", "безопасн", "қауіпсіз"];
+    let whole = ["тек", "ғана"];
+    let promises = |part: &str| {
+        let part = part.to_lowercase();
+        let bare = part.trim_matches(|letter: char| !letter.is_alphanumeric());
+        begun.iter().any(|promise| bare.starts_with(promise)) || whole.contains(&bare)
+    };
+    assert!(promises("Only") && promises("«Только") && promises("тек,"));
+    assert!(!promises("тексермеген") && !promises("unsafe"));
     let words = ade_words::ALL
         .iter()
         .filter(|word| word.name.starts_with("wish::"));
     for word in words.filter(|word| word.name != "wish::changes_the_mac") {
         for said in word.said.iter().flat_map(|said| said.iter()) {
-            let mut parts = said.split_whitespace();
-            let promises =
-                parts.any(|part| promises.iter().any(|promise| part.starts_with(promise)));
-            assert!(!promises, "{}: {said}", word.name);
+            let promised = said.split_whitespace().any(promises);
+            assert!(!promised, "{}: {said}", word.name);
         }
     }
 }

@@ -129,3 +129,78 @@ fn a_folded_step_counts_the_errors_of_servers() {
         "mixed work says it too"
     );
 }
+
+#[test]
+fn the_feed_holds_every_call_by_time_and_sums_what_was_chosen() {
+    let mut turn = Turn::new();
+    let agent = {
+        let launch = turn.launch("Look", ToolStatus::Completed, Some("Seen."));
+        let agent = launch.id;
+        turn.push(launch);
+        agent
+    };
+    let begun = chrono::DateTime::from_timestamp(1_790_000_000, 0).unwrap();
+    let timed = |turn: &mut Turn, tool: &str, status, second: i64, lasted: i64| {
+        let began = begun + chrono::TimeDelta::seconds(second);
+        let ended = began + chrono::TimeDelta::milliseconds(lasted);
+        let is_over = status != ToolStatus::Running;
+        call(turn, tool, json!({}), status).with_timestamps(began, is_over.then_some(ended))
+    };
+    let late = timed(
+        &mut turn,
+        "github: close_issue",
+        ToolStatus::Failed,
+        40,
+        300,
+    );
+    let first = timed(
+        &mut turn,
+        "github: search_issues",
+        ToolStatus::Completed,
+        10,
+        1_200,
+    );
+    let own = timed(
+        &mut turn,
+        "usta: device_tap",
+        ToolStatus::Completed,
+        20,
+        200,
+    );
+    let inner = by(
+        agent,
+        timed(&mut turn, "docs: list", ToolStatus::Failed, 30, 500),
+    );
+    let runs = timed(&mut turn, "docs: get", ToolStatus::Running, 50, 0);
+    let read = turn.read("a.rs");
+    let wanted = [first.id, own.id, inner.id, late.id, runs.id];
+    for event in [late, first, own, inner, runs, read] {
+        turn.push(event);
+    }
+    let feed = ade_core::CallFeed::of(turn.timeline.told_events());
+    assert_eq!(feed.len(), 5, "a file that was read is no call");
+    assert_eq!(feed.servers(), ["github", "usta", "docs"]);
+    let ids = |shown: &ade_core::Shown| shown.calls.iter().map(|it| it.id).collect::<Vec<_>>();
+    let all = feed.shown(&ade_core::Chosen::default());
+    assert_eq!(ids(&all), wanted, "by the time they began");
+    assert_eq!(all.failed, 2);
+    assert_eq!(all.lasted.num_milliseconds(), 2_200);
+
+    let of_docs = ade_core::Chosen {
+        server: Some("docs".to_owned()),
+        only_failed: false,
+    };
+    assert_eq!(ids(&feed.shown(&of_docs)), [wanted[2], wanted[4]]);
+    let failed = ade_core::Chosen {
+        server: None,
+        only_failed: true,
+    };
+    let shown = feed.shown(&failed);
+    assert_eq!(ids(&shown), [wanted[2], wanted[3]]);
+    assert_eq!(shown.lasted.num_milliseconds(), 800);
+    let none = ade_core::Chosen {
+        server: Some("usta".to_owned()),
+        only_failed: true,
+    };
+    assert!(feed.shown(&none).calls.is_empty());
+}

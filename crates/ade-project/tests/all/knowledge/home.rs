@@ -61,10 +61,14 @@ impl Home {
     }
 
     pub fn knows(&self) -> Knowledge {
+        self.knows_with(&[])
+    }
+
+    pub fn knows_with(&self, servers: &[&str]) -> Knowledge {
         let usta = SaidByUsta {
             texts: &[("orchestrator", TOLD)],
             hook_mark: HOOK_MARK,
-            servers: &[],
+            servers,
         };
         knowledge(&self.places, &self.tree, &usta)
     }
