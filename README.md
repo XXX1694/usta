@@ -4,10 +4,10 @@ Anyone may look, without an account. · Смотреть может каждый
 
 | | Today · Сегодня | This week · Эта неделя | This month · Этот месяц |
 |:--|--:|--:|--:|
-| People counted · Посчитанные | **1** | **2** | **4** |
-| New counted · Новые посчитанные | 1 | 2 | 4 |
+| People counted · Посчитанные | **0** | **2** | **0** |
+| New counted · Новые посчитанные | 0 | 2 | 0 |
 
-2026-12-31, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2026-12-31, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
+2027-01-01, the week from 2026-12-28, the time is UTC. Counted since 2026-12-26. · 2027-01-01, неделя с 2026-12-28, время UTC. Считаем с 2026-12-26.
 
 These people numbers are only what the open counter received. They are not an estimate of everyone who opened Usta: whoever never saw the notice, switched the counter off, or runs a build that is not a signed release is missing. Downloads below are a separate signal. · Числа людей здесь только то, что получил открытый счётчик. Это не оценка всех, кто открыл Usta: кто не видел строку о счётчике, выключил его или держит не подписанный выпуск, здесь отсутствует. Скачивания ниже — отдельный сигнал.
 
@@ -37,7 +37,7 @@ The hour of the first use in a day, for the last 30 days. · Час, когда 
 
 ## Versions counted · Посчитанные версии
 
-v0.13.1-beta.41 · 1, v0.13.0-beta.40 · 2.
+v0.14.0-beta.42 · 0, v0.13.1-beta.41 · 1, v0.13.0-beta.40 · 2.
 
 A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no install ID. · Подписанная Usta скачивает `v<tag>.txt` один раз на каждую версию, которой она пользуется. Без имени и без номера установки.
 
@@ -45,9 +45,9 @@ A signed Usta downloads `v<tag>.txt` once per version it runs. No name and no in
 
 ## Downloads, together with updates · Скачивания, вместе с обновлениями
 
-63 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
+64 since 0.9.0, without our own checks: 1. This is not a number of people: an Usta that updates itself downloads too. It can rise while the people counts stay flat.
 
-63 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
+64 с версии 0.9.0, без наших проверок: 1. Это не число людей: Usta, которая обновляет себя, тоже скачивает. Оно может расти, пока числа людей стоят.
 
 ![Downloads, together with updates · Скачивания, вместе с обновлениями](images.svg)
 
