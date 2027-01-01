@@ -54,6 +54,7 @@ mod scenes;
 mod serialization;
 mod server_calls;
 mod several;
+mod short_reading;
 mod spoken;
 mod spoken_weight;
 mod store;
