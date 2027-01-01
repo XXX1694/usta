@@ -5,8 +5,6 @@ mod phone;
 pub(super) mod script;
 pub(super) mod stream;
 
-use std::time::Duration;
-
 use self::phone::{Phone, until};
 use self::stream::Sent;
 use super::installed::Dialect;
