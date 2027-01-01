@@ -6,7 +6,7 @@
 - **A commit says what was done.** The message Usta suggests is the agent's own sentence after its edits, no longer your request.
 - **Links to sessions.** `Copy link` gives a `usta://` link that opens a session in Usta again. That macOS hands it over was not tried yet.
 - **`Remove…` holds.** Usta writes nothing into a project it was taken out of until you install its hooks again.
-- **Themes of the community.** `Settings` → `Look` opens a gallery of themes people made, with the rules for sending your own.
+- **Themes of the community.** `Settings` → `Look` opens a gallery for themes people make: the first three, and the rules for sending your own.
 - **A sign in the menu bar** says who waits while the window is closed. It is off until you switch it on: nobody has seen it in a real menu bar yet.
 - **Only on this Mac.** Usta counts which parts you open and asks once a week what was in the way. None of it leaves this Mac.
 
