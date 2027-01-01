@@ -119,6 +119,17 @@ fn a_question_is_offered_with_answers_of_one_line_each() {
 }
 
 #[test]
+fn a_question_that_needs_a_fourth_line_of_the_menu_is_only_opened() {
+    let asked = |times: usize| format!("Which {}port?", "harbour ".repeat(times));
+    let three = Offer::of(&question("q1", &asked(25), &["3000"])).unwrap();
+    assert_eq!(three.read.len(), MOST_LINES);
+    assert_eq!(three.read.join(" "), asked(25));
+    let four = question("q1", &asked(27), &["3000"]);
+    assert!(OnePress::of(&four).is_some(), "Home reads it whole");
+    assert_eq!(Offer::of(&four), None, "the menu would show its end only");
+}
+
+#[test]
 fn the_roll_takes_only_an_answer_its_menu_offers() {
     let (asks, edits) = (request("r1", "make harbour"), request("r2", "rm -rf build"));
     let chooses = question("q1", "Which port?", &["3000", "8080"]);
