@@ -222,6 +222,8 @@ fn a_leave_names_git_usta_takes_it_and_says_it_for_one_project_too(cx: &mut Test
     let (stand, _shell, cx) = stand(cx);
     let root = stand.folder("shop");
     let own = root.join(".git/usta");
+    fs::create_dir_all(root.join(".git/objects")).unwrap();
+    fs::write(root.join(".git/HEAD"), "ref: refs/heads/main\n").unwrap();
     let kept = || {
         fs::create_dir_all(own.join("checkpoints/objects")).unwrap();
         fs::create_dir_all(own.join("reverted")).unwrap();

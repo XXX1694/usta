@@ -176,3 +176,22 @@ fn a_git_folder_nobody_proved_keeps_what_lies_in_it() {
         "theirs"
     );
 }
+
+#[test]
+fn a_link_named_git_that_leads_to_a_folder_of_the_person_deletes_nothing_there() {
+    let (_room, room) = room();
+    let (home, project, theirs) = (room.join("home"), room.join("shop"), room.join("Desktop"));
+    fs::create_dir_all(&project).unwrap();
+    fs::create_dir_all(theirs.join("usta/src")).unwrap();
+    fs::write(theirs.join("usta/src/main.rs"), "theirs").unwrap();
+    std::os::unix::fs::symlink(&theirs, project.join(".git")).unwrap();
+    let installer = installer(&home);
+    installer.install(&project).unwrap();
+
+    let plan = installer.would_remove(&project).unwrap();
+    assert!(plan.keeps_earlier_states() && !plan.takes_earlier_states());
+    installer.remove(&project).unwrap();
+
+    let kept = fs::read_to_string(theirs.join("usta/src/main.rs")).unwrap();
+    assert_eq!(kept, "theirs");
+}

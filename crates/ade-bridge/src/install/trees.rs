@@ -144,19 +144,32 @@ pub(super) enum States {
 
 pub(super) fn earlier_states(root: &Path) -> States {
     let own = root.join(".git");
-    let proven = match own.is_dir() {
-        true => Some(own.clone()),
-        false => git_apart(root).or_else(|| note_of(&own)),
-    };
-    let Some(git) = proven else {
-        let unproven = pointed_to_by(&own).filter(|git| holds_states(git));
-        return unproven.map_or(States::None, |_| States::Stay);
+    let Some(git) = proven_git_of(root, &own) else {
+        let named = match own.is_dir() {
+            true => Some(own),
+            false => pointed_to_by(&own),
+        };
+        let kept = named.filter(|git| holds_states(git));
+        return kept.map_or(States::None, |_| States::Stay);
     };
     match ade_git::earlier_states(&git) {
         EarlierStates::None => States::None,
         EarlierStates::CanGo => States::Go(git),
         EarlierStates::Stay => States::Stay,
     }
+}
+
+fn proven_git_of(root: &Path, own: &Path) -> Option<PathBuf> {
+    let git = match own.is_dir() {
+        true => Some(own.to_path_buf()),
+        false => git_apart(root).or_else(|| note_of(own)),
+    };
+    git.filter(|git| is_a_git_folder(git))
+}
+
+fn is_a_git_folder(git: &Path) -> bool {
+    let holds_the_rest = git.join("objects").is_dir() || git.join("commondir").is_file();
+    git.join("HEAD").is_file() && holds_the_rest
 }
 
 fn note_of(own: &Path) -> Option<PathBuf> {

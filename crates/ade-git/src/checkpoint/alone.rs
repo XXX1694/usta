@@ -2,10 +2,14 @@ use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io;
 use std::os::unix::fs::MetadataExt as _;
 use std::path::Path;
+use std::thread;
+use std::time::{Duration, Instant};
 
 const OWN: &str = "usta";
 const LOCK: &str = "usta/checkpoints.lock";
 const HELD_BY_GIT: &str = "index.lock";
+const LONGEST_AT_THE_LOCK: Duration = Duration::from_secs(3);
+const ASKS_AGAIN: Duration = Duration::from_millis(10);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EarlierStates {
@@ -67,17 +71,24 @@ pub fn earlier_states(git_dir: &Path) -> EarlierStates {
     if !is_a_folder_of_its_own(&git_dir.join(OWN)) {
         return EarlierStates::None;
     }
-    let is_held = match File::open(git_dir.join(LOCK)) {
-        Ok(alone) => alone.try_lock_shared().is_err(),
-        Err(error) => error.kind() != io::ErrorKind::NotFound,
-    };
-    match is_held || git_is_at_work(git_dir) {
+    match git_is_at_work(git_dir) {
         true => EarlierStates::Stay,
         false => EarlierStates::CanGo,
     }
 }
 
 pub fn forgets_earlier_states(git_dir: &Path) -> Result<(), StatesStay> {
+    let until = Instant::now() + LONGEST_AT_THE_LOCK;
+    forgets_once_free(git_dir, || {
+        let goes_on = Instant::now() < until;
+        if goes_on {
+            thread::sleep(ASKS_AGAIN);
+        }
+        goes_on
+    })
+}
+
+fn forgets_once_free(git_dir: &Path, mut waits: impl FnMut() -> bool) -> Result<(), StatesStay> {
     let own = git_dir.join(OWN);
     if !is_a_folder_of_its_own(&own) {
         return Ok(());
@@ -85,8 +96,12 @@ pub fn forgets_earlier_states(git_dir: &Path) -> Result<(), StatesStay> {
     let place = git_dir.join(LOCK);
     let mut kept = OpenOptions::new();
     let alone = kept.write(true).create(true).truncate(false).open(&place)?;
-    is_free(&alone)?;
-    if !is_the_file_at(&alone, &place) {
+    while let Err(held) = is_free(&alone) {
+        if !matches!(held, StatesStay::Held) || !waits() {
+            return Err(held);
+        }
+    }
+    if !is_the_file_at(&alone, &place) || !is_a_folder_of_its_own(&own) {
         return Err(StatesStay::Held);
     }
     if git_is_at_work(git_dir) {
@@ -98,12 +113,12 @@ pub fn forgets_earlier_states(git_dir: &Path) -> Result<(), StatesStay> {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
     use std::fs::{self, File};
 
     use super::{
         EarlierStates, LOCK, StatesStay, alone_in, earlier_states, forgets_earlier_states,
-        is_the_file_at, waits_alone,
+        forgets_once_free, is_the_file_at, waits_alone,
     };
 
     fn kept_in(git_dir: &std::path::Path) {
@@ -140,16 +155,6 @@ mod tests {
         kept_in(room.path());
         assert_eq!(earlier_states(room.path()), EarlierStates::CanGo);
         assert!(!room.path().join(LOCK).exists(), "a look writes nothing");
-        File::create(room.path().join(LOCK)).unwrap();
-        let looks = File::open(room.path().join(LOCK)).unwrap();
-        looks.try_lock_shared().unwrap();
-        let asked = earlier_states(room.path());
-        assert_eq!(
-            asked,
-            EarlierStates::CanGo,
-            "two looks do not stand in each other's way"
-        );
-        drop(looks);
 
         forgets_earlier_states(room.path()).unwrap();
 
@@ -159,23 +164,34 @@ mod tests {
     }
 
     #[test]
-    fn it_stays_while_a_point_is_being_kept() {
+    fn it_stays_while_a_point_is_being_kept_and_nobody_waits_longer() {
         let room = tempfile::tempdir().unwrap();
         kept_in(room.path());
         let keeper = alone_in(room.path()).unwrap();
+        let asked = Cell::new(0);
+        let twice = || {
+            asked.set(asked.get() + 1);
+            asked.get() < 2
+        };
 
-        assert_eq!(earlier_states(room.path()), EarlierStates::Stay);
-        let refused = forgets_earlier_states(room.path());
+        let refused = forgets_once_free(room.path(), twice);
+
         assert!(matches!(refused, Err(StatesStay::Held)), "{refused:?}");
+        assert_eq!(asked.get(), 2, "it asked again before it gave up");
         assert!(room.path().join("usta/reverted/one.patch").is_file());
-        let looks = File::open(room.path().join(LOCK)).unwrap();
-        assert!(
-            looks.try_lock_shared().is_err(),
-            "a look is not let in either"
-        );
-
         drop(keeper);
-        forgets_earlier_states(room.path()).unwrap();
+    }
+
+    #[test]
+    fn a_point_that_is_kept_just_then_is_waited_for() {
+        let room = tempfile::tempdir().unwrap();
+        kept_in(room.path());
+        let keeper = RefCell::new(Some(alone_in(room.path()).unwrap()));
+        let until_it_is_kept = || keeper.borrow_mut().take().is_some();
+
+        forgets_once_free(room.path(), until_it_is_kept).unwrap();
+
+        assert!(keeper.borrow().is_none(), "the keeper had to let go first");
         assert!(!room.path().join("usta").exists());
     }
 
