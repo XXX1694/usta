@@ -325,6 +325,7 @@ Code: `ade-ui/src/session`, `ade-core/src/timeline`, `ade-core/src/deeds`, `ade-
 | `chat-tasks` | 0.1.0 | `ade-bridge/tests/all/tasks.rs::created_and_completed_tasks_become_the_checklist` |
 | `chat-long` | 0.5.1 | `ade-ui/tests/all/pages.rs::a_long_chat_opens_with_its_end_and_the_rest_comes_with_scrolling` |
 | `chat-mcp` | 0.13.0 | `ade-ui/tests/all/server_calls.rs::a_call_alone_says_its_server_tool_state_and_time` |
+| `chat-calls` | 0.14.1 | `ade-ui/tests/all/chat_calls.rs::the_feed_holds_every_call_of_a_recorded_session` |
 | `chat-find` | 0.13.0 | `ade-ui/tests/all/chat_find.rs::a_word_is_walked_through_the_whole_chat_in_a_circle` |
 | `chat-as-text` | 0.13.0 | `ade-ui/tests/all/chat_text.rs::a_long_old_chat_is_copied_whole_and_without_keys` |
 | `chat-still` | 0.5.1 | `ade-ui/tests/all/still_text.rs::an_answer_to_the_main_agent_does_not_move_the_text` |

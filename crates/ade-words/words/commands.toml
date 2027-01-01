@@ -777,3 +777,11 @@ ru = "Найти в этом разговоре"
 [find_in_the_chat_also]
 en = "find search chat messages words"
 ru = "найти поиск чат сообщения слова"
+
+[mcp_calls]
+en = "MCP calls of this conversation"
+ru = "Вызовы MCP в этом разговоре"
+
+[mcp_calls_also]
+en = "mcp servers tools calls feed errors filter"
+ru = "mcp серверы инструменты вызовы лента ошибки фильтр"

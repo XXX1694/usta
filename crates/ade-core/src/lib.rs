@@ -5,6 +5,7 @@ pub mod asked;
 pub mod base;
 pub mod broke;
 pub mod bus;
+mod call_feed;
 pub mod change;
 pub mod checkpoint;
 pub mod child_output;
@@ -82,6 +83,7 @@ pub use base::{Base, Engine};
 pub use bus::{
     Arrives, BusEvent, BusQueue, BusRecv, BusSubscription, Crossing, EventBus, Listening, Way,
 };
+pub use call_feed::{CallFeed, Chosen, Shown};
 pub use change::SessionChange;
 pub use checkpoint::{Checkpoint, CheckpointNews, Foreseen, GoBack, Mine, Moment, Stays, WentBack};
 pub use child_output::{ChildOutput, output_of};

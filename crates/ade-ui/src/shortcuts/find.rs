@@ -17,6 +17,7 @@ actions!(
         FindInChat,
         FindNextInChat,
         FindBeforeInChat,
+        ShowMcpCalls,
         CopyConversation,
         SaveConversation
     ]
@@ -39,6 +40,13 @@ pub(super) fn commands() -> Vec<Command> {
             IconName::Search,
             say::commands::find_in_the_chat_also,
             || Box::new(FindInChat),
+        ),
+        command(
+            FOR_EVERYBODY,
+            say::commands::mcp_calls,
+            IconName::Plug,
+            say::commands::mcp_calls_also,
+            || Box::new(ShowMcpCalls),
         ),
         command(
             FOR_EVERYBODY,
@@ -78,6 +86,17 @@ pub(super) fn bind(shell: &Entity<Shell>, handle: AnyWindowHandle, cx: &mut App)
         let is_in_the_chat = session.read(cx).holds_the_keyboard(window, cx);
         if cockpit.read(cx).view() == CenterView::Session || is_in_the_chat {
             session.update(cx, |session, cx| session.finds_in_the_chat(window, cx));
+        }
+    });
+    on::<ShowMcpCalls>(shell, handle, cx, |shell, window, cx| {
+        let (cockpit, session) = {
+            let shell = shell.read(cx);
+            (shell.cockpit().clone(), shell.session().clone())
+        };
+        let shown = cockpit.read(cx).selected_session();
+        let talks = shown.is_some_and(|session| session.talks_in_the_chat());
+        if talks && cockpit.read(cx).view() == CenterView::Session {
+            session.update(cx, |session, cx| session.shows_the_calls(window, cx));
         }
     });
     on::<CopyConversation>(shell, handle, cx, |shell, window, cx| {

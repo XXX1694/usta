@@ -97,6 +97,17 @@ impl SessionView {
                 cx,
             ))
             .child(
+                Button::new(ids::CHAT_FIND_CALLS)
+                    .ghost()
+                    .xsmall()
+                    .icon(IconName::Plug)
+                    .tooltip(say::called::only_the_calls())
+                    .accessibility_label(say::called::only_the_calls())
+                    .on_click(cx.listener(|view, _, window, cx| {
+                        view.shows_the_calls(window, cx);
+                    })),
+            )
+            .child(
                 Button::new(ids::CHAT_FIND_CLOSE)
                     .ghost()
                     .xsmall()

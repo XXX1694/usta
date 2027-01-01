@@ -1,0 +1,10 @@
+# scene preview
+# env USTA_STAGE_SERVICES=linked
+key cmd-f
+wait 600
+click id:chat-find-calls
+wait 900
+key down
+key down
+key enter
+wait 600

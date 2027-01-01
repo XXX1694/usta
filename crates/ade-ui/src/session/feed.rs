@@ -21,6 +21,7 @@ impl SessionView {
             self.keep_draft(cx);
             self.recall = None;
             self.find = None;
+            self.calls = None;
             if !self.trades_places(selected, cx) {
                 self.begins_with(selected, cx);
             }
@@ -121,6 +122,7 @@ impl SessionView {
             self.drop_answered(session, window, cx);
             self.first_is_told(session, cx);
             self.find_follows(session, cx);
+            self.calls_follow(session, cx);
         }
         match change {
             Change::Timeline {
