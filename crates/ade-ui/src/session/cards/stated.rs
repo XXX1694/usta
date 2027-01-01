@@ -1,6 +1,7 @@
 use ade_core::Asked;
 use ade_core::deeds::SHELL_TOOL;
-use ade_core::wish::{Consequence, Fetched, fetched};
+use ade_core::guard::foreign::Touch;
+use ade_core::wish::{Abroad, Consequence, Fetched, fetched};
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, FontWeight, HighlightStyle, SharedString, StyledText, div};
@@ -14,6 +15,13 @@ pub(super) fn consequence(what: Consequence, cx: &App) -> Div {
         return beneath(told, cx);
     }
     stated(told)
+}
+
+pub(super) fn on_a_server(abroad: &Abroad, cx: &App) -> Div {
+    match abroad.touch() {
+        Touch::Reads => beneath(abroad.said(), cx),
+        Touch::Changes | Touch::Unsaid => stated(abroad.said()),
+    }
 }
 
 pub(super) fn stated(told: impl Into<SharedString>) -> Div {

@@ -361,6 +361,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | - | - | - |
 | `card-allow` | 0.1.0 | `ade-ui/tests/all/window_cards.rs::a_permission_card_sends_the_decision_the_user_clicked` |
 | `card-words` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::a_card_says_what_the_command_will_do` |
+| `card-server` | 0.13.2 | `ade-ui/tests/all/cards_server.rs::a_call_of_a_server_says_where_it_goes_and_whether_it_changes` |
 | `card-always` | 0.2.0 | `ade-ui/tests/all/window_requests.rs::a_card_says_what_allow_always_will_do_under_that_button` |
 | `card-auto` | 0.6.2 | `ade-ui/tests/all/cards_auto.rs::the_word_is_there_only_where_auto_is_a_step_forward` |
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |

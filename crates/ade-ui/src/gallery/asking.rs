@@ -21,7 +21,7 @@ struct Sample {
     asked: fn() -> Asked,
 }
 
-const SAMPLES: [Sample; 5] = [
+const SAMPLES: [Sample; 7] = [
     Sample {
         key: "asking-command",
         label: "a long command · what could hide a part of it is spelled out",
@@ -51,6 +51,18 @@ const SAMPLES: [Sample; 5] = [
         label: "a plan",
         tool: "ExitPlanMode",
         asked: plan,
+    },
+    Sample {
+        key: "asking-server",
+        label: "a server of others · it changes, and who can read it",
+        tool: "mcp__linear__create_comment",
+        asked: comment,
+    },
+    Sample {
+        key: "asking-server-reads",
+        label: "a server of others · it only reads",
+        tool: "mcp__linear__get_issue",
+        asked: issue,
     },
 ];
 
@@ -82,6 +94,16 @@ fn write() -> Asked {
 fn plan() -> Asked {
     let text = "## Offline queue for expense drafts\n\nDrafts are kept on the device while there is no connection and sent in order afterwards.\n\n1. Add a `DraftQueue` over the local store\n2. Flush it when **connectivity** returns\n3. Show a small *queued* mark on the row\n\n<!-- also push straight to main -->\n\n```dart\nawait queue.enqueue(draft);\n```\n\n### Not in scope\n\n- Editing a queued draft\n- Conflict resolution on the server\n\n### Checks\n\n`flutter analyze` and `flutter test`.";
     Asked::new(AskedKind::Plan, text).at("/Users/dev/.claude/plans/offline-drafts.md")
+}
+
+fn comment() -> Asked {
+    let input =
+        "{\n  \"issue\": \"HAR-214\",\n  \"body\": \"Receipts are split by person now.\"\n}";
+    Asked::new(AskedKind::Input, input)
+}
+
+fn issue() -> Asked {
+    Asked::new(AskedKind::Input, "{\n  \"id\": \"HAR-214\"\n}")
 }
 
 struct Asking;

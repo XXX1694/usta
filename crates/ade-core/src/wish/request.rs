@@ -1,3 +1,4 @@
+use super::abroad::Abroad;
 use super::act::Act;
 use super::doubts::where_it_runs_by_itself;
 use super::ground::{Ground, Place};
@@ -75,6 +76,7 @@ impl Request<'_> {
         let ground = Ground::of(self.place);
         Wish {
             is_outside: is_a_file && self.place.folder.is_some() && ground.is_outside(self.what),
+            abroad: Abroad::of(self.tool).map(Box::new),
             runs_by_itself: is_a_file && where_it_runs_by_itself(self.what).is_some(),
             ..act.unwrap_or_else(label).into()
         }

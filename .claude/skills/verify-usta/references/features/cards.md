@@ -6,6 +6,7 @@ When an agent waits, its request stands as a card in the chat, and its question 
 
 - `card-allow`: `Allow` and `Deny`, side by side in the same place. A card that waits is warm (`look-warm`), or has an amber hairline where there is no glass; an answered one is a plain card again. The same holds for the card of a helper in a team.
 - `card-words`: says in words what will happen: a package, a server, two folders deleted. A request to install names what is downloaded and says that it may be refused, only when the whole command is understood: another source or place, a set variable, an unknown flag or another step of the chain leaves the card without that sentence.
+- `card-server`: a call of an MCP server says under the title which server it goes to and whether it only reads, changes data or may change it, by the name of the tool. Where other people work in that service, a call that may write says that they can read it. When Usta asks is not changed by this. A call of Usta’s own server and a card kept from before say nothing of it.
 - `card-always`: `Allow always` only when there is something to remember, and says what.
 - `card-auto`: `Switch to Auto` allows this one and lets Claude decide from there on.
 - `card-reply`: `Reply` denies with words for the agent.
@@ -35,6 +36,7 @@ Steps:
 - **Allow.** In `permission`, `wait 1000`, `key tab` to `Allow`, `key enter`. The card folds and the row says `Allowed`.
 - **Final.** Open `permission-delete`. The ring of the keyboard stands on `Deny`.
 - **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`, its scrolled part `id:island-asked`). `click id:composer`, `key down`, `key down`, `key enter` answers with the second. `key cmd-shift-a` twice brings the keyboard to its answers too (the first press goes to the other session that waits); then `key 2` chooses and sends the second. A digit typed in the box is a letter.
+- **Server.** No scene asks for a call of a server: start with `--gallery` and scroll to the requests, the samples `a server of others`.
 - **Plan.** In `plan`, press the number of a step and type. `Reply` sends all notes as one text.
 
 ## Gotchas

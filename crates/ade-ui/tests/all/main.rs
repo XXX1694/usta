@@ -38,6 +38,7 @@ mod cards_auto;
 mod cards_keys;
 mod cards_meant;
 mod cards_plan;
+mod cards_server;
 mod cards_several;
 mod cards_told;
 mod cards_wish;
