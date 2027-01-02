@@ -1,6 +1,6 @@
 ## Changelog
 
-- A removed skill or agent goes to the Trash, and the question before it says so. It was deleted for good.
+- A removed skill or agent goes to the Trash, and the question before it says so. It was deleted for good. For one that is a link the question says that only the link goes.
 - In a narrow chat the line of what an agent did gives up whole acts, never half of a word. The tooltip says the whole sentence.
 - The cut of a scrolled page no longer pokes out of the round corners of its island.
 - A project Usta is not connected to says so without the word "hooks", and the button is "Connect".

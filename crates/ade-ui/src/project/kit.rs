@@ -102,13 +102,39 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let cockpit = self.cockpit.read(cx);
+        let looked = cockpit.looks_at_a_kit_link(project, kind, name.clone(), cx);
+        cx.spawn_in(window, async move |this, cx| {
+            let is_a_link = looked.await;
+            this.update_in(cx, |this, window, cx| {
+                this.asks_to_remove(project, (kind, name), is_a_link, window, cx);
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn asks_to_remove(
+        &mut self,
+        project: ProjectId,
+        (kind, name): (KitKind, String),
+        is_a_link: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let (note, answer) = match kind {
             KitKind::Agent => (
-                say::project::its_file_in_projects(),
+                match is_a_link {
+                    true => say::project::its_file_is_a_link(),
+                    false => say::project::its_file_in_projects(),
+                },
                 say::project::remove_agent(),
             ),
             KitKind::Skill => (
-                say::project::its_folder_in_projects(),
+                match is_a_link {
+                    true => say::project::its_folder_is_a_link(),
+                    false => say::project::its_folder_in_projects(),
+                },
                 say::project::remove_skill(),
             ),
         };
