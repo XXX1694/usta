@@ -13,6 +13,7 @@ pub const REPORT_KIND: &str = "report-kind";
 pub const REPORT_WORDS: &str = "report-words";
 pub const REPORT_KEY: &str = "report-key";
 pub const REPORT_TOLD: &str = "report-told";
+pub const REPORT_GOES_ON: &str = "report-goes-on";
 pub const REPORT_PUT_BACK: &str = "report-put-back";
 pub const REPORT_OPEN: &str = "report-open";
 pub const REPORT_COPY: &str = "report-copy";

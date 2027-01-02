@@ -1375,7 +1375,7 @@ ru = "На iPhone выключен Режим разработчика"
 
 [turn_developer_mode_on]
 en = "On the iPhone: Settings, Privacy & Security, Developer Mode. It restarts once."
-ru = "Настройки iPhone, Конфиденциальность и безопасность, Режим разработчика, перезагрузка."
+ru = "Настройки, Конфиденциальность и безопасность, Режим разработчика. iPhone перезагрузится."
 
 [scenarios_not_read]
 en = "Usta cannot read the scenarios"

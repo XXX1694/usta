@@ -170,15 +170,45 @@ fn folded(
         ..Line::new(fold.id(), section, fold.title(), Act::Fold(fold))
     }];
     if is_open {
-        told.extend(sources.into_iter().enumerate().map(|(at, source)| {
+        let inside = sources.into_iter().enumerate().map(|(at, source)| {
             let mut line = of_a_source(looked, source, section);
             line.is_inside = true;
             line.id = format!("{}-{at}-{}", fold.id(), source.name);
             line.right = line.right.filter(|_| source.is_there_from_the_start());
             line
-        }));
+        });
+        told.extend(match fold {
+            Fold::Hooks => alike_once(inside),
+            _ => inside.collect(),
+        });
     }
     told
+}
+
+fn alike_once(lines: impl Iterator<Item = Line>) -> Vec<Line> {
+    let mut told: Vec<(Line, usize)> = Vec::new();
+    for line in lines {
+        let twin = told.iter_mut().find(|(known, _)| {
+            (&known.name, &known.label, &known.note) == (&line.name, &line.label, &line.note)
+        });
+        let Some((known, times)) = twin else {
+            told.push((line, 1));
+            continue;
+        };
+        *times += 1;
+        let hints = [known.hint.take(), line.hint];
+        let hints: Vec<String> = hints.into_iter().flatten().collect();
+        known.hint = (!hints.is_empty()).then(|| hints.join("\n"));
+    }
+    told.into_iter()
+        .map(|(line, times)| match times {
+            1 => line,
+            _ => Line {
+                name: format!("{} ×{times}", line.name),
+                ..line
+            },
+        })
+        .collect()
 }
 
 fn memory(looked: &Looked, unfolded: &Unfolded) -> Vec<Line> {

@@ -1,16 +1,18 @@
 use std::rc::Rc;
 
-use ade_core::SavedPrompt;
+use ade_core::{Project, SavedPrompt};
 use ade_services::Server;
 use ade_words::{self as say, Tongue};
 use gpui_kit::assets::IconName;
 use gpui_kit::{App, SharedString};
+use std::path::Path;
 
 use super::face::Face;
 use super::rows::{AtRest, Kind, Row, Section, Target, found_row, project_of};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, hour};
 use crate::decisions;
+use crate::format::home_path;
 use crate::marks::SHELL_ICON;
 use crate::panel::new_tab::told_of;
 use crate::saved;
@@ -47,6 +49,22 @@ fn page_row(name: Said, icon: IconName, also: &[&'static str], target: Target) -
     }
 }
 
+pub(super) fn project_row(project: &Project, has_a_namesake: bool) -> Row {
+    let folder = project.root.parent().unwrap_or(Path::new("/"));
+    let also = say::commands::project_also().split(' ');
+    Row {
+        label: SharedString::from(project.name.clone()),
+        keywords: also.map(SharedString::from).collect(),
+        target: Target::Project(project.id),
+        face: Face::Project {
+            stack: project.stack.clone(),
+            folder: has_a_namesake.then(|| home_path(folder).into()),
+        },
+        other_names: Vec::new(),
+        at_rest: AtRest::IfThereIsRoom,
+    }
+}
+
 fn saved_row(cockpit: &Cockpit, prompt: SavedPrompt) -> Row {
     let place = project_of(cockpit, prompt.project);
     let also = say::saved::also().split(' ');
@@ -67,7 +85,7 @@ pub(super) fn rows_of_here(cockpit: &Cockpit, cx: &App) -> Vec<Row> {
     let saved = saved::for_a(saved::project_of(cockpit), cx).into_iter();
     let saved = saved.map(|prompt| saved_row(cockpit, prompt));
     let pages = page_rows(cockpit).into_iter();
-    pages.chain(back_rows(cockpit)).chain(saved).collect()
+    pages.chain(saved).collect()
 }
 
 fn page_rows(cockpit: &Cockpit) -> Vec<Row> {
@@ -123,7 +141,7 @@ pub(super) fn decided(cockpit: &Cockpit, typed: &str) -> Option<Section> {
     })
 }
 
-fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
+pub(super) fn back_rows(cockpit: &Cockpit) -> Vec<Rc<Row>> {
     let Some(session) = cockpit.shown_session() else {
         return Vec::new();
     };
@@ -135,7 +153,7 @@ fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
             true => command.clone(),
             false => said.into(),
         };
-        Row {
+        Rc::new(Row {
             label: said,
             keywords: also.map(SharedString::from).collect(),
             target: Target::Back(session, Rc::new(point)),
@@ -144,7 +162,7 @@ fn back_rows(cockpit: &Cockpit) -> Vec<Row> {
             },
             other_names: vec![command],
             at_rest: AtRest::Never,
-        }
+        })
     });
     rows.collect()
 }

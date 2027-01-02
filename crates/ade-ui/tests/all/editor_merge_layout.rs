@@ -378,3 +378,25 @@ fn the_end_of_a_merge_never_stands_alone_in_its_row(cx: &mut TestAppContext) {
         });
     }
 }
+
+#[gpui_kit::test]
+fn the_ways_out_of_a_merge_stand_in_one_row_where_they_fit(cx: &mut TestAppContext) {
+    for width in [880., 1000.] {
+        let (bench, _) = stands_at_the_first_conflict(cx, (width, 744.), false, false);
+        for tongue in [Tongue::English, Tongue::Russian] {
+            let _here = here(tongue);
+            frame(bench.cx);
+            frame(bench.cx);
+            bench.cx.update(|window, _| {
+                let onwards = window.try_find(ids::MERGE_NEXT_FILE);
+                let others = [ids::MERGE_ASK, ids::MERGE_FINISH].map(|id| window.find(id));
+                let gives_up = window.find(ids::MERGE_GIVE_UP).bounds();
+                for other in others.into_iter().chain(onwards) {
+                    let other = other.bounds();
+                    let apart = (gives_up.center().y - other.center().y).abs();
+                    assert!(apart < px(1.), "{tongue:?} {width}: {gives_up:?} {other:?}");
+                }
+            });
+        }
+    }
+}

@@ -66,7 +66,8 @@ impl SessionView {
             .id(ids::SESSION_WENT_BACK)
             .w_full()
             .min_h(size::ROW)
-            .gap(space::S2)
+            .flex_wrap()
+            .gap_x(space::S2)
             .type_meta()
             .text_color(cx.theme().foreground)
             .children(words.map(|words| div().min_w_0().truncate().child(words)))
@@ -77,6 +78,7 @@ impl SessionView {
 
     fn undo(&self, id: SessionId, cx: &Context<Self>) -> Button {
         Button::new(ids::SESSION_BACK_UNDO)
+            .label(say::back::undo_the_return())
             .word(cx.theme().foreground, cx)
             .on_click(cx.listener(move |view, _, _, cx| {
                 view.cockpit
@@ -85,11 +87,9 @@ impl SessionView {
     }
 
     fn went(&self, id: SessionId, told: Option<String>, cx: &Context<Self>) -> AnyElement {
-        let undo = self.undo(id, cx);
-        let undo = match told {
-            Some(_) => undo.label(say::back::undo()),
-            None => undo.label(say::back::undo_the_return()).ml(-press::PAD),
-        };
+        let undo = self
+            .undo(id, cx)
+            .when(told.is_none(), |undo| undo.ml(-press::PAD));
         self.a_line(told, Some(undo.into_any_element()), cx)
     }
 
@@ -120,9 +120,7 @@ impl SessionView {
             waits: true,
             answers: vec![
                 again.into_any_element(),
-                self.undo(id, cx)
-                    .label(say::back::undo())
-                    .into_any_element(),
+                self.undo(id, cx).into_any_element(),
             ],
             starts_with_a_word: false,
             raw: None,

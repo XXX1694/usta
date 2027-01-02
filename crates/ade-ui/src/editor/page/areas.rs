@@ -212,7 +212,7 @@ impl CodePage {
             Some(document) => {
                 let blocks = self.places_in(&document, window, cx);
                 document.update(cx, |document, cx| document.shows_where_it_goes(window, cx));
-                let shown = self.shows(&document, blocks, cx);
+                let shown = self.shows(&document, blocks, window, cx);
                 let parts = shown.len();
                 document.update(cx, |document, cx| document.stands_under(parts, window, cx));
                 shown

@@ -114,6 +114,14 @@ pub fn file_row(path: &Path) -> ElementId {
     scoped("file-row", path.display().to_string())
 }
 
+pub fn file_mark(path: &Path) -> ElementId {
+    scoped("file-mark", path.display().to_string())
+}
+
+pub fn code_changed_mark(path: &str) -> ElementId {
+    scoped("code-changed-mark", path.to_owned())
+}
+
 pub fn code_tab(path: &Path) -> ElementId {
     scoped("code-tab", path.display().to_string())
 }

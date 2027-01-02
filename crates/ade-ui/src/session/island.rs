@@ -200,7 +200,7 @@ impl SessionView {
             .flex_shrink_1()
             .min_h_0()
             .child(asked_here)
-            .child(self.ends_on_a_whole_part(cx))
+            .child(self.ends_on_a_whole_part())
             .vertical_scrollbar(rolls)
             .into_any_element()
     }

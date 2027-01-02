@@ -18,19 +18,17 @@ pub(super) enum Form {
     Counts,
     Short,
     Least,
-    Asking,
-    Unnamed,
+    Counted,
 }
 
 impl Form {
-    pub(super) const FROM_THE_WIDEST: [Self; 7] = [
+    pub(super) const FROM_THE_WIDEST: [Self; 6] = [
         Self::Whole,
         Self::Names,
         Self::Counts,
         Self::Short,
         Self::Least,
-        Self::Asking,
-        Self::Unnamed,
+        Self::Counted,
     ];
 
     fn tells_what_is_over(self) -> bool {
@@ -38,7 +36,7 @@ impl Form {
     }
 
     fn is_least(self) -> bool {
-        matches!(self, Self::Least | Self::Asking | Self::Unnamed)
+        matches!(self, Self::Least | Self::Counted)
     }
 
     pub(super) fn names_the_workers(self) -> bool {
@@ -198,20 +196,18 @@ pub(super) fn head(crew: &[Named], form: Form) -> Head {
         false => say::crew::agents(names.len()),
     };
     let (asks, works, waits) = (&groups.asks, &groups.works, &groups.waits);
-    let (bright, quiet) = if !asks.is_empty() {
+    let (bright, quiet) = if !asks.is_empty() && form == Form::Counted {
+        let ask = say::window::need_you(asks.len());
+        let counts = std::iter::once(ask).chain(groups.at_work(form));
+        (joined(counts), String::new())
+    } else if !asks.is_empty() {
         let needs_you = say::crew::needs_you(crowd(asks.len())).to_owned();
-        let tells_the_rest = !matches!(form, Form::Asking | Form::Unnamed);
-        let at_work = groups.at_work(form).filter(|_| tells_the_rest);
-        let rest = joined(at_work.into_iter().chain(aside()));
+        let rest = joined(groups.at_work(form).into_iter().chain(aside()));
         let quiet = match rest.is_empty() {
             true => needs_you,
             false => say::crew::and_then(needs_you, rest),
         };
-        let bright = match form {
-            Form::Unnamed => say::crew::agents(asks.len()),
-            _ => listed(asks),
-        };
-        (bright, quiet)
+        (listed(asks), quiet)
     } else if form.is_least() && !works.is_empty() {
         (say::team::at_work(works.len()), String::new())
     } else if form.is_least() && !waits.is_empty() {

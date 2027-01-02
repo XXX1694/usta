@@ -24,6 +24,7 @@ pub const BOARD_NEW_SCENARIO: &str = "board-new-scenario";
 pub const BOARD_TOTAL: &str = "board-total";
 pub const PREVIEW_BOARD: &str = "preview-board";
 pub const SCENARIOS: &str = "scenarios";
+pub const SCENARIOS_NONE: &str = "scenarios-none";
 pub const SCENARIOS_PROBLEM: &str = "scenarios-problem";
 
 pub fn board_lane(lane: usize) -> ElementId {

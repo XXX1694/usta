@@ -57,8 +57,8 @@ en = "The conversation stays and can be resumed."
 ru = "Разговор останется, его можно возобновить."
 
 [files_stay]
-en = "It cannot be resumed. The files of the project stay."
-ru = "Возобновить её будет нельзя. Файлы проекта останутся."
+en = "The session cannot be resumed. The files of the project stay."
+ru = "Сессию нельзя будет возобновить. Файлы проекта останутся."
 
 [still_working]
 en = "The agent is still working."

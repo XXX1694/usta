@@ -19,14 +19,14 @@ const A_STEP: Duration = Duration::from_millis(500);
 const A_MINUTE: Duration = Duration::from_secs(60);
 const LONGEST: usize = 100;
 
-struct Set<'a> {
-    shell: Entity<Shell>,
-    cockpit: Entity<Cockpit>,
+pub(crate) struct Set<'a> {
+    pub(crate) shell: Entity<Shell>,
+    pub(crate) cockpit: Entity<Cockpit>,
     bus: EventBus,
-    cx: &'a mut VisualTestContext,
+    pub(crate) cx: &'a mut VisualTestContext,
 }
 
-fn begin(cx: &mut TestAppContext) -> Set<'_> {
+pub(crate) fn begin(cx: &mut TestAppContext) -> Set<'_> {
     let bus = EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
@@ -49,7 +49,7 @@ fn begin(cx: &mut TestAppContext) -> Set<'_> {
 }
 
 impl Set<'_> {
-    fn commits(&mut self) {
+    pub(crate) fn commits(&mut self) {
         let star = self.star().unwrap();
         self.cockpit.update(self.cx, |cockpit, cx| {
             assert!(cockpit.git_act(star, GitAction::Commit("Too early".to_owned()), cx));
@@ -65,19 +65,19 @@ impl Set<'_> {
         })
     }
 
-    fn sees(&mut self, id: impl Into<ElementId>) -> bool {
+    pub(crate) fn sees(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 
-    fn told(&mut self) -> String {
+    pub(crate) fn told(&mut self) -> String {
         self.cx.update(|window, _| {
             let line = window.find(ids::DEMO_TOLD);
             line.label().unwrap_or_default().to_owned()
         })
     }
 
-    fn star(&mut self) -> Option<SessionId> {
+    pub(crate) fn star(&mut self) -> Option<SessionId> {
         self.cockpit.read_with(self.cx, |cockpit, _| {
             let sessions = cockpit.state().sessions().iter();
             let mut ours = sessions.filter(|it| it.title.starts_with("Face ID"));
@@ -85,14 +85,14 @@ impl Set<'_> {
         })
     }
 
-    fn status(&mut self) -> AgentStatus {
+    pub(crate) fn status(&mut self) -> AgentStatus {
         let star = self.star().expect("the session has begun");
         self.cockpit.read_with(self.cx, |cockpit, _| {
             cockpit.state().session(star).unwrap().agent_status
         })
     }
 
-    fn until(&mut self, what: &str, is_so: impl Fn(&mut Self) -> bool) {
+    pub(crate) fn until(&mut self, what: &str, is_so: impl Fn(&mut Self) -> bool) {
         for _ in 0..LONGEST {
             if is_so(self) {
                 return;
@@ -103,7 +103,7 @@ impl Set<'_> {
         panic!("{what} never came");
     }
 
-    fn starts(&mut self) {
+    pub(crate) fn starts(&mut self) {
         press(self.cx, "enter");
         self.until("the session", |set| set.star().is_some());
     }
@@ -113,7 +113,7 @@ impl Set<'_> {
             .read_with(self.cx, |cockpit, _| (cockpit.view(), cockpit.panel_tab()))
     }
 
-    fn answers(&mut self) {
+    pub(crate) fn answers(&mut self) {
         let star = self.star().unwrap();
         let request_id = self.cockpit.read_with(self.cx, |cockpit, _| {
             let card = cockpit.state().timeline(star).unwrap().awaiting_user();

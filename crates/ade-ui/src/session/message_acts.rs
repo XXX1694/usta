@@ -228,7 +228,7 @@ pub(super) fn menu(
             .separator()
             .item(changes);
         let words = enclosed::opened(&whole).words.to_owned();
-        let menu = saved::menu_of(menu, words, &cockpit, window, cx).item(keeps);
+        let menu = saved::menu_of(menu, words, None, &cockpit, window, cx).item(keeps);
         let menu = match ruled {
             Some(ruled) => menu.item(ruled),
             None => menu,

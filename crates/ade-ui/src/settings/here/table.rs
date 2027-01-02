@@ -32,7 +32,7 @@ fn name() -> Div {
     div().flex_1().min_w(width::FIELD).truncate()
 }
 
-fn as_many_as_fit(line: Size) -> Div {
+fn as_many_weeks_as_fit(line: Size) -> Div {
     h_flex()
         .min_w_0()
         .h(line)
@@ -72,7 +72,7 @@ fn head(weeks: &[WeekTold], cx: &App) -> Div {
         .border_color(cx.theme().border)
         .type_note()
         .child(name().text_color(quiet).child(say::week::week_starting()))
-        .child(as_many_as_fit(size::META_LINE).children(cells))
+        .child(as_many_weeks_as_fit(size::META_LINE).children(cells))
 }
 
 fn row(part: &PartTold, weeks: &[WeekTold], cx: &App) -> Div {
@@ -92,5 +92,5 @@ fn row(part: &PartTold, weeks: &[WeekTold], cx: &App) -> Div {
                 .text_color(cx.theme().muted_foreground)
                 .child(part.name.clone()),
         )
-        .child(as_many_as_fit(size::CODE_LINE).children(cells))
+        .child(as_many_weeks_as_fit(size::CODE_LINE).children(cells))
 }

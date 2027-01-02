@@ -1,12 +1,13 @@
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Pixels, Window, div};
+use gpui_kit::{Context, Pixels, TestSupportExt as _, Window, div};
 
 use super::composer::{self, Stands};
 use super::island::Lies;
 use super::{SessionView, blank, find, goal_card, queue, sheet, tasks};
 use crate::cockpit::SendBlock;
+use crate::ids;
 use crate::motion::Edge;
 use crate::status::name_of;
 use crate::surface::Foot as _;
@@ -59,19 +60,35 @@ impl Render for SessionView {
         let status = has_a_line.then(|| self.status(&session, since, window, cx));
         let chosen =
             after_the_choice(&self.cockpit, session.id, cx).map(|strip| sheet.row(None, strip));
-        let is_bare = !is_aside && queued.is_none() && status.is_none() && chosen.is_none();
+        let has_lines = queued.is_some() || status.is_some() || chosen.is_some();
+        let is_bare = !is_aside && !has_lines;
+        let lines = has_lines.then(|| {
+            let lines = v_flex()
+                .w_full()
+                .gap(space::S1)
+                .children(queued)
+                .children(status)
+                .children(chosen);
+            div()
+                .id(ids::CHAT_FOOT)
+                .w_full()
+                .flex_shrink_1()
+                .min_h_0()
+                .overflow_y_scroll()
+                .child(lines)
+                .test_support()
+        });
         let foot = v_flex()
             .relative()
             .w_full()
-            .flex_none()
+            .flex_shrink_1()
+            .min_h_0()
             .gap(space::S1)
             .when(!is_bare, |foot| {
                 foot.pb(space::S2).bg(cx.theme().background).at_the_foot()
             })
             .child(self.measured_foot())
-            .children(queued)
-            .children(status)
-            .children(chosen);
+            .children(lines);
         let (foot, island) = match lies {
             Lies::OnTheWindow => {
                 let island = self.island_of_the_field(&session, asked.as_ref(), sheet, window, cx);

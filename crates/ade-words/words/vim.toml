@@ -1,18 +1,18 @@
 [normal]
-en = "Normal"
-ru = "Команды"
+en = "Vim: normal"
+ru = "Vim: команды"
 
 [insert]
-en = "Insert"
-ru = "Вставка"
+en = "Vim: insert"
+ru = "Vim: вставка"
 
 [visual]
-en = "Visual"
-ru = "Выделение"
+en = "Vim: visual"
+ru = "Vim: выделение"
 
 [visual_lines]
-en = "Visual, lines"
-ru = "Выделение строк"
+en = "Vim: visual, lines"
+ru = "Vim: выделение строк"
 
 [not_a_pattern]
 with = ["words"]

@@ -61,6 +61,7 @@ pub struct Run {
 pub struct Cell {
     pub what: What,
     pub runs: Vec<Run>,
+    pub at_length: Option<Vec<Run>>,
     pub shorter: Option<(Turn, Vec<Run>)>,
     pub goes: Option<Turn>,
     pub tip: Vec<String>,
@@ -135,11 +136,17 @@ impl Cell {
         Self {
             what,
             runs,
+            at_length: None,
             shorter: None,
             goes: None,
             tip: Vec::new(),
             spoken: spoken.into(),
         }
+    }
+
+    pub fn at_length(mut self, runs: Vec<Run>) -> Self {
+        self.at_length = Some(runs);
+        self
     }
 
     pub fn shorter(mut self, at: Turn, runs: Vec<Run>) -> Self {

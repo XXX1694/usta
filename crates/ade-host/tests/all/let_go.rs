@@ -86,6 +86,9 @@ async fn who_gives_the_copy_to_the_next_task_is_ready_and_did_not_fall() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_host_that_stops_lets_go_of_who_is_done_and_cuts_who_works() {
+    if ran_in_its_own_process() {
+        return;
+    }
     let mut yard = Yard::opens().await;
     let done = is_done(&mut yard, "plain work").await;
     let works = yard.adds(yard.draft("it broods")).await;

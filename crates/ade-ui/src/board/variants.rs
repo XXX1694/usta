@@ -28,7 +28,7 @@ const LANGUAGES: [Named; 7] = [
     ("ja", say::board::japanese),
 ];
 
-pub(super) fn capital(word: &str) -> String {
+pub(crate) fn capital(word: &str) -> String {
     let mut letters = word.chars();
     let first = letters.next().map(char::to_uppercase);
     first.into_iter().flatten().chain(letters).collect()

@@ -10,7 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Stateful, Window, div};
 
 use super::card::cards;
-use super::card_view::card;
+use super::card_view::{card, ink};
 use super::connect::{connect, sign_in, sign_in_to};
 use super::counting::counting;
 use super::row::{Told, Way, of_a_known, of_a_tool};
@@ -144,6 +144,7 @@ fn row(
         aside,
         unseen,
         state,
+        tone,
         way,
         detail,
     } = told;
@@ -175,7 +176,7 @@ fn row(
             .min_w_0()
             .truncate()
             .type_body()
-            .text_color(quiet)
+            .text_color(ink(tone, cx))
             .child(SharedString::from(aside))
             .when_some(detail, tipped)
     });
@@ -193,7 +194,7 @@ fn row(
                 .child(SharedString::from(name)),
         )
         .children(aside)
-        .children(state.map(|state| div().flex_none().type_body().child(state)))
+        .children(state.map(|state| div().flex_none().type_body().text_color(quiet).child(state)))
         .children(unseen)
         .children(button)
 }

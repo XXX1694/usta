@@ -482,8 +482,8 @@ en = "Not in every request: about {n} tokens, Claude Code loads these descriptio
 ru = "Не в каждом запросе: около {n} токенов, эти описания Claude Code подгружает, когда инструмент понадобится."
 
 [tools_share_is_not_known]
-en = "Usually loaded only when needed"
-ru = "Обычно грузится, только когда нужен"
+en = "Tool descriptions are usually loaded only when needed"
+ru = "Описания инструментов обычно грузятся, только когда нужны"
 
 [counted_at]
 with = ["time"]

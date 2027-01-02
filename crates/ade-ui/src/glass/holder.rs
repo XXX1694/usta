@@ -94,7 +94,7 @@ impl Screen {
     }
 
     pub(super) fn is_said_of_several(&self) -> bool {
-        !self.is_short() && !self.line.shared_by.is_empty()
+        !self.line.shared_by.is_empty()
     }
 
     pub(super) fn holder(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
@@ -109,7 +109,10 @@ impl Screen {
             return self.held_by(sign, SharedString::from(name), whole.into());
         }
         if self.is_said_of_several() {
-            return self.held_by_several(cx);
+            return match self.is_short() {
+                true => self.held_by_so_many(),
+                false => self.held_by_several(cx),
+            };
         }
         let who = self.cursors.read(cx).who();
         let sign = self.cursors.read(cx).sign().mark(size::SIGN);
@@ -165,6 +168,20 @@ impl Screen {
             .into_any_element()
     }
 
+    fn held_by_so_many(&self) -> AnyElement {
+        let helpers = &self.line.shared_by;
+        let names: Vec<&str> = helpers.iter().map(|helper| &*helper.name).collect();
+        let whole = format!("{}: {}", say::glass::agents_use_it(), names.join(", "));
+        let whole = SharedString::from(whole);
+        let signs = helpers
+            .iter()
+            .map(|helper| sign_of(Some(helper.agent.as_str())).mark(size::SIGN));
+        let signs = h_flex().gap(space::S1).children(signs);
+        let id = ids::live_button(&self.key, "so-many");
+        let many = SharedString::from(helpers.len().to_string());
+        self.held_by(signs, div().id(id).child(many).test_support(), whole)
+    }
+
     fn holding(&self) -> Stateful<Div> {
         h_flex()
             .id(ids::live_holder(&self.key))
@@ -201,6 +218,13 @@ impl Screen {
         let row = h_flex().flex_none().gap(space::S2);
         if !self.is_said_of_several() {
             return row.child(sign()).child(self.agent_has_it());
+        }
+        if self.is_short() {
+            let signs = self.line.shared_by.iter().map(|_| sign());
+            let signs = h_flex().gap(space::S1).children(signs);
+            return row
+                .child(signs)
+                .child(self.line.shared_by.len().to_string());
         }
         let helpers = self.line.shared_by.iter().map(|_| {
             h_flex()

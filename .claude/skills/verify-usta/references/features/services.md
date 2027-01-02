@@ -4,7 +4,7 @@ The containers of the compose file of a project: what is healthy, what fell, the
 
 ## Sub-features
 
-- `serv-list`: state and port of every service. A service that answers your network says `open to your network` on a second line.
+- `serv-list`: state and port of every service. In a narrow panel the state stands whole under the name. A service that answers your network says `open to your network` on a second line.
 - `serv-start`: starts, stops and restarts in a terminal that is seen.
 - `serv-danger`: names before the first start what is dangerous in the file.
 - `serv-port`: says who holds a taken port.

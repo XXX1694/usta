@@ -32,7 +32,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - **The question about a file** is a card under the list, its button neutral: "Allow and start", then "Open the file".
 - A phone that gives its place to another stays inside the new room from the first frame (`Laid::within`).
 
-- **The status bar** (`bar/`, `tokens/bar.rs`): 24 high with its hairline, the ground of the page, `type_meta` in quiet ink with tabular figures, 12 at the edges, 8 on both sides of a cell, no dividers. Two groups with at least 24 between them.
+- **The status bar** (`bar/`, `tokens/bar.rs`): 24 high with its hairline, the ground of the page, `type_meta` in quiet ink with tabular figures, 12 at the edges, 8 on both sides of a cell, no dividers. Two groups with at least 24 between them. The count of sessions at work says its noun ("4 sessions working") only where every other cell stands whole without it; in a narrow bar it is "4 working".
 - Bright is only what waits for the person, what failed and what has just changed (600 ms, then it fades). The one amber dot stands before "1 needs you", and only when somebody else than the open chat waits: the card in the chat has its own amber. Red is only a cross. There is no green and no turquoise in the bar.
 - A cell comes and goes by its width on the common spring, its words follow after 90 ms. Another chat, another page and another width of the window move nothing.
 - Figures roll (`figures`), a changed word comes from 4 px below on its place. "3 files" becoming "5 files" is a figure, not a changed word.

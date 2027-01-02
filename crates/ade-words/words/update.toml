@@ -235,7 +235,7 @@ ru = "Программу в {folder} уже обновляет другая Usta
 
 [why_wrong_signature]
 en = "The app inside is not signed by the developer of Usta. It was not installed."
-ru = "Приложение внутри подписано не разработчиком Usta. Оно не установлено."
+ru = "Программа внутри подписана не разработчиком Usta. Она не установлена."
 
 [why_another_version]
 en = "The file holds another version than the one it was published for."
@@ -297,7 +297,7 @@ ru = { one = "Ещё остановится {n} отдыхающий агент.
 
 [why_by_hand]
 en = "This copy of Usta has no signature of its developer and cannot replace itself. Usta downloads the image and checks it, you drag the app into Applications."
-ru = "У этой копии Usta нет подписи разработчика, сама себя она не заменит. Usta скачает и проверит образ, а вы перетащите приложение в «Программы»."
+ru = "У этой копии Usta нет подписи разработчика, сама себя она не заменит. Usta скачает и проверит образ, а вы перетащите новую Usta в «Программы»."
 
 [why_downloaded]
 en = "Open the image, quit Usta and drag the new one into Applications."
@@ -344,7 +344,7 @@ ru = "Когда закончат"
 
 [restart_now]
 en = "Restart now"
-ru = "Сейчас"
+ru = "Перезапустить"
 
 [newest]
 with = ["version"]

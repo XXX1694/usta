@@ -8,7 +8,7 @@ use ade_ui::cockpit::Comparison;
 use ade_ui::ids;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    Entity, Keystroke, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px,
+    Entity, Keystroke, Modifiers, MouseButton, TestAppContext, VisualTestContext, point, px, size,
 };
 use image::{Rgb, RgbImage};
 use tempfile::TempDir;
@@ -264,6 +264,23 @@ fn the_end_of_a_turn_tells_of_changed_screens_and_a_press_accepts_one(cx: &mut T
     desk.waits_for("all to be kept", |desk| desk.open_looks().is_empty());
     desk.waits_for("the view to fold", |desk| !desk.has(ids::LOOK_CURTAIN));
     assert!(desk.has(ids::looks_line(desk.session)));
+}
+
+#[gpui_kit::test]
+fn in_a_low_window_the_screens_stay_on_the_island_and_scroll(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.opens();
+    desk.cx.simulate_resize(size(px(880.), px(480.)));
+    for _ in 0..3 {
+        frame(desk.cx);
+    }
+    let (island, foot, accepts) = desk.cx.update(|window, _| {
+        let island = window.find(ids::ISLAND_CHAT).bounds();
+        let foot = window.find(ids::CHAT_FOOT).bounds();
+        (island, foot, window.find(ids::LOOK_RIGHT).bounds())
+    });
+    assert!(foot.bottom() <= island.bottom(), "{foot:?} in {island:?}");
+    assert!(accepts.bottom() > foot.bottom(), "the rest is scrolled to");
 }
 
 #[gpui_kit::test]

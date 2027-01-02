@@ -128,7 +128,7 @@ fn agents_say_who_works_and_who_waits() {
     let told = shown(&facts, What::Agents);
     assert_eq!(told, ["3 working 1 needs you", "3 работают 1 ждёт вас"]);
     let [_, russian] = said(&facts, What::Agents).map(Option::unwrap);
-    assert_eq!(russian.spoken, "3 работают, 1 ждёт вас");
+    assert_eq!(russian.spoken, "3 сессии работают, 1 ждёт вас");
     assert_eq!(russian.tip[0], "Ask 1: ждёт вас");
     assert!(!russian.runs[0].is_bright && russian.runs[1].is_bright);
     assert_eq!(russian.runs[1].sign, Some(Sign::Waits));
@@ -137,6 +137,9 @@ fn agents_say_who_works_and_who_waits() {
         (turn, shorter[0].text.as_str()),
         (Turn::WhoWorks, "1 ждёт вас")
     );
+
+    let at_length = russian.at_length.unwrap();
+    assert_eq!(at_length[0].text, "3 сессии работают");
 
     let [own, _] = said(&agents(0, 1, false), What::Agents).map(Option::unwrap);
     assert_eq!(own.runs[0].sign, None, "the open chat shows its own amber");
@@ -152,15 +155,23 @@ fn a_crowd_is_named_up_to_five() {
 }
 
 #[test]
-fn home_counts_the_agents_itself() {
+fn home_counts_the_agents_and_the_queue_itself() {
     let mut facts = agents(2, 1, true);
     for chat in [facts.chat.clone(), None] {
         facts.chat = chat;
         let elsewhere = row(&facts, true);
         assert!(elsewhere.right.iter().any(|cell| cell.what == What::Agents));
     }
+    facts.queue = Some(Queue {
+        tasks: 5,
+        goes: Goes::On,
+        told: String::new(),
+        next: None,
+    });
+    assert!(said(&facts, What::Queue)[0].is_some());
     facts.is_at_home = true;
     assert_eq!(said(&facts, What::Agents), [None, None]);
+    assert_eq!(said(&facts, What::Queue), [None, None], "its lane says it");
 }
 
 fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Facts {
@@ -253,7 +264,7 @@ fn checked(stand: Checked, line: Option<&str>) -> Facts {
 #[test]
 fn checks_are_quiet_until_one_falls() {
     for (stand, told) in [
-        (Checked::Going, ["Checking", "Проверка…"]),
+        (Checked::Going, ["Checking", "Проверка"]),
         (Checked::Passed, ["Checks passed", "Проверки прошли"]),
         (Checked::Unknown, ["Not checked", "Не проверено"]),
         (

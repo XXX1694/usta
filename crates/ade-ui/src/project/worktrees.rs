@@ -1,6 +1,7 @@
 use ade_core::ProjectId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,6 +15,7 @@ use super::lost::{Lies, lost_variant};
 use super::unfolded::whole;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
+use crate::demo;
 use crate::dialogs::{Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
@@ -21,7 +23,7 @@ use crate::format::disk;
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
 use crate::session::along::named;
-use crate::tokens::{Type, leaf as paper, size, space, width};
+use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::words::Words as _;
 
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
@@ -92,7 +94,7 @@ fn slot_row(
     let size = row.bytes.map(disk).unwrap_or_default();
     let lies = lost_variant(cockpit, row.slot.holder.as_deref());
     let state = lies.as_ref().map_or_else(|| state_of(row), Lies::told);
-    let mergeable = mergeable && lies.is_none();
+    let mergeable = mergeable && lies.is_none() && !demo::is_here(cx);
     let place = (project, index);
     let told = view.told_of_the_copy(place, row, window, cx);
     let head = h_flex()
@@ -101,7 +103,12 @@ fn slot_row(
         .py(space::S1)
         .gap(space::S4)
         .child(view.opens_the_copy(place, (spoken, words), cx))
-        .child(page::hint(state, cx).min_w_0().truncate())
+        .child(
+            page::hint(state.clone(), cx)
+                .min_w_0()
+                .truncate()
+                .test_text(state),
+        )
         .children(lies.and_then(|lies| lies.answers(&view.cockpit, cx)))
         .when(mergeable, |line| {
             line.child(
@@ -126,13 +133,15 @@ fn slot_row(
                     })),
             )
         })
-        .child(
-            page::hint(size, cx)
-                .tabular()
-                .flex_none()
-                .w(width::FIGURE)
-                .text_right(),
-        );
+        .when(!demo::is_here(cx), |line| {
+            line.child(
+                page::hint(size, cx)
+                    .tabular()
+                    .flex_none()
+                    .w(width::FIGURE)
+                    .text_right(),
+            )
+        });
     whole(row, head, told)
 }
 
@@ -186,7 +195,7 @@ fn files_that_go_along(
         }));
     let row = page::entry(ids::WORKTREES_ALONG)
         .child(page::hint(told, cx).flex_1().min_w_0())
-        .child(bring.flex_none());
+        .child(bring.flex_none().mr(-press::PAD));
     Some(row)
 }
 
@@ -224,7 +233,7 @@ pub(super) fn worktrees_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let cockpit = view.cockpit.read(cx);
-    let known = cockpit.worktrees(project).cloned().unwrap_or_default();
+    let known = cockpit.copies_to_show(project, cx);
     let problem = cockpit
         .slot_fault(project)
         .cloned()
@@ -251,7 +260,8 @@ pub(super) fn worktrees_tab(
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
     let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
-    let tidy = (!known.slots.is_empty()).then(|| page::tools(leaf, tidying(project, cx)));
+    let may_tidy = !known.slots.is_empty() && !demo::is_here(cx);
+    let tidy = may_tidy.then(|| page::tools(leaf, tidying(project, cx)));
     let above_the_list = match tidy {
         Some(_) => space::S2,
         None => paper::SECTION - measure::ROW,

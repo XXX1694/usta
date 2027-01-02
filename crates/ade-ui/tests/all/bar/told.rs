@@ -23,7 +23,7 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     assert_eq!(desk.says(ids::BAR_CHANGES), "1 file +61 −9");
     assert_eq!(
         desk.says(ids::BAR_AGENTS),
-        "1 working",
+        "1 session working",
         "who needs the person is said once, in the strip"
     );
     assert!(desk.shows(ids::TITLE_WAITING) && desk.shows(ids::STRIP_LIMITS));
@@ -51,7 +51,7 @@ fn the_bar_says_where_i_am_and_how_the_machine_is(cx: &mut TestAppContext) {
     let _in_russian = here(Tongue::Russian);
     desk.cockpit.update(desk.cx, |_, cx| cx.notify());
     desk.rests();
-    assert_eq!(desk.says(ids::BAR_AGENTS), "1 работает");
+    assert_eq!(desk.says(ids::BAR_AGENTS), "1 сессия работает");
     assert_eq!(
         desk.spoken(ids::BAR_CHANGES),
         "Правки, 1 файл, добавлено 61, удалено 9"

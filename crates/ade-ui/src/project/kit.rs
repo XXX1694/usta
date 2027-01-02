@@ -26,6 +26,9 @@ pub(super) struct DraftRow {
     pub(super) description: Entity<InputState>,
 }
 
+pub(super) const AGENT_LIKE: &str = "code-reviewer";
+pub(super) const SKILL_LIKE: &str = "release-notes";
+
 pub(super) enum Mode {
     List,
     Edit {
@@ -53,7 +56,7 @@ impl KitFields {
         let body = cx.new(|cx| TextareaState::new(window, cx).auto_grow(8, 24));
         Self {
             mode: Mode::List,
-            name: field(|| "code-reviewer", window, cx),
+            name: field(|| AGENT_LIKE, window, cx),
             description: field(say::project::when_claude_code_should, window, cx),
             body,
             keep: false,

@@ -8,14 +8,17 @@ use std::path::PathBuf;
 
 use ade_core::{NotSaved, ProjectId, SavedPrompt, SavedPromptId, SavedPrompts};
 use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
-use gpui_kit::{App, AppContext as _, Context, Entity, Global, Task, Window};
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, Global, Hsla, Task, Window};
 
 use crate::cockpit::{CenterView, Cockpit};
 use crate::new_session;
 use crate::outbox::Outbox;
 use crate::toasts::{self, Toast};
 use crate::tokens::waits;
+use crate::widgets::row_icon;
 
 const KEY: &str = "saved-prompt";
 
@@ -146,6 +149,7 @@ pub(crate) fn puts_in(
 pub(crate) fn menu_of(
     menu: PopupMenu,
     text: String,
+    sign: Option<Hsla>,
     cockpit: &Entity<Cockpit>,
     window: &mut Window,
     cx: &mut Context<PopupMenu>,
@@ -156,19 +160,26 @@ pub(crate) fn menu_of(
     let view = cockpit.read(cx);
     let project = view.selected_session().and_then(|of| of.project_id);
     let project = project.and_then(|id| Some((id, view.state().project(id)?.name.clone())));
-    menu.submenu(say::saved::save_it(), window, cx, move |menu, _, _| {
-        let everywhere = text.clone();
-        let item = PopupMenuItem::new(say::saved::for_every_project());
-        let menu = menu.item(item.on_click(move |_, window, cx| {
-            keep(&everywhere, None, window, cx);
-        }));
-        let Some((id, name)) = project.clone() else {
-            return menu;
-        };
-        let here = text.clone();
-        let item = PopupMenuItem::new(say::saved::only_for(&name));
-        menu.item(item.on_click(move |_, window, cx| {
-            keep(&here, Some(id), window, cx);
-        }))
-    })
+    let sign = sign.map(|ink| row_icon(IconName::Bookmark).text_color(ink));
+    menu.submenu_with_icon(
+        sign,
+        say::saved::save_it(),
+        window,
+        cx,
+        move |menu, _, _| {
+            let everywhere = text.clone();
+            let item = PopupMenuItem::new(say::saved::for_every_project());
+            let menu = menu.item(item.on_click(move |_, window, cx| {
+                keep(&everywhere, None, window, cx);
+            }));
+            let Some((id, name)) = project.clone() else {
+                return menu;
+            };
+            let here = text.clone();
+            let item = PopupMenuItem::new(say::saved::only_for(&name));
+            menu.item(item.on_click(move |_, window, cx| {
+                keep(&here, Some(id), window, cx);
+            }))
+        },
+    )
 }

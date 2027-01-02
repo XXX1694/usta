@@ -4,7 +4,7 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## Sub-features
 
-- `back-list`: shows restored, deleted, brought back and kept files before anything moves. What stays as it is stands under the list and never scrolls away; in a low window it is one line with the names, and a press on them unfolds it. A list that goes on ends with a whole row and says `More files below`. When nothing has changed since, the title says so and asks nothing.
+- `back-list`: shows restored, deleted, brought back and kept files before anything moves. What stays as it is stands under the list and never scrolls away; in a low window it is one line with the names, whose tooltip says why each stays, and a press on them unfolds it. A list that goes on ends with a whole row and says `More files below`. When nothing has changed since, the title says so and asks nothing.
 - `back-mine`: leaves what the person wrote, or undoes it too: the button says so (`Go back, undo mine too`, `Undo my edits` when only the person wrote).
 - `back-undo`: one `Undo` brings everything back.
 - `back-since`: says what else was done since then: a commit, a push, a changed database.
@@ -12,7 +12,7 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## How to get to it (user POV)
 
-- The sign beside the hour of a message, or `Go back to <hour>…` in the palette (type `undo`).
+- The sign beside the hour of a message, or `Go back to <hour>…` in the palette (type `undo`), where the messages have a section of their own, `Go back`.
 
 ## Driving it with the driver
 
@@ -25,7 +25,7 @@ Preconditions:
 Steps:
 
 - **Look.** Play `scripts/shots/back-all.txt`. The list `id:back-list` names every file and nothing has moved.
-- **Go.** Play `scripts/shots/back-went.txt`. The chat says that the files are back; the line above the box says how many edits of the person are kept, with `Undo`, or `Undo the return` alone when there were none.
+- **Go.** Play `scripts/shots/back-went.txt`. The chat says that the files are back; the line above the box says how many edits of the person are kept, with `Undo the return` beside it, or the button alone when there were none.
 - **At work.** Play `scripts/shots/back-busy.txt`. The way back is shut and says why.
 
 ## Gotchas

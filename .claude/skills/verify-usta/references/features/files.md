@@ -5,7 +5,7 @@ The tree of files is a tab of the right island, with what git says of them and w
 ## Sub-features
 
 - `files-tree`: folders by the arrows, a file by a click.
-- `files-filter`: letters narrow the tree.
+- `files-filter`: letters narrow the tree. The letter of a changed file (`M`, `A`, `D`, `R`, `!`) says its word in a hint.
 - `files-new`: new files and folders, named in their place.
 - `files-rename`: a new name, a move by hand, with an undo.
 - `files-trash`: into the Trash and back.

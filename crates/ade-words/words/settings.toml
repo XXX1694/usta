@@ -527,8 +527,12 @@ en = "Small jobs on a local model"
 ru = "Мелочи на локальной модели"
 
 [small_jobs_what]
-en = "Ollama on this Mac names sessions, drafts commits and sums up. Nothing leaves the Mac."
-ru = "Ollama на этом Mac называет сессии, пишет черновик коммита и сводку. С Mac ничего не уходит."
+en = "Nothing leaves this Mac"
+ru = "С этого Mac ничего не уходит"
+
+[small_jobs_told]
+en = "Ollama on this Mac names sessions, drafts commits and sums up"
+ru = "Ollama на этом Mac называет сессии, пишет черновик коммита и сводку"
 
 [local_model]
 en = "Model"
