@@ -311,11 +311,13 @@ fn a_task_of_the_queue_nobody_opened_is_not_stopped_without_a_word(cx: &mut Test
 }
 
 #[gpui_kit::test]
-fn the_window_rests_when_a_card_leaves_from_under_the_standing_pointer(cx: &mut TestAppContext) {
+fn the_window_rests_when_copies_of_a_card_leave_from_under_the_standing_pointer(
+    cx: &mut TestAppContext,
+) {
     let (stand, cx) = stand_at_a_host(cx);
     stand.opens(cx);
     let shop = project("shop");
-    let mut at_work = session(&shop, "Watch the tide", AgentStatus::Working);
+    let mut at_work = session(&shop, "Watch the tide", AgentStatus::Idle);
     let stands_there = vec![
         BusEvent::Project(Arc::new(shop)),
         BusEvent::Session(Arc::new(at_work.clone())),
@@ -325,10 +327,17 @@ fn the_window_rests_when_a_card_leaves_from_under_the_standing_pointer(cx: &mut 
     let stood = bounds(cx, ids::home_card(at_work.id)).expect("the card stands on Home");
     cx.simulate_mouse_move(stood.center(), None, Modifiers::default());
     live_for(LONG_AFTER, cx);
-    at_work.agent_status = AgentStatus::NeedsYou;
-    at_work.touch();
-    let waits = vec![BusEvent::Session(Arc::new(at_work))];
-    feed(&stand.shell, cx, waits);
+    let turns = [
+        AgentStatus::Working,
+        AgentStatus::Idle,
+        AgentStatus::NeedsYou,
+    ];
+    for status in turns {
+        at_work.agent_status = status;
+        at_work.touch();
+        let told = vec![BusEvent::Session(Arc::new(at_work.clone()))];
+        feed(&stand.shell, cx, told);
+    }
     live_for(LONG_AFTER, cx);
     assert_eq!(nudge(cx), 0, "the window still asks for frames");
 }
