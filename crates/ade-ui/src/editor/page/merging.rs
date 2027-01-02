@@ -20,6 +20,7 @@ use crate::fault::{Mend, resolve_the_merge};
 use crate::panel::changes::asks_to_resolve;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
+use crate::tokens::island;
 
 struct Here<'a> {
     session: SessionId,
@@ -124,11 +125,13 @@ impl CodePage {
     pub(super) fn bar_of_the_merge(
         &self,
         document: &Document,
+        window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let about = self.merge_about(document.path(), cx);
         let here = about.or_else(|| self.merge_here(cx))?;
         let cockpit = self.cockpit.read(cx);
+        let whole = cockpit.code_width() - island::EDGE * 2.;
         let shown = Shown {
             session: here.session,
             merging: here.merging,
@@ -138,8 +141,12 @@ impl CodePage {
             is_at_a_parted_file: here.is_about(document.path()),
             has_unsaved: !cockpit.unsaved_in(here.session).is_empty(),
             asks: asks_to_resolve(cockpit.state().session(here.session).map(|known| &**known)),
+            room: match self.is_in_two(cx) {
+                true => whole / 2.,
+                false => whole,
+            },
         };
-        Some(bar(&shown, cx).into_any_element())
+        Some(bar(&shown, window, cx).into_any_element())
     }
 
     pub(super) fn reason_of_the_merge(&self, document: &Document, cx: &App) -> Option<Reason> {
