@@ -15,7 +15,7 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## How to get to it (user POV)
 
-- The button at the foot of Changes leads to the first file when git has a conflict.
+- The button at the foot of Changes leads to the first file when git has a conflict. The field for the message of the commit comes back once no file conflicts.
 - `alt-1`, `alt-2`, `alt-3` at an open place, `f8` to the next one.
 
 ## Driving it with the driver

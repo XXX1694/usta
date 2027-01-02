@@ -8,6 +8,7 @@
 - `demo-story`: waits only for what a person decides: Start, the answer, the commit.
 - `demo-alone`: begins by itself when nobody touches it for eight seconds.
 - `demo-three`: the overview over the projects, the phone in Preview and the night with its morning are seen within forty seconds, touched by nobody.
+- `demo-places`: the page of a project tells only what the scene holds: `Worktrees` lists the copies of its sessions without a way to remove them, `Scenarios` says `Nothing here in the demo`. In a window of two columns Home goes down to the queue while the strip speaks of it, and back up in the morning.
 - `demo-tongue`: speaks the language of Usta: the task, the answers, the question.
 
 ## How to get to it (user POV)
