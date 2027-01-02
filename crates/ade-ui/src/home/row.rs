@@ -4,7 +4,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::ContextMenuExt as _;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -26,6 +25,7 @@ use crate::session_sign;
 use crate::shortcuts::asks_where_it_pushes;
 use crate::signal::{Sign, Told, flag, own};
 use crate::surface::Joint;
+use crate::tip;
 use crate::tokens::{Type, home, island, mix, radius, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
@@ -172,7 +172,7 @@ impl Row {
             .gap(space::S2)
             .children(steps.are_drawn.then(|| self.segments(all, cx)))
             .child(count)
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
     }
 
     fn work(&self, drawn: &Drawn) -> impl IntoElement + use<> {
@@ -189,7 +189,7 @@ impl Row {
             .h_full()
             .child(at_home(drawn.clone()))
             .when_some(hint, |line, hint| {
-                line.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+                line.tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             })
             .test_support()
     }

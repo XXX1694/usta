@@ -4,7 +4,6 @@ use ade_project::{Check, Standing};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -18,6 +17,7 @@ use crate::fill;
 use crate::folio::{blank, measure, slip};
 use crate::ids;
 use crate::page::{self, Leaf};
+use crate::tip;
 use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::widgets::{Idle as _, dot, mono};
 use crate::words::Words as _;
@@ -121,7 +121,7 @@ fn name_of(id: ElementId, check: &Check) -> Stateful<Div> {
         .type_body()
         .child(name)
         .when(is_long, |it| {
-            it.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            it.tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
         })
 }
 

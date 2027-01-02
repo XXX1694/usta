@@ -5,7 +5,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -17,6 +16,7 @@ use crate::cockpit::Wait;
 use crate::fill;
 use crate::ids;
 use crate::session::SessionView;
+use crate::tip;
 use crate::tokens::{Type, sheet, shelf, size, space};
 use crate::widgets::{Idle as _, ROW_GROUP, inline_icon};
 use crate::words::Words as _;
@@ -103,7 +103,7 @@ pub fn queue_list(
                         .id(ids::QUEUE_CAPTION)
                         .flex_none()
                         .child(say::session::queued())
-                        .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
+                        .tooltip(move |window, cx| tip::words(when).build(window, cx)),
                 )
                 .child(div().flex_1().min_w_0().children(waits))
                 .children(send_now)

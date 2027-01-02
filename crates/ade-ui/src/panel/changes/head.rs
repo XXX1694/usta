@@ -2,7 +2,6 @@ use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::checkbox::Checkbox;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,6 +18,7 @@ use crate::fill;
 use crate::format::split_path;
 use crate::ids;
 use crate::panel::Panel;
+use crate::tip;
 use crate::tokens::{Type, inner_ring, size, space, width};
 use crate::widgets::ROW_GROUP;
 
@@ -152,7 +152,7 @@ fn head(
             div()
                 .id(ElementId::from((ids::viewed(file.path), "hint")))
                 .flex_none()
-                .tooltip(|window, cx| Tooltip::new(say::panel::viewed()).build(window, cx))
+                .tooltip(|window, cx| tip::words(say::panel::viewed()).build(window, cx))
                 .child(tick),
         )
         .children(menu)
@@ -209,7 +209,7 @@ pub(crate) fn file_place(id: ElementId, path: &str, quiet: bool, cx: &App) -> St
         });
     h_flex()
         .id(id)
-        .tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(path.clone()).build(window, cx))
         .flex_1()
         .min_w_0()
         .gap(space::S2)

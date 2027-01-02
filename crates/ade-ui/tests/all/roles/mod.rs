@@ -145,6 +145,20 @@ fn no_view_names_a_colour() {
 }
 
 #[test]
+fn every_hint_is_made_where_it_learns_to_wrap() {
+    let makes = |tokens: &[Token]| {
+        let words: Vec<&str> = tokens.iter().map(|it| it.text.as_str()).collect();
+        words == ["Tooltip", ":", ":", "new"] || words[..3] == ["Tooltip", "::", "new"]
+    };
+    let mut found = Vec::new();
+    for (file, tokens) in views() {
+        let places = tokens.windows(4).filter(|tokens| makes(tokens));
+        found.extend(places.map(|it| format!("{file}:{}", it[0].line)));
+    }
+    assert_none(found, "a hint is tip::words or tip::shown");
+}
+
+#[test]
 fn only_what_covers_others_casts_a_shadow() {
     let mut found = Vec::new();
     for (file, tokens) in views() {

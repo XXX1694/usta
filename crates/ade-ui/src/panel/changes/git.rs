@@ -3,7 +3,6 @@ use ade_core::{AgentStatus, SessionId, TaskSession};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
@@ -24,6 +23,7 @@ use crate::fault::{Fault, Notice};
 use crate::format::home_path;
 use crate::ids;
 use crate::panel::Panel;
+use crate::tip;
 use crate::tokens::{Type, space};
 use crate::widgets::empty_state;
 use crate::words::Words as _;
@@ -218,7 +218,7 @@ fn note_line(session: SessionId, note: GitNote, cx: &Context<Panel>) -> impl Int
                 .text_color(theme.muted_foreground)
                 .child(SharedString::from(note.text))
                 .when_some(kept, |text, kept| {
-                    text.tooltip(move |window, cx| Tooltip::new(kept.clone()).build(window, cx))
+                    text.tooltip(move |window, cx| tip::words(kept.clone()).build(window, cx))
                 }),
         )
         .when(note.undo.is_some(), |row| {

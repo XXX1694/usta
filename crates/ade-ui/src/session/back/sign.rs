@@ -2,7 +2,6 @@ use ade_core::{EventId, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
@@ -10,6 +9,7 @@ use gpui_kit::{AnyElement, App, Context, SharedString, TestSupportExt, div};
 use crate::cockpit::hour;
 use crate::ids;
 use crate::session::SessionView;
+use crate::tip;
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
@@ -23,7 +23,7 @@ pub(in crate::session) fn explained(
     div()
         .id(ids::back_hour(event.id))
         .when_some(why, |hour, why| {
-            hour.tooltip(move |window, cx| Tooltip::new(why).build(window, cx))
+            hour.tooltip(move |window, cx| tip::words(why).build(window, cx))
         })
         .child(at)
         .test_support()

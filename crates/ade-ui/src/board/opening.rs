@@ -9,9 +9,9 @@ use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSu
 
 use super::desk::Place;
 use super::page::BoardPage;
-use super::tip::tip;
 use super::words::{beside_the_failure, for_the_agent, headline, queue, queue_note, seconds};
 use crate::cockpit::Cockpit;
+use crate::tip;
 use crate::tokens::{Type, leaf, press, size, space};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
@@ -125,7 +125,7 @@ pub(super) fn opening(
                         .role(Role::Label)
                         .aria_label(says.clone())
                         .child(SharedString::from(says))
-                        .tooltip(tip(note))
+                        .tooltip(tip::shown(note))
                         .test_support(),
                 )
                 .into_any_element()

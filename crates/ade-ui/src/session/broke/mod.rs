@@ -7,7 +7,6 @@ use ade_core::{Checkpoint, SessionId, TaskSession, TraceEvent};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
@@ -21,6 +20,7 @@ use crate::cockpit::{Hunt, Hunted};
 use crate::craft::clock;
 use crate::emblem::emblem;
 use crate::motion::{entering, now};
+use crate::tip;
 use crate::tokens::{Type, broke as token, press, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -215,7 +215,7 @@ fn over(
         .child(SharedString::from(headline))
         .when_some(proof, |headline, proof| {
             let proof = SharedString::from(proof);
-            headline.tooltip(move |window, cx| Tooltip::new(proof.clone()).build(window, cx))
+            headline.tooltip(move |window, cx| tip::words(proof.clone()).build(window, cx))
         })
         .test_support();
     let beside = beside.into_iter().filter(|line| !line.is_empty());

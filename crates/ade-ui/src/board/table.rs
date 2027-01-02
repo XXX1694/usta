@@ -8,11 +8,11 @@ use gpui_kit::{AnyElement, Context, Hsla, Role, SharedString, TestSupportExt, Wi
 use super::lanes::{sideways, sign};
 use super::measure::Grid;
 use super::page::BoardPage;
-use super::tip::tip;
 use super::variants::capital;
 use super::words::{Cell, Sign, Tone, cell, cell_says, seconds, told_apart, tone};
 use crate::focus::Keyboard as _;
 use crate::glass::flat;
+use crate::tip;
 use crate::tokens::waits;
 use crate::tokens::{Type, board, radius, size, space};
 use crate::widgets::inline_icon;
@@ -80,7 +80,7 @@ fn marked(run: &RunState, step: usize, lane: usize, cx: &Context<BoardPage>) -> 
         .role(Role::Cell)
         .aria_label(says)
         .children(mark)
-        .when(known != Cell::Ahead, |cell| cell.tooltip(tip(said)))
+        .when(known != Cell::Ahead, |cell| cell.tooltip(tip::shown(said)))
         .test_support()
         .into_any_element()
 }

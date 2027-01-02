@@ -2,7 +2,6 @@ use ade_devices::live::Live;
 use ade_mcp::News;
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, div};
@@ -14,6 +13,7 @@ use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
+use crate::tip;
 use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::{ICON, ROW as LINE};
@@ -176,7 +176,7 @@ impl Screen {
             .h(LINE.px())
             .items_center()
             .child(sign)
-            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx));
+            .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx));
         self.holding()
             .child(sign)
             .child(h_flex().flex_none().h(LINE.px()).child(who))

@@ -13,7 +13,6 @@ use gpui_kit::{
 
 use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past;
-use super::tip::tip;
 use super::unread::unread;
 use super::variants::capital;
 use super::words::platform;
@@ -22,6 +21,7 @@ use crate::folio::{blank, measure};
 use crate::ids;
 use crate::page::{self, Leaf, Opening};
 use crate::projects;
+use crate::tip;
 use crate::tokens::{Type, board, leaf as paper, size, space};
 use crate::widgets::{Idle as _, empty_state};
 use crate::words::Words as _;
@@ -220,7 +220,7 @@ impl StartForm {
                     .type_meta()
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(words))
-                    .tooltip(tip(note))
+                    .tooltip(tip::shown(note))
                     .test_support()
             }));
         let body = v_flex()

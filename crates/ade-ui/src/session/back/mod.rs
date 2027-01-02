@@ -14,7 +14,6 @@ use ade_core::{Checkpoint, Foreseen, GoBack, Moment, SessionId};
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::dialog::DialogEntrance;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -28,6 +27,7 @@ use crate::folio::parted;
 use crate::ids;
 use crate::text_size::within;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, press, radius, space, waits};
 use crate::words::Words as _;
 
@@ -252,7 +252,7 @@ impl Back {
                     .id(ids::BACK_TOLD)
                     .child(say::back::only_files())
                     .when(!more.is_empty(), |line| {
-                        line.tooltip(move |window, cx| Tooltip::new(more.clone()).build(window, cx))
+                        line.tooltip(move |window, cx| tip::words(more.clone()).build(window, cx))
                     })
                     .test_support(),
             )

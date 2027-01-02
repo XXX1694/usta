@@ -4,7 +4,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Anchor, AnyElement, App, Context, Pixels, Role, SharedString, TestSupportExt, Window, div,
@@ -15,6 +14,7 @@ use super::chosen::{Choice, Leaves, button_wide, least, letters_wide, said, whol
 use super::controls::Controls;
 use crate::ids;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, size, space};
 use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
@@ -206,7 +206,7 @@ fn may_not_ask(is_spelled: bool, cx: &App) -> AnyElement {
                 true => why.to_owned(),
                 false => [say::guests::may_not_ask(), why].join("\n"),
             };
-            Tooltip::new(told).build(window, cx)
+            tip::words(told).build(window, cx)
         })
         .role(Role::Note)
         .aria_label(say::guests::may_not_ask())

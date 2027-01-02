@@ -2,11 +2,11 @@ use ade_core::SessionId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, ElementId, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::Cockpit;
+use crate::tip;
 use crate::widgets::inline_icon;
 
 pub(super) fn also(
@@ -27,7 +27,7 @@ pub(super) fn also(
         .flex_none()
         .role(Role::Image)
         .aria_label(told.clone())
-        .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
         .child(sign)
         .test_support();
     Some(sign)

@@ -321,7 +321,6 @@ pub mod board {
     pub const PICTURE_SHARE: f32 = 0.42;
     pub const SAYS: Size = at(36.);
     pub const NUMBER: Size = at(18.);
-    pub const TIP: Size = at(440.);
     pub const EARLIER: usize = 6;
 }
 
@@ -359,9 +358,10 @@ pub mod width {
     pub const FIGURE: Size = at(52.);
     pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
-    pub const WEEK: Size = at(40.);
+    pub const WEEK: Size = at(44.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);
+    pub const TIP: Size = at(440.);
     pub const LANE_ACTION: Size = at(72.);
     pub const LANE_STATE: Size = at(116.);
     pub const LANE_TOLD: Size = at(232.);
