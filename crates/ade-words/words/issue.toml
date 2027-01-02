@@ -172,7 +172,7 @@ ru = "Прошли проверки: {passed} из {all}."
 [checks_failed]
 with = ["names"]
 en = "Failed: {names}."
-ru = "Упали: {names}."
+ru = "Не прошли: {names}."
 
 [sends]
 en = "Send comment"
