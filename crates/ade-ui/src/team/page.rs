@@ -1,7 +1,10 @@
+use std::sync::Arc;
+
 use ade_core::team::{Entry, Member, What};
 use ade_core::timeline::file_name;
 use ade_core::{EventId, Picture, RowLabel, Team, Word, WordKind};
 use ade_words::{self as say, Crowd};
+use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -91,6 +94,13 @@ fn step_line(entry: &Entry, picture: &Picture, cx: &App) -> Option<AnyElement> {
             )
             .into_any_element(),
     )
+}
+
+fn steps_below(team: &Team, member: &Member, at: DateTime<Utc>) -> Vec<Arc<Entry>> {
+    let told_above = words::step_now(member);
+    let mut taken = team.steps_of(member.key(), at);
+    taken.retain(|entry| Some(entry.id) != told_above);
+    taken
 }
 
 impl TeamView {
@@ -259,9 +269,7 @@ impl TeamView {
                     .child(SharedString::from(asked)),
             )
         });
-        let told_above = words::step_now(member);
-        let mut taken = team.steps_of(key, eye.at);
-        taken.retain(|entry| Some(entry.id) != told_above);
+        let taken = steps_below(team, member, eye.at);
         let hidden = taken.len().saturating_sub(MOST_STEPS);
         let steps: Vec<AnyElement> = taken[hidden..]
             .iter()
@@ -352,5 +360,37 @@ impl TeamView {
             )
             .test_support();
         Some(page.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{BusEvent, Scene, Teams};
+
+    use super::*;
+
+    #[test]
+    fn the_step_at_work_stands_above_and_not_among_the_steps() {
+        let staged = Scene::Team.set();
+        let own = staged.events.iter().filter_map(|event| match event {
+            BusEvent::Trace(trace) if Some(trace.session_id) == staged.shown => Some(&**trace),
+            _ => None,
+        });
+        let teams = Teams::from_events(own);
+        let (team, at) = (teams.latest().unwrap(), Scene::held_at());
+        let picture = team.picture(at);
+        let mut at_work = 0;
+        for member in &picture.members {
+            let Some(now) = words::step_now(member) else {
+                continue;
+            };
+            at_work += 1;
+            let all = team.steps_of(member.key(), at);
+            let below = steps_below(team, member, at);
+            assert!(all.iter().any(|entry| entry.id == now));
+            assert!(below.iter().all(|entry| entry.id != now));
+            assert_eq!(below.len() + 1, all.len());
+        }
+        assert!(at_work > 0);
     }
 }
