@@ -58,6 +58,12 @@ pub enum Reason {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Who<'a> {
+    Agent(&'a str),
+    Branch(&'a str),
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Told {
     pub reason: Reason,
@@ -100,6 +106,10 @@ impl Reason {
         matches!(self, Reason::Clash { .. } | Reason::ChooseFirst(_))
     }
 
+    fn is_an_offer(self) -> bool {
+        matches!(self, Reason::MayServe(_) | Reason::NoServer { .. })
+    }
+
     fn waits(self) -> bool {
         matches!(
             self,
@@ -126,21 +136,29 @@ impl Reason {
         }
     }
 
-    fn words(self, who: Option<&str>) -> SharedString {
+    fn words(self, who: Option<Who>) -> SharedString {
+        let (who, branch) = match who {
+            Some(Who::Agent(who)) => (Some(who), None),
+            Some(Who::Branch(branch)) => (None, Some(branch)),
+            None => (None, None),
+        };
+        let other = branch.unwrap_or_default();
         match self {
             Reason::Clash { .. } => match who {
+                _ if branch.is_some() => say::code::the_same_changed_in(other).into(),
                 Some(who) => say::code::he_changed_the_same(who).into(),
                 None => say::code::the_same_changed().into(),
             },
             Reason::ChooseFirst(places) => say::code::choose_first(places).into(),
             Reason::ClashOfLargeFiles => match who {
+                _ if branch.is_some() => say::code::a_large_file_changed_in(other).into(),
                 Some(who) => say::code::he_changed_a_large_file(who).into(),
                 None => say::code::a_large_file_changed().into(),
             },
-            Reason::GoneThere => say::code::gone_there(who.unwrap_or_default()).into(),
-            Reason::GoneHere => say::code::gone_here(who.unwrap_or_default()).into(),
+            Reason::GoneThere => say::code::gone_there(other).into(),
+            Reason::GoneHere => say::code::gone_here(other).into(),
             Reason::GoneOnBothSides => say::code::gone_on_both_sides().into(),
-            Reason::NotByLines => say::code::not_by_lines(who.unwrap_or_default()).into(),
+            Reason::NotByLines => say::code::not_by_lines(other).into(),
             Reason::MarksLeft => say::code::marks_left().into(),
             Reason::NotToldToGit => say::code::not_told_to_git().into(),
             Reason::WrittenOver { places, .. } => match who {
@@ -227,9 +245,10 @@ impl Unsaved {
     }
 }
 
-pub fn told(reasons: &[Reason], who: Option<&str>) -> Option<Told> {
+pub fn told(reasons: &[Reason], who: Option<Who>) -> Option<Told> {
     let reason = *reasons.iter().min_by_key(|reason| reason.rank())?;
-    let more = reasons.len() - 1;
+    let causes = reasons.iter().filter(|reason| !reason.is_an_offer());
+    let more = causes.count() - usize::from(!reason.is_an_offer());
     Some(Told {
         reason,
         words: reason.words(who),
@@ -241,140 +260,4 @@ pub fn told(reasons: &[Reason], who: Option<&str>) -> Option<Told> {
 }
 
 #[cfg(test)]
-mod tests {
-    use ade_words::{Tongue, said_in};
-
-    use super::*;
-
-    const EVERY: [Reason; 25] = [
-        Reason::Clash { at: 0, places: 2 },
-        Reason::GoneThere,
-        Reason::NotByLines,
-        Reason::WrittenOver { at: 0, places: 2 },
-        Reason::Torn,
-        Reason::Gone,
-        Reason::NotSaved(Unsaved::DiskFull),
-        Reason::MarksLeft,
-        Reason::NotToldToGit,
-        Reason::Restored,
-        Reason::LeftUnsaved,
-        Reason::OnlyRead(Why::NotUtf8("Windows-1251")),
-        Reason::OnlyRead(Why::NoPermission),
-        Reason::OnlyRead(Why::Locked),
-        Reason::TooLarge(68 * 1024 * 1024),
-        Reason::NotText,
-        Reason::Settled,
-        Reason::Rewritten(1),
-        Reason::Joined(2),
-        Reason::Private,
-        Reason::MayServe("gopls"),
-        Reason::ServerFell("gopls"),
-        Reason::ServerSilent("gopls"),
-        Reason::NoServer {
-            program: "gopls",
-            install: "",
-        },
-        Reason::Swept {
-            places: 12,
-            files: 3,
-        },
-    ];
-
-    #[test]
-    fn of_any_two_reasons_the_elder_one_is_told() {
-        for (at, elder) in EVERY.into_iter().enumerate() {
-            for younger in &EVERY[at + 1..] {
-                let is_the_same = elder.rank() == younger.rank();
-                for pair in [[elder, *younger], [*younger, elder]] {
-                    let told = told(&pair, None).unwrap();
-                    let wanted = if is_the_same { pair[0] } else { elder };
-                    assert_eq!(told.reason, wanted, "{pair:?}");
-                    assert!(told.more.is_some());
-                }
-            }
-        }
-        assert_eq!(told(&[], None), None);
-    }
-
-    #[test]
-    fn a_reason_says_what_happened_and_what_can_be_done() {
-        let said_of = |who: Option<&str>, reasons: &[Reason], tongue| {
-            said_in(tongue, || {
-                let told = told(reasons, who).unwrap();
-                let acts: Vec<SharedString> = told.acts.iter().map(|act| act.label(who)).collect();
-                let more = told.more.unwrap_or_default();
-                format!("{} | {} | {more}", told.words, acts.join(", "))
-            })
-        };
-        let said = |reasons: &[Reason], tongue| said_of(None, reasons, tongue);
-        let full = Reason::NotSaved(Unsaved::DiskFull);
-        let foreign = Reason::OnlyRead(Why::NotUtf8("Windows-1251"));
-        assert_eq!(
-            said(&[Reason::Private, full], Tongue::English),
-            "Not saved: the disk is full. Your text is here. | Try again | 1 more reason"
-        );
-        assert_eq!(
-            said(&[Reason::Private, full], Tongue::Russian),
-            "Не сохранено: на диске нет места. Ваш текст здесь. | Ещё раз | Ещё 1 причина"
-        );
-        assert_eq!(
-            said(&[foreign], Tongue::English),
-            "Windows-1251, read only. Usta writes UTF-8 only. | Open in… | "
-        );
-        assert_eq!(
-            said(&[Reason::TooLarge(68 << 20)], Tongue::English),
-            "68 MB, too large to edit here. | Open in… | "
-        );
-        assert_eq!(
-            said(&[Reason::NotSaved(Unsaved::Locked)], Tongue::English),
-            "Not saved: the file is locked. Your text is here. | Try again, Show in Finder | "
-        );
-        let joined = [Reason::Joined(2)];
-        assert_eq!(
-            said_of(Some("Claude"), &joined, Tongue::Russian),
-            "Claude изменил здесь 2 других места. Ваши правки целы. | Показать, Отменить | "
-        );
-        assert_eq!(
-            said(&[Reason::Joined(1)], Tongue::English),
-            "1 other place changed on disk. Your edits are intact. | Show, Undo | "
-        );
-        let clash = [Reason::Clash { at: 0, places: 2 }, Reason::Private];
-        assert_eq!(
-            said_of(Some("Claude"), &clash, Tongue::Russian),
-            "Claude изменил те же строки. Ваш текст не тронут. | Оставить всё моё, Взять всё от \
-             Claude | Ещё 1 причина"
-        );
-        assert_eq!(
-            said(&[Reason::ChooseFirst(2)], Tongue::Russian),
-            "Не сохранено: сначала выберите в 2 местах. | Следующее место | "
-        );
-        assert_eq!(
-            said(&[Reason::MayServe("tsc")], Tongue::Russian),
-            "Показывать ошибки в коде? Для этого запустится tsc и код проекта. | Включить, Не в \
-             этом проекте | "
-        );
-        let over = [Reason::WrittenOver { at: 0, places: 2 }];
-        assert_eq!(
-            said_of(Some("Claude"), &over, Tongue::English),
-            "Claude wrote over your save in 2 places. | Put all mine back, Leave it | "
-        );
-        assert_eq!(
-            said_of(Some("main"), &[Reason::GoneThere], Tongue::Russian),
-            "В main файл удалён, у вас изменён. | Оставить мой, Удалить | "
-        );
-        let swept = [Reason::Swept {
-            places: 12,
-            files: 3,
-        }];
-        assert_eq!(
-            said(&swept, Tongue::Russian),
-            "Изменено 12 мест в 3 файлах. | Отменить, Закрыть | "
-        );
-        assert_eq!(
-            said(&[Reason::LeftUnsaved], Tongue::Russian),
-            "Не сохранено. | Сохранить, Выбросить | "
-        );
-        assert_eq!(told(&over, None).unwrap().place, Some((1, 2)));
-        assert!(told(&over, None).unwrap().waits && !told(&joined, None).unwrap().waits);
-    }
-}
+mod tests;

@@ -72,9 +72,8 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             cx.listener(move |page, _, window, cx| page.finishes_the_merge(session, window, cx)),
         );
     let leading = h_flex()
-        .flex_none()
-        .max_w_full()
         .gap_x(space::S2)
+        .min_w_0()
         .child(
             div()
                 .min_w_0()
@@ -94,13 +93,21 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
                 .child(count)
                 .test_support(),
         );
+    let leading = h_flex()
+        .flex_auto()
+        .max_w_full()
+        .gap_x(space::S2)
+        .justify_between()
+        .child(leading)
+        .child(gives_up.flex_none());
     let actions = h_flex()
         .ml_auto()
+        .max_w_full()
+        .justify_end()
         .flex_wrap()
         .gap_x(space::S1)
         .when(!is_whole && !is_at_an_open_file, |row| row.child(next))
         .when(!is_whole, |row| row.child(asks))
-        .child(gives_up)
         .child(finish);
     h_flex()
         .id(ids::MERGE_BAR)
