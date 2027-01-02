@@ -99,6 +99,13 @@ fn conflicted() -> GitView {
     view
 }
 
+#[test]
+fn a_message_is_asked_for_only_once_no_file_conflicts() {
+    let takes = |view: GitView| Foot::of(&view, false, false).takes_a_message(&view);
+    assert!(takes(edited(view())));
+    assert!(!takes(conflicted()) && !takes(view()));
+}
+
 type Row = (GitView, bool, &'static str, Option<Next>, Vec<Other>);
 
 fn rows() -> Vec<Row> {

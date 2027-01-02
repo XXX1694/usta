@@ -45,6 +45,7 @@ minute_widget_refreshes = "Виджет жаттығудан кейін жаңа
 you_see_all = "Барлық жоба мен агент бір бетте."
 they_work_at_night = "Кезек сіз ұйықтағанда да жүреді."
 you_read_the_morning = "Таңертең әрқайсысы қалай біткені көрінеді."
+nothing_here = "Демода мұнда бос"
 minute_night_refunds = "Қайтарымға кілт, екі рет төленбеуі үшін"
 minute_night_invoices = "Шоттарды жаңа кестеге көшіру"
 minute_night_swims = "Жүзуді барлық жерде метрмен санау"

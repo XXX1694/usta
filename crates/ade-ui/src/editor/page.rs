@@ -365,7 +365,7 @@ impl Render for CodePage {
             });
         }
         let inside = match (&front, blocks) {
-            (Some(front), Some(blocks)) => self.shows(front, blocks, cx),
+            (Some(front), Some(blocks)) => self.shows(front, blocks, window, cx),
             _ if self.is_hunting() => hunt(self, cx).into_iter().collect(),
             _ => vec![nothing::nothing(self, cx).into_any_element()],
         };

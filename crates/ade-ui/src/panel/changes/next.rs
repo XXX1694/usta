@@ -106,6 +106,10 @@ impl Foot {
         }
     }
 
+    pub(super) fn takes_a_message(&self, view: &GitView) -> bool {
+        !view.files.is_empty() && self.next != Some(Next::SeeConflicts)
+    }
+
     pub(super) fn only_tells(&self) -> bool {
         self.next.is_none() && self.others.first() == Some(&Other::Push)
     }

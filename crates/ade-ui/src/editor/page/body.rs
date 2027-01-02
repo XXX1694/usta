@@ -5,7 +5,7 @@ use gpui_kit::component::input::{
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, DispatchPhase, Entity, HitboxBehavior, MouseDownEvent, Pixels,
-    ScrollEvent, SharedString, canvas, div, relative,
+    ScrollEvent, SharedString, Window, canvas, div, relative,
 };
 
 use super::CodePage;
@@ -49,6 +49,7 @@ impl CodePage {
         &self,
         document: &Entity<Document>,
         blocks: Vec<Block>,
+        window: &Window,
         cx: &Context<Self>,
     ) -> Vec<AnyElement> {
         let read = document.read(cx);
@@ -57,7 +58,7 @@ impl CodePage {
         if let Some(finding) = self.finding.as_ref().filter(|_| is_front) {
             parts.push(find::bar(finding, cx).into_any_element());
         }
-        parts.extend(self.bar_of_the_merge(read, cx));
+        parts.extend(self.bar_of_the_merge(read, window, cx));
         let other = read.merges_with().map(str::to_owned);
         let mut reasons = read.reasons();
         let of_the_merge = self.reason_of_the_merge(read, cx);

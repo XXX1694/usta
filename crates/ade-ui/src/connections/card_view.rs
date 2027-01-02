@@ -22,7 +22,7 @@ use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::{inline_icon, row_icon};
 use crate::words::Words as _;
 
-fn ink(tone: Tone, cx: &App) -> Hsla {
+pub(super) fn ink(tone: Tone, cx: &App) -> Hsla {
     match tone {
         Tone::Well => cx.theme().muted_foreground,
         Tone::Waits => cx.theme().foreground,

@@ -324,6 +324,13 @@ fn two_agents_at_one_phone_are_told_by_their_roles(cx: &mut TestAppContext) {
         let are_apart = who.bottom() <= hold.top() || who.right() <= hold.left();
         assert!(are_apart, "{tongue:?}: {who:?} lies on {hold:?}");
     }
+    let largest = ade_core::TextSize::nearest(130);
+    set.cx.update(|_, cx| ade_ui::text_size::follow(largest, cx));
+    set.cx.simulate_resize(size(px(880.), px(640.)));
+    (0..4).for_each(|_| frame(set.cx));
+    let is_told = set.sees(ids::live_button(&key, "so-many"));
+    set.cx.update(|_, cx| ade_ui::text_size::follow(ade_core::TextSize::default(), cx));
+    assert!(is_told, "two never look like one");
 }
 
 #[gpui_kit::test]

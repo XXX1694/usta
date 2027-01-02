@@ -197,11 +197,11 @@ fn the_mode_is_read_in_the_bar_and_without_it_beside_the_path(cx: &mut TestAppCo
     yard.stands_in("lib/total.dart", TEXT);
     assert_eq!(yard.place_below().as_deref(), Some("1:1"));
     yard.has_vim();
-    assert_eq!(yard.place_below().as_deref(), Some("Normal1:1"));
+    assert_eq!(yard.place_below().as_deref(), Some("Vim: normal1:1"));
     yard.commands("d");
-    assert_eq!(yard.place_below().as_deref(), Some("d  Normal1:1"));
+    assert_eq!(yard.place_below().as_deref(), Some("d  Vim: normal1:1"));
     yard.commands("wi");
-    assert_eq!(yard.place_below().as_deref(), Some("Insert1:1"));
+    assert_eq!(yard.place_below().as_deref(), Some("Vim: insert1:1"));
     assert!(!yard.is_told(ids::CODE_VIM));
     yard.cx.update(|_, cx| {
         prefs::change(cx, |prefs| prefs.status_bar = false);

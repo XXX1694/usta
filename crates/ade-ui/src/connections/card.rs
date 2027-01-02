@@ -10,8 +10,9 @@ use super::row::{Way, stands};
 use super::tools::{self, Tools};
 use super::{Checked, Weighed, weight_of_usta};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(super) enum Tone {
+    #[default]
     Well,
     Waits,
     Wrong,
@@ -33,7 +34,7 @@ pub(super) struct Card {
     pub(super) tokens: Option<usize>,
 }
 
-fn sign(standing: Standing) -> (IconName, Tone) {
+pub(super) fn sign(standing: Standing) -> (IconName, Tone) {
     match standing {
         Standing::Connected => (IconName::Plug, Tone::Well),
         Standing::NeedsSignIn => (IconName::KeyRound, Tone::Waits),

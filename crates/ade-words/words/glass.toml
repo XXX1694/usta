@@ -22,6 +22,10 @@ ru = "Попробовать живой поток ещё раз"
 en = "Keys"
 ru = "Клавиши"
 
+[keys_go_here]
+en = "Keys go here"
+ru = "Клавиши идут сюда"
+
 [keys_go_here_esc]
 en = "Keys go here, Esc leaves"
 ru = "Клавиши идут сюда, Esc — выйти"

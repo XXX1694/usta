@@ -6,6 +6,7 @@ use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, SharedString, TestSupportExt, div};
 
+use super::next::Foot;
 use crate::cockpit::GitView;
 use crate::ids;
 use crate::panel::Panel;
@@ -68,13 +69,13 @@ fn stands_for_it(subject: String, cx: &App) -> Div {
 }
 
 pub(super) fn offers_the_request(
-    panel: &Panel,
+    (panel, foot): (&Panel, &Foot),
     session: SessionId,
     view: &GitView,
     cx: &Context<Panel>,
 ) -> Option<impl IntoElement + use<>> {
     let is_on_its_way = panel.message_on_its_way(session, cx).is_some();
-    let is_asked = !view.files.is_empty() && !is_on_its_way;
+    let is_asked = foot.takes_a_message(view) && !is_on_its_way;
     panel.message_with_the_request(cx).filter(|_| is_asked)?;
     let add = Button::new(ids::CHANGES_ADD_THE_REQUEST)
         .label(say::panel::add_the_request())

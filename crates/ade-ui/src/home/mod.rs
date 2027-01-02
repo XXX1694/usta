@@ -16,6 +16,7 @@ mod held;
 mod keys;
 mod lanes;
 pub(crate) mod leaf;
+mod led;
 mod line;
 pub(crate) mod night;
 mod nowhere;
@@ -312,6 +313,8 @@ fn home(
         .children(laid.needs);
     let working = lane(Lane::Working, lay.width(Lane::Working)).children(laid.working);
     let ready = lane(Lane::Ready, lay.width(Lane::Ready))
+        .relative()
+        .children(keys.leads_to_the_queue(cx))
         .children(laid.ready)
         .children(projects);
     let lanes = h_flex().relative().w_full().items_start();

@@ -277,7 +277,7 @@ ru = "Отказано не здесь"
 
 [ran_all_the_same]
 en = "You denied it, but it ran: it was allowed elsewhere"
-ru = "Вы отказали, но команда выполнилась: её разрешили не здесь"
+ru = "Вы отказали, но это выполнилось: разрешили не здесь"
 
 [already_answered]
 en = "Already answered"

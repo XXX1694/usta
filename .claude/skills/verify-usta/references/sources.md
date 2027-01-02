@@ -32,6 +32,7 @@ Code: `ade-ui/src/demo.rs`, `ade-ui/src/stage`, `ade-ui/src/demo_ground`, `ade-c
 | `demo-story` | 0.7.0 | `ade-ui/tests/all/minute.rs::the_demo_waits_for_the_two_things_a_person_decides` |
 | `demo-alone` | 0.9.0 | `ade-ui/tests/all/minute.rs::a_demo_nobody_touches_begins_by_itself` |
 | `demo-three` | 0.13.0 | `ade-ui/tests/all/minute.rs::the_overview_the_phone_and_the_night_are_seen_in_a_minute_nobody_touches` |
+| `demo-places` | 0.15.0 | `ade-ui/tests/all/minute_places.rs::a_project_of_the_demo_says_nothing_untrue_about_its_folder` |
 | `demo-tongue` | 0.9.0 | `ade-core/tests/all/minute.rs::the_minute_is_told_in_the_tongue_of_the_window` |
 
 ## window-frame

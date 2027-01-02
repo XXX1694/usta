@@ -71,6 +71,11 @@ pub(crate) fn tells(telling: Telling, cx: &mut App) {
     cx.refresh_windows();
 }
 
+pub(crate) fn tells_of_the_queue(cx: &App) -> bool {
+    let demo = cx.try_global::<Demo>();
+    demo.is_some_and(|demo| demo.here && demo.told == Telling::Sleeps)
+}
+
 pub fn open_through(door: impl Fn() -> io::Result<()> + Send + Sync + 'static, cx: &mut App) {
     cx.default_global::<Demo>().door = Some(Arc::new(door));
 }

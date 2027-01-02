@@ -219,6 +219,10 @@ impl Desk {
         self.shelves.get(root)
     }
 
+    pub(super) fn stands_in(&self, root: &Path) -> bool {
+        self.stand_ins.contains(root)
+    }
+
     pub fn use_saved(&mut self, root: PathBuf, saved: Saved, cx: &mut Context<Self>) {
         self.shelves.insert(root, saved);
         cx.notify();

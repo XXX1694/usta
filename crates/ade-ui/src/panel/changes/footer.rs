@@ -12,7 +12,7 @@ use super::above::{over, told_of_the_issue, under};
 use super::aside::set_aside;
 use super::enter::needed;
 use super::message::{message, offers_the_request};
-use super::next::Foot;
+use super::next::{Foot, Next};
 use super::road::Road;
 use super::sheet::{offers_to_run_again, tells_it_all};
 use super::steps::Steps;
@@ -233,8 +233,11 @@ impl Panel {
         foot: &Foot,
         cx: &App,
     ) -> bool {
-        !view.files.is_empty()
-            || self.message_on_its_way(session, cx).is_some()
+        let waits_for_conflicts = foot.next == Some(Next::SeeConflicts);
+        if waits_for_conflicts || foot.takes_a_message(view) {
+            return !waits_for_conflicts;
+        }
+        self.message_on_its_way(session, cx).is_some()
             || self.pr_in_the_foot(session, view, foot, cx).is_some()
             || (foot.next.is_none() && !foot.others.is_empty())
     }
@@ -323,14 +326,14 @@ pub(super) fn footer(
     let under = under(foot, (refused, issue), cx);
     let needs = foot.needs.as_ref().map(|needs| needed(needs, cx));
     let row = first_row(steps, (foot, road), cx);
-    let request = offers_the_request(panel, session.id, steps.view, cx);
+    let request = offers_the_request((panel, foot), session.id, steps.view, cx);
     let taking = brings_it_in(panel, session.id, cx);
     let stopping = may_be_stopped(panel, session.id, cx);
     let waits = waits_for_the_server(panel, session.id, steps.view, cx);
     let aside = set_aside(session.id, steps.view, cx);
     let unsaved = before_it_goes(panel, session.id, foot, cx);
     let holds_the_field =
-        !steps.view.files.is_empty() && panel.message_on_its_way(session.id, cx).is_none();
+        foot.takes_a_message(steps.view) && panel.message_on_its_way(session.id, cx).is_none();
     let ends_in_a_line = row.is_some()
         && !holds_the_field
         && aside.is_none()

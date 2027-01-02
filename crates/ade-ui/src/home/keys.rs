@@ -7,6 +7,7 @@ use gpui_kit::{
 
 use super::fold::Fold;
 use super::lanes::Lane;
+use super::led::Led;
 use crate::cockpit::Both;
 use crate::focus::{Keyboard as _, Walk};
 use crate::ids;
@@ -42,6 +43,7 @@ struct State {
     pointed: Option<Spot>,
     presses: Vec<(Spot, WeakPress)>,
     lanes: Vec<(Spot, Lane)>,
+    led: Led,
 }
 
 fn across(lanes: &[(Spot, Lane)], here: Option<Spot>, key: &str) -> Option<Spot> {
@@ -69,6 +71,7 @@ impl Keys {
             pointed: None,
             presses: Vec::new(),
             lanes: Vec::new(),
+            led: Led::default(),
         });
         let held = state.read(cx).walk.holds(window, cx);
         let order = lanes.iter().map(|(spot, _)| *spot).collect();
@@ -81,6 +84,11 @@ impl Keys {
 
     pub(super) fn scroll(&self, cx: &App) -> ScrollHandle {
         self.0.read(cx).scroll.clone()
+    }
+
+    pub(super) fn leads_to_the_queue(&self, cx: &App) -> Option<impl IntoElement + use<>> {
+        let state = self.0.read(cx);
+        state.led.to_the_queue(&state.scroll, cx)
     }
 
     pub(super) fn take(&self, spot: Spot, window: &mut Window, cx: &mut App) {

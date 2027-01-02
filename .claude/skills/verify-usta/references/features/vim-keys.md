@@ -22,7 +22,7 @@ Preconditions:
 
 Steps:
 
-- **Switch.** `click id:settings-vim`, go to the code, `type dd`. The line is gone and `id:code-vim` says `Normal`.
+- **Switch.** `click id:settings-vim`, go to the code, `type dd`. The line is gone and `id:code-vim` says `Vim: normal`.
 
 ## Gotchas
 

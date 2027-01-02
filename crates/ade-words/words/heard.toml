@@ -395,6 +395,25 @@ with = ["quoted"]
 en = "Type {quoted}"
 ru = "Ввести {quoted}"
 
+[step_type_password_into]
+with = ["aim"]
+en = "Type password •••• into {aim}"
+ru = "Ввести пароль ••••: {aim}"
+
+[step_type_password]
+en = "Type password ••••"
+ru = "Ввести пароль ••••"
+
+[step_type_hidden_into]
+with = ["name", "aim"]
+en = "Type {name} •••• into {aim}"
+ru = "Ввести {name} ••••: {aim}"
+
+[step_type_hidden]
+with = ["name"]
+en = "Type {name} ••••"
+ru = "Ввести {name} ••••"
+
 [step_press]
 with = ["key"]
 en = "Press {key}"

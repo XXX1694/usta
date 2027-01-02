@@ -110,8 +110,8 @@ en = { one = "Discard the changes in {n} file?", other = "Discard the changes in
 ru = { one = "Отменить правки в {n} файле?", few = "Отменить правки в {n} файлах?", many = "Отменить правки в {n} файлах?" }
 
 [discard_note]
-en = "Every file goes back to the last commit, new files are deleted. A patch is kept."
-ru = "Все файлы вернутся к последнему коммиту, новые удалятся. Патч останется."
+en = "Files go back to the last commit, new ones are deleted. A patch is kept."
+ru = "Файлы вернутся к последнему коммиту, новые удалятся. Патч сохранится."
 
 [discard]
 en = "Discard changes"

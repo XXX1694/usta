@@ -7,18 +7,19 @@ use gpui_kit::{Context, SharedString, TestSupportExt, div};
 
 use super::desk::How;
 use super::page::CodePage;
+use crate::board::capital;
+use crate::files::mark_ink;
+use crate::files::marks::Mark;
 use crate::focus::Keyboard as _;
 use crate::tokens::{Type, radius, size, space};
 use crate::words::Words as _;
-use crate::{fill, ids};
+use crate::{fill, ids, tip};
 
 const MOST_SHOWN: usize = 8;
-const ADDED: &str = "A";
-const MODIFIED: &str = "M";
 
 struct Changed {
     path: String,
-    mark: &'static str,
+    mark: Mark,
 }
 
 fn changed(page: &CodePage, cx: &Context<CodePage>) -> Vec<Changed> {
@@ -32,8 +33,8 @@ fn changed(page: &CodePage, cx: &Context<CodePage>) -> Vec<Changed> {
             continue;
         }
         let mark = match file.kind {
-            ChangeKind::Added | ChangeKind::Untracked => ADDED,
-            _ => MODIFIED,
+            ChangeKind::Added | ChangeKind::Untracked => Mark::Added,
+            _ => Mark::Modified,
         };
         let path = file.path.clone();
         all.push(Changed { path, mark });
@@ -79,10 +80,13 @@ fn row(file: Changed, cx: &Context<CodePage>) -> impl IntoElement + use<> {
         )
         .child(
             div()
+                .id(ids::code_changed_mark(&file.path))
                 .flex_none()
                 .type_note()
-                .text_color(fill::idle(cx))
-                .child(file.mark),
+                .text_color(mark_ink(Some(file.mark), cx))
+                .child(file.mark.letter())
+                .tooltip(tip::shown(capital(file.mark.spoken())))
+                .test_support(),
         )
         .test_support()
 }

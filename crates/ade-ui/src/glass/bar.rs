@@ -39,6 +39,14 @@ fn hardware(button: Hardware) -> (&'static str, &'static str, IconName) {
     }
 }
 
+fn whole_state(word: &SharedString, note: Option<SharedString>) -> SharedString {
+    match note {
+        Some(note) if note.starts_with(&**word) => note,
+        Some(note) => format!("{word}. {note}").into(),
+        None => word.clone(),
+    }
+}
+
 impl Screen {
     fn said(&self, focused: bool, window: &Window, cx: &Context<Self>) -> Said {
         let theme = cx.theme();
@@ -60,12 +68,11 @@ impl Screen {
                 ..quiet(say::glass::not_drawn().into())
             },
             State::Live if focused && self.status().source.grip.types => Said {
-                word: if self.has_room_to_say(say::glass::keys_go_here_esc(), window, cx) {
-                    say::glass::keys_go_here_esc()
-                } else {
-                    say::glass::keys()
-                }
-                .into(),
+                word: [say::glass::keys_go_here_esc(), say::glass::keys_go_here()]
+                    .into_iter()
+                    .find(|said| self.has_room_to_say(said, window, cx))
+                    .unwrap_or_else(say::glass::keys)
+                    .into(),
                 note: Some(say::glass::keys_go_here_esc().into()),
                 color: theme.ring,
             },
@@ -105,7 +112,11 @@ impl Screen {
                 .tooltip(move |window, cx| tip::words(why.clone()).build(window, cx))
                 .test_support()
         });
-        let unsaid = is_unsaid.then(|| said.word.clone());
+        let note = said.note.or(left_out);
+        let note = match is_unsaid {
+            true => Some(whole_state(&said.word, note)),
+            false => note,
+        };
         let state = h_flex()
             .id(if self.unpainted.is_some() {
                 ids::live_unpainted(&self.key)
@@ -124,7 +135,7 @@ impl Screen {
             .when(!is_unsaid, |state| {
                 state.child(div().min_w_0().truncate().child(said.word))
             })
-            .when_some(said.note.or(left_out).or(unsaid), |state, note| {
+            .when_some(note, |state, note| {
                 state.tooltip(move |window, cx| tip::words(note.clone()).build(window, cx))
             })
             .test_support();
@@ -316,4 +327,20 @@ fn centred(content: impl IntoElement) -> AnyElement {
         .p(space::S4)
         .child(content)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hint_names_the_state_that_has_no_room() {
+        let whole = |word: &'static str, note: Option<&'static str>| {
+            whole_state(&word.into(), note.map(Into::into)).to_string()
+        };
+        assert_eq!(whole("Live", None), "Live");
+        assert_eq!(whole("Live", Some("Nothing changes")), "Live. Nothing changes");
+        let keys = "Keys go here, Esc leaves";
+        assert_eq!(whole("Keys", Some(keys)), keys, "a word is not said twice");
+    }
 }

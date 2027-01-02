@@ -1,6 +1,6 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{IndentInline, OutdentInline, Textarea, TextareaState};
+use gpui_kit::component::input::{Textarea, TextareaState};
 use gpui_kit::component::{Size, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Entity, SharedString, Stateful, div};
@@ -36,14 +36,6 @@ pub(super) fn written(
     };
     h_flex()
         .id(id)
-        .capture_action(|_: &IndentInline, window, cx| {
-            window.focus_next(cx);
-            cx.stop_propagation();
-        })
-        .capture_action(|_: &OutdentInline, window, cx| {
-            window.focus_prev(cx);
-            cx.stop_propagation();
-        })
         .w_full()
         .items_end()
         .pb(space::S1)

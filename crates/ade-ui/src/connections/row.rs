@@ -2,6 +2,7 @@ use ade_core::{Lack, Remedy};
 use ade_services::{Known, McpServer, Standing};
 use ade_words as say;
 
+use super::card::{Tone, sign};
 use super::{Connections, Reach, Tool};
 use crate::fault::Errand;
 use crate::forge::WayIn;
@@ -25,6 +26,7 @@ pub(super) struct Told {
     pub(super) aside: Option<String>,
     pub(super) unseen: Option<&'static str>,
     pub(super) state: Option<&'static str>,
+    pub(super) tone: Tone,
     pub(super) way: Option<Way>,
     pub(super) detail: Option<String>,
 }
@@ -43,6 +45,13 @@ impl Way {
     }
 }
 
+fn tone_of(way: Option<&Way>) -> Tone {
+    match way {
+        Some(Way::SignInTo(_) | Way::SignIn(_)) => Tone::Waits,
+        _ => Tone::Well,
+    }
+}
+
 fn on_the_road(tool: Tool, way_in: WayIn) -> Option<(String, Way)> {
     let absent = || say::connections::is_not_on_this_mac(tool.program());
     Some(match way_in {
@@ -56,10 +65,11 @@ fn on_the_road(tool: Tool, way_in: WayIn) -> Option<(String, Way)> {
 }
 
 pub(super) fn of_a_tool(tool: Tool, connections: &Connections, way_in: Option<WayIn>) -> Told {
-    let told = |aside: Option<String>, state, way| Told {
+    let told = |aside: Option<String>, state, way: Option<Way>| Told {
         name: tool.name().to_owned(),
         aside,
         state,
+        tone: tone_of(way.as_ref()),
         way,
         ..Told::default()
     };
@@ -89,7 +99,15 @@ pub(super) fn of_a_tool(tool: Tool, connections: &Connections, way_in: Option<Wa
         Some(Reach::Runs) => told(None, Some(say::connections::runs()), None),
         Some(Reach::Lacks(lack)) => {
             let (aside, way) = lacks(tool, lack);
-            told(Some(aside), None, way)
+            let told = told(Some(aside), None, way);
+            match lack {
+                Lack::NoProgram | Lack::NotRunning | Lack::TimedOut | Lack::Offline => told,
+                _ if told.tone == Tone::Waits => told,
+                _ => Told {
+                    tone: Tone::Wrong,
+                    ..told
+                },
+            }
         }
     }
 }
@@ -147,6 +165,7 @@ pub(super) fn of_a_server(server: &McpServer) -> Told {
         aside: (!is_well).then(|| word.to_owned()).or(place),
         unseen: None,
         state: is_well.then_some(word),
+        tone: sign(server.standing).1,
         way,
         detail: server.detail.clone(),
     }
@@ -207,6 +226,8 @@ mod tests {
         assert_eq!(sign_in.aside.as_deref(), Some("Sign in needed"));
         let way = Some(Way::SignIn("claude.ai Linear".to_owned()));
         assert_eq!(sign_in.way, way, "it is signed in by its own name");
+        assert_eq!(connected.tone, Tone::Well);
+        assert_eq!(sign_in.tone, Tone::Waits);
         assert_eq!(of_a_server(&server(Standing::IsOff)).way, None);
     }
 
@@ -233,6 +254,7 @@ mod tests {
         let github = of_a_tool(Tool::GitHub, &connections, Some(WayIn::SignIn));
         assert_eq!(github.aside.as_deref(), Some("Sign in needed"));
         assert_eq!(github.way, Some(Way::SignInTo(Tool::GitHub)));
+        assert_eq!(github.tone, Tone::Waits, "a tool waits as loud as a server");
         let project = Some(ProjectId::new());
         let linear = of_a_known(Known::Linear, project, &connections);
         assert_eq!(linear.way, Some(Way::Connect(Known::Linear)));
