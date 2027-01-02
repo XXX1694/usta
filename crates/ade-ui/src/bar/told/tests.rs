@@ -255,7 +255,10 @@ fn checks_are_quiet_until_one_falls() {
         (Checked::Going, ["Checking", "Проверяет"]),
         (Checked::Passed, ["Checks passed", "Проверки прошли"]),
         (Checked::Unknown, ["Not checked", "Не проверено"]),
-        (Checked::Failed(2), ["Checks failed: 2", "Не прошли проверки: 2"]),
+        (
+            Checked::Failed(2),
+            ["Checks failed: 2", "Не прошли проверки: 2"],
+        ),
     ] {
         let facts = checked(stand, None);
         assert_eq!(shown(&facts, What::Checks), told);

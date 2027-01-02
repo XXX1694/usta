@@ -365,7 +365,9 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .gap(gap)
         .children(problem)
         .children(drawn)
-        .when(is_empty, |told| told.child(nothing::nothing(&index, &sought, cx)))
+        .when(is_empty, |told| {
+            told.child(nothing::nothing(&index, &sought, cx))
+        })
         .test_support();
     let pages = page::rolled(ids::SETTINGS_SCROLL, &scroll, told);
     h_flex()

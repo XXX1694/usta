@@ -43,39 +43,32 @@ impl Strip {
             .word(cx.theme().muted_foreground, cx)
             .accessibility_label(SharedString::from(told));
         let below = (size::HEAD - measure::PILL.px()) * 0.5;
-        let more = menu_of(
-            ids::STRIP_MORE,
-            more,
-            Anchor::TopLeft,
-            move |menu, _, _| {
-                let wide = measure::POPOVER.px();
-                let menu = menu.scrollable(true).max_h(measure::MORE_TALL);
-                let menu = menu.min_w(wide).max_w(wide);
-                rows.iter().fold(menu, |menu, (session, line)| {
-                    let (id, cockpit) = (session.id, cockpit.clone());
-                    let (agent, sign) = (session.agent, line.sign);
-                    let name = SharedString::from(session.shown_title().to_owned());
-                    let row = PopupMenuItem::element(move |_, cx| {
-                        h_flex()
-                            .id(ids::pill_in_more(id))
-                            .w(measure::POPOVER.px() - space::S6)
-                            .gap(measure::PILL_GAP)
-                            .child(own(id, HIDDEN))
-                            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                            .children(state_mark(id, sign, true, cx))
-                            .children(
-                                (!sign.needs_me()).then(|| signal::sign(agent, sign, false, cx)),
-                            )
-                            .test_support()
-                    });
-                    menu.item(row.accessibility_label(spoken(session, line)).on_click(
-                        move |_, _, cx| {
-                            cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
-                        },
-                    ))
-                })
-            },
-        )
+        let more = menu_of(ids::STRIP_MORE, more, Anchor::TopLeft, move |menu, _, _| {
+            let wide = measure::POPOVER.px();
+            let menu = menu.scrollable(true).max_h(measure::MORE_TALL);
+            let menu = menu.min_w(wide).max_w(wide);
+            rows.iter().fold(menu, |menu, (session, line)| {
+                let (id, cockpit) = (session.id, cockpit.clone());
+                let (agent, sign) = (session.agent, line.sign);
+                let name = SharedString::from(session.shown_title().to_owned());
+                let row = PopupMenuItem::element(move |_, cx| {
+                    h_flex()
+                        .id(ids::pill_in_more(id))
+                        .w(measure::POPOVER.px() - space::S6)
+                        .gap(measure::PILL_GAP)
+                        .child(own(id, HIDDEN))
+                        .child(div().flex_1().min_w_0().truncate().child(name.clone()))
+                        .children(state_mark(id, sign, true, cx))
+                        .children((!sign.needs_me()).then(|| signal::sign(agent, sign, false, cx)))
+                        .test_support()
+                });
+                menu.item(row.accessibility_label(spoken(session, line)).on_click(
+                    move |_, _, cx| {
+                        cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
+                    },
+                ))
+            })
+        })
         .offset(below);
         let waits = (waiting > 0).then(|| {
             div()

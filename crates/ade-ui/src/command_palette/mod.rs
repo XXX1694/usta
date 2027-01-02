@@ -368,9 +368,7 @@ impl Render for Palette {
         let list = match (told, tells) {
             (None, None) if is_at_rest => {
                 let state = self.state.clone();
-                list.footer(move |_, _, cx| {
-                    foot::under(&fit, foot::signs(&state, has_a_file, cx))
-                })
+                list.footer(move |_, _, cx| foot::under(&fit, foot::signs(&state, has_a_file, cx)))
             }
             (None, None) => list.footer(move |_, _, _| fit.edge()),
             (told, tells) => list.footer(move |_, _, cx| {

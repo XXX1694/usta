@@ -54,7 +54,9 @@ impl Fit {
             self.tall.set(None);
             self.still.set(0);
         }
-        self.tall.get().unwrap_or_else(|| layout::PALETTE_HEIGHT.px())
+        self.tall
+            .get()
+            .unwrap_or_else(|| layout::PALETTE_HEIGHT.px())
     }
 
     pub(super) fn row(self: &Rc<Self>) -> impl IntoElement + use<> {
@@ -85,7 +87,10 @@ impl Fit {
     }
 
     fn settles(&self, edge: Pixels, bottoms: &[Pixels], window: &Window) {
-        let tall = self.tall.get().unwrap_or_else(|| layout::PALETTE_HEIGHT.px());
+        let tall = self
+            .tall
+            .get()
+            .unwrap_or_else(|| layout::PALETTE_HEIGHT.px());
         let pad = rems(KIT_ROW_PAD).to_pixels(window.rem_size());
         match shorter(tall, edge, bottoms, pad) {
             Some(shorter) => {

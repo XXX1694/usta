@@ -70,7 +70,10 @@ fn date(day: NaiveDate) -> String {
 
 fn parts_told(weeks: &[WeekTold]) -> Vec<PartTold> {
     let total = |what: Opened| -> u32 { weeks.iter().filter_map(|week| week.times(what)).sum() };
-    let mut parts: Vec<Opened> = Opened::ALL.into_iter().filter(|it| total(*it) > 0).collect();
+    let mut parts: Vec<Opened> = Opened::ALL
+        .into_iter()
+        .filter(|it| total(*it) > 0)
+        .collect();
     parts.sort_by_key(|what| std::cmp::Reverse(total(*what)));
     let told = parts.into_iter().map(|what| PartTold {
         what,

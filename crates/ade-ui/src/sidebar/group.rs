@@ -124,12 +124,7 @@ impl Sidebar {
         under_air(row)
     }
 
-    fn points_at_a_project(
-        &mut self,
-        project: ProjectId,
-        is_over: bool,
-        cx: &mut Context<Self>,
-    ) {
+    fn points_at_a_project(&mut self, project: ProjectId, is_over: bool, cx: &mut Context<Self>) {
         let (over, pointed) = match is_over {
             true => (Some(project), Some(project)),
             false => {
@@ -231,9 +226,7 @@ impl Sidebar {
             .child(
                 h_flex()
                     .flex_none()
-                    .when(!takes_room, |acts| {
-                        acts.absolute().right(space::ICON_EDGE)
-                    })
+                    .when(!takes_room, |acts| acts.absolute().right(space::ICON_EDGE))
                     .when(!near, |acts| {
                         acts.invisible()
                             .group_hover(ROW_GROUP, |acts| acts.visible())

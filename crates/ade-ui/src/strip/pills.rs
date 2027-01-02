@@ -166,17 +166,18 @@ impl Strip {
         let names: Vec<SharedString> = names.to_vec();
         let reaches = |text: &str| script.reaches(text, window, cx).ceil();
         let asked = lines.iter().zip(names.iter()).zip(&sessions);
-        let wish = |((line, name), session): ((&Rc<signal::Line>, &SharedString), &Arc<TaskSession>)| {
-            let whole = match name.ends_with(CUT) {
-                true => session.shown_title(),
-                false => name,
+        let wish =
+            |((line, name), session): ((&Rc<signal::Line>, &SharedString), &Arc<TaskSession>)| {
+                let whole = match name.ends_with(CUT) {
+                    true => session.shown_title(),
+                    false => name,
+                };
+                Wish {
+                    is_marked: line.sign.needs_me(),
+                    name: reaches(name),
+                    whole: reaches(whole),
+                }
             };
-            Wish {
-                is_marked: line.sign.needs_me(),
-                name: reaches(name),
-                whole: reaches(whole),
-            }
-        };
         let wishes: Vec<Wish> = asked.map(wish).collect();
         let lay = Lay::of(room, sizes, &wishes, chosen);
         let pills = lay.shown.iter().map(|at| {

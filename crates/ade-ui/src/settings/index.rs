@@ -217,7 +217,10 @@ impl Index {
         };
         if is_done {
             let shown = self.shown.iter();
-            if let Some(at) = shown.map(|it| it.way()).position(|way| self.walk.is_here(way)) {
+            if let Some(at) = shown
+                .map(|it| it.way())
+                .position(|way| self.walk.is_here(way))
+            {
                 self.rooms.list.scroll_to_item(at);
             }
             cx.stop_propagation();

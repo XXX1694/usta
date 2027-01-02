@@ -2,8 +2,8 @@ use std::rc::Rc;
 
 use gpui_kit::component::Disableable as _;
 use gpui_kit::component::command::CommandItem;
-use gpui_kit::prelude::*;
 use gpui_kit::div;
+use gpui_kit::prelude::*;
 
 use super::fit::Fit;
 use super::rank::Sought;
