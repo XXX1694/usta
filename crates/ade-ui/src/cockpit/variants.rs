@@ -223,7 +223,7 @@ impl Cockpit {
             }
             let [(_, first), (_, second)] = folders;
             ade_git::between(&first, &second, &base).map_err(|error| {
-                tracing::warn!(%error, "the difference of two variants was not read");
+                tracing::warn!(kind = %error.in_short(), "the difference of two variants was not read");
                 NoDiff::Unread
             })
         })
