@@ -8,7 +8,7 @@ use gpui_kit::{
     Anchor, App, IntoElement, Role, ScrollHandle, SharedString, TestSupportExt, Window, div,
 };
 
-use super::line::Line;
+use super::line::{Control, Line};
 use super::switch;
 use crate::commits::cut_below;
 use crate::ids;
@@ -83,5 +83,10 @@ pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {
         |prefs, on| prefs.lid_closed = on,
     );
     let control = h_flex().gap(space::S2).child(more(cx)).child(switched);
-    Line::setting(say::settings::lid_closed, aside, control, cx)
+    Line::setting(
+        say::settings::lid_closed,
+        aside,
+        Control::says([say::settings::lid_closed_more()], control),
+        cx,
+    )
 }

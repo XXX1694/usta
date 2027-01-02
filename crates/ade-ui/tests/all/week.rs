@@ -2,10 +2,10 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use ade_core::week::{Opened, Week, WeekAsk};
-use ade_core::{AgentStatus, Store, time};
+use ade_core::{AgentStatus, Store, TextSize, time};
 use ade_ui::cockpit::{Chapter, PanelTab};
 use ade_ui::prefs::Loaded;
-use ade_ui::{command_palette, ids, prefs};
+use ade_ui::{command_palette, ids, prefs, text_size};
 use chrono::{DateTime, Local, TimeZone, Utc};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext, px, size};
@@ -302,4 +302,45 @@ fn the_open_counter_reads_nothing_of_what_stays_here() {
     for name in OF_THE_WEEK {
         assert!(!names.contains(&name), "the open counter names {name}");
     }
+}
+
+#[gpui_kit::test]
+fn weeks_that_have_no_room_leave_whole_and_the_newest_stay(cx: &mut TestAppContext) {
+    time::hold(noon(28));
+    let kept = kept(0);
+    let weeks: Vec<Week> = (0..8).map(|back| this_week().earlier(back)).collect();
+    for week in &weeks {
+        opens(&kept, *week, Opened::Preview, 1);
+    }
+    let (shell, cx) = open(cx, &kept, &[]);
+    cx.executor().allow_parking();
+    cx.update(|_, cx| text_size::follow(TextSize::nearest(130), cx));
+    at_the_chapter(&shell, cx);
+    cx.simulate_resize(size(px(880.), px(4000.)));
+    let row = |week: &Week| ids::opened_in_week(week.first_day().to_string());
+    wait_until(cx, "the weeks on the page", |cx| {
+        is_there(cx, row(&weeks[0]))
+    });
+    frame(cx);
+    let (page, heads) = cx.update(|window, _| {
+        let heads = weeks.iter().map(|week| window.find(row(week)).bounds());
+        let heads: Vec<_> = heads.collect();
+        (window.find(ids::SETTINGS_OPENED).bounds(), heads)
+    });
+    let first = heads[0];
+    let seen = heads.iter().take_while(|head| head.top() == first.top());
+    let seen: Vec<_> = seen.collect();
+    assert!((3..8).contains(&seen.len()), "{heads:?}");
+    assert!(
+        first.left() > page.left() + page.size.width / 4.,
+        "{heads:?}"
+    );
+    assert!(
+        seen.iter()
+            .all(|head| head.right() <= page.right() + px(0.5))
+    );
+    for pair in seen.windows(2) {
+        assert!(pair[0].right() <= pair[1].left(), "{heads:?}");
+    }
+    cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }

@@ -79,6 +79,8 @@ pub(super) fn counting(
     let checked = connections.checked(project)?;
     let places = checked.ground.as_deref()?.places.clone();
     let target = cockpit.clone();
+    let written = [Some(said.as_str()), below, way].into_iter().flatten();
+    let written = written.collect::<Vec<_>>().join("\n");
     let button = way.map(|way| {
         Button::new(ids::CONNECTIONS_COUNT)
             .label(way)
@@ -100,5 +102,5 @@ pub(super) fn counting(
         .aria_label(said.clone())
         .child(words)
         .children(button.map(|button| h_flex().flex_none().child(button)));
-    Some(Line::told(said, drawn))
+    Some(Line::told(written, drawn))
 }

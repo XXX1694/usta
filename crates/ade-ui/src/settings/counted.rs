@@ -5,7 +5,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 
-use super::line::Line;
+use super::line::{Control, Line};
 use super::switch;
 use crate::ids;
 use crate::page::Aside;
@@ -28,5 +28,10 @@ pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {
         regret: Some(say::open_count::what_goes().into()),
         told: None,
     };
-    Line::setting(say::open_count::count_me, goes, counts, cx)
+    Line::setting(
+        say::open_count::count_me,
+        goes,
+        Control::says([say::open_count::how_many()], counts),
+        cx,
+    )
 }

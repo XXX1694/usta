@@ -68,6 +68,10 @@ impl<T: Copy + PartialEq> Options<T> {
         self
     }
 
+    pub fn shown(&self) -> SharedString {
+        self.shown.clone()
+    }
+
     pub fn known(current: T, all: &[T], label: fn(T) -> &'static str) -> Self {
         Self::named(current, all, |option| label(option).to_owned())
     }

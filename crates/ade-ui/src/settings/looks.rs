@@ -1,18 +1,18 @@
 use ade_core::{Density, Glass, Prefs};
 use ade_words as say;
-use gpui_kit::{App, IntoElement};
+use gpui_kit::App;
 
 use super::chapters::Chapter;
 use super::isle::Isle;
-use super::line::Line;
+use super::line::{Control, Line, choice};
 use super::stepper::Stepper;
 use super::{fonts, switch, themes};
-use crate::choice::{Hang, Options, choice};
+use crate::choice::Options;
 use crate::look::{ActiveLook as _, accent};
 use crate::page::Aside;
 use crate::{ids, prefs, tongue};
 
-fn accents(worn: Option<&str>, cx: &App) -> impl IntoElement {
+fn accents(worn: Option<&str>, cx: &App) -> Control {
     let ready = (0..accent::READY.len()).map(Some);
     let all: Vec<Option<usize>> = [None].into_iter().chain(ready).collect();
     let shades = all.iter().map(|place| accent::sample(*place, cx.look()));
@@ -23,7 +23,6 @@ fn accents(worn: Option<&str>, cx: &App) -> impl IntoElement {
     };
     choice(
         ids::SETTINGS_ACCENT,
-        Hang::End,
         Options::known(accent::place_of(worn), &all, accent::name_of).dotted(shade_of),
         |place, cx| {
             let ready = place.and_then(|place| accent::READY.get(place));
@@ -77,7 +76,6 @@ pub(super) fn look(chosen: &Prefs, cx: &App) -> Isle {
         Aside::told(say::settings::desktop_through_the_window()),
         choice(
             ids::SETTINGS_GLASS,
-            Hang::End,
             Options::known(chosen.glass, &Glass::ALL, name_of_glass),
             |glass, cx| prefs::change(cx, |prefs| prefs.glass = glass),
             cx,
@@ -96,7 +94,6 @@ pub(super) fn look(chosen: &Prefs, cx: &App) -> Isle {
         Aside::told(say::settings::rows_and_the_air()),
         choice(
             ids::SETTINGS_DENSITY,
-            Hang::End,
             Options::known(chosen.density, &Density::ALL, name_of_density),
             |density, cx| prefs::change(cx, |prefs| prefs.density = density),
             cx,
@@ -119,7 +116,6 @@ pub(super) fn look(chosen: &Prefs, cx: &App) -> Isle {
         Aside::told(say::settings::programs_speak_their_own()),
         choice(
             ids::SETTINGS_TONGUE,
-            Hang::End,
             Options::known(chosen.tongue, &tongue::offered(), tongue::name_of),
             |tongue, cx| prefs::change(cx, |prefs| prefs.tongue = tongue),
             cx,

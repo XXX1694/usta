@@ -160,16 +160,18 @@ fn button(act: Act, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
     })
 }
 
-pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<AnyElement> {
+pub(crate) fn setting(cockpit: &Entity<Cockpit>, cx: &App) -> Option<(SharedString, AnyElement)> {
     let Said { name, spoken, told } = said(cockpit, cx)?;
     let line = match told.act {
         Some(Act::Update) => name,
         _ => spoken,
     };
+    let act = told.act.as_ref().map(Act::label);
+    let written = format!("{line}\n{}", act.unwrap_or_default());
     let said = h_flex()
         .gap(space::S2)
         .children(sign(size::ICON.px(), cx))
         .child(div().tabular().child(SharedString::from(line)))
         .children(told.act.map(|act| button(act, cockpit, cx)));
-    Some(said.into_any_element())
+    Some((written.into(), said.into_any_element()))
 }
