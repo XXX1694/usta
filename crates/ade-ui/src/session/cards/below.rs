@@ -151,6 +151,6 @@ impl SessionView {
 fn cut_by_the_foot(parts: &[Bounds<Pixels>], foot: Pixels) -> Option<Bounds<Pixels>> {
     let cut = parts
         .iter()
-        .filter(|part| part.top() < foot && part.bottom() > foot + px(1.));
+        .filter(|part| part.top() < foot && part.bottom() > foot + layout::HAIRLINE);
     cut.copied().next()
 }

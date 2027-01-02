@@ -356,8 +356,8 @@ fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_commit_names_the_private_file_it_would_take(cx: &mut TestAppContext) {
     for (tongue, told) in [
-        (Tongue::English, "web/.env looks private"),
-        (Tongue::Russian, "web/.env похож на личный"),
+        (Tongue::English, "web/.env may hold passwords or keys"),
+        (Tongue::Russian, "В web/.env могут быть пароли или ключи"),
     ] {
         let _here = here(tongue);
         let mut desk = desk(cx, |of| {

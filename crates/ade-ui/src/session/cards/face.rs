@@ -15,7 +15,7 @@ use gpui_kit::{
 };
 
 use super::answers::{Answers, decide};
-use super::body::{body, count, noted_card};
+use super::body::{body, count, hands_the_keyboard_on, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, on_a_server, stated, why_fetched};
 use super::worded::{always, is_about_edits, is_remembered, note, rules, sentence};
@@ -303,6 +303,7 @@ pub(crate) fn face(
     let decide = decide(buttons, widening, lasting).opacity(not_yet(ready));
     slip(in_terminal || !sent, cx)
         .child(noted_card(held))
+        .child(hands_the_keyboard_on(held))
         .id(ids::permission_card(id))
         .role(Role::Group)
         .aria_label(named)

@@ -7,17 +7,15 @@ use super::Held;
 
 impl Held {
     pub(crate) fn takes_keys(&self) -> bool {
-        self.notes.is_some() || (!self.whole && self.is_cut())
+        let is_unseen = self.measured.get().card <= px(0.);
+        self.notes.is_some() || (!self.whole && (self.is_cut() || is_unseen))
     }
 
     pub(crate) fn first_stop(&self) -> &FocusHandle {
-        let is_unseen = self.measured.get().content <= px(0.);
         if self.is_final {
             &self.deny
         } else if self.takes_keys() {
             &self.reading.focus
-        } else if is_unseen {
-            &self.deny
         } else {
             &self.allow
         }

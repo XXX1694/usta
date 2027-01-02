@@ -18,27 +18,31 @@ pub(crate) struct Answers {
 }
 
 fn row(buttons: impl IntoIterator<Item = Button>) -> Div {
-    let words_start_with_the_text = -press::TIGHT;
-    h_flex()
-        .flex_wrap()
-        .gap(space::S1)
-        .ml(words_start_with_the_text)
-        .children(buttons)
+    h_flex().flex_wrap().gap(space::S1).children(buttons)
 }
 
 pub(super) fn decide(first: Vec<Button>, widening: Vec<Button>, lasting: Option<AnyElement>) -> Div {
-    let part = |buttons: Vec<Button>| row(buttons).flex_none().max_w_full();
+    let words_start_with_the_text = -press::TIGHT;
     let rows = h_flex()
         .w_full()
         .flex_wrap()
+        .items_start()
         .gap(space::S1)
-        .child(part(first))
-        .when(!widening.is_empty(), |rows| rows.child(part(widening)));
-    v_flex()
-        .w_full()
+        .ml(words_start_with_the_text)
+        .child(row(first).flex_none().max_w_full());
+    let told = lasting.map(|lasting| div().w_full().pl(press::TIGHT).child(lasting));
+    let all = v_flex().w_full().gap(space::S1);
+    if widening.is_empty() {
+        let under = told.map(|told| told.ml(words_start_with_the_text));
+        return all.child(rows).children(under);
+    }
+    let wider = v_flex()
+        .max_w_full()
         .gap(space::S1)
-        .child(rows)
-        .children(lasting.map(|lasting| div().w_full().child(lasting)))
+        .when(told.is_some(), |wider| wider.flex_1().min_w(press::LASTING))
+        .child(row(widening))
+        .children(told);
+    all.child(rows.child(wider))
 }
 
 pub(super) fn sends(
