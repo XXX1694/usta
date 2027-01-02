@@ -190,6 +190,7 @@ mod keyboard_ready;
 mod keys;
 mod keys_dialogs;
 mod kit;
+mod kit_removal;
 mod knowledge;
 mod knowledge_drafts;
 mod labels_fit;

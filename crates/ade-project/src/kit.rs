@@ -241,17 +241,26 @@ impl Kit {
         }
     }
 
+    fn entry(&self, kind: KitKind, name: &str) -> Result<PathBuf, ProjectError> {
+        let path = self.path(kind, name)?;
+        Ok(match kind {
+            KitKind::Agent => path,
+            KitKind::Skill => path.parent().map(Path::to_path_buf).unwrap_or(path),
+        })
+    }
+
+    pub fn is_a_link(&self, kind: KitKind, name: &str) -> bool {
+        let found = self.entry(kind, name).ok().map(fs::symlink_metadata);
+        found.is_some_and(|found| found.is_ok_and(|found| found.file_type().is_symlink()))
+    }
+
     pub fn remove(
         &self,
         kind: KitKind,
         name: &str,
         trash: impl FnOnce(&Path) -> io::Result<()>,
     ) -> Result<(), ProjectError> {
-        let path = self.path(kind, name)?;
-        let target = match kind {
-            KitKind::Agent => path,
-            KitKind::Skill => path.parent().map(Path::to_path_buf).unwrap_or(path),
-        };
+        let target = self.entry(kind, name)?;
         let Ok(found) = fs::symlink_metadata(&target) else {
             return Ok(());
         };
