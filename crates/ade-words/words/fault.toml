@@ -1375,4 +1375,21 @@ ru = "На iPhone выключен Режим разработчика"
 
 [turn_developer_mode_on]
 en = "On the iPhone: Settings, Privacy & Security, Developer Mode. It restarts once."
-ru = "На iPhone: Настройки, Конфиденциальность и безопасность, Режим разработчика."
+ru = "Настройки iPhone, Конфиденциальность, Режим разработчика. Телефон перезагрузится один раз."
+
+[scenarios_not_read]
+en = "Usta cannot read the scenarios"
+ru = "Usta не может прочитать сценарии"
+
+[check_the_scenarios_folder]
+en = "Check the .ade/scenarios folder of the project."
+ru = "Проверьте папку .ade/scenarios в проекте."
+
+[is_not_a_folder]
+with = ["name"]
+en = "{name} is not a folder"
+ru = "{name}: это не папка"
+
+[usta_cannot_read_the_folder]
+en = "Usta cannot read this folder."
+ru = "Usta не может прочитать эту папку."

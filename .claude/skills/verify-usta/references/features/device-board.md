@@ -16,7 +16,7 @@ What an agent did once and what passed becomes a file and is repeated without a 
 ## How to get to it (user POV)
 
 - `cmd-shift-d`, `View` > `Device Board`, `id:preview-board` in Preview.
-- The page of a project, tab `Scenarios`. The agent runs one with the tools of Usta.
+- The page of a project, tab `Scenarios`. The agent runs one with the tools of Usta. A project folder that is gone is said as the project page says it, with `Find the folder…`; any other reason the scenarios cannot be read is a plain line, the exact words under `Details`. Without a session of the project `Ask the agent` is off: `Start a session first`.
 
 ## Driving it with the driver
 

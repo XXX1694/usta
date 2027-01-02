@@ -178,8 +178,17 @@ pub fn bring(
     })
 }
 
+fn why_not_added(error: &ProjectError) -> String {
+    let ProjectError::NotAFolder(path) = error else {
+        return say::fault::usta_cannot_read_the_folder().to_owned();
+    };
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    say::fault::is_not_a_folder(name.to_string_lossy())
+}
+
 fn not_added(error: &ProjectError, window: &mut Window, cx: &mut App) {
-    let toast = Toast::error(error.to_string())
+    tracing::warn!(%error, "a folder was not added");
+    let toast = Toast::error(why_not_added(error))
         .title(say::projects::folder_was_not_added())
         .key(say::projects::folder_was_not_added());
     toasts::push(toast, window, cx);

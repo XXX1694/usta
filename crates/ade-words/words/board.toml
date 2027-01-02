@@ -59,8 +59,8 @@ en = "Ask the agent"
 ru = "Попросить агента"
 
 [open_session_of_this]
-en = "Open a session of this project first"
-ru = "Сначала откройте сессию этого проекта"
+en = "Start a session first"
+ru = "Сначала начните сессию"
 
 [looking_for_devices]
 en = "Looking for devices"
