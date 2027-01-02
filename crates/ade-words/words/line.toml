@@ -46,8 +46,8 @@ ru = "Ещё {n} позже"
 
 [edits_of_this]
 with = ["at"]
-en = "Edits of this message, {at}"
-ru = "Правки сообщения, {at}"
+en = "Edits, {at}"
+ru = "Правки, {at}"
 
 [to_the_present]
 en = "All changes"
