@@ -59,8 +59,8 @@ en = "Claude taps and types on the simulator without asking"
 ru = "Claude сам нажимает и печатает на симуляторе, без вопросов"
 
 [device_tools_told]
-en = "Starts devices, installs and opens apps, reads the screen and logs, taps, types, records, copies files, runs scenarios. Drawing never asks. Only for new agents."
-ru = "Запускает устройства, ставит и открывает приложения, читает экран и логи, нажимает, печатает, снимает, копирует файлы, гоняет сценарии. Рисунки не спрашивают никогда. Только у новых агентов."
+en = "Starts devices, installs and opens apps, reads the screen and logs, taps, types, records, copies files, runs scenarios. Drawing is always allowed. Only for new agents."
+ru = "Запускает устройства, ставит и открывает приложения, читает экран и логи, нажимает, печатает, снимает, копирует файлы, гоняет сценарии. Рисует агент всегда без вопросов. Только у новых агентов."
 
 [asks_before_final]
 en = "Ask before what cannot be undone"
@@ -424,8 +424,8 @@ en = { one = "{n} session is open: it goes on, and Usta still hears it.", other 
 ru = { one = "{n} сессия открыта: она продолжится, и Usta будет её слышать.", few = "{n} сессии открыты: они продолжатся, и Usta будет их слышать.", many = "{n} сессий открыто: они продолжатся, и Usta будет их слышать." }
 
 [nothing_to_take_out]
-en = "No project has a line of Usta in its settings"
-ru = "Строк Usta нет в настройках ни одного проекта"
+en = "Nothing of Usta’s is in your projects’ settings"
+ru = "В настройках проектов от Usta ничего нет"
 
 [lines_stay_out]
 en = "Until you install the hooks again, Usta writes nothing there by itself and keeps no files to go back to."

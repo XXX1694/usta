@@ -12,8 +12,8 @@ ru = "Числа не уходят с этого Mac"
 
 [counts_stay]
 with = ["parts"]
-en = "How many times a week each was opened: {parts}"
-ru = "Сколько раз за неделю открывали каждую: {parts}"
+en = "Counted by week: {parts}"
+ru = "Считаются открытия за неделю: {parts}"
 
 [forget_the_numbers]
 en = "Forget the numbers"

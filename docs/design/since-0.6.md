@@ -61,7 +61,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - **One filled button.** The order is: a card, a repair in the notice, Send, Add to message, the next step of git. Whoever does not lead is the neutral block (`offered`), never smaller and never elsewhere.
 - **The panel's own window** has at the right of its tabs the name of its session in the caption size, a pin and the way back.
 - **The victory.** Five feathers open to the left of the eagle in the margin of the state line, 1.2 s in all. Nothing moves, nothing is covered, nothing is clicked. With Reduce Motion only the words change.
-- Settings, Look: "Theme" lists the ready themes and then your own, under it "Themes of your own" with "Save as file…" and "Add theme…", then "Accent".
+- Settings, Look: "Theme" lists the ready themes and then your own, under it "More themes" with "Save as file…" and "Add theme…", then "Accent".
 - Density has three steps and touches only `ROW_SM`, `ROW`, `ROW_LG`, `ROW_TWO`, `ENTRY`, `CODE_LINE`, `PROSE_LINE`, `sheet::half` and `sheet::chapter`.
 - Preview of a worktree at rest: "Not running" / "This worktree has a page of its own, on port 42010." / Run. The project folder keeps "The app is not running".
 - "Starting…", with the seconds after 3 s, for up to a minute while the server is silent. After that the address and "Open in browser", as before.

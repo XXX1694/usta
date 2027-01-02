@@ -120,6 +120,7 @@ fn row(
     told: Told,
     cockpit: &Entity<Cockpit>,
     project: Option<ProjectId>,
+    is_unchecked: bool,
     cx: &App,
 ) -> Stateful<Div> {
     let id = id.into();
@@ -138,7 +139,8 @@ fn row(
         .collect();
     let spoken = SharedString::from(spoken.join(", "));
     let cockpit = cockpit.clone();
-    let unseen = unseen.filter(|_| !matches!(way, Some(Way::Connect(_))));
+    let is_said_in_the_head = is_unchecked || matches!(way, Some(Way::Connect(_)));
+    let unseen = unseen.filter(|_| !is_said_in_the_head);
     let unseen = unseen.map(|unseen| {
         div()
             .flex_none()
@@ -276,9 +278,11 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
     let known = cockpit.read(cx);
     let connections = known.connections().read(cx);
     let project = project_now(known, connections);
+    let checked = project.and_then(|project| connections.checked(project));
+    let is_unchecked = project.is_some() && checked.is_none();
     let row = |id: String, told: Told| {
         let said = format!("{}\n{}", told.name, say::connections::connections());
-        Line::told(said, row(id, told, cockpit, project, cx))
+        Line::told(said, row(id, told, cockpit, project, is_unchecked, cx))
     };
     let head = head(cockpit, project, connections, cx);
     let mut rows = vec![Line::told(say::connections::check(), head)];
@@ -287,7 +291,6 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
         let told = of_a_tool(tool, connections, way_in);
         rows.push(row(tool.name().to_owned(), told));
     }
-    let checked = project.and_then(|project| connections.checked(project));
     let servers = checked.and_then(|checked| checked.servers.as_ref().ok());
     let mut after_the_cards = Vec::new();
     if let Some(chosen) = project {
