@@ -114,6 +114,11 @@ fn listed(view: &Cockpit) -> Vec<Arc<TaskSession>> {
             }
         }
     }
+    let open = view.shown_session().filter(|open| {
+        let is_in_a_group = view.state().ways().open_one(*open).is_some();
+        !is_in_a_group && !listed.iter().any(|known| known.id == *open)
+    });
+    listed.extend(open.and_then(|open| view.known_session(open)));
     listed
 }
 
@@ -179,14 +184,19 @@ impl Strip {
                 }
             };
         let wishes: Vec<Wish> = asked.map(wish).collect();
-        let lay = Lay::of(room, sizes, &wishes, chosen);
+        let named = |at: usize, given: Pixels| {
+            let wished = (&wishes[at], given);
+            grown(&sessions[at], &names, at, wished, &reaches)
+        };
+        let takes = |at: usize, given: Pixels| match named(at, given) {
+            Some(name) => reaches(&name),
+            None => given.min(wishes[at].name),
+        };
+        let lay = Lay::of(room, sizes, &wishes, chosen, &takes);
         let pills = lay.shown.iter().map(|at| {
-            let named = lay.names[*at].map(|given| {
-                let grown = grown(&sessions[*at], &names, *at, (&wishes[*at], given), &reaches);
-                match grown {
-                    Some(name) => (reaches(&name), name),
-                    None => (given, names[*at].clone()),
-                }
+            let named = lay.names[*at].map(|given| match named(*at, given) {
+                Some(name) => (reaches(&name), name),
+                None => (given, names[*at].clone()),
             });
             let wide = named.as_ref().map(|(wide, _)| sizes.before_a_name + *wide);
             Pill {
