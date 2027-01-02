@@ -130,6 +130,7 @@ mod tests {
             session: *session,
             rank: 0,
             name: "feature/face-id".into(),
+            base: Some("main".into()),
             changed: None,
             section: HomeKey::Review,
             sign: Sign::Ready,
@@ -142,7 +143,7 @@ mod tests {
         };
         Branches {
             trunks: vec![trunk; usize::from(!sessions.is_empty())],
-            more: 0,
+            ..Branches::default()
         }
     }
 
@@ -190,7 +191,10 @@ mod tests {
             project: Some(project.into()),
             ..branches(sessions).trunks.remove(0)
         };
-        let of = |trunks: Vec<Trunk>| Branches { trunks, more: 0 };
+        let of = |trunks: Vec<Trunk>| Branches {
+            trunks,
+            ..Branches::default()
+        };
         let first = of(vec![trunk("harbor", &[one, two]), trunk("atlas", &[new])]);
         let start = Instant::now();
         let mut leaving = Leaving::default();
@@ -232,7 +236,12 @@ mod tests {
         leaving.settles(&first, |_| false, (true, Instant::now()));
         let mut turned = sessions.clone();
         turned.rotate_right(1);
-        let then = leaving.in_place(ranked(&turned));
+        let mut turned = ranked(&turned);
+        turned.trunks[0].all[0].section = HomeKey::NeedsYou;
+        turned.trunks[0].all[0].base = Some("release".into());
+        let then = leaving.in_place(turned);
+        assert!(then.more_wait, "who waits is told beside the count");
+        assert_eq!(then.trunks[0].base.as_deref(), Some("main"));
         assert_eq!(order(&then), sessions[..BRANCHES_AT_ONCE]);
         assert_eq!(then.more, 2);
     }
