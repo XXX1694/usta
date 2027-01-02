@@ -206,8 +206,7 @@ impl Player {
 
 impl Teller {
     fn changes_for(&self, step: &Move, refused: Option<EventId>) -> bool {
-        let (Move::Does(Who::Helper(at), step) | Move::Begins(Who::Helper(at), step)) = step
-        else {
+        let (Move::Does(Who::Helper(at), step) | Move::Begins(Who::Helper(at), step)) = step else {
             return false;
         };
         matches!(step, Step::Edit { .. } | Step::Shell { .. })

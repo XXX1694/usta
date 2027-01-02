@@ -190,7 +190,11 @@ pub(super) fn headline(picture: &Picture) -> Headline {
     let claude = || (Rank::NeedsYou, say::team::claude_needs_you().to_owned());
     let told = [
         lead_asks(picture).then(claude),
-        part(Rank::NeedsYou, agents_that_ask(picture), say::team::need_you),
+        part(
+            Rank::NeedsYou,
+            agents_that_ask(picture),
+            say::team::need_you,
+        ),
         part(Rank::AtWork, picture.at_work(), say::team::at_work),
     ];
     let waits = of(Rank::Waits, Standing::Waits, say::team::so_many_wait);

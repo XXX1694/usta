@@ -158,15 +158,14 @@ fn cut(rows: &mut Vec<Row<'_>>, room: f32, height: impl Fn(&Row<'_>) -> f32) {
         .map(|(at, _)| at)
         .collect();
     let mut open = true;
-    let (kept, hidden): (Vec<_>, Vec<_>) =
-        rows.drain(..).enumerate().partition(|(at, row)| {
-            if stays(*at, row) || asking.contains(at) {
-                return true;
-            }
-            taken += height(row);
-            open &= taken <= room && !is_of(row, Standing::AsksYou);
-            open
-        });
+    let (kept, hidden): (Vec<_>, Vec<_>) = rows.drain(..).enumerate().partition(|(at, row)| {
+        if stays(*at, row) || asking.contains(at) {
+            return true;
+        }
+        taken += height(row);
+        open &= taken <= room && !is_of(row, Standing::AsksYou);
+        open
+    });
     rows.extend(kept.into_iter().map(|(_, row)| row));
     let count = hidden.iter().map(|(_, row)| match row {
         Row::Done { count, .. } => *count,

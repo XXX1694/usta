@@ -177,7 +177,11 @@ fn a_reader_of_the_screen_hears_everybody() {
 fn the_narrowest_line_keeps_who_waits_and_who_failed() {
     use Standing::*;
     let _here = here(Tongue::Russian);
-    let crew = crew(&[("Сборщик 2", AsksYou), ("Сборщик 3", Works), ("Тестер", Failed)]);
+    let crew = crew(&[
+        ("Сборщик 2", AsksYou),
+        ("Сборщик 3", Works),
+        ("Тестер", Failed),
+    ]);
     assert_eq!(
         whole_of(&crew, Form::Asking),
         "Сборщик 2 | ждёт вас | 1 не справился"

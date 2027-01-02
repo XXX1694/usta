@@ -39,7 +39,13 @@ pub(super) fn decide(
             .child(row([button]))
             .children(under)
     });
-    let part = || h_flex().flex_wrap().items_start().gap(space::S1).max_w_full();
+    let part = || {
+        h_flex()
+            .flex_wrap()
+            .items_start()
+            .gap(space::S1)
+            .max_w_full()
+    };
     let wider = (!widening.is_empty() || remembered.is_some()).then(|| {
         part()
             .when(explained, |wider| wider.flex_1().min_w(press::LASTING))
@@ -52,11 +58,7 @@ pub(super) fn decide(
         .child(row(first).max_w_full())
         .children(wider);
     let under = told.map(|told| told.ml(words_start_with_the_text));
-    v_flex()
-        .w_full()
-        .gap(space::S1)
-        .child(rows)
-        .children(under)
+    v_flex().w_full().gap(space::S1).child(rows).children(under)
 }
 
 pub(super) fn sends(

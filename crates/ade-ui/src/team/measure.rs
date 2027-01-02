@@ -24,11 +24,7 @@ pub(crate) fn width_of(
     f32::from(line.width())
 }
 
-pub(super) fn fits(
-    told: &str,
-    room: f32,
-    (size, window, cx): (Pixels, &Window, &App),
-) -> bool {
+pub(super) fn fits(told: &str, room: f32, (size, window, cx): (Pixels, &Window, &App)) -> bool {
     width_of(&at_its_widest(told), size, FontWeight::NORMAL, window, cx) <= room
 }
 

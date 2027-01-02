@@ -2,8 +2,8 @@ use std::collections::BTreeSet;
 
 use crate::common::{sessions, traces};
 use ade_core::{
-    BusEvent, PermissionDecision, QuestionAnswer, Scene, SessionId, Staged, TraceKind, TracePayload,
-    UserReply,
+    BusEvent, PermissionDecision, QuestionAnswer, Scene, SessionId, Staged, TraceKind,
+    TracePayload, UserReply,
 };
 use ade_words::{Tongue, here};
 
@@ -121,11 +121,7 @@ fn no_question_of_a_scene_is_told_in_two_tongues() {
             };
             let all: Vec<&String> = [question].into_iter().chain(options).chain(about).collect();
             let told = all.iter().filter(|text| is_cyrillic(text)).count();
-            assert!(
-                told == 0 || told == all.len(),
-                "{}: {all:#?}",
-                scene.name()
-            );
+            assert!(told == 0 || told == all.len(), "{}: {all:#?}", scene.name());
         }
     }
 }
@@ -135,9 +131,7 @@ fn what_the_demo_says_after_a_refusal_is_in_the_catalogue() {
     let _here = here(Tongue::Russian);
     let mut staged = Scene::PermissionEdit.set();
     let card = asked(&staged.events).remove(0);
-    let events = staged
-        .player
-        .hear(&reply(&card, PermissionDecision::Deny));
+    let events = staged.player.hear(&reply(&card, PermissionDecision::Deny));
     let said: Vec<String> = traces(&events)
         .into_iter()
         .filter_map(|event| match &event.payload {
@@ -145,7 +139,10 @@ fn what_the_demo_says_after_a_refusal_is_in_the_catalogue() {
             _ => None,
         })
         .collect();
-    assert!(!said.is_empty() && said.iter().all(|text| is_cyrillic(text)), "{said:?}");
+    assert!(
+        !said.is_empty() && said.iter().all(|text| is_cyrillic(text)),
+        "{said:?}"
+    );
 }
 
 #[test]

@@ -100,7 +100,11 @@ impl TeamView {
             .when(goes_on, |foot| {
                 foot.child(fade_below(cx).bottom_auto().bottom_full())
             })
-            .child(div().mx(-space::S2).children(self.shared_files(around, window, cx)));
+            .child(
+                div()
+                    .mx(-space::S2)
+                    .children(self.shared_files(around, window, cx)),
+            );
         v_flex()
             .relative()
             .size_full()
