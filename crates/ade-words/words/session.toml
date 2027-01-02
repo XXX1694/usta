@@ -247,8 +247,8 @@ en = "Fix .claude/settings.local.json, it is not valid JSON. The terminal works.
 ru = "Исправьте .claude/settings.local.json: в JSON ошибка. Терминал работает."
 
 [its_hooks_are_missing]
-en = "Its hooks are missing. Install them, and the chat comes alive."
-ru = "Нет его хуков. Установите их, и чат оживёт."
+en = "Usta is not connected to this project. Connect it, and the chat comes alive."
+ru = "Usta не подключена к проекту. Подключите, и чат заработает."
 
 [claude_code_has_not]
 en = "Claude Code has not answered yet"
