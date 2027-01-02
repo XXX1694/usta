@@ -113,8 +113,8 @@ en = "The database of this worktree was left as it is"
 ru = "База этой копии оставлена как есть"
 
 [take_them_back_asks]
-en = "Take the databases of the worktrees away?"
-ru = "Убрать базы рабочих копий?"
+en = "Delete the databases of the worktrees?"
+ru = "Удалить базы рабочих копий?"
 
 [take_them_back_drops]
 with = ["names"]
@@ -122,8 +122,8 @@ en = "Usta drops {names} with their data when their sessions open again. From th
 ru = "Usta удалит {names} вместе с данными, когда их сессии откроются снова. После этого копии работают с общей базой."
 
 [take_them_back]
-en = "Take away"
-ru = "Убрать базы"
+en = "Delete databases"
+ru = "Удалить базы"
 
 [was_not_made]
 with = ["name", "why"]

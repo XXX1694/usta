@@ -65,7 +65,7 @@ ru = "Когда агент тронет файл"
 
 [not_loaded_but_there]
 en = "Not loaded, but there"
-ru = "Не грузится само"
+ru = "Не входит в контекст"
 
 [memory]
 en = "Memory"
