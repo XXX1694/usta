@@ -14,6 +14,7 @@ use crate::words::Words as _;
 pub(crate) struct Answers {
     pub first: Vec<Button>,
     pub widening: Vec<Button>,
+    pub remembered: Option<Button>,
     pub send: Option<Button>,
 }
 
@@ -21,28 +22,41 @@ fn row(buttons: impl IntoIterator<Item = Button>) -> Div {
     h_flex().flex_wrap().gap(space::S1).children(buttons)
 }
 
-pub(super) fn decide(first: Vec<Button>, widening: Vec<Button>, lasting: Option<AnyElement>) -> Div {
+pub(super) fn decide(
+    first: Vec<Button>,
+    widening: Vec<Button>,
+    remembered: Option<Button>,
+    lasting: Option<AnyElement>,
+) -> Div {
     let words_start_with_the_text = -press::TIGHT;
-    let rows = h_flex()
+    let mut told = lasting.map(|lasting| div().w_full().pl(press::TIGHT).child(lasting));
+    let explained = remembered.is_some() && told.is_some();
+    let remembered = remembered.map(|button| {
+        let under = told.take();
+        v_flex()
+            .when(under.is_some(), |own| own.flex_1().min_w(press::LASTING))
+            .gap(space::S1)
+            .child(row([button]))
+            .children(under)
+    });
+    let part = || h_flex().flex_wrap().items_start().gap(space::S1).max_w_full();
+    let wider = (!widening.is_empty() || remembered.is_some()).then(|| {
+        part()
+            .when(explained, |wider| wider.flex_1().min_w(press::LASTING))
+            .children(widening)
+            .children(remembered)
+    });
+    let rows = part()
         .w_full()
-        .flex_wrap()
-        .items_start()
-        .gap(space::S1)
         .ml(words_start_with_the_text)
-        .child(row(first).flex_none().max_w_full());
-    let told = lasting.map(|lasting| div().w_full().pl(press::TIGHT).child(lasting));
-    let all = v_flex().w_full().gap(space::S1);
-    if widening.is_empty() {
-        let under = told.map(|told| told.ml(words_start_with_the_text));
-        return all.child(rows).children(under);
-    }
-    let wider = v_flex()
-        .max_w_full()
+        .child(row(first).max_w_full())
+        .children(wider);
+    let under = told.map(|told| told.ml(words_start_with_the_text));
+    v_flex()
+        .w_full()
         .gap(space::S1)
-        .when(told.is_some(), |wider| wider.flex_1().min_w(press::LASTING))
-        .child(row(widening))
-        .children(told);
-    all.child(rows.child(wider))
+        .child(rows)
+        .children(under)
 }
 
 pub(super) fn sends(

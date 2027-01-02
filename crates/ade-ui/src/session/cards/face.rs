@@ -289,6 +289,7 @@ pub(crate) fn face(
     let Answers {
         first: buttons,
         widening,
+        remembered,
         send,
     } = answers;
     let field = (!in_terminal && words.shown()).then(|| {
@@ -300,7 +301,7 @@ pub(crate) fn face(
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
-    let decide = decide(buttons, widening, lasting).opacity(not_yet(ready));
+    let decide = decide(buttons, widening, remembered, lasting).opacity(not_yet(ready));
     slip(in_terminal || !sent, cx)
         .child(noted_card(held))
         .child(hands_the_keyboard_on(held))

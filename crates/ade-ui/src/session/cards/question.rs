@@ -165,7 +165,9 @@ pub(in super::super) fn question(
                             Some(about) => say::cards::label_and_about(label, about),
                             None => label.to_string(),
                         };
+                        let is_cut = is_below && view.is_cut_below(Part::Answer(index));
                         option(label, about.as_deref(), Some(index), is_marked(index), cx)
+                            .when(is_cut, |option| option.opacity(0.))
                             .id(ids::question_option(id, index))
                             .role(Role::Button)
                             .aria_label(spoken)
@@ -177,6 +179,10 @@ pub(in super::super) fn question(
                             .keyboard_ring(cx)
                             .kept_by_keyboard()
                             .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
+                                if is_cut && !click.is_keyboard() {
+                                    this.bring_into_sight(Part::Answer(index));
+                                    return cx.notify();
+                                }
                                 this.point_at(id, index, window, cx);
                                 if picks.is_some() {
                                     this.pick(id, index, Some(click), cx);
@@ -197,6 +203,9 @@ pub(in super::super) fn question(
             h_flex()
                 .relative()
                 .w_full()
+                .when(is_below && view.is_cut_below(Part::Acts), |acts| {
+                    acts.opacity(0.)
+                })
                 .ml(-press::PAD)
                 .children(reply)
                 .child(skip)

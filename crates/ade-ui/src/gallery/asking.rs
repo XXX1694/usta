@@ -150,15 +150,16 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         says: false,
         writes: false,
     };
-    let (widening, first): (Vec<_>, Vec<_>) = actions(&asks, held, cx)
+    let (remembered, first): (Vec<_>, Vec<_>) = actions(&asks, held, cx)
         .into_iter()
         .partition(|(decision, _)| *decision == PermissionDecision::AllowAlways);
-    let bare = |buttons: Vec<(PermissionDecision, Button)>| {
+    let bare = |buttons: Vec<(PermissionDecision, Button)>| -> Vec<Button> {
         buttons.into_iter().map(|(_, button)| button).collect()
     };
     let footer = Answers {
         first: bare(first),
-        widening: bare(widening),
+        widening: Vec::new(),
+        remembered: bare(remembered).into_iter().next(),
         send: None,
     };
     let terminal = (asked.hidden > 0).then(|| {

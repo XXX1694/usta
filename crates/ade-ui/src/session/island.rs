@@ -39,7 +39,8 @@ pub(super) enum Part {
 pub(super) struct Sight {
     pub(super) wanted: Rc<Cell<Option<Part>>>,
     pub(super) still_grows: Rc<Cell<bool>>,
-    pub(super) drawn: Rc<RefCell<Vec<Bounds<Pixels>>>>,
+    pub(super) drawn: Rc<RefCell<Vec<(Part, Bounds<Pixels>)>>>,
+    pub(super) cut: Rc<Cell<Option<Part>>>,
     held: Option<Part>,
 }
 

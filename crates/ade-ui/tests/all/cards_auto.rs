@@ -247,8 +247,8 @@ fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
         let auto = bounds(desk.cx, ids::permission_action(desk.card, AUTO)).unwrap();
         let always = bounds(desk.cx, ids::permission_action(desk.card, "always")).unwrap();
         let allow = bounds(desk.cx, ids::permission_action(desk.card, "allow")).unwrap();
-        assert_eq!(auto.center().y, always.center().y, "{tongue:?}");
         assert!(auto.top() >= allow.top(), "{tongue:?}");
+        assert!(always.top() >= auto.top(), "{tongue:?}");
     }
 }
 

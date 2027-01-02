@@ -239,6 +239,7 @@ pub(in super::super) fn permission(
         let answers = Answers {
             first: terminal.into_iter().collect(),
             widening: Vec::new(),
+            remembered: None,
             send: None,
         };
         (answers, None)
@@ -248,10 +249,10 @@ pub(in super::super) fn permission(
             .map(|_| sends(id, (session_id, request_id), sent, cx));
         let first = now.into_iter().map(given).chain([says]).collect();
         let widening = auto.map(given).into_iter().chain(trusts);
-        let widening = widening.chain(lasting.into_iter().map(given));
         let answers = Answers {
             first,
             widening: widening.collect(),
+            remembered: lasting.into_iter().map(given).next(),
             send,
         };
         (answers, terminal)

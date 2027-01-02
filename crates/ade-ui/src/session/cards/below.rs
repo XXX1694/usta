@@ -10,7 +10,6 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::island::Part;
 use crate::focus::overshoot;
-use crate::surface::ground_of_what_waits;
 use crate::theme::layout;
 use crate::tokens::DIM_ALPHA;
 
@@ -99,7 +98,7 @@ impl SessionView {
         let rest = self.cards.rest(card).map(Rc::clone);
         canvas(
             move |bounds, window, cx| {
-                drawn.borrow_mut().push(bounds);
+                drawn.borrow_mut().push((part, bounds));
                 if wanted.get() != Some(part) {
                     return;
                 }
@@ -122,25 +121,32 @@ impl SessionView {
         .absolute()
         .inset_0()
     }
+    pub(super) fn is_cut_below(&self, part: Part) -> bool {
+        let (sight, _) = self.sight_below();
+        sight.cut.get() == Some(part)
+    }
+
     pub(in super::super) fn ends_on_a_whole_part(&self, cx: &App) -> impl IntoElement + use<> {
         let (sight, rolls) = self.sight_below();
-        let (drawn, rolls) = (sight.drawn.clone(), rolls.clone());
-        let ground = ground_of_what_waits(cx);
+        let (drawn, was_cut) = (sight.drawn.clone(), sight.cut.clone());
+        let rolls = rolls.clone();
         let line = cx.theme().input.opacity(DIM_ALPHA);
         canvas(
-            |_, _, _| (),
-            move |_, (), window, _| {
-                let seen = rolls.bounds();
-                let parts = drawn.take();
-                let Some(cut) = cut_by_the_foot(&parts, seen.bottom()) else {
-                    return;
-                };
-                let from = point(seen.left(), cut.top());
-                let rest = size(seen.size.width, seen.bottom() - cut.top());
-                window.paint_quad(fill(Bounds::new(from, rest), ground));
-                let from = point(cut.left(), cut.top());
-                let thin = size(cut.size.width, layout::HAIRLINE);
-                window.paint_quad(fill(Bounds::new(from, thin), line));
+            move |_, window, cx| {
+                let foot = rolls.bounds().bottom();
+                let found = cut_by_the_foot(&drawn.take(), foot);
+                let part = found.map(|(part, _)| part);
+                if was_cut.replace(part) != part {
+                    let view = window.current_view();
+                    window.defer(cx, move |_, cx| cx.notify(view));
+                }
+                found
+            },
+            move |_, found, window, _| {
+                if let Some((_, cut)) = found {
+                    let thin = size(cut.size.width, layout::HAIRLINE);
+                    window.paint_quad(fill(Bounds::new(cut.origin, thin), line));
+                }
             },
         )
         .absolute()
@@ -148,9 +154,12 @@ impl SessionView {
     }
 }
 
-fn cut_by_the_foot(parts: &[Bounds<Pixels>], foot: Pixels) -> Option<Bounds<Pixels>> {
-    let cut = parts
+fn cut_by_the_foot(
+    parts: &[(Part, Bounds<Pixels>)],
+    foot: Pixels,
+) -> Option<(Part, Bounds<Pixels>)> {
+    let mut cut = parts
         .iter()
-        .filter(|part| part.top() < foot && part.bottom() > foot + layout::HAIRLINE);
-    cut.copied().next()
+        .filter(|(_, part)| part.top() < foot && part.bottom() > foot + layout::HAIRLINE);
+    cut.next().copied()
 }
