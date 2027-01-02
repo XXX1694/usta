@@ -303,6 +303,8 @@ fn head(
         .min_w_0()
         .max_w_full()
         .h(size::TITLE_LINE)
+        .px(space::S1)
+        .mx(-space::S1)
         .type_body()
         .child(div().min_w_0().truncate().font_medium().child(told.title))
         .test_support()

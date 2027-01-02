@@ -127,7 +127,7 @@ fn busy() -> Facts {
 fn broken() -> Facts {
     let mut facts = busy();
     if let Some(chat) = &mut facts.chat {
-        chat.pr = Some(pr(Fares::Broken, "PR 42: упала 1 проверка"));
+        chat.pr = Some(pr(Fares::Broken, "PR 42: не прошла 1\u{a0}проверка"));
         chat.checks = Some(Checks {
             stand: Checked::Failed(2),
             sentence: None,

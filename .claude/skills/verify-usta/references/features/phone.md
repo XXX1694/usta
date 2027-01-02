@@ -10,7 +10,7 @@
 - `phone-race`: an answer on the phone closes the card here, and the other way round.
 - `phone-denied-ran`: calls the person when a command ran although it was denied here.
 - `phone-night`: the queue of the night can go to the phone too.
-- `phone-disconnect`: disconnects after the turn.
+- `phone-disconnect`: disconnects after the turn. The palette offers it only while the session is on the phone.
 
 ## How to get to it (user POV)
 

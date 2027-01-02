@@ -11,6 +11,7 @@ use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window};
 
 use super::desk::{Desk, Place};
 use super::unread::Unread;
+use super::variants::capital;
 use crate::cockpit::{CenterView, Cockpit};
 
 pub(super) const MOST_VARIANTS: usize = 6;
@@ -305,7 +306,8 @@ impl StartForm {
         if self.picked(cx).is_empty() {
             return Some(say::board::choose_device().to_owned());
         }
-        self.empty_secret(cx).map(say::board::fill_in)
+        self.empty_secret(cx)
+            .map(|name| say::board::fill_in(capital(name)))
     }
 
     pub(super) fn empty_secret(&self, cx: &App) -> Option<&String> {

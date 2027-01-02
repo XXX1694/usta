@@ -302,7 +302,7 @@ mod tests {
         assert_eq!(told(RunIs::Going, &two[..1]), "Buy a ticket on 1 lane");
         assert_eq!(
             told(RunIs::Going, &[Passed, plays]),
-            "Buy a ticket, 1 of 2 lanes passed"
+            "Buy a ticket, 1\u{a0}of\u{a0}2\u{a0}lanes passed"
         );
         assert_eq!(
             told(RunIs::Passed, &[Passed, Passed]),
@@ -311,7 +311,7 @@ mod tests {
         assert_eq!(told(RunIs::Passed, &[Passed]), "Buy a ticket, passed");
         assert_eq!(
             told(RunIs::Passed, &[Passed, Stopped]),
-            "Buy a ticket, 1 of 2 lanes passed"
+            "Buy a ticket, 1\u{a0}of\u{a0}2\u{a0}lanes passed"
         );
         assert_eq!(told(RunIs::Stopped, &[Stopped]), "Buy a ticket, stopped");
     }

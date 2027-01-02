@@ -3,10 +3,10 @@ use ade_words::{self as say, Tongue, here};
 use gpui_kit::base::Root;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
-    AppContext as _, Bounds, EmptyView, Pixels, TestAppContext, VisualTestContext, px, size,
+    AppContext as _, Bounds, EmptyView, Pixels, TestAppContext, VisualTestContext, div, px, size,
 };
 
-use super::{Question, Weight, ask_with_another_way};
+use super::{Decision, Question, Weight, ask_with_another_way, decide};
 use crate::theme::layout;
 use crate::tokens::{press, space};
 use crate::{ids, look, text_size};
@@ -115,6 +115,42 @@ fn three_buttons_stay_inside_their_dialog_whatever_they_say(cx: &mut TestAppCont
                 assert!(!other.intersects(cancel), "{told}");
                 assert!(!answer.intersects(cancel), "{told}");
             }
+        }
+    }
+    cx.update(|cx| text_size::follow(TextSize::default(), cx));
+}
+
+fn quit_buttons(cx: &mut TestAppContext) -> [Bounds<Pixels>; 3] {
+    let (_, cx) = cx.add_window_view(|window, cx| {
+        let behind = cx.new(|_| EmptyView);
+        Root::new(behind, window, cx)
+    });
+    cx.simulate_resize(size(px(880.), px(640.)));
+    cx.update(|window, cx| {
+        let decision = Decision {
+            title: say::leaving::go_on().into(),
+            answer: say::leaving::leave_them_working(),
+            grave: say::leaving::stop_all(),
+        };
+        decide(decision, |_| div(), window, cx, |_, _| {}, |_, _| {});
+    });
+    drawn(cx)
+}
+
+#[gpui_kit::test]
+fn the_buttons_of_quitting_stand_in_one_row_in_every_tongue(cx: &mut TestAppContext) {
+    cx.update(gpui_kit::init);
+    for percent in [100, 130] {
+        cx.update(|cx| {
+            text_size::follow(TextSize::nearest(percent), cx);
+            look::wear(look::usual(), false, cx);
+        });
+        for tongue in Tongue::ALL {
+            let _here = here(tongue);
+            let [answer, other, cancel] = quit_buttons(cx);
+            let told = format!("{tongue:?} at {percent} %: {answer:?} {other:?} {cancel:?}");
+            assert_eq!(answer.top(), other.top(), "{told}");
+            assert_eq!(answer.top(), cancel.top(), "{told}");
         }
     }
     cx.update(|cx| text_size::follow(TextSize::default(), cx));

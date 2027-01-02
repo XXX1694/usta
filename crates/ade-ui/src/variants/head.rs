@@ -90,7 +90,7 @@ pub(crate) fn head(row: Div, page: &Entity<VariantsPage>, cx: &App) -> Div {
     let back = reads.then(|| {
         Button::new(ids::VARIANTS_FROM_THE_DIFF)
             .icon(inline_icon(IconName::ArrowLeft))
-            .label(say::variants::compare())
+            .label(say::variants::variants())
             .word(cx.theme().muted_foreground, cx)
             .on_click(move |_, _, cx| {
                 back.update(cx, |page, cx| {

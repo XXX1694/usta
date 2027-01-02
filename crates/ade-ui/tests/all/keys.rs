@@ -104,6 +104,7 @@ fn the_palette_lists_sessions_projects_and_every_command(cx: &mut TestAppContext
         );
         let commands = shortcuts::commands().into_iter();
         let commands = commands.filter(|command| !command.needs_a_file());
+        let commands = commands.filter(|command| !command.needs_a_linked_phone());
         let pages = ["Connections"].len();
         assert_eq!(sections[2].rows.len(), commands.count() + pages);
     });

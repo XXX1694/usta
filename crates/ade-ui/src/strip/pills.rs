@@ -14,7 +14,7 @@ use gpui_kit::{
 };
 
 use super::Strip;
-use super::doors::{divider, frame};
+use super::doors::{divider, frame, hinted};
 use super::lay::{Lay, Sizes, Wish};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Keyboard as _;
@@ -244,8 +244,9 @@ impl Strip {
             .gap(measure::PILL_GAP)
             .child(sign)
             .children(name)
-            .children(waits)
-            .tooltip(Told::when_asked(id, whole.clone(), &self.cockpit));
+            .children(waits);
+        let told = Told::when_asked(id, whole.clone(), &self.cockpit);
+        let words = hinted(words, false, window, cx, told);
         let menu = session_menu::menu(&self.cockpit, id);
         let (trees, cockpit) = (self.trees.clone(), self.cockpit.clone());
         let pointed = move |on: bool, cx: &mut App| trees.point_at(on.then_some(id), &cockpit, cx);

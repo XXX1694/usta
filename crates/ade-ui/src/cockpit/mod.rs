@@ -174,7 +174,7 @@ pub(crate) use teams::Awaited;
 pub use trouble::Trouble;
 pub(crate) use unopened::PutBy;
 pub(crate) use unsaved::{ToSave, unsaved_told};
-pub use variants::{Before, Lacks};
+pub use variants::{Before, Lacks, NoDiff};
 pub(crate) use waits::{PanelStood, Place};
 pub use ways::{Ways, lead, name_of, none_worked};
 pub use why::{Asked, Why};
