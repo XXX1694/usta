@@ -111,7 +111,7 @@ pub fn heights(cx: &App) -> AnyElement {
         ("SUBBAR", size::SUBBAR),
         ("ROW_TWO", size::ROW_TWO),
         ("HEAD", at(f32::from(size::HEAD))),
-        ("ISLAND_HEAD", at(f32::from(size::ISLAND_HEAD))),
+        ("ISLAND_HEAD", at(f32::from(size::island_head()))),
         ("leaf::HEIGHT", leaf::HEIGHT),
     ];
     let theme = cx.theme();

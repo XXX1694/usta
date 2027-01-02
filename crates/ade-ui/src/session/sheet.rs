@@ -52,6 +52,13 @@ impl Sheet {
         }
     }
 
+    pub(crate) fn gap(self) -> Pixels {
+        match self {
+            Sheet::Annotated => sheet::GAP,
+            Sheet::Plain | Sheet::Inner => sheet::LANE_GAP,
+        }
+    }
+
     pub(crate) fn measure(self, room: Pixels) -> Pixels {
         let free = match self {
             Sheet::Annotated => room - sheet::EDGE * 2. - sheet::MARGIN - sheet::GAP,

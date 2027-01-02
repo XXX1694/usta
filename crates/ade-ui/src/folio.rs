@@ -6,6 +6,7 @@ use gpui_kit::{
     SharedString, TestSupportExt, Window, div,
 };
 
+use crate::commits::cut_above;
 use crate::fill;
 use crate::surface::Card as _;
 use crate::tokens::{Type, drop_to_baseline, face, sheet, size, space};
@@ -169,13 +170,16 @@ impl RenderOnce for Lines {
                 .type_body(),
         );
         let row = h_flex().w_full().items_end().child(text);
+        let is_cut = self.state.read(cx).scroll_y_f64() != 0.;
         div()
             .id(self.id)
+            .relative()
             .w_full()
             .mt(-space::S1)
             .border_b_1()
             .border_color(line)
             .child(row.child(voice::mic(&spot, cx)))
+            .children(is_cut.then(|| cut_above(cx)))
             .spoken(spot, cx)
             .test_support()
     }

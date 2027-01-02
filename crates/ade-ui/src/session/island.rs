@@ -215,13 +215,14 @@ impl SessionView {
             false => Stands::Alone,
         };
         let (field, lit) = composer::composer(self, session, stands, window, cx);
-        let side_sheet = self.side_sheet(session, sheet, window, cx);
+        let gap = island::gap(window.viewport_size().width);
+        let above = self.foot_of_the_chat() + gap;
+        let side_sheet = self.side_sheet(session, (sheet, above), window, cx);
         let beneath = match is_asked {
             true => surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx),
             false => surface::beneath_a_field(ids::ISLAND_FIELD, lit, cx),
         };
         let beneath = self.beside.stretch.beyond(beneath);
-        let gap = island::gap(window.viewport_size().width);
         let ends_here = side_sheet.is_none();
         let field = sheet
             .row(None, field)

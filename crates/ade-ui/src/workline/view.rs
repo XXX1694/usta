@@ -307,7 +307,7 @@ impl Render for WorkLine {
                 cx.listener(|line, event: &MouseDownEvent, _, cx| line.is_pressed(event, cx)),
             )
             .test_support();
-        let axis = size::ISLAND_HEAD - token::THREAD / 2.;
+        let axis = size::island_head() - token::THREAD / 2.;
         div()
             .absolute()
             .top(axis - token::BAND / 2.)

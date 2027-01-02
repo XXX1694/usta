@@ -1,6 +1,6 @@
 [may_not_ask]
-en = "May not ask"
-ru = "Может не спросить"
+en = "Doesn't always ask"
+ru = "Не всегда спрашивает"
 
 [usta_stops_it_afterwards]
 en = "Usta stops it when it sees something dangerous, but only afterwards"
@@ -21,7 +21,7 @@ ru = "Разрешить до конца сессии"
 [what_should_it_do]
 with = ["agent"]
 en = "What should {agent} do?"
-ru = "Что сделать {agent}?"
+ru = "Что поручить {agent}?"
 
 [stays_to_read]
 en = "This conversation cannot be continued. It stays to read."
@@ -56,8 +56,8 @@ ru = "{agent} не пускает этот аккаунт"
 
 [asks_to_trust]
 with = ["agent"]
-en = "{agent} asks if you trust this folder"
-ru = "{agent} спрашивает, доверяете ли папке"
+en = "{agent} asks whether you trust this folder"
+ru = "{agent} спрашивает, доверяете ли вы папке"
 
 [answer_there_then_start]
 en = "Answer it in the terminal, then start again."

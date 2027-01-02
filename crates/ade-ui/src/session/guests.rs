@@ -6,17 +6,20 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, AnyElement, App, Context, SharedString, TestSupportExt, div};
+use gpui_kit::{
+    Anchor, AnyElement, App, Context, Pixels, Role, SharedString, TestSupportExt, Window, div,
+};
 
 use super::SessionView;
+use super::chosen::{Choice, Leaves, button_wide, least, letters_wide, said, whole};
 use super::controls::Controls;
 use crate::ids;
-use crate::tokens::{Type, space};
-use crate::widgets::Idle as _;
+use crate::theme::layout;
+use crate::tokens::{Type, size, space};
+use crate::widgets::{Idle as _, row_icon};
 use crate::words::Words as _;
 
 const CHOSEN: [SettingKind; 3] = [SettingKind::Mode, SettingKind::Model, SettingKind::Effort];
-const BETWEEN: &str = " · ";
 
 fn word_of(kind: SettingKind) -> &'static str {
     match kind {
@@ -39,9 +42,12 @@ fn shown(can: &Can) -> Vec<&Setting> {
     can.settings.iter().filter(is_the_first).collect()
 }
 
-fn said(settings: &[&Setting]) -> String {
-    let names: Vec<&str> = settings.iter().map(|it| chosen_name(it)).collect();
-    names.join(BETWEEN)
+fn words_of(settings: &[&Setting]) -> Vec<Choice> {
+    let words = settings.iter().map(|setting| Choice {
+        word: chosen_name(setting).to_owned(),
+        leaves: Leaves::of(setting.kind),
+    });
+    words.collect()
 }
 
 fn can_of(session: &TaskSession) -> Option<&Can> {
@@ -62,7 +68,36 @@ impl SessionView {
 }
 
 impl Controls<'_> {
-    pub fn choices_of_the_guest(&self, cx: &App) -> Option<AnyElement> {
+    pub fn what_the_guest_may(
+        &self,
+        room: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> [Option<AnyElement>; 2] {
+        let settings = can_of(self.session).map(shown).unwrap_or_default();
+        let (words, warns) = (words_of(&settings), wants_a_word(self.session));
+        let mut left = room;
+        let told = warns.then(|| {
+            let spelled = letters_wide(say::guests::may_not_ask(), window) + space::S2 * 2.;
+            let needed = match words.is_empty() {
+                true => spelled,
+                false => spelled + button_wide(&least(&words), window),
+            };
+            let has_room = room == Pixels::ZERO || needed <= room;
+            left -= match has_room {
+                true => spelled,
+                false => size::ICON + space::S2 * 2.,
+            };
+            may_not_ask(has_room, cx)
+        });
+        let left = match room == Pixels::ZERO {
+            true => room,
+            false => left.max(layout::HAIRLINE),
+        };
+        [told, self.choices_of_the_guest(left, window, cx)]
+    }
+
+    fn choices_of_the_guest(&self, room: Pixels, window: &Window, cx: &App) -> Option<AnyElement> {
         let settings = shown(can_of(self.session)?);
         if settings.is_empty() {
             return None;
@@ -70,11 +105,17 @@ impl Controls<'_> {
         let (view, session) = (self.view.clone(), self.session.id);
         let names: Vec<&str> = settings.iter().map(|it| word_of(it.kind)).collect();
         let tooltip = SharedString::from(names.join(", "));
-        let label = said(&settings);
+        let words = words_of(&settings);
+        let (label, whole) = (said(&words, room, window), whole(&words));
+        let tooltip = match label == whole {
+            true => tooltip,
+            false => whole.clone().into(),
+        };
         let settings: Vec<Setting> = settings.into_iter().cloned().collect();
         let button = Button::new(ids::COMPOSER_CHOICES)
             .map(|button| self.set(button, cx))
             .label(label)
+            .accessibility_label(whole)
             .opens(cx)
             .flex_shrink_1()
             .min_w_0()
@@ -152,17 +193,27 @@ impl Controls<'_> {
     }
 }
 
-pub(super) fn may_not_ask(cx: &App) -> AnyElement {
+fn may_not_ask(is_spelled: bool, cx: &App) -> AnyElement {
     div()
         .id(ids::COMPOSER_MAY_NOT_ASK)
         .flex_none()
         .px(space::S2)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .tooltip(|window, cx| {
-            Tooltip::new(say::guests::usta_stops_it_afterwards()).build(window, cx)
+        .tooltip(move |window, cx| {
+            let why = say::guests::usta_stops_it_afterwards();
+            let told = match is_spelled {
+                true => why.to_owned(),
+                false => [say::guests::may_not_ask(), why].join("\n"),
+            };
+            Tooltip::new(told).build(window, cx)
         })
-        .child(say::guests::may_not_ask())
+        .role(Role::Note)
+        .aria_label(say::guests::may_not_ask())
+        .map(|told| match is_spelled {
+            true => told.child(say::guests::may_not_ask()),
+            false => told.child(row_icon(IconName::ShieldAlert)),
+        })
         .test_support()
         .into_any_element()
 }

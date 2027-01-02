@@ -81,7 +81,8 @@ pub mod size {
     pub const ROW_XL: Size = at(40.);
     pub const SUBBAR: Size = at(44.);
     pub const HEAD: Pixels = px(52.);
-    pub const ISLAND_HEAD: Pixels = px(46.);
+    pub const ISLAND_AIR: Pixels = px(16.);
+    pub const NAME_LINE: Size = at(20.);
     pub const ROW_TWO: Size = at(48.).breathes(44., 54.);
     pub const KEY: Size = at(20.);
     pub const FIELD_INSET: Pixels = px(10.);
@@ -107,6 +108,10 @@ pub mod size {
     pub const TILE: Size = at(40.);
     pub const THUMB: Size = at(16.);
     pub const TRACK: Pixels = px(4.);
+
+    pub fn island_head() -> Pixels {
+        (ISLAND_AIR + NAME_LINE + CAPTION_LINE).round()
+    }
 }
 
 pub mod device {
@@ -334,6 +339,7 @@ pub mod press {
     pub const PAD_SM: Size = at(7.5);
     pub const NEARER: Pixels = px(3.);
     pub const SLACK: Pixels = px(4.);
+    pub const LETTERS: f32 = 0.875;
     pub const NOT_YET: f32 = 0.35;
     pub const TIGHT: Pixels = px(6.);
     pub const STOP: Size = at(52.);

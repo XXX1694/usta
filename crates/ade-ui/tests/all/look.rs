@@ -17,7 +17,7 @@ use gpui_kit::{
 };
 
 const HEAD: f32 = 52.;
-const ISLAND_HEAD: f32 = 46.;
+const ISLAND_HEAD: f32 = 52.;
 const LONG: &str = "Rewrite the onboarding flow so that a person who never saw the product understands the pricing page";
 
 struct Crowd {

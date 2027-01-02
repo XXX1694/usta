@@ -1,7 +1,7 @@
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window, div};
+use gpui_kit::{Context, Pixels, Window, div};
 
 use super::composer::{self, Stands};
 use super::island::Lies;
@@ -77,7 +77,7 @@ impl Render for SessionView {
             }
             Lies::InAnIsland => {
                 let (field, _) = composer::composer(self, &session, Stands::Aside, window, cx);
-                let side_sheet = self.side_sheet(&session, sheet, window, cx);
+                let side_sheet = self.side_sheet(&session, (sheet, Pixels::ZERO), window, cx);
                 let foot = foot.child(sheet.row(None, field)).children(side_sheet);
                 (foot, None)
             }
@@ -97,7 +97,7 @@ impl Render for SessionView {
                 (Some(calls), _) => calls,
                 (None, Some(first)) => first,
                 (None, None) if is_blank => blank::blank(self, &session, window, cx),
-                (None, None) => self.timeline(&session, sheet, window, cx),
+                (None, None) => self.timeline(&session, window, cx),
             })
             .child(foot);
         v_flex()

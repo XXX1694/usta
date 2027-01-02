@@ -8,7 +8,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Pixels, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Role, SharedString, TestSupportExt, Window, div};
 
 use super::controls::Room;
 use super::{SessionView, composer, run};
@@ -25,7 +25,7 @@ use crate::pulse::in_time;
 use crate::session_sign::sign_of;
 use crate::status::{name_of, status_label};
 use crate::theme::layout;
-use crate::tokens::{Type, motion, sheet, size, space, workline};
+use crate::tokens::{Type, motion, size, space};
 use crate::variants::strip;
 
 const BETWEEN: &str = " · ";
@@ -45,7 +45,8 @@ impl SessionView {
         let collapsed = !view.panel_shown();
         let wide = self.room.get();
         let room = composer::room(wide - layout::HEAD_TAKES);
-        let inset = self.sheet().text_left(wide) - size::ICON - space::S2;
+        let gap = self.sheet().gap();
+        let inset = self.sheet().text_left(wide);
         let pin = self.cockpit.clone();
         let panel = self.cockpit.clone();
         let whole = whole_place(session, project);
@@ -76,7 +77,7 @@ impl SessionView {
             .child(own_sign(id, status == AgentStatus::Working, cx))
             .absolute()
             .top_0()
-            .left(-(size::ICON + space::S3))
+            .left(-(size::ICON + gap))
             .test_support();
         let name = div()
             .min_w_0()
@@ -88,9 +89,6 @@ impl SessionView {
             .relative()
             .flex_1()
             .min_w_0()
-            .when(self.may_have_a_line(session, cx), |name| {
-                name.pb(workline::UNDER_THE_NAME)
-            })
             .child(h_flex().min_w_0().gap(space::S2).child(own).child(name))
             .children(caption)
             .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
@@ -105,20 +103,11 @@ impl SessionView {
                 .px(space::S1)
                 .child(state(status, says, cx))
         });
-        let row = if beside {
-            let margin = self.sheet().text_left(wide) - sheet::GAP;
-            column_head::row(Pixels::ZERO)
-                .gap(sheet::GAP)
-                .child(div().flex_none().w(margin))
-                .child(title)
-                .children(changed)
-                .children(said)
-        } else {
-            column_head::row(inset)
-                .child(title)
-                .children(changed)
-                .children(said)
-        };
+        let row = column_head::row(inset)
+            .when(beside, |row| row.gap(gap))
+            .child(title)
+            .children(changed)
+            .children(said);
         let quiet = theme.muted_foreground;
         let row = row.children(strip::way_back(&self.cockpit, id, cx));
         let row = row.child(

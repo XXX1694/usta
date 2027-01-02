@@ -38,7 +38,7 @@ ru = "Часть тестов прошла."
 [one_passed]
 with = ["name"]
 en = "{name} passed."
-ru = "{name}: прошло."
+ru = "{name}: прошла."
 
 [many_passed]
 with = ["names"]
@@ -56,7 +56,7 @@ ru = "Часть тестов не прошла."
 [one_failed]
 with = ["name"]
 en = "{name} failed."
-ru = "{name}: не прошло."
+ru = "{name}: не прошла."
 
 [many_failed]
 with = ["names"]

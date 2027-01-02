@@ -106,6 +106,11 @@ fn the_title_the_words_the_cards_and_the_composer_share_one_left_line(cx: &mut T
         bounds(desk.cx, ids::subagent(block)).left(),
         line - reach_of_the_hover_fill
     );
+    resize(desk.cx, 880., 678.);
+    let text = bounds(desk.cx, ids::timeline_event(words)).left();
+    assert_eq!(bounds(desk.cx, ids::SESSION_NAME).left(), text);
+    let (sign, lane) = (bounds(desk.cx, ids::SESSION_SIGN), px(18.));
+    assert_eq!(sign.right(), text - lane, "the sign hangs in the lane");
 }
 
 #[gpui_kit::test]

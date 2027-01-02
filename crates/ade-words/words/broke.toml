@@ -4,8 +4,8 @@ ru = "Найти, когда сломалось"
 
 [about_runs]
 with = ["check", "n: count"]
-en = { one = "{check}, about one run", other = "{check}, about {n} runs" }
-ru = { one = "{check}, около {n} прогона", few = "{check}, около {n} прогонов", many = "{check}, около {n} прогонов" }
+en = { one = "Check {check}, about one run", other = "Check {check}, about {n} runs" }
+ru = { one = "Проверка {check}, около {n} прогона", few = "Проверка {check}, около {n} прогонов", many = "Проверка {check}, около {n} прогонов" }
 
 [last_run_took]
 with = ["time"]
@@ -24,20 +24,20 @@ ru = "{name}, не на этом Mac"
 
 [copies]
 en = "Making a copy of the project…"
-ru = "Готовит копию проекта…"
+ru = "Копирование проекта…"
 
 [checks_at_first]
 en = "Checking the files before the first message"
-ru = "Проверяет файлы до первого сообщения"
+ru = "Проверка файлов до первого сообщения"
 
 [checks_after]
 with = ["message"]
 en = "Checking after “{message}”"
-ru = "Проверяет после «{message}»"
+ru = "Проверка после «{message}»"
 
 [checks_now]
 en = "Checking the files as they are now"
-ru = "Проверяет файлы, какие они сейчас"
+ru = "Проверка файлов, какие они сейчас"
 
 [run_of]
 with = ["at", "all"]

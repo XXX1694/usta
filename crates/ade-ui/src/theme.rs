@@ -33,7 +33,7 @@ pub mod layout {
     pub const WINDOW_WIDTH: Pixels = px(1440.);
     pub const WINDOW_HEIGHT: Pixels = px(900.);
     pub const WINDOW_MIN_WIDTH: Pixels = px(880.);
-    pub const WINDOW_MIN_HEIGHT: Pixels = px(678.);
+    pub const WINDOW_MIN_HEIGHT: Pixels = px(684.);
     pub const PANEL_WINDOW_WIDTH: Pixels = px(720.);
     pub const PANEL_WINDOW_HEIGHT: Pixels = px(800.);
     pub const PANEL_WINDOW_LEAST: Pixels = px(480.);
@@ -82,6 +82,7 @@ pub mod layout {
     pub const EDITS_HEIGHT: Size = at(520.);
     pub const BACK_LIST_HEIGHT: Size = at(400.);
     pub const BACK_AROUND_THE_LIST: Size = at(260.);
+    pub const BACK_STAYS_HEIGHT: Size = at(96.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);
 
@@ -95,26 +96,31 @@ mod least_window {
     use gpui_kit::px;
 
     use super::layout;
+    use crate::tokens::scale::set_scale;
     use crate::tokens::size;
 
     #[test]
-    fn the_least_window_is_shorter_than_the_strip_alone_forced() {
+    fn the_least_window_gives_the_strip_its_room() {
         assert_eq!(layout::WINDOW_MIN_WIDTH, px(880.));
-        assert_eq!(layout::WINDOW_MIN_HEIGHT, px(678.));
+        assert_eq!(layout::WINDOW_MIN_HEIGHT, px(684.));
         assert_eq!(size::HEAD, px(52.));
-        assert_eq!(size::ISLAND_HEAD, px(46.));
-        assert!(
-            size::ISLAND_HEAD < size::HEAD,
-            "island heads sit under the strip and are shorter"
+        assert_eq!(
+            size::island_head(),
+            size::HEAD,
+            "the strip and the heads under it are one height"
         );
+        set_scale(1.3);
+        let words = size::NAME_LINE + size::CAPTION_LINE;
+        let air = size::island_head() - words;
+        set_scale(1.0);
         assert!(
-            layout::WINDOW_MIN_HEIGHT < px(684.),
-            "the six the island heads gave back left the least window"
+            air >= size::ISLAND_AIR - layout::HAIRLINE,
+            "the head grows with its two lines"
         );
         assert_eq!(
             layout::WINDOW_MIN_HEIGHT,
-            px(640.) + (size::HEAD - px(8.)) - (size::HEAD - size::ISLAND_HEAD),
-            "strip costs forty-four over the old edge of eight; shorter heads return six"
+            px(640.) + (size::HEAD - px(8.)),
+            "the strip costs forty-four over the old edge of eight"
         );
     }
 }

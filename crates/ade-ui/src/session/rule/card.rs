@@ -21,10 +21,11 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::session::SessionView;
 use crate::session::sheet::Sheet;
-use crate::tokens::{Type, sheet, space};
+use crate::tokens::{Type, press, sheet, space};
 use crate::words::Words as _;
 
 const LONGEST_LINE: usize = 90;
+const LINES_OF_A_KEPT_RULE: usize = 2;
 
 fn short(text: &str) -> String {
     match text.chars().count() > LONGEST_LINE {
@@ -124,11 +125,7 @@ fn fields(form: &Form, cx: &App) -> Div {
     v_flex()
         .w_full()
         .gap(space::S3)
-        .child(labelled(
-            label,
-            lines(ids::RULE_TEXT, &form.text, label),
-            cx,
-        ))
+        .child(lines(ids::RULE_TEXT, &form.text, label))
         .child(labelled(
             files,
             blank(ids::RULE_FILES, &form.files).named(files).code(),
@@ -171,7 +168,7 @@ impl Acts<'_> {
 
     fn no(&self, cx: &Context<SessionView>) -> Button {
         let key = self.key;
-        let label = match self.card.is_offered {
+        let label = match self.card.is_offered && !self.is_edited {
             true => say::rule::no(),
             false => say::common::cancel(),
         };
@@ -234,25 +231,25 @@ fn kept(key: EventId, card: &RuleCard, file: &Path, cx: &Context<SessionView>) -
         }));
     let told = SharedString::from(say::rule::kept(&card.rule.text));
     let saved = div()
-        .min_w_0()
-        .truncate()
+        .w_full()
+        .line_clamp(LINES_OF_A_KEPT_RULE)
         .type_body()
         .text_color(soft)
-        .pr(space::S1)
         .child(told.clone())
         .test_text(told);
-    let saved = div().min_w_0().child(saved);
+    let saved = div().w_full().child(saved);
     v_flex()
         .w_full()
+        .gap(space::S1)
+        .child(hinted(saved, ids::RULE_KEPT, card.rule.text.clone()))
+        .child(quiet(say::rule::who_reads_it(), cx))
         .child(
             h_flex()
-                .w_full()
+                .ml(-press::PAD)
                 .gap(space::S1)
-                .child(hinted(saved, ids::RULE_KEPT, card.rule.text.clone()))
                 .child(open)
                 .child(delete),
         )
-        .child(quiet(say::rule::who_reads_it(), cx))
 }
 
 fn name_of(card: &RuleCard) -> &'static str {

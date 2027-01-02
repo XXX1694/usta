@@ -9,7 +9,7 @@ use gpui_kit::component::input::{Escape, InputEvent, InputState};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, ScrollHandle,
+    AnyElement, App, ClipboardItem, Context, Div, Entity, Focusable as _, Pixels, ScrollHandle,
     SharedString, Subscription, TestSupportExt, Window, div,
 };
 
@@ -227,7 +227,7 @@ impl SessionView {
     pub(super) fn side_sheet(
         &mut self,
         session: &TaskSession,
-        sheet: Sheet,
+        (sheet, above): (Sheet, Pixels),
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -315,7 +315,7 @@ impl SessionView {
             .bottom_full()
             .left_0()
             .right_0()
-            .pb(space::S2)
+            .pb(above + space::S2)
             .child(sheet.row(None, row));
         Some(place.into_any_element())
     }

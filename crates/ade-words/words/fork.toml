@@ -22,7 +22,7 @@ ru = "{title}, отдельно {at}"
 
 [begins]
 en = "Copying the conversation"
-ru = "Копируется разговор"
+ru = "Копирование разговора…"
 
 [is_ready]
 en = "The separate session is ready"
