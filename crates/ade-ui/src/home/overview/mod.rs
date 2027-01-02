@@ -230,8 +230,9 @@ pub(super) fn of(
     let leaving = window.use_keyed_state(ids::HOME_BRANCHES_LEFT, cx, |_, _| Leaving::default());
     let (branches, is_moving) = leaving.update(cx, |leaving, _| {
         let has_landed = |session| landed.contains(&session);
-        leaving.settles(&overview.branches, has_landed, (moves, at));
-        let branches = leaving.among(overview.branches.clone(), at);
+        let branches = leaving.in_place(overview.branches.clone());
+        leaving.settles(&branches, has_landed, (moves, at));
+        let branches = leaving.among(branches, at);
         (branches, leaving.moves())
     });
     if is_moving {

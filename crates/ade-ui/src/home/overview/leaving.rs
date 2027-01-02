@@ -9,6 +9,7 @@ use crate::tokens::motion::{DONE_STANDS, LEAVES};
 
 struct Left {
     project: Option<SharedString>,
+    trunk: usize,
     base: Option<SharedString>,
     at: usize,
     branch: Branch,
@@ -43,6 +44,21 @@ impl Left {
 }
 
 impl Leaving {
+    pub(super) fn in_place(&self, mut next: Branches) -> Branches {
+        let known = &self.shown.trunks;
+        let of = |trunk: &Trunk| known.iter().position(|it| it.project == trunk.project);
+        next.trunks
+            .sort_by_key(|trunk| of(trunk).unwrap_or(usize::MAX));
+        for trunk in &mut next.trunks {
+            let known = of(trunk).map_or(&[][..], |at| &known[at].all);
+            trunk.all.sort_by_key(|branch| {
+                let at = known.iter().position(|it| it.session == branch.session);
+                at.unwrap_or(usize::MAX)
+            });
+        }
+        next
+    }
+
     pub(super) fn settles(
         &mut self,
         next: &Branches,
@@ -51,11 +67,13 @@ impl Leaving {
     ) {
         if *next != self.shown {
             let was = std::mem::replace(&mut self.shown, next.clone());
-            for trunk in was.trunks.into_iter().filter(|_| moves) {
+            let trunks = was.trunks.into_iter().enumerate();
+            for (place, trunk) in trunks.filter(|_| moves) {
                 let gone = trunk.all.into_iter().enumerate();
                 let gone = gone.filter(|(_, branch)| !next.has(branch.session));
                 self.left.extend(gone.map(|(at, branch)| Left {
                     project: trunk.project.clone(),
+                    trunk: place,
                     base: trunk.base.clone(),
                     at,
                     has_landed: has_landed(branch.session),
@@ -85,11 +103,15 @@ impl Leaving {
                     let at = left.at.min(trunk.all.len());
                     trunk.all.insert(at, branch);
                 }
-                None => branches.trunks.push(Trunk {
-                    project: left.project.clone(),
-                    base: left.base.clone(),
-                    all: vec![branch],
-                }),
+                None => {
+                    let trunk = Trunk {
+                        project: left.project.clone(),
+                        base: left.base.clone(),
+                        all: vec![branch],
+                    };
+                    let at = left.trunk.min(branches.trunks.len());
+                    branches.trunks.insert(at, trunk);
+                }
             }
         }
         branches
@@ -157,6 +179,36 @@ mod tests {
         );
         assert!(!leaving.moves());
         assert_eq!(order(&leaving.among(rest.clone(), start)), [two]);
+    }
+
+    #[test]
+    fn a_branch_keeps_its_place_while_one_looks_and_a_new_one_comes_under_it() {
+        let [one, two, new] = [SessionId::new(), SessionId::new(), SessionId::new()];
+        let trunk = |project: &'static str, sessions: &[SessionId]| Trunk {
+            project: Some(project.into()),
+            ..branches(sessions).trunks.remove(0)
+        };
+        let of = |trunks: Vec<Trunk>| Branches { trunks, more: 0 };
+        let first = of(vec![trunk("harbor", &[one, two]), trunk("atlas", &[new])]);
+        let start = Instant::now();
+        let mut leaving = Leaving::default();
+        assert_eq!(leaving.in_place(first.clone()), first, "the first look");
+        leaving.settles(&first, |_| false, (true, start));
+        let answered = of(vec![trunk("atlas", &[new]), trunk("harbor", &[two, one])]);
+        assert_eq!(leaving.in_place(answered), first);
+        let came = SessionId::new();
+        let more = of(vec![trunk("ledger", &[came]), trunk("atlas", &[came, new])]);
+        let more = leaving.in_place(more);
+        assert_eq!(order(&more), [new, came, came]);
+
+        let rest = leaving.in_place(of(vec![trunk("atlas", &[new])]));
+        leaving.settles(&rest, |_| false, (true, start));
+        let shown = leaving.among(rest, start);
+        assert_eq!(
+            order(&shown),
+            [one, two, new],
+            "who leaves folds where it stood"
+        );
     }
 
     #[test]
