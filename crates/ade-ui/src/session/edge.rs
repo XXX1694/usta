@@ -9,7 +9,8 @@ use gpui_kit::base::text::TextViewState;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId,
-    InspectorElementId, LayoutId, Pixels, Point, Subscription, Window, fill, point, size as area,
+    InspectorElementId, LayoutId, Pixels, Point, Size, Subscription, Window, fill, point,
+    size as area,
 };
 
 use super::SessionView;
@@ -33,11 +34,20 @@ struct Kept {
     _watched: Subscription,
 }
 
+#[derive(Clone, Copy)]
+struct Seen {
+    of: EventId,
+    row: Size<Pixels>,
+    top: Pixels,
+    bottom: Pixels,
+}
+
 #[derive(Default)]
 pub(super) struct Texts {
     kept: HashMap<EventId, Kept>,
     turn: u64,
     top: Cell<Top>,
+    seen: Cell<Option<Seen>>,
     rows: RefCell<Vec<(EventId, Pixels)>>,
 }
 
@@ -187,9 +197,17 @@ impl SessionView {
                 let then = rows.iter().find(|(known, _)| *known == event.id);
                 let moved = then.map_or(Pixels::ZERO, |(_, then)| row.top() - *then);
                 let at = point(view.left() + across, view.top() + sheet::INSIDE - moved);
-                let mut line = self.line_at(event.id, at, cx)?;
-                line.origin.y += moved;
-                (view.top() - line.top() > sheet::AIR_OVER_LETTERS).then(|| line.bottom())?
+                let hit = self.line_at(event.id, at, cx).map(|line| Seen {
+                    of: event.id,
+                    row: row.size,
+                    top: line.top() + moved - row.top(),
+                    bottom: line.bottom() + moved - row.top(),
+                });
+                let under = view.top() + sheet::INSIDE - row.top();
+                let line = hit.or_else(|| self.seen_before(event.id, row.size, under))?;
+                self.texts.seen.set(Some(line));
+                let above = view.top() - row.top() - line.top;
+                (above > sheet::AIR_OVER_LETTERS).then(|| row.top() + line.bottom)?
             }
             TimelineItem::Prompt(event) if opens_a_chapter(body_of(event)) => {
                 let line = size::CHAPTER_LINE.px();
@@ -202,6 +220,12 @@ impl SessionView {
         };
         let within = f32::from(end - row.top()).round() as i32;
         (end <= row.bottom()).then_some((item.key(), within, end))
+    }
+
+    fn seen_before(&self, of: EventId, row: Size<Pixels>, under: Pixels) -> Option<Seen> {
+        let seen = self.texts.seen.get()?;
+        let is_there = seen.of == of && seen.row == row;
+        (is_there && seen.top < under && under < seen.bottom).then_some(seen)
     }
 
     fn remember_the_rows(&self, cx: &App) {

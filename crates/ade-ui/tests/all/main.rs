@@ -154,6 +154,7 @@ mod finishing;
 mod first_chat;
 mod first_day;
 mod first_examples;
+mod first_line;
 mod first_run;
 mod first_state;
 mod floating;
