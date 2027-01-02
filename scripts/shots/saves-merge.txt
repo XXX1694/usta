@@ -10,7 +10,7 @@ key cmd-up
 type // One list for every trip.
 key enter
 wait 600
-click id:code-to-chat
+key cmd-e
 wait 900
 key cmd-shift-g
 wait 1200
