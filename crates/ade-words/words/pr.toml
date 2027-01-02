@@ -586,7 +586,7 @@ ru = "Ветка не отправлена, поэтому PR ещё нет. С�
 
 [let_claude_fix]
 en = "Let Claude fix, up to 3 times…"
-ru = "Поручить Claude чинить, до 3 раз…"
+ru = "Дать Claude до 3 попыток…"
 
 [claude_fixes_asks]
 with = ["pr"]
