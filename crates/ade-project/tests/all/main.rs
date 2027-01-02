@@ -17,6 +17,7 @@ mod gates_env;
 mod gates_quit;
 mod ground;
 mod kit;
+mod kit_removal;
 mod knowledge;
 mod log_sources;
 mod on_device;

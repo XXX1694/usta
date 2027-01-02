@@ -3,7 +3,6 @@ use ade_project::KitKind;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -20,6 +19,7 @@ use crate::ids;
 use crate::page::{self, Leaf};
 use crate::project::kit;
 use crate::project::model::model_word;
+use crate::tip;
 use crate::tokens::{Type, press, radius, size, space, width};
 use crate::widgets::{inline_icon, mono};
 
@@ -304,7 +304,7 @@ fn row(line: &Line, model: Option<String>, cx: &Context<ProjectView>) -> Statefu
         .children(pencil(line, key, cx))
         .children(line.removal.is_some().then(|| bin(line, key, cx)))
         .when_some(hint, |row, hint| {
-            row.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            row.tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
         })
         .when(is_live, |row| {
             row.cursor_pointer()

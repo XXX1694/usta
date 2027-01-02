@@ -4,14 +4,17 @@ use serde_json::json;
 use super::beat::{Move, Who};
 use super::teller::Teller;
 use super::tongue::{in_the_tongue, line};
-use crate::deeds::{self, Tense};
+use crate::deeds::{self, Named, Tense};
 use crate::demo::script::Step;
+use crate::fact::Fact;
 use crate::session::{AgentStatus, GateStatus};
 use crate::trace::{ToolStatus, TraceKind, TracePayload};
 
 const MILLIS: u64 = 1_000;
 const WRITING: i64 = 9;
 const TALKING: i64 = 5;
+const JOINTS: [&str; 2] = [" on ", " of "];
+const PHONES: [&str; 3] = ["Harbor phone", "iPhone 17 Pro", "Pixel 9 Pro"];
 const WAITING: &str = "Waiting for an answer";
 
 pub(super) struct Shown {
@@ -52,6 +55,28 @@ fn said(tool: &str, target: &str, done: bool) -> String {
         Some(deed) => said_in(Tongue::English, || deed.say(tense, Some(target))),
         None => format!("{tool} {target}"),
     }
+}
+
+fn named(target: &str) -> Named {
+    let parts = JOINTS.iter().find_map(|joint| {
+        let (_, device) = target.rsplit_once(joint)?;
+        PHONES.contains(&device).then(|| device.to_owned())
+    });
+    Named {
+        said: target.to_owned(),
+        on: parts,
+    }
+}
+
+pub(super) fn fact_of(step: &Step) -> Option<Fact> {
+    let Step::Tool { tool, target, .. } = step else {
+        return None;
+    };
+    deeds::of(tool).filter(|_| !target.is_empty())?;
+    Some(Fact::Deed {
+        tool: (*tool).to_owned(),
+        named: Some(named(target)),
+    })
 }
 
 pub(super) fn shown(step: &Step, done: bool) -> Option<Shown> {

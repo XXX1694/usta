@@ -5,7 +5,6 @@ use std::sync::Arc;
 use ade_core::spending::{Share, shares, whole};
 use ade_core::{Ability, AgentKind, Spending, TaskSession};
 use ade_words::{self as say, figures};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -22,6 +21,7 @@ use crate::ids;
 use crate::page;
 use crate::segmented::{Segment, segmented};
 use crate::status::name_of;
+use crate::tip;
 use crate::tokens::usage::{BAR, MOST_ROWS};
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::section_label;
@@ -173,7 +173,7 @@ fn row(
         .min_h(size::ROW)
         .justify_center()
         .when(has_bars, |row| row.min_h(size::ROW_XL).gap(space::S1))
-        .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
         .child(
             h_flex()
                 .w_full()

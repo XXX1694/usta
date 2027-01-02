@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 
 use ade_core::Effort;
+use ade_core::deeds::Named;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -51,7 +52,7 @@ pub struct ToolCall {
     #[serde(default)]
     pub tool_use_id: Option<String>,
     #[serde(skip)]
-    pub named: Option<String>,
+    pub named: Option<Named>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Deserialize)]

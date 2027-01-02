@@ -89,7 +89,7 @@ ru = "Не сохранено."
 
 [discard]
 en = "Discard"
-ru = "Выбросить"
+ru = "Отменить правки"
 
 [not_utf8]
 with = ["name"]
@@ -120,11 +120,6 @@ ru = "Секретный файл. Несохранённое живёт, пок
 [open_in_dots]
 en = "Open in…"
 ru = "Открыть в…"
-
-[more_reasons]
-with = ["n: count"]
-en = { one = "and {n} more reason", other = "and {n} more reasons" }
-ru = { one = "и ещё {n} причина", few = "и ещё {n} причины", many = "и ещё {n} причин" }
 
 [reasons_besides]
 with = ["n: count"]
@@ -158,6 +153,11 @@ ru = "{who} изменил те же строки. Ваш текст не тро
 en = "The same lines changed on disk. Your text is untouched."
 ru = "На диске изменились те же строки. Ваш текст не тронут."
 
+[the_same_changed_in]
+with = ["branch"]
+en = "The same lines are changed in {branch}. Your text is untouched."
+ru = "В {branch} изменены те же строки. Ваш текст не тронут."
+
 [he_changed_a_large_file]
 with = ["who"]
 en = "{who} changed this large file too."
@@ -166,6 +166,11 @@ ru = "{who} тоже изменил этот большой файл."
 [a_large_file_changed]
 en = "This large file changed on disk too."
 ru = "Этот большой файл изменился и на диске."
+
+[a_large_file_changed_in]
+with = ["branch"]
+en = "This large file is changed in {branch} too."
+ru = "Этот большой файл изменён и в {branch}."
 
 [choose_first]
 with = ["n: count"]
@@ -269,6 +274,11 @@ ru = "{who} удалил эти строки"
 [removed_on_disk]
 en = "These lines are gone from the disk"
 ru = "На диске этих строк больше нет"
+
+[removed_in]
+with = ["branch"]
+en = "These lines are not in {branch}"
+ru = "В {branch} этих строк нет"
 
 [nothing_was_here]
 en = "Nothing was here"

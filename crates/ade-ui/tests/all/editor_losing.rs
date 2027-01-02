@@ -96,3 +96,34 @@ fn in_a_narrow_window_it_is_said_at_the_place_and_for_all_of_them(cx: &mut TestA
         "{theirs}"
     );
 }
+
+#[gpui_kit::test]
+fn long_lines_are_told_from_where_they_differ_at_the_place_too(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let mut bench = two_branches(&shell, cx);
+    let long = |by: u8| format!("return `${{(price.cents / 100).toFixed({by})}} EUR`;\n");
+    for (branch, by) in [("theirs", 0), ("main", 2)] {
+        let repo = &bench.desk.repo;
+        repo.git(&["checkout", "--quiet", branch]);
+        let text = repo.read(FILE);
+        let third = ["three\n", "THREE\n"].into_iter();
+        let text = third.fold(text, |text, line| text.replace(line, &long(by)));
+        repo.write(FILE, &text);
+        repo.commit_all("long");
+    }
+    merges(&mut bench, "theirs");
+    let wanted = said(
+        "“Mine” drops 1 line: …100).toFixed(0)} EUR`;",
+        "“Theirs” drops 1 line: …100).toFixed(2)} EUR`;",
+    );
+    assert_eq!(drops(&mut bench, HERE), wanted);
+    bench.cx.simulate_resize(size(px(620.), px(640.)));
+    let path = bench.desk.repo.root.join(FILE);
+    let place = format!("{}#0", path.display());
+    let parts = ["drops-mine", "drops-theirs"].map(|part| ids::code_site(&place, part));
+    wait_until(bench.cx, "the narrow view", |cx| {
+        frame(cx);
+        cx.update(|window, _| window.try_find(parts[0].clone()).is_some())
+    });
+    assert_eq!(parts.map(|part| label(&mut bench, part)), wanted);
+}

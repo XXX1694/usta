@@ -158,6 +158,9 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         window.defer(cx, |window, cx| window.close_dialog(cx));
     }
     let leaves_now = shown.leaves;
+    let is_laid = palette.read(cx).fit.has_settled();
+    let grows = shown.tall.is_some();
+    let seen = |is_shown: bool| if is_shown { 1.0 } else { 0.0 };
     let [heeds, leaves, tells] = [(); 3].map(|()| palette.clone());
     let scrim = div()
         .id(ids::PALETTE_SCRIM)
@@ -173,6 +176,7 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         .relative()
         .flex_none()
         .w(width - layout::HAIRLINE * 2.)
+        .opacity(seen(is_laid))
         .child(palette.clone())
         .child(measured(tall));
     let sheet = surface::island(Material::Overlay, cx)
@@ -184,7 +188,7 @@ fn layer(palette: &Entity<Palette>, window: &mut Window, cx: &mut App) -> impl I
         .when_some(shown.tall, |sheet, tall| sheet.h(tall))
         .overflow_hidden()
         .rounded(shown.round)
-        .opacity(shown.ink)
+        .opacity(shown.ink * seen(is_laid || grows))
         .capture_action(move |_: &Confirm, _, cx| match leaves_now {
             true => cx.stop_propagation(),
             false => heeds.update(cx, |palette, _| palette.heeds_the_enter()),

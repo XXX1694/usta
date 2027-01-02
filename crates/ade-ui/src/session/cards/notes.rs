@@ -10,18 +10,19 @@ use gpui_kit::base::text::markdown_ast::Node;
 use gpui_kit::base::text::{CaretAffinity, MarkdownNode, TextViewState};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Escape, InputEvent, InputState};
+use gpui_kit::component::input::{Escape, InputEvent, TextareaState};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, Context, Entity, EventEmitter, Focusable, Hsla, KeyDownEvent, Pixels,
     Point, Subscription, TestSupportExt, Window, canvas, div,
 };
 
-use super::face::written;
+use super::field::{REPLY_LINES, written};
 use super::steps::{Step, name_if_needed, steps, with_room_for_notes};
 use crate::ids;
 use crate::session::reader::Reading;
 use crate::tokens::{answer, space};
+use crate::tongue::answering;
 use crate::words::Words as _;
 
 const NOTE: &str = "note";
@@ -29,7 +30,7 @@ const NOTE: &str = "note";
 pub(crate) struct Sent;
 
 struct Note {
-    words: Entity<InputState>,
+    words: Entity<TextareaState>,
     _heard: Subscription,
 }
 
@@ -110,7 +111,7 @@ impl Notes {
             .retain(|ix, note| *ix == step || !note.words.read(cx).value().trim().is_empty());
         let note = self.notes.entry(step).or_insert_with(|| {
             let placeholder = say::cards::note_to_a_step(number);
-            let words = cx.new(|cx| InputState::new(window, cx).placeholder(placeholder));
+            let words = cx.new(|cx| answering(REPLY_LINES, window, cx).placeholder(placeholder));
             let heard = cx.subscribe_in(&words, window, Self::hears);
             Note {
                 words,
@@ -126,13 +127,15 @@ impl Notes {
 
     fn hears(
         &mut self,
-        _: &Entity<InputState>,
+        _: &Entity<TextareaState>,
         event: &InputEvent,
         _: &mut Window,
         cx: &mut Context<Self>,
     ) {
         match event {
-            InputEvent::PressEnter { .. } if !self.told(cx).is_empty() => cx.emit(Sent),
+            InputEvent::PressEnter { shift: false, .. } if !self.told(cx).is_empty() => {
+                cx.emit(Sent)
+            }
             InputEvent::Change => cx.notify(),
             _ => {}
         }

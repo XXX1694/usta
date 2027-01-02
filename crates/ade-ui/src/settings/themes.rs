@@ -5,10 +5,10 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, IntoElement, PathPromptOptions, SharedString, Window};
+use gpui_kit::{App, PathPromptOptions, SharedString, Window};
 
-use super::line::Line;
-use crate::choice::{Hang, Options, choice};
+use super::line::{Control, Line, choice};
+use crate::choice::Options;
 use crate::look::community::PAGE;
 use crate::look::own::{Own, file_of};
 use crate::look::shelf::{self, Shelf, why};
@@ -37,7 +37,7 @@ fn list(
     known: Vec<Known>,
     place: Place,
     cx: &App,
-) -> impl IntoElement {
+) -> Control {
     let (wanted, otherwise) = chosen;
     let at = |id: &str| known.iter().position(|(known, _)| known == id);
     let worn = wanted.and_then(at).or_else(|| at(otherwise));
@@ -46,7 +46,6 @@ fn list(
     let options = Options::named(worn.unwrap_or_default(), &all, |at| names[at].clone());
     choice(
         id,
-        Hang::End,
         options,
         move |at: usize, cx| {
             let Some((id, _)) = known.get(at) else {
@@ -173,10 +172,15 @@ fn save(window: &mut Window, cx: &mut App) {
         .detach();
 }
 
-fn files(cx: &App) -> impl IntoElement + use<> {
+fn files(cx: &App) -> Control {
     let bright = cx.theme().foreground;
     let has_room = cx.try_global::<Shelf>().is_some_and(Shelf::has_room);
-    h_flex()
+    let words = [
+        say::themes::of_the_community(),
+        say::themes::save_as_a_file(),
+    ];
+    let adds = has_room.then(say::themes::add_a_theme);
+    let drawn = h_flex()
         .mr(-press::PAD)
         .gap(space::S2)
         .child(
@@ -198,7 +202,8 @@ fn files(cx: &App) -> impl IntoElement + use<> {
                     .word(bright, cx)
                     .on_click(|_, window, cx| add(window, cx)),
             )
-        })
+        });
+    Control::says(words.into_iter().chain(adds), drawn)
 }
 
 pub(super) fn rows(wished: &LookChoice, cx: &App) -> Vec<Line> {

@@ -4,6 +4,7 @@ mod label;
 mod marks;
 mod pace;
 mod paint;
+mod says;
 mod steps;
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]

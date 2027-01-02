@@ -563,7 +563,7 @@ ru = "найти поиск замена текст"
 
 [remark_lines]
 en = "Comment or uncomment the lines"
-ru = "Закомментировать или вернуть строки"
+ru = "Закомментировать или раскомментировать строки"
 
 [move_line_up]
 en = "Move the line up"

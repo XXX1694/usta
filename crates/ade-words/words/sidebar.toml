@@ -65,12 +65,12 @@ en = "Move down"
 ru = "Опустить"
 
 [hooks_installed]
-en = "Claude Code hooks installed"
-ru = "Хуки Claude Code установлены"
+en = "Usta is connected"
+ru = "Usta подключена"
 
 [install_hooks]
-en = "Install Claude Code hooks"
-ru = "Установить хуки Claude Code"
+en = "Write Usta into Claude's settings"
+ru = "Вписать Usta в настройки Claude"
 
 [hooks_unreadable]
 en = "Claude Code settings cannot be read"
@@ -85,8 +85,8 @@ en = "Claude settings are read-only"
 ru = "Настройки Claude только для чтения"
 
 [hooks_off]
-en = "Claude Code hooks are off"
-ru = "Хуки Claude Code выключены"
+en = "Usta is not connected"
+ru = "Usta не подключена"
 
 [remove_from_usta]
 en = "Remove from Usta…"

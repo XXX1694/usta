@@ -23,7 +23,7 @@ ru = "не проверено"
 
 [files_returned]
 en = "files were put back"
-ru = "файлы вернули к прежним"
+ru = "файлы возвращены"
 
 [commit]
 with = ["subject"]

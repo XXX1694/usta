@@ -5,7 +5,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::MotionReveal;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -28,6 +27,7 @@ use crate::ids;
 use crate::role::Role;
 use crate::session::{first_sentences, first_words};
 use crate::shortcuts::FocusComposer;
+use crate::tip;
 use crate::tokens::{Type, face, radius, size, space, team};
 use crate::widgets::{dot, inline_icon};
 use crate::words::Words as _;
@@ -172,7 +172,7 @@ impl TeamView {
             .role(Aria::Heading)
             .aria_label(spoken)
             .test_support()
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx));
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx));
         h_flex()
             .flex_none()
             .w_full()

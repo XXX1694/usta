@@ -504,6 +504,7 @@ fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppCont
         of_a_subagent(of, &mut asked)
     });
     let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+    let denied = ids::permission_card(answered.id);
     desk.tell(vec![answered], AgentStatus::Working);
     pass(4, desk.cx);
     let up = ScrollDelta::Pixels(point(px(0.), px(150.)));
@@ -513,7 +514,13 @@ fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppCont
     let there = desk.top();
     pass(FRAMES, desk.cx);
     assert_eq!(desk.top(), there);
-    assert!(desk.shows(ids::JUMP_TO_LATEST));
+    assert!(desk.shows(denied), "the last line is in sight");
+    assert!(!desk.shows(ids::JUMP_TO_LATEST));
+    let more = (0..40).map(|_| note(&desk.session)).collect();
+    desk.tell(more, AgentStatus::Working);
+    pass(FRAMES, desk.cx);
+    assert_eq!(desk.top(), there, "the reader stays");
+    assert!(desk.shows(ids::JUMP_TO_LATEST), "and there is more below");
 }
 
 #[gpui_kit::test]

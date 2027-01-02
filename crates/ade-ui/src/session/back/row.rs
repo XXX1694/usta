@@ -1,6 +1,5 @@
 use ade_core::{Checkpoint, EventId, ToolRow, TraceKind, TracePayload};
 use ade_words as say;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Role, SharedString, TestSupportExt, Window, div};
@@ -10,6 +9,7 @@ use crate::emblem::emblem;
 use crate::marks::tool_icon;
 use crate::session::SessionView;
 use crate::session::sheet::Sheet;
+use crate::tip;
 use crate::tokens::{Type, inner_ring, radius, sheet, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
@@ -110,7 +110,7 @@ pub(in crate::session) fn row(
                         .child(say::back::undo()),
                 )
             }),
-        false => body.tooltip(move |window, cx| Tooltip::new(why_not).build(window, cx)),
+        false => body.tooltip(move |window, cx| tip::words(why_not).build(window, cx)),
     };
     div()
         .relative()

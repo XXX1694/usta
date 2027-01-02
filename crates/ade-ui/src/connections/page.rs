@@ -5,7 +5,6 @@ use ade_services::Known;
 use ade_words as say;
 use chrono::Local;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, SharedString, Stateful, Window, div};
@@ -24,6 +23,7 @@ use crate::ids;
 use crate::page;
 use crate::projects;
 use crate::settings::line::Line;
+use crate::tip;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
@@ -112,7 +112,21 @@ pub(super) fn takes(
 
 fn tipped(row: Stateful<Div>, told: impl Into<SharedString>) -> Stateful<Div> {
     let told = told.into();
-    row.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+    row.tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
+}
+
+fn not_understood(line: &str, is_first: bool, cx: &App) -> Stateful<Div> {
+    let named = is_first.then(|| page::hint(say::connections::unknown_state(), cx));
+    let said = SharedString::from(line.to_owned());
+    let words = v_flex()
+        .min_w_0()
+        .children(named)
+        .child(div().min_w_0().child(said));
+    let strange = page::entry(ids::connection(line))
+        .type_body()
+        .text_color(cx.theme().muted_foreground)
+        .child(words);
+    tipped(strange, say::connections::unknown_state())
 }
 
 fn row(
@@ -208,7 +222,7 @@ fn head(
     project: Option<ProjectId>,
     connections: &Connections,
     cx: &App,
-) -> Stateful<Div> {
+) -> Line {
     let quiet = cx.theme().muted_foreground;
     let known = cockpit.read(cx);
     let checked = project.and_then(|project| connections.checked(project));
@@ -218,16 +232,20 @@ fn head(
             .map(|project| project.name.clone())
             .unwrap_or_default()
     };
+    let titled = match project {
+        None => say::connections::no_projects_yet().to_owned(),
+        Some(project) => when(&name(project), checked),
+    };
     let title = match project {
         None => div()
             .type_body()
             .text_color(quiet)
-            .child(say::connections::no_projects_yet())
+            .child(SharedString::from(titled.clone()))
             .into_any_element(),
         Some(project) => {
             let all: Vec<ProjectId> = known.state().projects().iter().map(|it| it.id).collect();
             let options = Options::named(project, &all, name);
-            let options = options.shown_as(when(&name(project), checked));
+            let options = options.shown_as(titled.clone());
             let target = known.connections().clone();
             choice(
                 ids::CONNECTIONS_PROJECT,
@@ -247,28 +265,33 @@ fn head(
         false => trouble(checked).unwrap_or(say::connections::starts_the_servers()),
     };
     let target = cockpit.clone();
+    let checks = match checked {
+        Some(_) => say::connections::check_again(),
+        None => say::connections::check(),
+    };
     let check = Button::new(ids::CONNECTIONS_CHECK)
-        .label(match checked {
-            Some(_) => say::connections::check_again(),
-            None => say::connections::check(),
-        })
+        .label(checks)
         .offered(cx.theme().foreground, cx)
         .idle(cx, is_checking)
         .on_click(move |_, _, cx| check_now(&target, cx));
-    let act = match project {
-        Some(_) => check,
-        None => projects::adds(cockpit, cx),
+    let (acts, act) = match project {
+        Some(_) => (checks, check),
+        None => (say::new_session::add_project(), projects::adds(cockpit, cx)),
     };
-    page::entry(ids::CONNECTIONS_HEAD)
+    let below = project.map(|_| below);
+    let written = [Some(titled.as_str()), below, Some(acts)];
+    let written = written.into_iter().flatten().collect::<Vec<_>>();
+    let drawn = page::entry(ids::CONNECTIONS_HEAD)
         .child(
             v_flex()
                 .flex_1()
                 .min_w_0()
                 .items_start()
                 .child(title)
-                .children(project.map(|_| page::hint(below, cx))),
+                .children(below.map(|below| page::hint(below, cx))),
         )
-        .child(h_flex().flex_none().child(act))
+        .child(h_flex().flex_none().child(act));
+    Line::told(written.join("\n"), drawn)
 }
 
 pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Line>> {
@@ -281,11 +304,21 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
     let checked = project.and_then(|project| connections.checked(project));
     let is_unchecked = project.is_some() && checked.is_none();
     let row = |id: String, told: Told| {
-        let said = format!("{}\n{}", told.name, say::connections::connections());
+        let way = told.way.as_ref().map(Way::label);
+        let written = [
+            Some(told.name.as_str()),
+            told.aside.as_deref(),
+            told.unseen.filter(|_| !is_unchecked),
+            told.state,
+            told.detail.as_deref(),
+            way,
+            Some(say::connections::connections()),
+        ];
+        let said = written.into_iter().flatten().collect::<Vec<_>>().join("\n");
         Line::told(said, row(id, told, cockpit, project, is_unchecked, cx))
     };
     let head = head(cockpit, project, connections, cx);
-    let mut rows = vec![Line::told(say::connections::check(), head)];
+    let mut rows = vec![head];
     for tool in Tool::ALL {
         let way_in = tool.kind().and_then(|kind| known.way_in_to_a(kind));
         let told = of_a_tool(tool, connections, way_in);
@@ -297,7 +330,9 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
         let weighed = connections.weights().of(chosen);
         for told in cards(checked, weighed) {
             let is_open = connections.is_unfolded(chosen, &told.key);
-            let said = format!("{}\n{}", told.spoken(), say::connections::connections());
+            let way = told.way.as_ref().map(Way::label).unwrap_or_default();
+            let all = say::connections::connections();
+            let said = format!("{}\n{way}\n{all}", told.spoken());
             rows.push(Line::told(said, card(&told, is_open, cockpit, project, cx)));
         }
         after_the_cards.extend(counting(cockpit, chosen, connections, cx));
@@ -310,12 +345,9 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
         after_the_cards.push(row(known.name().to_owned(), told));
     }
     if let Some(servers) = servers {
-        for line in &servers.unknown {
-            let said = line.clone();
-            let line = SharedString::from(line.clone());
-            let strange = page::quiet_row(ids::connection(&line), line, cx);
-            let strange = tipped(strange, say::connections::unknown_state());
-            after_the_cards.push(Line::told(said, strange));
+        for (at, line) in servers.unknown.iter().enumerate() {
+            let strange = not_understood(line, at == 0, cx);
+            after_the_cards.push(Line::told(line.clone(), strange));
         }
         if !servers.warnings.is_empty() {
             let shown = servers.warnings.iter().take(MOST_WARNINGS);
@@ -325,7 +357,8 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
                 say::connections::claude_warns(),
                 cx,
             );
-            after_the_cards.push(Line::told(shown.clone(), tipped(warns, shown)));
+            let said = format!("{}\n{shown}", say::connections::claude_warns());
+            after_the_cards.push(Line::told(said, tipped(warns, shown)));
         }
     }
     let ends_the_cards = project.is_some();

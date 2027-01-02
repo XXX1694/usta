@@ -5,7 +5,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::{Tab, Tabs};
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App, Entity, Pixels, SharedString, TestSupportExt, Window, div};
@@ -20,6 +19,7 @@ use crate::files::menu::past_versions;
 use crate::names::{Script, short_title};
 use crate::shortcuts::ToggleCode;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, face, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
@@ -127,9 +127,7 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
                             .type_note()
                             .text_color(fill::idle(cx))
                             .child(SharedString::from(folder))
-                            .tooltip(move |window, cx| {
-                                Tooltip::new(whole.clone()).build(window, cx)
-                            })
+                            .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx))
                     }))
                     .child(sign)
                     .test_support()

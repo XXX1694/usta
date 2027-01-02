@@ -5,8 +5,8 @@ use gpui_kit::{
     App, Div, Entity, KeyDownEvent, MouseButton, Role, ScrollHandle, SharedString, Stateful, Window,
 };
 
+use super::fold::Fold;
 use super::lanes::Lane;
-use super::sections::Fold;
 use crate::cockpit::Both;
 use crate::focus::{Keyboard as _, Walk};
 use crate::ids;

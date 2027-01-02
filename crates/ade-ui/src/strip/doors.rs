@@ -1,7 +1,5 @@
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -18,6 +16,7 @@ use crate::look::ActiveLook as _;
 use crate::shortcuts::{NewSession, NextNeedsYou, OpenPalette, TogglePanel, ToggleSidebar};
 use crate::surface::{capsule, chrome_row};
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, size, strip as measure};
 use crate::widgets::{brand_mark, dot, inline_icon};
 use crate::{bar, command_palette, fill, home, ids, new_session, release};
@@ -70,7 +69,11 @@ fn told_with(
     action: impl Action + Clone,
 ) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let told = told.into();
-    move |window, cx| words(&told).action(&action, None).build(window, cx)
+    move |window, cx| {
+        tip::words(told.clone())
+            .action(&action, None)
+            .build(window, cx)
+    }
 }
 
 pub(super) fn hinted(
@@ -88,12 +91,7 @@ pub(super) fn hinted(
 
 fn named(told: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let told = told.into();
-    move |window, cx| words(&told).build(window, cx)
-}
-
-fn words(told: &SharedString) -> Tooltip {
-    let told = told.clone();
-    Tooltip::element(move |_, _| div().child(told.clone()).test_text(told.clone()))
+    move |window, cx| tip::words(told.clone()).build(window, cx)
 }
 
 impl Strip {

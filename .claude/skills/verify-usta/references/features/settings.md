@@ -5,7 +5,7 @@ One page of islands that applies at once: a list of the chapters with a search a
 ## Sub-features
 
 - `set-chapters`: the list at the left names every chapter, a click or Enter brings its island to the top, and the list shows where the page stands.
-- `set-search`: `cmd-f` and words narrow the page to the chapters and rows that hold them, by the name of a setting and by what is told about it; a shortcut is found by its name or its keys.
+- `set-search`: `cmd-f` and words narrow the page to the chapters and rows that hold them, by the name of a setting, by what is told about it and by the words of its buttons and its chosen value; a shortcut is found by its name or its keys.
 - `set-new-sessions`: model, effort, permissions and orchestrator of new sessions.
 - `set-claude`: device tools without asking, asking before what cannot be undone.
 - `set-terminal`: size of the letters and Option as Meta.

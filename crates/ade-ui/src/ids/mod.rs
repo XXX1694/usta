@@ -32,6 +32,7 @@ mod pr;
 mod preview;
 mod project;
 mod proof;
+mod qa;
 mod queue;
 mod readiness;
 mod rule;
@@ -78,6 +79,7 @@ pub use pr::*;
 pub use preview::*;
 pub use project::*;
 pub use proof::*;
+pub use qa::*;
 pub use queue::*;
 pub use readiness::*;
 pub use rule::*;
@@ -106,6 +108,7 @@ pub const TITLE_WAITING: &str = "title-waiting";
 pub const TITLE_MISSED: &str = "title-missed";
 pub const HOME_KEYS: &str = "home-keys";
 pub const HOME_SCROLL: &str = "home-scroll";
+pub const HOME_GOES_ON: &str = "home-goes-on";
 pub const HOME_PROJECTS: &str = "home-projects";
 pub const SESSION_PIN: &str = "session-pin";
 pub const SESSION_TOLD: &str = "session-told";
@@ -140,7 +143,6 @@ pub const CHANGES_CONFLICTS: &str = "changes-conflicts";
 pub const CHANGES_BEGIN_BRANCH: &str = "changes-begin-branch";
 pub const CHANGES_MERGE_SLOT: &str = "changes-merge-slot";
 pub const PREVIEW_SURFACES: &str = "preview-surfaces";
-pub const QA_CARD: &str = "qa-card";
 pub const TERMINAL_TABS: &str = "terminal-tabs";
 pub const TERMINAL_NEW: &str = "terminal-new";
 pub const TERMINAL_MAXIMIZE: &str = "terminal-maximize";
@@ -297,16 +299,8 @@ pub fn effort_level(id: SessionId) -> ElementId {
     scoped("effort-level", id.to_string())
 }
 
-pub fn qa_capture(id: EventId) -> ElementId {
-    scoped("qa-capture", id.to_string())
-}
 pub const SESSION_RUN: &str = "session-run";
-pub const QA_RESULT: &str = "qa-result";
-pub const QA_MORE: &str = "qa-more";
 
-pub fn qa_step(id: EventId) -> ElementId {
-    scoped("qa-step", id.to_string())
-}
 pub const PICTURE: &str = "picture";
 pub const RUNTIME_REQUESTS: &str = "runtime-requests";
 pub const RUNTIME_CHECKS: &str = "runtime-checks";

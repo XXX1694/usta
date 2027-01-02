@@ -2,15 +2,17 @@ use ade_project::{Document, Kit, KitKind, model_in};
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
 use ade_ui::project::knowledge::Fold;
+use ade_ui::trash::Trash;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext, point, px};
+use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
 use tempfile::TempDir;
 
 use crate::support::settings::{Desk, click, desk, typed};
 use crate::support::{frame, open};
 
 const PAGE: f32 = 4000.;
+const ROUND: f32 = 14.;
 
 fn unfold(desk: &Desk, cx: &mut VisualTestContext) {
     desk.view.update(cx, |view, cx| {
@@ -31,6 +33,8 @@ fn save(cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
+    let bin = TempDir::new().unwrap();
+    cx.update(|cx| cx.set_global(Trash::Folder(bin.path().to_path_buf())));
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, |_| {}, cx);
     desk.show(ProjectTab::Kit, cx);
@@ -182,6 +186,10 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
     });
     frame(cx);
     assert!(!kit.has(KitKind::Skill, "sql-reviewer"));
+    assert!(
+        bin.path().join("sql-reviewer/SKILL.md").is_file(),
+        "a removed skill waits in the Trash"
+    );
     cx.update(|window, _| {
         assert!(
             window
@@ -243,5 +251,27 @@ fn a_folder_without_prompts_is_told_beside_the_button(cx: &mut TestAppContext) {
         let button = window.find(ids::knowledge_tools(KitKind::Skill)).bounds();
         let note = window.find(ids::KIT_NOTE).bounds();
         assert!(note.top() >= button.bottom(), "{button:?} {note:?}");
+    });
+}
+
+#[gpui_kit::test]
+fn the_cut_of_a_scrolled_page_keeps_clear_of_its_round_corners(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let desk = desk(&shell, |_| {}, cx);
+    desk.show(ProjectTab::Kit, cx);
+    unfold(&desk, cx);
+    cx.simulate_resize(size(px(880.), px(640.)));
+    cx.update(|window, cx| {
+        let down = ScrollDelta::Pixels(point(px(0.), px(-PAGE)));
+        window.scroll(ids::PROJECT_SCROLL, down, cx);
+    });
+    frame(cx);
+    cx.update(|window, _| {
+        let page = window.find(ids::PROJECT_SCROLL).bounds();
+        let cut = window.find(ids::PAGE_EDGE).bounds();
+        assert!(
+            cut.left() >= page.left() + px(ROUND) && cut.right() <= page.right() - px(ROUND),
+            "{cut:?} reaches a round corner of {page:?}"
+        );
     });
 }

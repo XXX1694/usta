@@ -1,4 +1,4 @@
-use ade_core::forge::{Check, Gate, Joins, Outcome, PrState, Review};
+use ade_core::forge::{Check, Gate, Joins, MendStand, Mending, Outcome, PrState, Review};
 use ade_words::{Tongue, said_in};
 use chrono::TimeDelta;
 
@@ -339,4 +339,25 @@ fn a_merge_request_is_called_so() {
     let id = Repo::at("git@gitlab.com:harbor/app.git").unwrap().pr(7);
     let told = line(&Followed::found(&id, "feature/splits"));
     assert_eq!(told.line, say::pr::is_open(say::pr::name_on_gitlab(7)));
+}
+
+#[test]
+fn a_pr_that_claude_mends_wears_the_sign_of_work() {
+    let failed = pr(&[("test", Outcome::Failed)]);
+    let (id, followed) = (failed.id.clone(), followed(failed));
+    let mended = |stand: MendStand| {
+        let mending = Mending {
+            pr: id.clone(),
+            head: None,
+            stand,
+        };
+        line(&followed).mended_by(Some(&mending), noon())
+    };
+    let fixes = mended(MendStand::Fixes {
+        nth: 1,
+        checks: vec!["test".to_owned()],
+    });
+    assert_eq!(fixes.sign, Some(PrSign::Mends));
+    assert_eq!(fixes.step, Some(PrStep::StopFixing));
+    assert_ne!(mended(MendStand::Armed).sign, Some(PrSign::Mends));
 }

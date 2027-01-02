@@ -6,7 +6,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::transition;
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, Size, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -21,6 +20,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::{self, Edge, Reveal};
+use crate::tip;
 use crate::tokens::{Type, radius, shelf as shape, space};
 use crate::widgets::row_icon;
 
@@ -149,7 +149,7 @@ fn piece(
             view.piece_key(id, event, window, cx);
         }))
         .when_some(hint, |body, hint| {
-            body.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            body.tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
         })
         .child(
             square(shape::TILE, cx)

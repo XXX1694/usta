@@ -4,10 +4,11 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, SharedString, TestSupportExt};
+use gpui_kit::{App, SharedString, TestSupportExt, div};
 
-use crate::tokens::{space, width};
-use crate::widgets::{Idle as _, inline_icon, mono};
+use super::line::Control;
+use crate::tokens::{Type, space, width};
+use crate::widgets::{Idle as _, inline_icon};
 use crate::{ids, prefs};
 
 const FONT_STEP: f32 = 1.;
@@ -60,7 +61,7 @@ impl Stepper {
         }
     }
 
-    pub(super) fn drawn(self, cx: &App) -> impl IntoElement + use<> {
+    pub(super) fn drawn(self, cx: &App) -> Control {
         let step = |id: &'static str, icon: IconName, name: &'static str, by: Option<Change>| {
             Button::new(id)
                 .ghost()
@@ -73,7 +74,8 @@ impl Stepper {
                 })
         };
         let [smaller, shown, larger] = self.ids;
-        h_flex()
+        let size = SharedString::from(self.shown);
+        let drawn = h_flex()
             .mr(-space::ICON_EDGE)
             .gap(space::S1)
             .child(step(
@@ -83,8 +85,12 @@ impl Stepper {
                 self.smaller,
             ))
             .child(
-                mono(SharedString::from(self.shown), cx)
+                div()
                     .id(shown)
+                    .type_body()
+                    .tabular()
+                    .whitespace_nowrap()
+                    .child(size.clone())
                     .w(width::FIGURE)
                     .text_center()
                     .test_support(),
@@ -94,6 +100,7 @@ impl Stepper {
                 IconName::Plus,
                 say::settings::larger(),
                 self.larger,
-            ))
+            ));
+        Control::says([size], drawn)
     }
 }

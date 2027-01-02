@@ -2,10 +2,11 @@ use ade_devices::live::Live;
 use ade_mcp::News;
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, Window, div,
+};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -14,6 +15,7 @@ use crate::agent_look::sign_of;
 use crate::emblem::emblem;
 use crate::ids;
 use crate::role::Role;
+use crate::tip;
 use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
 use crate::tokens::size::{ICON, ROW as LINE};
@@ -92,12 +94,12 @@ impl Screen {
     }
 
     pub(super) fn is_said_of_several(&self) -> bool {
-        !self.is_narrow() && !self.line.shared_by.is_empty()
+        !self.is_short() && !self.line.shared_by.is_empty()
     }
 
-    pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn holder(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
-            let (name, whole) = match (self.is_narrow(), self.is_waited_for()) {
+            let (name, whole) = match (self.is_short(), self.is_waited_for()) {
                 (true, true) => (say::glass::you(), say::glass::agent_waits()),
                 (true, false) => (say::glass::you(), say::glass::you_have_it()),
                 (false, true) => (say::glass::agent_waits(), say::glass::agent_waits()),
@@ -115,16 +117,26 @@ impl Screen {
         match who.and_then(|who| who.kind.clone()) {
             Some(kind) => {
                 let id = ids::live_button(&self.key, "role");
-                let icon = Role::of(&kind).icon();
+                let role = Role::of(&kind);
                 let ink = cx.theme().muted_foreground;
-                self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink), whole)
+                let name = Some(role.noun()).filter(|name| self.names_a_role(name, window, cx));
+                let who = h_flex()
+                    .gap(space::S1)
+                    .child(emblem(id, role.icon(), kind, LINE.px(), ink))
+                    .children(name.map(|name| {
+                        div()
+                            .id(ids::live_button(&self.key, "role-name"))
+                            .child(name)
+                            .test_support()
+                    }));
+                self.held_by(sign, who, whole)
             }
             None => self.held_by(sign, SharedString::from(self.agent_has_it()), whole),
         }
     }
 
     pub(super) fn agent_has_it(&self) -> &'static str {
-        match self.is_narrow() {
+        match self.is_short() {
             true => say::glass::agent(),
             false => say::glass::agent_uses_it(),
         }
@@ -176,7 +188,7 @@ impl Screen {
             .h(LINE.px())
             .items_center()
             .child(sign)
-            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx));
+            .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx));
         self.holding()
             .child(sign)
             .child(h_flex().flex_none().h(LINE.px()).child(who))

@@ -118,6 +118,7 @@ pub mod terminal;
 pub mod terminals;
 pub mod text_size;
 mod theme;
+mod tip;
 pub mod tips;
 pub mod toasts;
 mod tokens;

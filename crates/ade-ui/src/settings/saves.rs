@@ -6,7 +6,7 @@ use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, App};
 
-use super::line::Line;
+use super::line::{Control, Line};
 use crate::choice::menu_of;
 use crate::editor::page::leaving;
 use crate::ids;
@@ -46,7 +46,7 @@ pub(super) fn on_save(cx: &App) -> Line {
             .join(", "),
     };
     let button = Button::new(ids::SETTINGS_FORM_ON_SAVE)
-        .label(told)
+        .label(told.clone())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .opens(cx);
@@ -65,5 +65,10 @@ pub(super) fn on_save(cx: &App) -> Line {
             })
         },
     );
-    Line::setting(say::settings::format_on_save, Aside::default(), menu, cx)
+    Line::setting(
+        say::settings::format_on_save,
+        Aside::default(),
+        Control::says([told], menu),
+        cx,
+    )
 }

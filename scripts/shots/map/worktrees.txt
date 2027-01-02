@@ -5,5 +5,5 @@ type shop
 wait 900
 key enter
 wait 1500
-click label:Worktrees
+click id:project-tabs-4
 wait 1000

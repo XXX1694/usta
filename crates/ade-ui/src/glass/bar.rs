@@ -3,7 +3,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -14,6 +13,7 @@ use super::screen::Screen;
 use crate::fill;
 use crate::ids;
 use crate::surface::Card;
+use crate::tip;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
@@ -86,6 +86,7 @@ impl Screen {
 
     pub(super) fn bar(&self, focused: bool, window: &Window, cx: &Context<Self>) -> AnyElement {
         let said = self.said(focused, window, cx);
+        let is_unsaid = self.is_brief() && self.can_be_touched() && self.unpainted.is_none();
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
         let why = source.not_the_best.as_deref();
@@ -101,9 +102,10 @@ impl Screen {
                 .flex_none()
                 .text_color(fill::idle(cx))
                 .child(SharedString::from(say::again(&source.name).into_owned()))
-                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
+                .tooltip(move |window, cx| tip::words(why.clone()).build(window, cx))
                 .test_support()
         });
+        let unsaid = is_unsaid.then(|| said.word.clone());
         let state = h_flex()
             .id(if self.unpainted.is_some() {
                 ids::live_unpainted(&self.key)
@@ -119,9 +121,11 @@ impl Screen {
             })
             .gap(space::S2)
             .child(dot(said.color))
-            .child(div().min_w_0().truncate().child(said.word))
-            .when_some(said.note.or(left_out), |state, note| {
-                state.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+            .when(!is_unsaid, |state| {
+                state.child(div().min_w_0().truncate().child(said.word))
+            })
+            .when_some(said.note.or(left_out).or(unsaid), |state, note| {
+                state.tooltip(move |window, cx| tip::words(note.clone()).build(window, cx))
             })
             .test_support();
         let who = h_flex()
@@ -130,7 +134,7 @@ impl Screen {
             .gap(space::S3)
             .child(state)
             .children(second)
-            .child(self.holder(cx));
+            .child(self.holder(window, cx));
         let who = div()
             .relative()
             .h(size::ROW)
@@ -172,7 +176,7 @@ impl Screen {
                 h_flex()
                     .gap(space::S2)
                     .child(dot(transparent_black()))
-                    .child(say::glass::live()),
+                    .children((!self.is_brief()).then(say::glass::live)),
             )
             .children(second.map(SharedString::from))
             .child(self.room_of_the_holder())

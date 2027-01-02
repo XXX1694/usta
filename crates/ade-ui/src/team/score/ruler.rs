@@ -1,7 +1,6 @@
 use std::rc::Rc;
 
 use ade_words as say;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -17,6 +16,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, radius, score, team};
 
 fn away_from(line: f32, at: f32, lanes: Lanes) -> f32 {
@@ -141,8 +141,7 @@ impl TeamView {
                 }),
             )
             .when(!self.is_held, |ruler| {
-                ruler
-                    .tooltip(|window, cx| Tooltip::new(say::team::pull_it_back()).build(window, cx))
+                ruler.tooltip(|window, cx| tip::words(say::team::pull_it_back()).build(window, cx))
             });
         let (_, hand) = around.pointed.clone();
         hand.follows(ruler).test_support().into_any_element()

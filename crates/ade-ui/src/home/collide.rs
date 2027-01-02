@@ -301,9 +301,7 @@ impl Piece {
         let places = match (self.collision.ground, met.places) {
             (Collides::OneFolder, _) => None,
             (Collides::TwoCopies, 0) => Some(say::collide::other_places().to_owned()),
-            (Collides::TwoCopies, places) => {
-                Some(say::collide::places_will_collide(places as usize))
-            }
+            (Collides::TwoCopies, places) => Some(say::collide::places(places as usize)),
         };
         let name = div()
             .flex_none()

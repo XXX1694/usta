@@ -3,7 +3,8 @@ mod play;
 use std::time::Duration;
 
 use ade_devices::live::Place;
-use ade_mcp::{Caller, Deed, News};
+use ade_mcp::{Caller, Deed, Look, News};
+use ade_words::{Tongue, here};
 
 use super::marks::{Mark, Tone};
 use super::pace::Next;
@@ -31,7 +32,7 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
     let landed = play.after(Duration::ZERO).remove(0);
     assert_eq!(
         landed.said.map(|(words, _)| words).as_deref(),
-        Some("Did Tap Sign in")
+        Some("Tapped Sign in")
     );
     let frames = |(mark, _): &(Mark, f32)| matches!(mark, Mark::Frame { .. });
     assert!(
@@ -45,6 +46,20 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
         play.after(time::LEAVES).is_empty(),
         "and leaves after a while"
     );
+}
+
+#[test]
+fn a_cursor_speaks_the_tongue_of_the_window() {
+    let _here = here(Tongue::Russian);
+    let mut play = Play::new(false);
+    let act = play.act(None, Deed::Tap, Some(area(0.5, 0.3)), "Tap Settings");
+    let doing = play.after(MS * 16).remove(0);
+    let said = ("Нажимает на Settings".to_owned(), Tone::Plain);
+    assert_eq!(doing.whole, said.0);
+    assert_eq!(doing.said, Some(said));
+    play.after(time::FAR);
+    play.hear(News::Landed { act });
+    assert_eq!(play.after(MS).remove(0).whole, "Нажал на Settings");
 }
 
 #[test]
@@ -224,7 +239,13 @@ fn a_proof_that_comes_a_moment_later_moves_no_wrong_cursor() {
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].by.agent.as_deref(), Some("a1"));
 
-    play.began(None, false, Deed::Look, None, "Read the screen");
+    play.began(
+        None,
+        false,
+        Deed::Look(Look::Screen),
+        None,
+        "Read the screen",
+    );
     let shown = play.after(time::PROOF + MS);
     assert_eq!(shown.len(), 2, "without a proof it is the session's agent");
 }

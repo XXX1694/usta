@@ -6,24 +6,22 @@ use ade_core::{Asked, AskedKind, EventId, PermissionDecision, Wish};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::input::{Escape, Input, InputState};
-use gpui_kit::component::tooltip::Tooltip;
+use gpui_kit::component::input::Escape;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Role, SharedString, Stateful, TestSupportExt, div,
-};
+use gpui_kit::{AnyElement, App, Div, Role, SharedString, Stateful, TestSupportExt, div};
 
-use super::answers::{Answers, decide, explained};
+use super::answers::{Answers, decide, explained, wrapping};
 use super::body::{body, count, hands_the_keyboard_on, noted_card};
+use super::field::{on_its_last_line, written};
 use super::rest::not_yet;
 use super::stated::{consequence, on_a_server, stated, why_fetched};
 use super::worded::{always, is_about_edits, is_remembered, note, rules, sentence};
 use super::{Held, moved, quiet, slip, title_line};
 use crate::ids;
 use crate::motion::Reveal;
+use crate::tip;
 use crate::tokens::{Type, press, size, space};
-use crate::voice::{Spoken as _, Spot};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 
@@ -113,8 +111,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             let whole = asked.filter(|asked| is_a_guest || asked.lasting.is_some());
             let whole = whole.map(|asked| sentence(&rules(asked)));
             let spoken = whole.as_ref().map(|whole| format!("{label}. {whole}"));
-            let always = button("always")
-                .label(label)
+            let always = wrapping(button("always"), label)
                 .when_some(spoken, |always, spoken| always.accessibility_label(spoken))
                 .when_some(whole, explained);
             Some((PermissionDecision::AllowAlways, always))
@@ -178,36 +175,6 @@ fn warning(text: String, cx: &App) -> Div {
                 .child(sign),
         )
         .child(div().flex_1().min_w_0().child(SharedString::from(text)))
-}
-
-pub(super) fn written(
-    id: ElementId,
-    words: &Entity<InputState>,
-    label: impl Into<SharedString>,
-    sent: bool,
-    cx: &App,
-) -> Stateful<Div> {
-    let theme = cx.theme();
-    let ring = theme.ring;
-    let input = Input::new(words)
-        .aria_label(label)
-        .appearance(false)
-        .type_body()
-        .disabled(sent);
-    let field = div().flex_1().min_w_0().ml(-size::FIELD_INSET).child(input);
-    let field = match sent {
-        true => field,
-        false => field.spoken(Spot::line(id.clone(), words), cx),
-    };
-    h_flex()
-        .id(id)
-        .w_full()
-        .pb(space::S1)
-        .gap(space::S2)
-        .border_b_1()
-        .border_color(theme.input)
-        .in_focus(move |line| line.border_color(ring))
-        .child(field)
 }
 
 pub(crate) fn face(
@@ -299,7 +266,7 @@ pub(crate) fn face(
         let field = written(reason, &held.reason, say::cards::instead(), sent, cx)
             .track_focus(&held.field)
             .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
-            .children(send)
+            .children(send.map(on_its_last_line))
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
@@ -327,7 +294,7 @@ pub(crate) fn face(
                     beneath(task, cx)
                         .id(ids::permission_action(id, "task"))
                         .truncate()
-                        .tooltip(move |window, cx| Tooltip::new(who.clone()).build(window, cx))
+                        .tooltip(move |window, cx| tip::words(who.clone()).build(window, cx))
                         .test_support()
                 }))
                 .children(path.filter(|_| !plan).map(|path| {
@@ -378,7 +345,7 @@ fn heading(id: EventId, title: String, path: Option<&str>) -> impl IntoElement +
     let title = title.id(ids::permission_action(id, "title"));
     title
         .when_some(path, |title, path| {
-            title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+            title.tooltip(move |window, cx| tip::words(path.clone()).build(window, cx))
         })
         .test_support()
 }

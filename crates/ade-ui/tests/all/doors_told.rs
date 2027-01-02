@@ -1,5 +1,7 @@
+use std::sync::Arc;
 use std::time::Duration;
 
+use ade_core::{AgentStatus, BusEvent};
 use ade_ui::ids;
 use ade_words as say;
 use gpui_kit::base::test_support::texts;
@@ -7,9 +9,10 @@ use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, TestAppContext};
 
+use crate::bar::plan;
 use crate::strip::{Desk, desk};
-use crate::support::frame;
 use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
+use crate::support::{feed, frame, open_session, project, session};
 
 const UNTIL_A_TOOLTIP_SHOWS: Duration = Duration::from_secs(2);
 
@@ -39,6 +42,28 @@ fn a_door_of_the_strip_says_its_name_to_a_resting_pointer(cx: &mut TestAppContex
     rests_on(&mut desk, ids::STRIP_SEARCH);
     waits(&mut desk);
     assert_eq!(hints(&mut desk), [say::sidebar::search()]);
+}
+
+#[gpui_kit::test]
+fn the_doors_home_and_to_the_limits_say_where_they_lead(cx: &mut TestAppContext) {
+    let mut desk = desk(2, cx);
+    let mut limited = session(&project("harbor"), "Limits", AgentStatus::Working);
+    limited.plan = Some(plan(41));
+    feed(
+        &desk.shell,
+        desk.cx,
+        vec![BusEvent::Session(Arc::new(limited.clone()))],
+    );
+    open_session(&desk.shell, desk.cx, limited.id);
+    pass(UNTIL_IT_STANDS, desk.cx);
+    for (door, told) in [
+        (ids::STRIP_HOME, say::commands::home()),
+        (ids::STRIP_LIMITS, say::usage::usage()),
+    ] {
+        rests_on(&mut desk, door);
+        waits(&mut desk);
+        assert_eq!(hints(&mut desk), [told], "{door}");
+    }
 }
 
 #[gpui_kit::test]

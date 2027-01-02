@@ -5,15 +5,15 @@ use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, Entity, Pixels, ScrollHandle, TestSupportExt, Window, div,
+    AnyElement, App, ElementId, Entity, Pixels, ScrollHandle, TestSupportExt, Window, div,
 };
 
 use self::chapters::Chapter;
 use self::index::Index;
 use self::isle::Isle;
-use self::line::{Line, Sought};
+use self::line::{Control, Line, Sought, Switched, choice};
 use self::stepper::Stepper;
-use crate::choice::{Hang, Options, choice};
+use crate::choice::Options;
 use crate::closed::Part;
 use crate::cockpit::Cockpit;
 use crate::connections::connections;
@@ -56,8 +56,8 @@ fn switch(
     name: &'static str,
     on: bool,
     set: impl Fn(&mut Prefs, bool) + 'static,
-) -> impl IntoElement {
-    div()
+) -> Switched {
+    let switch = div()
         .id(id)
         .child(
             Switch::new(ElementId::from((ElementId::from(id), "switch")))
@@ -69,12 +69,13 @@ fn switch(
                     prefs::change(cx, |prefs| set(prefs, wanted));
                 }),
         )
-        .test_support()
+        .test_support();
+    Switched(switch.into_any_element())
 }
 
-fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
+fn motion_choice(chosen: Option<bool>, cx: &App) -> Control {
     let reduced = cx.reduce_motion();
-    h_flex()
+    let drawn = h_flex()
         .gap(space::S2)
         .when(chosen.is_some(), |row| {
             row.child(
@@ -91,7 +92,8 @@ fn motion_choice(chosen: Option<bool>, cx: &App) -> impl IntoElement {
             |prefs, on| {
                 prefs.reduce_motion = Some(on);
             },
-        ))
+        ));
+    Control::says(chosen.map(|_| say::settings::follow_macos()), drawn)
 }
 
 fn motion_aside(chosen: Option<bool>) -> Aside {
@@ -110,7 +112,6 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Isle {
                 Aside::told(say::settings::newest()),
                 choice(
                     ids::SETTINGS_MODEL,
-                    Hang::End,
                     Options::known(chosen.default_model, &ModelChoice::ALL, ModelChoice::label),
                     |model, cx| prefs::change(cx, |prefs| prefs.default_model = model),
                     cx,
@@ -122,7 +123,6 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Isle {
                 Aside::default(),
                 choice(
                     ids::SETTINGS_EFFORT,
-                    Hang::End,
                     Options::known(chosen.default_effort, &Effort::ALL, Effort::label),
                     |effort, cx| prefs::change(cx, |prefs| prefs.default_effort = effort),
                     cx,
@@ -134,7 +134,6 @@ fn new_sessions(chosen: &Prefs, cx: &App) -> Isle {
                 Aside::default(),
                 choice(
                     ids::SETTINGS_MODE,
-                    Hang::End,
                     Options::known(
                         chosen.default_mode,
                         &PermissionMode::ALL,
@@ -246,17 +245,7 @@ fn attention(chosen: &Prefs, cx: &App) -> Isle {
             Line::setting(
                 say::settings::notifications,
                 Aside::told(say::settings::sounds_when()),
-                h_flex()
-                    .gap(space::S2)
-                    .child(allowed_by_macos(cx))
-                    .child(switch(
-                        ids::SETTINGS_SYSTEM_NOTES,
-                        say::settings::notifications(),
-                        chosen.system_notifications,
-                        |prefs, on| {
-                            prefs.system_notifications = on;
-                        },
-                    )),
+                notes_choice(chosen.system_notifications, cx),
                 cx,
             ),
             Line::setting(
@@ -277,7 +266,18 @@ fn attention(chosen: &Prefs, cx: &App) -> Isle {
     )
 }
 
-fn sounds_choice(on: bool, cx: &App) -> Div {
+fn notes_choice(on: bool, cx: &App) -> Control {
+    let switch = switch(
+        ids::SETTINGS_SYSTEM_NOTES,
+        say::settings::notifications(),
+        on,
+        |prefs, on| prefs.system_notifications = on,
+    );
+    let drawn = h_flex().gap(space::S2).child(allowed_by_macos(cx));
+    Control::says([say::settings::in_macos()], drawn.child(switch))
+}
+
+fn sounds_choice(on: bool, cx: &App) -> Control {
     let listen = Button::new(ids::SETTINGS_LISTEN)
         .label(say::settings::listen())
         .word(cx.theme().muted_foreground, cx)
@@ -288,7 +288,8 @@ fn sounds_choice(on: bool, cx: &App) -> Div {
         on,
         |prefs, on| prefs.sounds = on,
     );
-    h_flex().gap(space::S2).child(listen).child(switch)
+    let drawn = h_flex().gap(space::S2).child(listen).child(switch);
+    Control::says([say::settings::listen()], drawn)
 }
 
 fn allowed_by_macos(cx: &App) -> Button {

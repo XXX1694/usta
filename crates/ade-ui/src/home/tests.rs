@@ -1,5 +1,6 @@
 mod allow;
 mod away;
+mod capsules;
 mod islands;
 mod moment;
 mod night;
@@ -321,7 +322,9 @@ fn a_request_is_read_in_the_chat(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_lane_keeps_its_capsule_and_a_section_under_it_folds_after_four(cx: &mut TestAppContext) {
+fn a_lane_at_work_keeps_its_capsule_and_a_section_under_it_folds_after_four(
+    cx: &mut TestAppContext,
+) {
     let mut desk = desk(cx);
     let section = |key: HomeKey| ids::home_section(key.name());
     let working: Vec<TaskSession> = (0..9)
@@ -331,7 +334,7 @@ fn a_lane_keeps_its_capsule_and_a_section_under_it_folds_after_four(cx: &mut Tes
     desk.cx.simulate_resize(sized(px(1440.), px(1500.)));
     desk.pass(RESTED);
     assert!(desk.sees(section(HomeKey::Working)));
-    assert!(desk.sees(section(HomeKey::Review)));
+    assert!(!desk.sees(section(HomeKey::Review)), "nothing is ready");
     assert!(!desk.sees(section(HomeKey::Idle)));
     let shown = |desk: &mut Desk<'_>| {
         let cards = working.iter().map(|session| ids::home_card(session.id));

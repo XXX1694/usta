@@ -3,25 +3,23 @@ use std::sync::Arc;
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::strangers::Strangers;
 use ade_core::{
-    AgentKind, Asked, EventId, PermissionDecision, PermissionMode, TimelineItem, TraceEvent,
-    TracePayload, UserReply, Wish,
+    AgentKind, EventId, PermissionDecision, PermissionMode, TimelineItem, TraceEvent, TracePayload,
+    UserReply, Wish,
 };
 use ade_words as say;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, Role as Aria, TestSupportExt, Window,
-    div,
+    AnyElement, App, ClickEvent, Context, ListOffset, Pixels, TestSupportExt, Window, div,
 };
 
 use super::super::SessionView;
-use super::super::entry;
 use super::super::sheet::Sheet;
+use super::answered::answered;
 use super::answers::{Answers, into_auto, sends};
 use super::asker::Asker;
 use super::beside;
-use super::decision::told_of;
 use super::face::{Asks, Face, actions, face, is_plan, says};
 use super::trust::stops_asking;
 use crate::emblem::emblem;
@@ -31,58 +29,8 @@ use crate::phone::told;
 use crate::role::Role;
 use crate::status::name_of;
 use crate::tips::{self, Tip};
-use crate::tokens::{sheet as paper, size, space};
-use crate::widgets::mono;
+use crate::tokens::size;
 use crate::words::Words as _;
-
-fn answered(
-    event: &TraceEvent,
-    (tool, asked): (&str, Option<&Asked>),
-    detail: &str,
-    decision: PermissionDecision,
-    sheet: Sheet,
-    cx: &Context<SessionView>,
-) -> AnyElement {
-    let settled = event.settled_by();
-    let (icon, word) = told_of(decision, settled, tool, asked);
-    let is_against_me = told::ran_against_the_person(settled);
-    let bright = cx.theme().foreground;
-    let detail = ade_core::asked::revealed(detail).into_owned();
-    let is_of_a_subagent = event.subagent().is_some();
-    let plan = is_plan(tool);
-    let said = if plan {
-        div().child(detail)
-    } else {
-        mono(detail, cx).line_height(paper::ENTRY)
-    };
-    let body = h_flex()
-        .gap(space::S2)
-        .when(is_against_me, |body| body.flex_wrap().gap_y_0())
-        .child(said.min_w_0().truncate().when(!is_of_a_subagent, |said| {
-            said.text_color(cx.theme().foreground)
-        }))
-        .child(
-            div()
-                .id(ids::decided(event.id))
-                .role(Aria::Label)
-                .aria_label(word.clone())
-                .map(|word| match is_against_me {
-                    true => word.min_w_0().font_semibold().text_color(bright),
-                    false => word.flex_none(),
-                })
-                .child(word.clone())
-                .test_support(),
-        );
-    entry::answered(
-        ids::permission_card(event.id),
-        event.id,
-        icon,
-        word,
-        body,
-        sheet,
-        cx,
-    )
-}
 
 pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Asker {
     let cockpit = view.cockpit.read(cx);
@@ -162,7 +110,13 @@ pub(in super::super) fn permission(
         return div().into_any_element();
     };
     if let Some(decision) = decision {
-        return answered(event, (tool, asked.as_ref()), detail, *decision, sheet, cx);
+        let said_back = view
+            .cockpit
+            .read(cx)
+            .said_back(event.session_id, request_id);
+        let said_back = said_back.filter(|_| *decision == PermissionDecision::Deny);
+        let told = (detail.as_str(), said_back);
+        return answered(event, (tool, asked.as_ref()), told, *decision, sheet, cx);
     }
     let id = event.id;
     let Some(held) = view.cards.get(id) else {

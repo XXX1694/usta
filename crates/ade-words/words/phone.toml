@@ -44,7 +44,7 @@ ru = "После лимита сама не продолжит"
 
 [after_this_turn]
 en = "Connects after this turn"
-ru = "Подключится после этого хода"
+ru = "Подключится после ответа"
 
 [connecting]
 en = "Connecting"
@@ -231,8 +231,8 @@ en = "Sign in with a plan…"
 ru = "Войти с подпиской…"
 
 [see_plans]
-en = "See plans"
-ru = "Открыть планы"
+en = "See subscriptions"
+ru = "Посмотреть подписки"
 
 [open_the_file]
 en = "Open the file"
@@ -359,7 +359,7 @@ ru = "В ней есть текст. Отправьте его или сотри
 
 [disconnect_after]
 en = "Disconnect after this turn"
-ru = "Отключить после этого хода"
+ru = "Отключить после ответа"
 
 [until_you_press]
 en = "On your phone until you press Disconnect"

@@ -103,7 +103,7 @@ fn source(platform: &str) -> Source {
 }
 
 fn at_work() -> [AgentAct; 2] {
-    let act = |id, name: &str, deed, top, words: &str| AgentAct {
+    let act = |id, name: &str, deed, top, named: &str| AgentAct {
         id,
         screen: CURSORS.to_owned(),
         by: Caller {
@@ -118,12 +118,12 @@ fn at_work() -> [AgentAct; 2] {
             width: 0.88,
             height: 0.06,
         }),
-        words: words.to_owned(),
-        done: String::new(),
+        words: String::new(),
+        named: Some(named.to_owned()),
     };
     [
-        act(1, "qa", Deed::Type, 0.502, "Type anya@harbor.example"),
-        act(2, "design", Deed::Tap, 0.763, "Tap Use Face ID"),
+        act(1, "qa", Deed::Type, 0.502, "anya@harbor.example"),
+        act(2, "design", Deed::Tap, 0.763, "Use Face ID"),
     ]
 }
 

@@ -65,7 +65,6 @@ pub mod layout {
     pub const DIFF_LINES: usize = 60;
     pub const REVIEW_LINES: usize = 500;
     pub const QA_STEPS: usize = 6;
-    pub const QA_STEPS_LOW: usize = 3;
     pub const TERMINAL_PADDING: Pixels = px(20.);
     pub const TERMINAL_LINE_HEIGHT: f32 = 1.4;
     pub const TERMINAL_CELL_ASPECT: f32 = 0.6;
@@ -76,7 +75,7 @@ pub mod layout {
     pub const THREE_PARTS: Pixels = px(640.);
     pub const DIALOG_WIDTH: Size = at(520.);
     pub const ALERT_WIDTH: Size = at(420.);
-    pub const DECISION_WIDTH: Size = at(480.);
+    pub const DECISION_WIDTH: Size = at(520.);
     pub const STAGE_WIDTH: Size = at(720.);
     pub const BACK_WIDTH: Size = at(560.);
     pub const EDITS_WIDTH: Size = at(760.);

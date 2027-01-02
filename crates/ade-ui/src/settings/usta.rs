@@ -7,7 +7,7 @@ use gpui_kit::{App, Entity, SharedString, Window, div};
 
 use super::chapters::Chapter;
 use super::isle::Isle;
-use super::line::Line;
+use super::line::{Control, Line};
 use super::{counted, history, switch};
 use crate::cockpit::Cockpit;
 use crate::page::Aside;
@@ -22,8 +22,10 @@ pub(super) fn usta(
     cx: &mut App,
 ) -> Isle {
     let history = history::row(cockpit, window, cx);
-    let version = div().child(SharedString::from(about::version(cx)));
+    let version = SharedString::from(about::version(cx));
+    let version = Control::says([version.clone()], div().child(version));
     let newer = release::setting(cockpit, cx);
+    let (written, newer) = newer.unzip();
     let looks = h_flex().gap(space::S2).children(newer).child(switch(
         ids::SETTINGS_RELEASES,
         say::settings::new_versions(),
@@ -35,7 +37,7 @@ pub(super) fn usta(
         Line::setting(
             say::settings::look_for_new_versions,
             Aside::told(say::settings::asks_github()),
-            looks,
+            Control::says(written, looks),
             cx,
         ),
     ];
@@ -61,7 +63,12 @@ pub(super) fn usta(
             .word(cx.theme().foreground, cx)
             .mr(-press::PAD)
             .on_click(|_, _, cx| tips::show_again(cx));
-        Line::setting(say::tips::hints, Aside::default(), again, cx)
+        Line::setting(
+            say::tips::hints,
+            Aside::default(),
+            Control::says([say::tips::show_again()], again),
+            cx,
+        )
     }));
     rows.extend(journal::folder().map(|folder| {
         let show = Button::new(ids::SETTINGS_LOG)
@@ -72,7 +79,7 @@ pub(super) fn usta(
         Line::setting(
             say::settings::log,
             Aside::told(say::settings::log_holds()),
-            show,
+            Control::says([say::settings::show_log()], show),
             cx,
         )
     }));
@@ -87,5 +94,10 @@ fn report(cockpit: &Entity<Cockpit>, cx: &App) -> Line {
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(move |_, window, cx| about::open(&target, window, cx));
-    Line::setting(say::settings::problem_or_idea, Aside::default(), report, cx)
+    Line::setting(
+        say::settings::problem_or_idea,
+        Aside::default(),
+        Control::says([say::settings::report()], report),
+        cx,
+    )
 }

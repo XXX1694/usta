@@ -40,7 +40,7 @@ impl PrLine {
             MendStand::Fixes { nth, checks } => {
                 let checks = checks.join(", ");
                 self.line = say::pr::claude_fixes(name, checks, nth, MOST_TRIES);
-                self.sign = Some(PrSign::Goes);
+                self.sign = Some(PrSign::Mends);
                 self.step = Some(PrStep::StopFixing);
                 return self;
             }

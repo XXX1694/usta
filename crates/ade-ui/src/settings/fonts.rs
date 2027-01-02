@@ -2,8 +2,8 @@ use ade_core::LookChoice;
 use ade_words as say;
 use gpui_kit::{App, SharedString};
 
-use super::line::Line;
-use crate::choice::{Hang, Options, choice};
+use super::line::{Line, choice};
+use crate::choice::Options;
 use crate::look::ActiveLook as _;
 use crate::look::font::{lost, name_of, offered};
 use crate::look::shelf::Shelf;
@@ -49,7 +49,6 @@ pub(super) fn row(wished: &LookChoice, cx: &App) -> Line {
     };
     let control = choice(
         ids::SETTINGS_FONT,
-        Hang::End,
         options,
         move |at: usize, cx| {
             if let Some(name) = names.get(at) {

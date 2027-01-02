@@ -1,7 +1,7 @@
 [lags]
 with = ["base"]
-en = "Merged into {base}. The project folder still has the old files"
-ru = "Влит в {base}. В папке проекта пока старые файлы"
+en = "PR merged into {base}. The project folder still has the old files"
+ru = "PR влит в {base}. В папке проекта пока старые файлы"
 
 [still_old]
 en = "The project folder still has the old files"
@@ -12,8 +12,8 @@ en = "Bring into the project"
 ru = "Забрать в проект"
 
 [is_taking]
-en = "Getting the files"
-ru = "Перенос файлов…"
+en = "Bringing the files into the project…"
+ru = "Файлы забираются в проект…"
 
 [came]
 with = ["n: count"]

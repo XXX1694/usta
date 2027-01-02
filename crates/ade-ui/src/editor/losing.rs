@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use ade_core::asked::revealed;
 use ade_words as say;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
+use crate::tip;
 use crate::tokens::{Type, space};
 use crate::{fill, ids};
 
@@ -114,30 +114,36 @@ impl Losses {
 
 pub(super) fn both_ways(
     place: &'static str,
-    [mine, theirs]: [&str; 2],
+    names: [&str; 2],
     losses: &[Loss; 2],
     cx: &App,
 ) -> Option<Div> {
-    let cell = |side: &str, name: &str, [loss, beside]: [&Loss; 2]| {
-        let told = loses(ids::merge_drops(place, side), name, [loss, beside], cx)?;
-        Some(div().w_full().min_w_0().child(told))
-    };
-    let [of_mine, of_theirs] = losses;
-    let cells = [
-        cell("mine", mine, [of_mine, of_theirs]),
-        cell("theirs", theirs, [of_theirs, of_mine]),
-    ];
+    let ids = ["mine", "theirs"].map(|side| ids::merge_drops(place, side));
+    let cells = of_both(ids, names, losses, cx);
     let rows = v_flex().w_full().min_w_0();
-    let is_said = cells.iter().any(Option::is_some);
-    is_said.then(|| rows.children(cells.into_iter().flatten()))
+    (!cells.is_empty()).then(|| {
+        rows.children(
+            cells
+                .into_iter()
+                .map(|cell| div().w_full().min_w_0().child(cell)),
+        )
+    })
 }
 
-pub(super) fn loses(
-    id: ElementId,
-    side: &str,
-    [loss, beside]: [&Loss; 2],
+pub(super) fn of_both(
+    [mine_at, theirs_at]: [ElementId; 2],
+    [mine, theirs]: [&str; 2],
+    [of_mine, of_theirs]: &[Loss; 2],
     cx: &App,
-) -> Option<AnyElement> {
+) -> Vec<AnyElement> {
+    let told = [
+        loses(mine_at, mine, [of_mine, of_theirs], cx),
+        loses(theirs_at, theirs, [of_theirs, of_mine], cx),
+    ];
+    told.into_iter().flatten().collect()
+}
+
+fn loses(id: ElementId, side: &str, [loss, beside]: [&Loss; 2], cx: &App) -> Option<AnyElement> {
     if loss.count == 0 {
         return None;
     }
@@ -152,7 +158,7 @@ pub(super) fn loses(
         .type_note()
         .text_color(fill::idle(cx))
         .aria_label(SharedString::from(format!("{told}: {named}")))
-        .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(listed.clone()).build(window, cx))
         .child(div().flex_none().child(told))
         .child(
             div()

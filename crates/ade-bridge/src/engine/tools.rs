@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use ade_core::deeds;
+use ade_core::deeds::{self, Named};
 use ade_core::{
     AgentSpent, BusEvent, EventBus, PermissionDecision, TaskState, ToolStatus, TraceEvent,
     TraceKind, TracePayload, refused_by_claude,
@@ -35,7 +35,7 @@ impl Live {
         self.moves_on(by, call, bus);
         self.call_begins(by, call);
         let tool = call.tool_name.as_str();
-        let named = call.named.as_deref();
+        let named = call.named.as_ref();
         let doing = self.writing(tool, &call.tool_input);
         let doing = doing.unwrap_or_else(|| activity(tool, &call.tool_input, named, self.place()));
         self.uses_a_tool(by, doing, note(tool, &call.tool_input));
@@ -67,7 +67,7 @@ impl Live {
         bus.publish_trace(settled(row, Outcome::Failed(NOT_ALLOWED.to_owned())));
     }
 
-    fn started(&self, by: &Agent, tool: &str, input: &Value, named: Option<&str>) -> TraceEvent {
+    fn started(&self, by: &Agent, tool: &str, input: &Value, named: Option<&Named>) -> TraceEvent {
         if tool == "Bash" {
             let command = input
                 .get("command")

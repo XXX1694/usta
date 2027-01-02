@@ -13,6 +13,7 @@ use super::board_line;
 use super::called;
 use super::entry::{Line, Said, Toggle, Yields, line};
 use super::figure;
+use super::line_parts;
 use super::rule;
 use super::sheet::Sheet;
 use super::unfolded::detail;
@@ -166,6 +167,7 @@ pub(super) fn tools(
     let (kind, events) = (row.kind(), row.events());
     let own = to_whom(row.label(), events, view.cockpit.read(cx));
     let (named, label) = said_by_the_sign(kind, own);
+    let parts = line_parts::seen(row.parts(), &label.text);
     let yields = if call.is_some() {
         Yields::Note
     } else {
@@ -183,6 +185,7 @@ pub(super) fn tools(
         at_work: sheet == Sheet::Inner && events.last().is_some_and(|event| event.is_running()),
         tint: (alone && failures > 0).then_some(danger),
         label,
+        parts,
         extra,
         said: None,
         toggle: None,
@@ -260,6 +263,7 @@ pub(super) fn check(
         at_work: false,
         tint,
         label,
+        parts: Vec::new(),
         extra,
         said,
         toggle: None,
@@ -293,6 +297,7 @@ pub(super) fn error(
         at_work: false,
         tint: Some(cx.theme().danger),
         label: RowLabel::default(),
+        parts: Vec::new(),
         extra: None,
         said: Some(Said {
             words: event.said(),
@@ -320,6 +325,7 @@ pub(super) fn went_on(
         at_work: false,
         tint: None,
         label: RowLabel::default(),
+        parts: Vec::new(),
         extra: None,
         said: Some(Said {
             words: say::session::went_on().to_owned(),

@@ -15,6 +15,8 @@ use crate::tokens::{face, kit, press, size, space};
 pub(super) struct Line {
     wide: Rc<Cell<Pixels>>,
     pub(super) shared_by: Vec<Helper>,
+    is_low: bool,
+    is_brief: bool,
 }
 
 fn long(word: &str, weight: FontWeight, window: &Window, cx: &App) -> Pixels {
@@ -22,6 +24,46 @@ fn long(word: &str, weight: FontWeight, window: &Window, cx: &App) -> Pixels {
 }
 
 impl Screen {
+    pub(crate) fn stands_low(&mut self, is_low: bool, cx: &mut Context<Self>) {
+        if self.line.is_low != is_low {
+            self.line.is_low = is_low;
+            cx.notify();
+        }
+    }
+
+    pub(super) fn is_brief(&self) -> bool {
+        self.line.is_brief
+    }
+
+    pub(super) fn is_short(&self) -> bool {
+        self.is_narrow() || self.is_brief()
+    }
+
+    pub(super) fn fits_its_words(&mut self, window: &Window, cx: &App) {
+        self.line.is_brief = false;
+        let wide = self.line.wide.get();
+        let has_to = self.line.is_low && !self.is_narrow() && wide > Pixels::ZERO;
+        self.line.is_brief = has_to && self.width_with_a_menu(window, cx) > wide;
+    }
+
+    fn width_with_a_menu(&self, window: &Window, cx: &App) -> Pixels {
+        let menu = match self.device_buttons() {
+            0 => Pixels::ZERO,
+            _ => kit::ICON_BUTTON.to_pixels(window.rem_size()) + space::S3,
+        };
+        let state = self.room_for_the_state(say::glass::live(), window, cx);
+        let words = state + space::S3 + self.width_of_the_agents(window, cx);
+        words + space::S3 + self.width_of_the_hold(window, cx) + menu
+    }
+
+    fn width_of_the_hold(&self, window: &Window, cx: &App) -> Pixels {
+        let word = match self.live().hold().is_held() {
+            true => long(say::glass::give_back(), FontWeight::SEMIBOLD, window, cx),
+            false => long(say::glass::take_over(), FontWeight::MEDIUM, window, cx),
+        };
+        word + press::PAD.px() * 2.
+    }
+
     pub(super) fn measures_its_line(&self, cx: &Context<Self>) -> impl IntoElement + use<> {
         let (wide, this) = (self.line.wide.clone(), cx.weak_entity());
         canvas(
@@ -43,7 +85,7 @@ impl Screen {
     }
 
     pub(super) fn has_room_to_say(&self, state: &str, window: &Window, cx: &App) -> bool {
-        if self.is_narrow() || self.live().hold().is_held() {
+        if self.is_short() || self.live().hold().is_held() {
             return false;
         }
         let wide = self.line.wide.get();
@@ -55,7 +97,7 @@ impl Screen {
 
     pub(super) fn names_its_source(&self, window: &Window, cx: &App) -> bool {
         let source = &self.status().source;
-        if source.not_the_best.is_none() || self.is_narrow() {
+        if source.not_the_best.is_none() || self.is_short() {
             return false;
         }
         let wide = self.line.wide.get();
@@ -75,8 +117,8 @@ impl Screen {
 
     pub(super) fn folds_its_buttons(&self, window: &Window, cx: &App) -> bool {
         let (count, wide) = (self.device_buttons(), self.line.wide.get());
-        if self.is_narrow() || count < 2 {
-            return self.is_narrow();
+        if self.is_short() || count < 2 {
+            return self.is_short();
         }
         if wide <= Pixels::ZERO {
             return true;
@@ -87,15 +129,16 @@ impl Screen {
             let name = say::again(&source.name);
             long(&name, FontWeight::NORMAL, window, cx) + space::S3
         });
-        let turns = match self.live().hold().is_held() {
-            true => long(say::glass::give_back(), FontWeight::SEMIBOLD, window, cx),
-            false => long(say::glass::take_over(), FontWeight::MEDIUM, window, cx),
-        };
         let icon = kit::ICON_BUTTON.to_pixels(window.rem_size());
         let icons = icon * count as f32 + space::S1 * (count - 1) as f32;
         let words = state + source.unwrap_or_default() + self.width_of_the_agents(window, cx);
-        let taken = words + turns + press::PAD.px() * 2. + icons + space::S3 * 3.;
+        let taken = words + self.width_of_the_hold(window, cx) + icons + space::S3 * 3.;
         taken > wide
+    }
+
+    pub(super) fn names_a_role(&self, name: &str, window: &Window, cx: &App) -> bool {
+        let regular = |word: &str| long(word, FontWeight::NORMAL, window, cx);
+        size::ICON.px() + space::S1 + regular(name) <= regular(self.agent_has_it())
     }
 
     fn width_of_the_agents(&self, window: &Window, cx: &App) -> Pixels {

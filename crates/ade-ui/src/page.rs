@@ -1,12 +1,11 @@
 use ade_words::{self as say, Tongue};
 use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Hsla, Pixels, Role, ScrollHandle, SharedString,
-    Stateful, TestSupportExt, div,
+    Stateful, TestSupportExt, canvas, div,
 };
 
 use crate::cockpit::Cockpit;
@@ -19,6 +18,7 @@ use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::entering;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, home, island, leaf as paper, press, radius, size, space};
 
 pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
@@ -31,8 +31,38 @@ pub fn within_the_island(cockpit: &Entity<Cockpit>, cx: &App) -> Pixels {
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
     rolled(id, scroll, body).when(scroll.offset().y < Pixels::ZERO, |page| {
-        page.child(edge(cx).top_0())
+        let inside_the_corners = edge(cx).top_0().left(radius::PANE).right(radius::PANE);
+        page.child(inside_the_corners.id(ids::PAGE_EDGE).test_support())
     })
+}
+
+fn goes_on_below(scroll: &ScrollHandle, blank: Pixels) -> bool {
+    scroll.max_offset().y + scroll.offset().y > blank
+}
+
+pub fn cut_where_it_goes_on(
+    id: &'static str,
+    scroll: &ScrollHandle,
+    blank: Pixels,
+    cx: &App,
+) -> impl IntoElement + use<> {
+    let is_cut = goes_on_below(scroll, blank);
+    let known = scroll.clone();
+    let watch = canvas(
+        move |_, window, cx| {
+            if goes_on_below(&known, blank) != is_cut {
+                window.defer(cx, |window, _| window.refresh());
+            }
+        },
+        |_, (), _, _| {},
+    );
+    div()
+        .absolute()
+        .bottom_0()
+        .left_0()
+        .right_0()
+        .child(watch.absolute().size_0())
+        .children(is_cut.then(|| cut_below(cx).id(id).test_support()))
 }
 
 pub fn rolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement) -> Div {
@@ -250,7 +280,7 @@ pub fn setting(
         .when_some(spoken, |name, spoken| name.aria_description(spoken))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
-            name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            name.tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
         })
         .test_support();
     entry(ids::setting(named))

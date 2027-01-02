@@ -23,8 +23,8 @@ en = "Install Claude Code…"
 ru = "Установить Claude Code…"
 
 [install_hooks]
-en = "Install hooks"
-ru = "Установить хуки"
+en = "Connect"
+ru = "Подключить"
 
 [choose_another_model]
 en = "Choose another model"
@@ -175,8 +175,8 @@ en = "Usta stopped it. The command may have gone through."
 ru = "Usta его остановила. Команда могла сработать."
 
 [agent_reached_its_own_limit]
-en = "The agent reached its own limit for one turn"
-ru = "Агент дошёл до своего предела на один ход"
+en = "The agent reached its own limit and stopped"
+ru = "Агент дошёл до своего предела и остановился"
 
 [continue_picks_it_up]
 en = "Continue picks it up where it stopped."

@@ -5,13 +5,13 @@ use gpui_kit::component::Sizable as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::h_flex;
 use gpui_kit::component::menu::{DropdownMenu, PopupMenu, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, Context, Div, ElementId, MouseButton, Role, Window, div, px};
 
 use super::laid::Sheet;
 use super::{Opens, export, open_large};
 use crate::ids;
+use crate::tip;
 
 pub(super) fn items(menu: PopupMenu, sheet: &Sheet, is_large: bool) -> PopupMenu {
     let (large, copied, saved) = (sheet.clone(), sheet.clone(), sheet.clone());
@@ -82,7 +82,7 @@ pub(super) fn places(
                 .cursor_pointer()
                 .role(Role::Button)
                 .aria_label(say::window::open_a_path(&path))
-                .tooltip(move |window, cx| Tooltip::new(shown.clone()).build(window, cx))
+                .tooltip(move |window, cx| tip::words(shown.clone()).build(window, cx))
                 .on_click(move |_, window, cx| {
                     cx.stop_propagation();
                     opens(&path, window, cx);

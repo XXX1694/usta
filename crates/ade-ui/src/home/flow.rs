@@ -12,8 +12,9 @@ use gpui_kit::{
 use super::Entry;
 use super::awake::stays_awake;
 use super::away::Away;
-use super::capsule::{Head, under};
+use super::capsule::Head;
 use super::entrance::{Pace, Steps};
+use super::fold::{Fold, Unfolded};
 use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::lanes::{Lane, Lay};
@@ -22,15 +23,16 @@ use super::line::{on_a_sheet, part_frame, with_room};
 use super::night;
 use super::queue;
 use super::rows::Rows;
-use super::sections::{Fold, Item, Place, Unfolded};
+use super::sections::{Item, Place};
 use super::sheeted::{Sheeted, beneath, inked_by_row, left_empty, under_what_shrinks, whole};
 use super::shown::{Hand, Shown};
 use super::turn::coming;
+use super::wants::asked_in_words;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
 use crate::names::Script;
 use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
-use crate::tokens::{Type, face, home, space};
+use crate::tokens::{Type, face, home, island, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -75,7 +77,6 @@ impl Laid {
 impl Flow<'_> {
     pub(super) fn drawn(&self, item: &Item, window: &mut Window, cx: &mut App) -> AnyElement {
         let (cockpit, keys) = (self.cockpit, self.keys);
-        let above = item.tall() - home::CAPSULE.px();
         let line = match item {
             Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
             Item::Row(entry, name) => return self.row(entry, name, window, cx),
@@ -92,9 +93,11 @@ impl Flow<'_> {
                     hint: is_kept.then(|| stays_awake(lid)),
                     ..Head::of(*key, *count, cx)
                 };
-                under(above, head.drawn(aside, cx))
+                head.drawn(aside, cx)
             }
             Item::More(key, rest) => self.more(*key, *rest, item, window, cx),
+            Item::Space(_) => div().into_any_element(),
+            Item::Queue(head) => head.drawn(cockpit, cx),
             Item::QueueTop(top) => {
                 let top = top.drawn(cockpit, cx);
                 on_a_sheet(item.joint(), top, cx).into_any_element()
@@ -102,14 +105,14 @@ impl Flow<'_> {
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
             Item::Routines => {
                 let head = Head::named(Fold::Routines.name(), say::queue::on_a_schedule());
-                under(above, head.drawn(None::<Div>, cx))
+                head.drawn(None::<Div>, cx)
             }
             Item::Routine(line) => line.drawn(cockpit, keys, window, cx),
             Item::Over(over, _) => over.drawn(cockpit, keys, window, cx),
             Item::Collision(piece) => piece.drawn(cockpit, keys, window, cx),
             Item::Unsaved(unsaved) => unsaved.drawn(cockpit, keys, window, cx),
             Item::Nowhere(line) => line.drawn(cockpit, keys, window, cx),
-            Item::AddTask => queue::add_task(cockpit, keys, window, cx),
+            Item::AddTask(joint) => queue::add_task(cockpit, *joint, keys, window, cx),
             Item::NightTop(top) => {
                 let top = top.drawn(cockpit, self.away, self.band, window, cx);
                 on_a_sheet(item.joint(), top, cx).into_any_element()
@@ -125,13 +128,21 @@ impl Flow<'_> {
             is_here: self.keys.is_here(spot, cx),
             acts: self.keys.acts(spot, window, cx),
         };
+        let asks = self.asks(entry, window, cx);
         let place = self.cockpit.read(cx).state().project_of(&entry.session);
         let place = place.map(|place| place.as_ref());
-        let shown = Shown::of(entry, (name, place), hand, time::now());
+        let shown = Shown::of(entry, (name, place), asks, hand, time::now());
         let row = self.rows.update(cx, |rows, cx| {
             rows.drawn(shown, self.cockpit, self.keys, cx)
         });
         row.into_any_element()
+    }
+
+    fn asks(&self, entry: &Entry, window: &Window, cx: &App) -> Option<SharedString> {
+        let asks = asked_in_words(entry, self.cockpit.read(cx).state())?;
+        let room = self.lay.width(Lane::Needs) - island::PAD * 2.;
+        let reach = Script::words(face::META.px()).reaches(&asks, window, cx);
+        (reach <= room).then(|| asks.into())
     }
 
     fn more(

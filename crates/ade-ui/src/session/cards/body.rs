@@ -241,6 +241,7 @@ pub(super) fn body(
         theme.input.opacity(DIM_ALPHA)
     };
     let whole = held.plan.as_ref().filter(|_| plan && cut);
+    let stands_while_one_writes = cut && held.says;
     v_flex()
         .relative()
         .w_full()
@@ -250,6 +251,9 @@ pub(super) fn body(
             div()
                 .relative()
                 .w_full()
+                .when(stands_while_one_writes, |block| {
+                    block.min_h(held.room - size::ROW_XL)
+                })
                 .when_some(held.notes.as_ref(), |block, notes| {
                     block.on_key_down(hears_numbers(notes))
                 })

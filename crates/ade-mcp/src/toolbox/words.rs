@@ -67,29 +67,15 @@ pub(super) fn press(key: Key) -> String {
 }
 
 pub(super) fn open(target: &str) -> String {
-    let bare = target
-        .trim_start_matches("https://")
-        .trim_start_matches("http://")
-        .trim_end_matches('/');
-    short("Open", bare)
+    short("Open", &deeds::app(target).unwrap_or_default())
 }
 
 pub(super) fn swipe(from: (i32, i32), to: (i32, i32)) -> String {
     format!("Swipe {}", deeds::direction(from, to))
 }
 
-pub(super) fn done(words: &str) -> String {
-    let (verb, rest) = words.split_at(words.find(' ').unwrap_or(words.len()));
-    let done = match verb {
-        "Tap" => "Tapped",
-        "Type" => "Typed",
-        "Press" => "Pressed",
-        "Open" => "Opened",
-        "Swipe" => "Swiped",
-        "Take" => "Took",
-        other => other,
-    };
-    format!("{done}{rest}")
+pub(super) fn named(words: &str) -> Option<String> {
+    words.split_once(' ').map(|(_, named)| named.to_owned())
 }
 
 pub(super) fn check(name: &str) -> String {
@@ -174,10 +160,11 @@ mod tests {
         assert_eq!(open("https://usta.dev/"), "Open usta.dev");
         assert_eq!(swipe((10, 500), (12, 100)), "Swipe up");
         assert_eq!(swipe((10, 500), (300, 480)), "Swipe right");
-        assert_eq!(done("Tap Use Face ID"), "Tapped Use Face ID");
-        assert_eq!(done("Type password ••••"), "Typed password ••••");
-        assert_eq!(done("Tap"), "Tapped");
-        assert_eq!(done("Read the screen"), "Read the screen");
+        assert_eq!(open("app.harbor.expenses"), "Open Expenses");
+        let what = |words| super::named(words).unwrap_or_default();
+        assert_eq!(what("Tap Use Face ID"), "Use Face ID");
+        assert_eq!(what("Type password ••••"), "password ••••");
+        assert_eq!(what("Tap"), "");
         let long = short("Open", "a.very.long.bundle.identifier.of.an.app");
         assert_eq!(long.chars().count(), MOST_LETTERS + 1);
     }

@@ -1,7 +1,6 @@
 use ade_core::Picture;
 use ade_core::team::Member;
 use ade_words as say;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div};
@@ -16,6 +15,7 @@ use super::super::words::headline;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::session::first_words;
+use crate::tip;
 use crate::tokens::{Type, face, radius, score, size, space};
 
 const ENDS: &str = ".";
@@ -69,7 +69,7 @@ impl TeamView {
             )
             .role(Aria::Heading)
             .aria_label(whole)
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             .test_support()
     }
 

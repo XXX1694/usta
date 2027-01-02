@@ -183,7 +183,8 @@ impl Panel {
             .children(name)
             .test_support();
         let tells_the_distance = tab != PanelTab::Commits;
-        let add = (tab == PanelTab::Files).then(|| {
+        let can_add = tab == PanelTab::Files && !self.trees.files.read(cx).is_gone();
+        let add = can_add.then(|| {
             let files = self.trees.files.clone();
             Button::new(ids::FILES_ADD)
                 .ghost()

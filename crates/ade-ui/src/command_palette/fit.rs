@@ -19,6 +19,7 @@ pub(super) struct Fit {
     tall: Cell<Option<Pixels>>,
     still: Cell<u8>,
     rows: Cell<u64>,
+    has_settled: Cell<bool>,
 }
 
 fn print_of(shown: &[Section]) -> u64 {
@@ -59,6 +60,10 @@ impl Fit {
             .unwrap_or_else(|| layout::PALETTE_HEIGHT.px())
     }
 
+    pub(super) fn has_settled(&self) -> bool {
+        self.has_settled.get()
+    }
+
     pub(super) fn row(self: &Rc<Self>) -> impl IntoElement + use<> {
         let fit = Rc::clone(self);
         canvas(
@@ -74,6 +79,9 @@ impl Fit {
         canvas(
             move |bounds, window, cx| {
                 let bottoms = fit.bottoms.take();
+                if bottoms.is_empty() && !fit.has_settled.replace(true) {
+                    window.defer(cx, |window, _| window.refresh());
+                }
                 if bottoms.is_empty() || fit.still.get() >= STILL_FRAMES {
                     return;
                 }
@@ -97,7 +105,10 @@ impl Fit {
                 self.tall.set(Some(shorter));
                 self.still.set(0);
             }
-            None => self.still.set(self.still.get() + 1),
+            None => {
+                self.still.set(self.still.get() + 1);
+                self.has_settled.set(true);
+            }
         }
     }
 }

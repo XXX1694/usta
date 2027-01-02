@@ -36,7 +36,7 @@ ru = { one = "Начать {n} вариант", few = "Начать {n} вари
 
 [to_the_queue]
 en = "Add to the queue"
-ru = "В очередь"
+ru = "Добавить в очередь"
 
 [takes_five_hours]
 with = ["share", "used"]
@@ -93,7 +93,7 @@ ru = { one = "{n} изменённый файл в варианты не поп�
 
 [commit_first]
 en = "Commit first"
-ru = "Закоммитить сначала"
+ru = "Сначала закоммитить"
 
 [start_without_them]
 en = "Start without them"
@@ -229,8 +229,8 @@ en = "Time"
 ru = "Время"
 
 [row_cost]
-en = "Cost"
-ru = "Цена"
+en = "At API prices"
+ru = "В ценах API"
 
 [row_asked]
 en = "Asked you"
@@ -328,6 +328,11 @@ ru = "Папки уже нет"
 with = ["no"]
 en = "The folder of variant {no} is gone"
 ru = "Папки варианта {no} уже нет"
+
+[has_no_worktree]
+with = ["no"]
+en = "Variant {no} has no worktree"
+ru = "У варианта {no} нет рабочей копии"
 
 [diff_not_read]
 en = "The difference could not be read"

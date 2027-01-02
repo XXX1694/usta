@@ -3,7 +3,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::input::{Editor, EditorState, GutterStyle};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Entity, SharedString, TestSupportExt, div, relative};
@@ -15,6 +14,7 @@ use super::reasons::Act;
 use super::sides::Names;
 use crate::shortcuts::{NextPlace, PreviousPlace, TakeBoth, TakeMine, TakeOther};
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, beside, size, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -77,7 +77,7 @@ impl Side<'_> {
                     .id(ids::merge_drops(id, "all"))
                     .flex_none()
                     .aria_label(told)
-                    .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+                    .tooltip(move |window, cx| tip::words(listed.clone()).build(window, cx))
                     .test_support()
             }))
             .child(

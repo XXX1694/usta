@@ -106,7 +106,7 @@ impl Pace {
                 self.news = Some(1);
                 true
             }
-            Item::Heading(..) | Item::QueueTop(_) => {
+            Item::Heading(..) | Item::Queue(_) => {
                 self.news = None;
                 true
             }
@@ -131,6 +131,7 @@ mod tests {
     use std::time::Duration;
 
     use super::*;
+    use crate::surface::Joint;
 
     #[test]
     fn home_enters_once_and_again_only_after_an_absence() {
@@ -152,9 +153,9 @@ mod tests {
     fn sections_come_one_after_another_and_the_rest_with_the_last() {
         let mut pace = Pace::new(false);
         let mut first = |item: &Item| pace.step(item).first;
-        assert_eq!(first(&Item::AddTask), Some(1));
+        assert_eq!(first(&Item::AddTask(Joint::Bottom)), Some(1));
         assert_eq!(first(&Item::Heading(HomeKey::Working, 0)), Some(2));
-        assert_eq!(first(&Item::AddTask), Some(2));
+        assert_eq!(first(&Item::AddTask(Joint::Bottom)), Some(2));
         assert_eq!(first(&Item::Heading(HomeKey::Review, 0)), Some(3));
         assert_eq!(first(&Item::Heading(HomeKey::Idle, 0)), Some(3));
     }
@@ -163,9 +164,11 @@ mod tests {
     fn after_an_absence_only_its_news_enter() {
         let mut pace = Pace::new(false);
         let mut back = |item: &Item| pace.step(item).back;
-        assert_eq!(back(&Item::AddTask), None);
+        assert_eq!(back(&Item::AddTask(Joint::Bottom)), None);
         assert_eq!(back(&Item::Heading(HomeKey::Away, 0)), Some(1));
-        let rows: Vec<_> = (0..7).map(|_| back(&Item::AddTask)).collect();
+        let rows: Vec<_> = (0..7)
+            .map(|_| back(&Item::AddTask(Joint::Bottom)))
+            .collect();
         let steps = [2, 3, 4, 5, 6, 6, 6].map(Some);
         assert_eq!(rows, steps);
         assert_eq!(back(&Item::Heading(HomeKey::Working, 0)), None);

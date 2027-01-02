@@ -140,7 +140,7 @@ fn two_phones_play_it_at_once_without_the_agent_and_one_of_them_is_the_agents_ow
     assert_eq!(
         words,
         [
-            "Open kz.harbor.app",
+            "Open Harbor",
             "Type password ••••",
             "Tap Sign in",
             "The trips are open",

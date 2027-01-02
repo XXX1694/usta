@@ -37,7 +37,7 @@ ru = "↑ вернёт отправленное"
 
 [up_takes_it_from_the_queue]
 en = "↑ takes it back from the queue"
-ru = "↑ вернёт из очереди"
+ru = "↑ вернёт сообщение из очереди"
 
 [reads_it_now]
 en = "Claude reads it now. A running command goes on in the background, an unfinished answer is cut off"

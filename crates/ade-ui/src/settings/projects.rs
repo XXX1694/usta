@@ -6,7 +6,7 @@ use gpui_kit::{App, Entity, Window};
 
 use super::chapters::Chapter;
 use super::isle::Isle;
-use super::line::Line;
+use super::line::{Control, Line};
 use super::trusted;
 use crate::cockpit::{Cockpit, Farewell};
 use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
@@ -81,7 +81,12 @@ fn own_lines(cockpit: &Entity<Cockpit>, cx: &App) -> Line {
             });
             asks.detach();
         });
-    Line::setting(say::settings::own_lines, Aside::default(), leave, cx)
+    Line::setting(
+        say::settings::own_lines,
+        Aside::default(),
+        Control::says([say::settings::remove()], leave),
+        cx,
+    )
 }
 
 fn taken_out(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Line> {
@@ -101,5 +106,10 @@ fn taken_out(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Line> {
         regret: Some(say::settings::writes_nothing_there(count).into()),
         told: None,
     };
-    Some(Line::setting(say::settings::taken_out, aside, again, cx))
+    Some(Line::setting(
+        say::settings::taken_out,
+        aside,
+        Control::says([say::trouble::install_hooks()], again),
+        cx,
+    ))
 }

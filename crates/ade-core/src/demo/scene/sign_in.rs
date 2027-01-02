@@ -92,7 +92,7 @@ const TYPES_THE_EMAIL: Step = on_the_phone("type", "anya@harbor.example");
 const TYPES_THE_PASSWORD: Step = on_the_phone("type", "password ••••");
 const TAPS_FACE_ID: Step = on_the_phone("tap", "Use Face ID");
 const LOOKS_AT_THE_PHONE: Step = on_the_phone("tap", "Face ID");
-const SCROLLS: Step = on_the_phone("swipe", "up the list of trips");
+const SCROLLS: Step = on_the_phone("swipe", "up");
 const QA: Who = Who::Helper(0);
 
 pub(super) const CHECKING: Role = Role {

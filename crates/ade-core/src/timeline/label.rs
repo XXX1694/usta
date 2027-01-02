@@ -22,14 +22,40 @@ const TARGET_KEYS: [&str; 8] = [
     "description",
 ];
 
+const BETWEEN_PARTS: &str = ", ";
+
+fn is_work(kind: RowKind, events: &[Arc<TraceEvent>]) -> bool {
+    kind == RowKind::Work || events.iter().any(|event| refused_edit(event))
+}
+
 pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabel {
-    if kind == RowKind::Work || events.iter().any(|event| refused_edit(event)) {
+    if is_work(kind, events) {
         return work_label(events);
     }
+    let targets = targets_of(events);
+    let code = match (kind, targets.as_slice()) {
+        (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
+        _ => None,
+    };
+    RowLabel {
+        text: merged_parts(kind, events).join(BETWEEN_PARTS),
+        code,
+        note: None,
+    }
+}
+
+fn targets_of(events: &[Arc<TraceEvent>]) -> Vec<&str> {
     let mut targets: Vec<&str> = events.iter().filter_map(|event| target_of(event)).collect();
     targets.sort_unstable();
     targets.dedup();
-    let distinct = targets.len().max(1);
+    targets
+}
+
+pub(super) fn merged_parts(kind: RowKind, events: &[Arc<TraceEvent>]) -> Vec<String> {
+    if is_work(kind, events) {
+        return work_parts(events);
+    }
+    let distinct = targets_of(events).len().max(1);
     let text = match kind {
         RowKind::Read if distinct == 1 => say::labels::read_it().to_owned(),
         RowKind::Read => say::labels::read_files(distinct),
@@ -45,16 +71,10 @@ pub(super) fn merged_label(kind: RowKind, events: &[Arc<TraceEvent>]) -> RowLabe
             used(events).unwrap_or_default()
         }
     };
-    let code = match (kind, targets.as_slice()) {
-        (RowKind::Read | RowKind::Edit, [only]) => Some(file_name(only).to_owned()),
-        _ => None,
-    };
-    let text = [Some(text), server_errors(events)];
-    RowLabel {
-        text: text.into_iter().flatten().collect::<Vec<_>>().join(", "),
-        code,
-        note: None,
-    }
+    [Some(text), server_errors(events)]
+        .into_iter()
+        .flatten()
+        .collect()
 }
 
 fn server_errors(events: &[Arc<TraceEvent>]) -> Option<String> {
@@ -65,7 +85,7 @@ fn server_errors(events: &[Arc<TraceEvent>]) -> Option<String> {
 
 type Counted = (usize, fn(usize) -> String);
 
-fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
+fn work_parts(events: &[Arc<TraceEvent>]) -> Vec<String> {
     let count = |kinds: &[RowKind]| {
         events
             .iter()
@@ -100,7 +120,14 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     let parts = told.into_iter().filter(|(number, _)| *number > 0);
     let parts = parts.map(|(number, says)| says(number)).chain(used(events));
     let parts = parts.map(|part| say::small(&part));
-    let parts: Vec<String> = parts.chain(server_errors(events)).collect();
+    let mut parts: Vec<String> = parts.chain(server_errors(events)).collect();
+    if let Some(first) = parts.first_mut() {
+        *first = say::capital(first);
+    }
+    parts
+}
+
+fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
     let note = events
         .iter()
         .rev()
@@ -111,7 +138,7 @@ fn work_label(events: &[Arc<TraceEvent>]) -> RowLabel {
             None => label.text,
         });
     RowLabel {
-        text: say::capital(&parts.join(", ")),
+        text: work_parts(events).join(BETWEEN_PARTS),
         code: None,
         note,
     }

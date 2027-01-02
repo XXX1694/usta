@@ -1,7 +1,6 @@
 use ade_core::{SessionTask, TaskSession, TaskState};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, TestSupportExt, div};
@@ -15,6 +14,7 @@ use crate::ids;
 use crate::motion::Edge;
 use crate::steps;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, drop_to_baseline, face, radius, sheet, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
@@ -62,7 +62,7 @@ pub(super) fn checklist(
                 .top(drop_to_baseline(face::NOTE, face::BODY))
                 .child(figures(ids::steps_of("tasks", session.id), title)),
         )
-        .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx))
         .test_support()
         .into_any_element();
     let more = sheet::ENTRY * total.saturating_sub(1) as f32;

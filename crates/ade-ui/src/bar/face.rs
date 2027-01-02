@@ -1,7 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -18,6 +17,7 @@ use crate::focus::Keyboard as _;
 use crate::look::ActiveLook as _;
 use crate::motion::{hover_fill, risen};
 use crate::names::Script;
+use crate::tip;
 use crate::tokens::bar::{AFTER_A_SIGN, BETWEEN_RUNS, BETWEEN_WORDS, PAD};
 use crate::tokens::{face, mix, size, width};
 use crate::widgets::{dot, inline_icon, plain};
@@ -211,7 +211,7 @@ impl Bar {
             }))
             .when(!is_open, |frame| {
                 frame.tooltip(move |window, cx| {
-                    let tip = Tooltip::new(tip.clone());
+                    let tip = tip::words(tip.clone());
                     match &keys {
                         Some(keys) => tip.action(&**keys, None),
                         None => tip,

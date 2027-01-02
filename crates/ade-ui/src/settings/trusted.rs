@@ -5,16 +5,16 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Div, Entity, SharedString, Stateful, Task, Window, div};
 
-use super::line::Line;
+use super::line::{Control, Line};
 use crate::cockpit::Cockpit;
 use crate::format::home_path;
 use crate::motion::{self, Reveal};
 use crate::page::{self, Aside};
+use crate::tip;
 use crate::toasts::{self, Toast};
 use crate::tokens::press;
 use crate::widgets::inline_icon;
@@ -108,7 +108,7 @@ fn line(
                 .truncate()
                 .text_color(cx.theme().muted_foreground)
                 .child(name)
-                .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx)),
+                .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx)),
         )
         .child(forgets)
 }
@@ -135,10 +135,16 @@ pub(super) fn rows(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App)
         .mr(-press::PAD)
         .on_click(move |_, _, cx| opener.update(cx, Trusted::turns));
     let told = Aside::told(say::settings::trusted_folders_may());
-    let row = Line::setting(say::settings::trusted_folders, told, count, cx);
+    let row = Line::setting(
+        say::settings::trusted_folders,
+        told,
+        Control::says([folders.len().to_string()], count),
+        cx,
+    );
     let reveal = Reveal::new(&ids::SETTINGS_TRUSTED_LIST.into(), open, since, window, cx);
     let folders_named = folders.iter().map(|folder| home_path(folder));
-    let named = [say::settings::trusted_folders().to_owned()]
+    let named = [say::settings::trusted_folders(), say::settings::forget()]
+        .map(str::to_owned)
         .into_iter()
         .chain(folders_named)
         .collect::<Vec<_>>()

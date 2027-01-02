@@ -22,7 +22,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 ## How to get to it (user POV)
 
-- Open any session. `id:jump-to-latest` leads to the end.
+- Open any session. `id:jump-to-latest` leads to the end; it is there only while the last line is out of sight.
 - `cmd-f` in the chat; `Copy conversation` and `Save as Markdown…` stand in the menu of a session and in `cmd-k`.
 - `MCP calls of this conversation` in `cmd-k`, or `cmd-f` and then the plug, `id:chat-find-calls`.
 
@@ -46,7 +46,7 @@ Steps:
 ## Gotchas
 
 - `next` works only in a scene with steps left.
-- Not every step of an agent is a row: work of one kind joins into one line.
+- Not every step of an agent is a row: work of one kind joins into one line. A joined line of several acts gives up whole acts where the chat is narrow, the last one first, never half of a word; its tooltip and the screen reader keep the whole sentence.
 - What a drawing, a card of the device board or a rule says is not searched, and of a long output only what the unfolded line shows.
 - What a command prints of a private file never stands here, only in the terminal.
 - The calls are read from the whole conversation two seconds after it changed, as find does, and what is shown stays meanwhile: a new call joins after that breath, a call that ends says so at once. Every row is built in every frame, so a conversation with thousands of calls is slow with them open.

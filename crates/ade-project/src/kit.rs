@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::config::write_inside;
@@ -241,12 +241,26 @@ impl Kit {
         }
     }
 
-    pub fn remove(&self, kind: KitKind, name: &str) -> Result<(), ProjectError> {
+    fn entry(&self, kind: KitKind, name: &str) -> Result<PathBuf, ProjectError> {
         let path = self.path(kind, name)?;
-        let target = match kind {
+        Ok(match kind {
             KitKind::Agent => path,
             KitKind::Skill => path.parent().map(Path::to_path_buf).unwrap_or(path),
-        };
+        })
+    }
+
+    pub fn is_a_link(&self, kind: KitKind, name: &str) -> bool {
+        let found = self.entry(kind, name).ok().map(fs::symlink_metadata);
+        found.is_some_and(|found| found.is_ok_and(|found| found.file_type().is_symlink()))
+    }
+
+    pub fn remove(
+        &self,
+        kind: KitKind,
+        name: &str,
+        trash: impl FnOnce(&Path) -> io::Result<()>,
+    ) -> Result<(), ProjectError> {
+        let target = self.entry(kind, name)?;
         let Ok(found) = fs::symlink_metadata(&target) else {
             return Ok(());
         };
@@ -256,11 +270,10 @@ impl Kit {
         {
             return Err(ProjectError::LeadsOutside { path: target });
         }
-        let linked = found.file_type().is_symlink();
-        let removed = if kind == KitKind::Agent || linked {
+        let removed = if found.file_type().is_symlink() {
             fs::remove_file(&target)
         } else {
-            fs::remove_dir_all(&target)
+            trash(&target)
         };
         match removed {
             Ok(()) => Ok(()),

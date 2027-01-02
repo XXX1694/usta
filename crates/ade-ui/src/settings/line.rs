@@ -1,8 +1,55 @@
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Div, ElementId, SharedString, Stateful};
+use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, Stateful};
 
+use crate::choice::{self, Hang, Options};
 use crate::page::{self, Aside};
+
+pub(super) struct Switched(pub(super) AnyElement);
+
+impl IntoElement for Switched {
+    type Element = AnyElement;
+
+    fn into_element(self) -> AnyElement {
+        self.0
+    }
+}
+
+pub(super) struct Control {
+    said: Vec<SharedString>,
+    drawn: AnyElement,
+}
+
+impl Control {
+    pub(super) fn says<W: Into<SharedString>>(
+        words: impl IntoIterator<Item = W>,
+        drawn: impl IntoElement,
+    ) -> Self {
+        Self {
+            said: words.into_iter().map(Into::into).collect(),
+            drawn: drawn.into_any_element(),
+        }
+    }
+}
+
+impl From<Switched> for Control {
+    fn from(switched: Switched) -> Self {
+        Self {
+            said: Vec::new(),
+            drawn: switched.0,
+        }
+    }
+}
+
+pub(super) fn choice<T: Copy + PartialEq + 'static>(
+    id: &'static str,
+    options: Options<T>,
+    pick: impl Fn(T, &mut App) + 'static,
+    cx: &App,
+) -> Control {
+    let chosen = options.shown();
+    Control::says([chosen], choice::choice(id, Hang::End, options, pick, cx))
+}
 
 pub(crate) struct Line {
     said: SharedString,
@@ -33,13 +80,18 @@ impl Line {
     pub(super) fn setting(
         title: fn() -> &'static str,
         aside: Aside,
-        control: impl IntoElement,
+        control: impl Into<Control>,
         cx: &App,
     ) -> Self {
+        let Control {
+            said: written,
+            drawn,
+        } = control.into();
         let asides = [aside.regret.as_deref(), aside.told.as_deref()];
         let said = [Some(title())].into_iter().chain(asides).flatten();
+        let said = said.chain(written.iter().map(SharedString::as_ref));
         let said = said.collect::<Vec<_>>().join("\n");
-        Self::told(said, page::setting(title, aside, control, cx))
+        Self::told(said, page::setting(title, aside, drawn, cx))
     }
 }
 

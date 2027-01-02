@@ -6,13 +6,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::menu::{DropdownMenu as _, PopupMenu, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Sizable as _, StyledExt as _, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Anchor, AnyElement, App, Div, Entity, Pixels, Role, SharedString, TestSupportExt, Window, div,
     relative,
 };
 
+use super::super::capsule;
+use super::super::fold::Fold;
 use super::super::leaf::Columns;
 use super::phone::Night;
 use crate::cockpit::Cockpit;
@@ -23,15 +25,19 @@ use crate::theme::layout;
 use crate::tokens::{Type, face, home, size, space};
 use crate::words::Words as _;
 
-const NAME: &str = "queue";
 const WHOLE: f32 = 100.;
 
 #[derive(Clone)]
-pub(in crate::home) struct Top {
-    head: Option<Rc<Head>>,
+pub(in crate::home) struct Heading {
+    count: usize,
     is_paused: bool,
     at_once: u8,
     reserve: u8,
+}
+
+#[derive(Clone)]
+pub(in crate::home) struct Top {
+    head: Rc<Head>,
     phone: Option<Night>,
     lines: Option<usize>,
     forecast: Option<(SharedString, usize)>,
@@ -43,109 +49,31 @@ fn lines_of(said: &str, room: Pixels, window: &Window, cx: &App) -> usize {
     words.lines(said, room, window, cx).min(home::HEAD_LINES)
 }
 
-fn heading_height() -> Pixels {
-    space::S1 + home::CAPSULE.px()
-}
-
-fn heading(aside: Option<Div>, cx: &App) -> impl IntoElement {
-    let title = say::queue::title();
-    h_flex()
-        .id(ids::home_section(NAME))
-        .role(Role::Heading)
-        .aria_label(title)
-        .flex_none()
-        .w_full()
-        .h(heading_height())
-        .pt(space::S1)
-        .justify_between()
-        .type_caption()
-        .font_medium()
-        .text_color(cx.theme().muted_foreground)
-        .child(title)
-        .children(aside)
-        .test_support()
-}
-
-impl Top {
-    pub(super) fn of(
-        cockpit: &Entity<Cockpit>,
-        has_tasks: bool,
-        columns: Columns,
-        window: &Window,
-        cx: &App,
-    ) -> Self {
-        let state = cockpit.read(cx).state();
-        let rules = state.queue().rules();
-        let unopened = cockpit.read(cx).first_unopened_of_the_queue();
-        let head = has_tasks.then(|| {
-            Head::of(state.queue(), state.plan(), time::now()).beside_an_unopened(unopened)
-        });
-        let is_narrow = columns.text < home::HEAD_IN_A_LINE.px();
-        let lines = head
-            .as_ref()
-            .filter(|_| is_narrow)
-            .map(|head| lines_of(&head.told(time::now()), columns.text, window, cx));
-        let forecast = head
-            .as_ref()
-            .filter(|head| head.leaves_room_for_a_forecast());
-        let forecast = forecast.and_then(|_| {
-            let foreseen = cockpit.read(cx).forecast_of_the_queue()?;
-            let told = SharedString::from(forecast::told(foreseen, state.queue())?);
-            let lines = lines_of(&told, columns.text, window, cx);
-            Some((told, lines))
-        });
+impl Heading {
+    pub(super) fn of(cockpit: &Cockpit, count: usize) -> Self {
+        let rules = cockpit.state().queue().rules();
         Self {
-            lines,
-            forecast,
-            head: head.map(Rc::new),
+            count,
             is_paused: rules.paused,
             at_once: rules.at_once,
             reserve: rules.reserve,
-            phone: Night::of(cockpit.read(cx), cx).filter(|_| has_tasks),
         }
     }
 
-    pub(in crate::home) fn height(&self) -> Pixels {
-        let line = match (&self.head, self.lines) {
-            (None, _) => Pixels::ZERO,
-            (Some(_), None) => size::ROW_XL.px(),
-            (Some(head), Some(lines)) => {
-                let over = head.has_a_line_over().then_some(size::ROW_XL.px());
-                let under = head.has_a_line_under().then_some(size::ROW_SM + space::S2);
-                over.unwrap_or(space::S2)
-                    + size::BODY_LINE * lines as f32
-                    + space::S2
-                    + under.unwrap_or_default()
-            }
-        };
-        let phone = self.phone.as_ref().map(|_| Night::height());
-        let forecast = self.forecast.as_ref();
-        let forecast = forecast.map(|(_, lines)| size::BODY_LINE * *lines as f32 + space::S2);
-        heading_height() + line + forecast.unwrap_or_default() + phone.unwrap_or_default()
-    }
-
     pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
-        let aside = self.head.as_ref().map(|_| self.aside(cockpit, cx));
-        let stands = self.head.as_ref().map(|head| match self.lines {
-            None => stands(head, cockpit, cx).into_any_element(),
-            Some(lines) => stands_narrow((head, lines), cockpit, cx).into_any_element(),
-        });
-        v_flex()
-            .id(ids::QUEUE_HEAD)
-            .w_full()
-            .flex_none()
-            .px(space::S1)
-            .child(heading(aside, cx))
-            .children(stands)
-            .children(self.forecast.clone().map(|told| foreseen(told, cx)))
-            .children(self.phone.as_ref().map(|phone| phone.drawn(cockpit, cx)))
-            .into_any_element()
+        let has_tasks = self.count > 0;
+        let head = capsule::Head {
+            count: has_tasks.then_some(self.count),
+            ..capsule::Head::named(Fold::Queue.name(), say::queue::title())
+        };
+        head.drawn(has_tasks.then(|| self.aside(cockpit, cx)), cx)
     }
 
     fn aside(&self, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
         let pauses = cockpit.clone();
         let pause = Button::new(ids::QUEUE_PAUSE)
             .xsmall()
+            .px(space::S2)
             .label(say::queue::pause())
             .word(cx.theme().foreground, cx)
             .on_click(move |_, _, cx| {
@@ -157,6 +85,68 @@ impl Top {
             .gap(space::S1)
             .children((!self.is_paused).then_some(pause))
             .child(settings(cockpit, self.at_once, self.reserve))
+    }
+}
+
+impl Top {
+    pub(super) fn of(
+        cockpit: &Entity<Cockpit>,
+        columns: Columns,
+        window: &Window,
+        cx: &App,
+    ) -> Self {
+        let state = cockpit.read(cx).state();
+        let unopened = cockpit.read(cx).first_unopened_of_the_queue();
+        let head = Head::of(state.queue(), state.plan(), time::now()).beside_an_unopened(unopened);
+        let is_narrow = columns.text < home::HEAD_IN_A_LINE.px();
+        let lines = is_narrow.then(|| lines_of(&head.told(time::now()), columns.text, window, cx));
+        let forecast = head.leaves_room_for_a_forecast().then(|| {
+            let foreseen = cockpit.read(cx).forecast_of_the_queue()?;
+            let told = SharedString::from(forecast::told(foreseen, state.queue())?);
+            let lines = lines_of(&told, columns.text, window, cx);
+            Some((told, lines))
+        });
+        Self {
+            lines,
+            forecast: forecast.flatten(),
+            head: Rc::new(head),
+            phone: Night::of(cockpit.read(cx), cx),
+        }
+    }
+
+    pub(in crate::home) fn height(&self) -> Pixels {
+        let head = &self.head;
+        let line = match self.lines {
+            None => size::ROW_XL.px(),
+            Some(lines) => {
+                let over = head.has_a_line_over().then_some(size::ROW_XL.px());
+                let under = head.has_a_line_under().then_some(size::ROW_SM + space::S2);
+                over.unwrap_or(space::S2)
+                    + size::BODY_LINE * lines as f32
+                    + space::S2
+                    + under.unwrap_or_default()
+            }
+        };
+        let phone = self.phone.as_ref().map(|_| Night::height());
+        let forecast = self.forecast.as_ref();
+        let forecast = forecast.map(|(_, lines)| size::BODY_LINE * *lines as f32 + space::S2);
+        line + forecast.unwrap_or_default() + phone.unwrap_or_default()
+    }
+
+    pub(in crate::home) fn drawn(&self, cockpit: &Entity<Cockpit>, cx: &App) -> AnyElement {
+        let stands = match self.lines {
+            None => stands(&self.head, cockpit, cx).into_any_element(),
+            Some(lines) => stands_narrow((&self.head, lines), cockpit, cx).into_any_element(),
+        };
+        v_flex()
+            .id(ids::QUEUE_HEAD)
+            .w_full()
+            .flex_none()
+            .px(space::S1)
+            .child(stands)
+            .children(self.forecast.clone().map(|told| foreseen(told, cx)))
+            .children(self.phone.as_ref().map(|phone| phone.drawn(cockpit, cx)))
+            .into_any_element()
     }
 }
 

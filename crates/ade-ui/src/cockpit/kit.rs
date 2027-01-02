@@ -3,10 +3,11 @@ use std::path::PathBuf;
 use ade_core::ProjectId;
 use ade_project::{Document, Draft, KitKind, ProjectError, drafts};
 use ade_words as say;
-use gpui_kit::{AppContext as _, Context, Task};
+use gpui_kit::{App, AppContext as _, Context, Task};
 
 use super::Cockpit;
 use super::setup::Saved;
+use crate::trash::Trash;
 
 impl Cockpit {
     pub fn add_from_library(
@@ -26,6 +27,19 @@ impl Cockpit {
         );
     }
 
+    pub fn looks_at_a_kit_link(
+        &self,
+        project: ProjectId,
+        kind: KitKind,
+        name: String,
+        cx: &App,
+    ) -> Task<bool> {
+        let place = self.place(project);
+        cx.background_spawn(
+            async move { place.is_some_and(|place| place.kit().is_a_link(kind, &name)) },
+        )
+    }
+
     pub fn remove_from_kit(
         &mut self,
         project: ProjectId,
@@ -33,7 +47,15 @@ impl Cockpit {
         name: String,
         cx: &mut Context<Self>,
     ) {
-        self.change_setup(project, move |place| place.kit().remove(kind, &name), cx);
+        let trash = Trash::of(cx);
+        self.change_setup(
+            project,
+            move |place| {
+                let removed = place.kit().remove(kind, &name, |gone| trash.take(gone));
+                removed.map_err(not_deleted)
+            },
+            cx,
+        );
     }
 
     pub fn save_kit_items(
@@ -115,4 +137,12 @@ impl Cockpit {
             async move { drafts(&folder, &taken).map_err(|error| error.to_string()) },
         )
     }
+}
+
+fn not_deleted(error: ProjectError) -> ProjectError {
+    let why = match error {
+        ProjectError::Unwritable { source, .. } => source.to_string(),
+        other => other.to_string(),
+    };
+    ProjectError::Invalid(say::rule::not_deleted(why))
 }

@@ -90,7 +90,7 @@ fn what_was_merged_comes_into_the_project_by_one_button(cx: &mut TestAppContext)
     is_a_commit_ahead(&desk);
     assert_eq!(told(cx), "", "it is not merged yet");
     is_merged(&server, &desk, cx);
-    let lags = "Merged into main. The project folder still has the old files";
+    let lags = "PR merged into main. The project folder still has the old files";
     wait_until(cx, "the project to lag", |cx| told(cx) == lags);
     let new = desk.repo.root.join(NEW);
     assert!(!new.exists(), "nothing comes by itself");
@@ -157,7 +157,7 @@ fn own_commits_are_named_as_the_reason_and_one_button_merges_them(cx: &mut TestA
     is_a_commit_ahead(&desk);
     has_a_commit_of_its_own(&desk, "own.txt", "mine\n");
     is_merged(&server, &desk, cx);
-    let lags = "Merged into main. The project folder still has the old files";
+    let lags = "PR merged into main. The project folder still has the old files";
     wait_until(cx, "the project to lag", |cx| told(cx) == lags);
     assert_eq!(offered(cx), "Bring into the project");
 
@@ -246,6 +246,6 @@ fn without_a_foot_in_changes_the_chat_keeps_the_line(cx: &mut TestAppContext) {
     });
     assert!(!has_git, "its folder is not read");
     assert_eq!(told_at(ids::CHANGES_TAKING, cx), "", "no foot is drawn");
-    let whole = "Merged into main. The project folder still has the old files";
+    let whole = "PR merged into main. The project folder still has the old files";
     assert_eq!(told(cx), whole, "so the chat says it");
 }

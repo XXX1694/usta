@@ -292,8 +292,8 @@ ru = "Отвечайте здесь. Окно закроется само, ко�
 
 [facts]
 with = ["pr", "base", "n: count"]
-en = { one = "{pr} into {base}, {n} commit", other = "{pr} into {base}, {n} commits" }
-ru = { one = "{pr} в {base}, {n} коммит", few = "{pr} в {base}, {n} коммита", many = "{pr} в {base}, {n} коммитов" }
+en = { one = "{pr} into {base}, {n}\u00A0commit", other = "{pr} into {base}, {n}\u00A0commits" }
+ru = { one = "{pr} в {base}, {n}\u00A0коммит", few = "{pr} в {base}, {n}\u00A0коммита", many = "{pr} в {base}, {n}\u00A0коммитов" }
 
 [news_one_failed]
 with = ["check"]
@@ -329,8 +329,8 @@ ru = "Проверки прошли"
 
 [into]
 with = ["base", "n: count"]
-en = { one = "Into {base}, {n} commit", other = "Into {base}, {n} commits" }
-ru = { one = "В {base}, {n} коммит", few = "В {base}, {n} коммита", many = "В {base}, {n} коммитов" }
+en = { one = "Into {base}, {n}\u00A0commit", other = "Into {base}, {n}\u00A0commits" }
+ru = { one = "В {base}, {n}\u00A0коммит", few = "В {base}, {n}\u00A0коммита", many = "В {base}, {n}\u00A0коммитов" }
 
 [checks]
 en = "Checks"
@@ -447,7 +447,7 @@ ru = "Влить {pr} в {base}?"
 [mine_is_not_in_it]
 with = ["n: count", "base"]
 en = { one = "{n} commit of yours in {base} is not in this PR", other = "{n} commits of yours in {base} are not in this PR" }
-ru = { one = "{n} ваш коммит из {base} не вошёл в этот PR", few = "{n} ваших коммита из {base} не вошли в этот PR", many = "{n} ваших коммитов из {base} не вошли в этот PR" }
+ru = { one = "{n} ваш коммит из {base} не вошёл в этот\u00A0PR", few = "{n} ваших коммита из {base} не вошли в этот\u00A0PR", many = "{n} ваших коммитов из {base} не вошли в этот\u00A0PR" }
 
 [add_mine]
 en = "Add to the PR"
@@ -455,8 +455,8 @@ ru = "Добавить в PR"
 
 [comments_are_open]
 with = ["n: count"]
-en = { one = "{n} comment is still open", other = "{n} comments are still open" }
-ru = { one = "{n} замечание без ответа", few = "{n} замечания без ответа", many = "{n} замечаний без ответа" }
+en = { one = "{n} comment is not resolved", other = "{n} comments are not resolved" }
+ru = { one = "{n} замечание не закрыто", few = "{n} замечания не закрыты", many = "{n} замечаний не закрыто" }
 
 [as_one]
 en = "As one commit"
@@ -586,20 +586,20 @@ ru = "Ветка не отправлена, поэтому PR ещё нет. С�
 
 [let_claude_fix]
 en = "Let Claude fix, up to 3 times…"
-ru = "Пусть Claude чинит, до 3 раз…"
+ru = "Дать Claude до 3 попыток…"
 
 [claude_fixes_asks]
 with = ["pr"]
 en = "Let Claude fix the checks of {pr}?"
-ru = "Пусть Claude чинит проверки {pr}?"
+ru = "Поручить Claude чинить проверки {pr}?"
 
 [claude_fixes_how]
-en = "A failed check goes to Claude with its log, up to 3 times. After green checks the count starts anew.\n\nIt uses your plan limit. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
-ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. После зелёных проверок счёт начинается заново.\n\nРасходует лимит подписки. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
+en = "A failed check goes to Claude with its log, up to 3 times. Once the checks pass, the count starts anew.\n\nIt uses your plan limit. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
+ru = "Непрошедшая проверка уходит Claude вместе с логом, до 3 раз. Когда проверки проходят, счёт начинается заново.\n\nРасходует лимит подписки. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
 
 [claude_fixes_yes]
 en = "Let Claude fix them"
-ru = "Пусть чинит"
+ru = "Поручить"
 
 [sent_by_usta]
 with = ["pr"]
@@ -608,7 +608,7 @@ ru = "Отправила Usta: вы поручили Claude чинить {pr}"
 
 [stop_fixing]
 en = "Stop fixing"
-ru = "Хватит чинить"
+ru = "Остановить починку"
 
 [claude_fixes]
 with = ["pr", "checks", "nth", "most"]
@@ -655,7 +655,7 @@ ru = "Починка ждёт вас в чате"
 
 [fixing_waits_for_the_log]
 en = "Fixing waits for the log of the failed check"
-ru = "Починка ждёт лога упавшей проверки"
+ru = "Починка ждёт лога непрошедшей проверки"
 
 [fixing_waits_for_the_limit]
 with = ["at"]

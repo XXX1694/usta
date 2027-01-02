@@ -1,7 +1,7 @@
 use chrono::{DateTime, TimeDelta, Utc};
 
 use super::beat::{Beat, Request, Role, event_id};
-use super::moves::{Shown, seconds_of, shown};
+use super::moves::{Shown, fact_of, seconds_of, shown};
 use super::opening::opened;
 use super::tongue::in_the_tongue;
 use crate::asked::Asked;
@@ -221,6 +221,7 @@ impl Teller {
         } = shown(step, done)?;
         let agent = by.map_or(self.main, |(_, agent)| agent).to_owned();
         let mut event = self.event(&agent, kind, summary).with_payload(payload);
+        event.fact = fact_of(step);
         event.parent_id = by.map(|(launch, _)| launch);
         event.agent_id = by.and_then(|(launch, _)| self.name_of(launch));
         Some(event)

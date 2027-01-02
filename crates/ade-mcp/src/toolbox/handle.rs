@@ -8,7 +8,7 @@ use ade_devices::{Key, Node, Target};
 use serde_json::Value;
 
 use super::acting::{Aim, Manners, Plan, act, pick, seen_after_all};
-use super::acts::Deed;
+use super::acts::{Deed, Look};
 use super::bench::{Bench, Choice};
 use super::board::a_step_types_a_password;
 use super::looking::{after_opening, answered};
@@ -132,8 +132,8 @@ fn open(bench: &Arc<Bench>, asked: &Asked, target: &str) -> Result<Reply, String
     ))
 }
 
-fn looking(words: &'static str) -> impl FnOnce(&Screen) -> Plan {
-    move |_| Plan::new(Aim::Nowhere(Deed::Look), words)
+fn looking(look: Look) -> impl FnOnce(&Screen) -> Plan {
+    move |_| Plan::new(Aim::Nowhere(Deed::Look(look)), look.words())
 }
 
 fn tree(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
@@ -145,7 +145,7 @@ fn tree(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         bench,
         asked,
         Manners::OnlyLooks,
-        looking("Read the screen"),
+        looking(Look::Screen),
         |device| seen.map_or_else(|| device.tree().map(Arc::new), Ok),
     )?;
     screen.looked(Arc::clone(&used.value), touches);
@@ -310,7 +310,7 @@ fn console(bench: &Bench, asked: &Asked) -> Result<Reply, String> {
         bench,
         asked,
         Manners::OnlyLooks,
-        looking("Read the console"),
+        looking(Look::Console),
         |device| Ok(device.problems()),
     )?;
     Ok(used.reply(if used.value.is_empty() {

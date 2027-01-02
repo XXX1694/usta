@@ -1,6 +1,9 @@
 use ade_words::{self as say, Tongue, said_in, tongue};
 
+use super::called::{Named, at};
 use crate::toil::Toil;
+
+const INTO: &str = "into ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tense {
@@ -282,28 +285,30 @@ pub(super) const CLAUDES: [Deed; 9] = [
     ),
 ];
 
-const THINGS: [fn() -> &'static str; 11] = [
+type Word = fn() -> &'static str;
+
+const DEVICES: &[Word] = &[
     say::deeds::a_web_page,
+    say::deeds::the_web_page,
     say::deeds::an_ios_simulator,
     say::deeds::an_android_emulator,
+];
+
+const APPS: &[Word] = &[
     say::deeds::settings_app,
     say::deeds::messages_app,
     say::deeds::photos_app,
     say::deeds::the_home_screen,
+];
+
+const WAYS: &[Word] = &[
     say::deeds::up,
     say::deeds::down,
     say::deeds::left,
     say::deeds::right,
 ];
 
-fn shown(named: &str) -> &str {
-    if tongue() == Tongue::English {
-        return named;
-    }
-    let mut things = THINGS.into_iter();
-    let known = things.find(|thing| said_in(Tongue::English, *thing) == named);
-    known.map_or(named, |thing| thing())
-}
+const SECRETS: &[Word] = &[say::deeds::a_hidden_password];
 
 impl Deed {
     pub(super) fn toil(&self) -> Toil {
@@ -314,12 +319,50 @@ impl Deed {
         }
     }
 
+    fn own_words(&self) -> &'static [Word] {
+        match self.verb {
+            Verb::Start | Verb::Stop => DEVICES,
+            Verb::Open | Verb::TapThrough => APPS,
+            Verb::Swipe => WAYS,
+            Verb::Type => SECRETS,
+            _ => &[],
+        }
+    }
+
+    fn shown<'a>(&self, named: &'a str) -> &'a str {
+        let mut own = self.own_words().iter();
+        let known = own.find(|word| said_in(Tongue::English, **word) == named);
+        known.map_or(named, |word| word())
+    }
+
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
+        self.say_at(tense, named, None)
+    }
+
+    pub(super) fn say_of(&self, tense: Tense, named: &Named) -> String {
+        if tongue() == Tongue::English {
+            return self.say(tense, Some(&named.said));
+        }
+        let (what, device) = named.apart();
+        match what.strip_prefix(INTO).filter(|_| self.verb == Verb::Type) {
+            Some(field) => {
+                let into = say::deeds::into_a_field(field);
+                at(
+                    &say::deeds::with_a_thing(self.verb.said(tense), into),
+                    device,
+                )
+            }
+            None => self.say_at(tense, Some(what), device),
+        }
+    }
+
+    fn say_at(&self, tense: Tense, named: Option<&str>, device: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
+        let named = named.filter(|named| *named != said_in(Tongue::English, self.unnamed));
         let verb = self.verb.said(tense);
         match named {
-            Some(named) => say::deeds::with_a_name(verb, shown(named)),
-            None => say::deeds::with_a_thing(verb, (self.unnamed)()),
+            Some(named) => at(&say::deeds::with_a_name(verb, self.shown(named)), device),
+            None => at(&say::deeds::with_a_thing(verb, (self.unnamed)()), device),
         }
     }
 

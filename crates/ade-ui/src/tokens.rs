@@ -321,7 +321,6 @@ pub mod board {
     pub const PICTURE_SHARE: f32 = 0.42;
     pub const SAYS: Size = at(36.);
     pub const NUMBER: Size = at(18.);
-    pub const TIP: Size = at(440.);
     pub const EARLIER: usize = 6;
 }
 
@@ -332,6 +331,9 @@ pub mod phone {
     pub const CAPTURE_HEIGHT: Pixels = px(96.);
     pub const ROOM: Pixels = px(14.);
     pub const LINES: usize = 2;
+    pub const LEAST: Pixels = px(300.);
+    pub const STAGE_SHARE: f32 = 0.75;
+    pub const LEAST_UNFOLDED: f32 = 4.;
 }
 
 pub mod press {
@@ -350,6 +352,7 @@ pub mod press {
     pub const DOTS: Size = at(34.);
     pub const ANSWER: Size = at(68.);
     pub const LASTING: Size = at(150.);
+    pub const TALL: Size = at(32.);
 }
 
 pub mod width {
@@ -359,9 +362,10 @@ pub mod width {
     pub const FIGURE: Size = at(52.);
     pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
-    pub const WEEK: Size = at(40.);
+    pub const WEEK: Size = at(44.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);
+    pub const TIP: Size = at(440.);
     pub const LANE_ACTION: Size = at(72.);
     pub const LANE_STATE: Size = at(116.);
     pub const LANE_TOLD: Size = at(232.);

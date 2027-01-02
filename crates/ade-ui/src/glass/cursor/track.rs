@@ -5,8 +5,9 @@ use ade_devices::live::{Area, Place};
 use ade_mcp::{Act, Caller, Deed};
 
 use super::journey::Journey;
-use super::marks::{Drawn, Mark, Said, Tone, reason};
+use super::marks::{Drawn, Mark, Said, Tone};
 use super::pace::{Next, share};
+use super::says;
 use super::steps::Steps;
 use crate::agent_look::{Sign, sign_of};
 use crate::tokens::cursor::{size, time};
@@ -106,7 +107,7 @@ impl Track {
         self.leave_the_last(now, calm);
         self.area = act.area;
         self.said = Some(Said {
-            words: act.words.clone(),
+            words: says::doing(&act),
             tone: Tone::Plain,
             typed_from: None,
             until: None,
@@ -133,7 +134,7 @@ impl Track {
                     said.tone = if passed { Tone::Good } else { Tone::Bad };
                 }
             }
-            Deed::Swipe { ends: None } | Deed::Look | Deed::Open => {}
+            Deed::Swipe { ends: None } | Deed::Look(_) | Deed::Open => {}
         }
         self.act = Some(act);
     }
@@ -188,11 +189,11 @@ impl Track {
                 *typed = settled.min(*typed);
             }
             if let Some(why) = failed {
-                said.words = reason(why);
+                said.words = says::failed(why);
                 said.tone = Tone::Bad;
                 said.typed_from = None;
             } else if said.tone == Tone::Plain {
-                said.words.clone_from(&act.done);
+                said.words = says::done(&act);
             }
             let stays = if said.tone == Tone::Plain {
                 time::SAID

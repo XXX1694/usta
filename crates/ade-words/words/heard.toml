@@ -171,11 +171,11 @@ ru = "{aim}: доступно, а не должно быть"
 [looked_for]
 with = ["aim", "names"]
 en = "looked for {aim}, the screen shows {names}"
-ru = "не нашлось: {aim}, на экране {names}"
+ru = "не нашлось: {aim}. На экране есть: {names}"
 
 [nothing_with_a_name]
 en = "nothing with a name"
-ru = "ничего с именем"
+ru = "только то, у чего нет имени"
 
 [a_role_of_a_name]
 with = ["role", "quoted"]

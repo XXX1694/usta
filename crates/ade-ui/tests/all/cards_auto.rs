@@ -234,6 +234,43 @@ fn beside_the_text_of_others_auto_is_offered_once_it_is_trusted(cx: &mut TestApp
     }
 }
 
+const LONG: &str = "flutter pub add image_cropper image_picker flutter_image_compress --hosted-url";
+
+#[gpui_kit::test]
+fn a_long_rule_stays_inside_the_card_with_every_word(cx: &mut TestAppContext) {
+    let mut asked = command(LONG);
+    asked.lasting = Some(format!("\"{LONG} …\" in this project"));
+    let desk = desk(PermissionMode::Default, ("Bash", asked), cx);
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        desk.cx.update(|window, cx| {
+            text_size::follow(TextSize::nearest(130), cx);
+            window.refresh();
+        });
+        desk.cx.simulate_resize(size(px(880.), px(684.)));
+        for _ in 0..6 {
+            frame(desk.cx);
+        }
+        let [card, always, allow] = [
+            ids::permission_card(desk.card),
+            ids::permission_action(desk.card, "always"),
+            ids::permission_action(desk.card, "allow"),
+        ]
+        .map(|id| bounds(desk.cx, id).expect("it is drawn"));
+        assert!(
+            always.right() <= card.right() - INSIDE + px(6.),
+            "{tongue:?}"
+        );
+        assert!(
+            always.size.height > allow.size.height,
+            "{tongue:?}: it wraps"
+        );
+        assert!(always.bottom() <= card.bottom(), "{tongue:?}");
+    }
+    desk.cx
+        .update(|_, cx| text_size::follow(TextSize::default(), cx));
+}
+
 const INSIDE: Pixels = px(16.);
 const BETWEEN: Pixels = px(4.);
 
@@ -255,6 +292,7 @@ fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
             };
             let answers = ["allow", "deny", "says"].map(&mut place);
             let [auto, always] = [AUTO, "always"].map(&mut place);
+            assert_eq!(always.size.height, auto.size.height, "{tongue:?}, {wide}");
             let told = format!("{tongue:?}, {wide}");
             let is_after = |answer: &Bounds<Pixels>| {
                 auto.top() >= answer.bottom() || auto.left() >= answer.right()

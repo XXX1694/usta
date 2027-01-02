@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::label::{event_failed, event_label, merged_label};
+use super::label::{event_failed, event_label, merged_label, merged_parts};
 use crate::deeds;
 use crate::ids::EventId;
 use crate::trace::{TraceEvent, TraceKind, TracePayload};
@@ -193,6 +193,13 @@ impl ToolRow {
         match self.events.as_slice() {
             [single] => event_label(self.kind, single),
             many => merged_label(self.kind, many),
+        }
+    }
+
+    pub fn parts(&self) -> Vec<String> {
+        match self.events.as_slice() {
+            [_] => Vec::new(),
+            many => merged_parts(self.kind, many),
         }
     }
 }

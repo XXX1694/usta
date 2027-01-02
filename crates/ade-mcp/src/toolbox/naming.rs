@@ -2,7 +2,7 @@ use std::collections::{HashMap, VecDeque};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use ade_bridge::Asked;
-use ade_core::deeds;
+use ade_core::deeds::{self, Named};
 use ade_devices::Node;
 use serde_json::Value;
 
@@ -21,15 +21,15 @@ const KEPT: usize = 64;
 
 #[derive(Default)]
 pub(crate) struct Calls {
-    told: Mutex<VecDeque<(String, Option<String>)>>,
+    told: Mutex<VecDeque<(String, Option<Named>)>>,
 }
 
 impl Calls {
-    fn told(&self) -> MutexGuard<'_, VecDeque<(String, Option<String>)>> {
+    fn told(&self) -> MutexGuard<'_, VecDeque<(String, Option<Named>)>> {
         self.told.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn keep(&self, id: &str, named: Option<String>) {
+    fn keep(&self, id: &str, named: Option<Named>) {
         let mut told = self.told();
         if told.len() == KEPT {
             told.pop_front();
@@ -37,7 +37,7 @@ impl Calls {
         told.push_back((id.to_owned(), named));
     }
 
-    fn of(&self, id: &str) -> Option<Option<String>> {
+    fn of(&self, id: &str) -> Option<Option<Named>> {
         let told = self.told();
         let known = told.iter().rev().find(|(call, _)| call == id);
         known.map(|(_, named)| named.clone())
@@ -50,7 +50,7 @@ pub(super) fn begins(bench: &Bench, asked: &Asked) {
     }
 }
 
-pub(super) fn told(bench: &Bench, asked: &Asked) -> Option<String> {
+pub(super) fn told(bench: &Bench, asked: &Asked) -> Option<Named> {
     let kept = asked.tool_use.as_deref().and_then(|id| bench.calls.of(id));
     kept.unwrap_or_else(|| named(bench, asked))
 }
@@ -119,10 +119,10 @@ fn field(screen: &Screen, arguments: &Value) -> Option<String> {
     (is_a_name && is_sure).then(|| format!("into {}", words::short("", &node.name)))
 }
 
-fn named(bench: &Bench, asked: &Asked) -> Option<String> {
+fn named(bench: &Bench, asked: &Asked) -> Option<Named> {
     let (tool, arguments) = (asked.tool.as_str(), &asked.arguments);
     if tool == catalog::DEVICE_START {
-        return bench.names.of(word(arguments, "device")?);
+        return bench.names.of(word(arguments, "device")?).map(Named::from);
     }
     let (screen, is_one_of_many) = {
         let work = bench.work();
@@ -130,7 +130,7 @@ fn named(bench: &Bench, asked: &Asked) -> Option<String> {
         (screen, work.screens.len() > 1)
     };
     let (what, joint) = match tool {
-        catalog::DEVICE_STOP => return Some(screen.name()),
+        catalog::DEVICE_STOP => return Some(screen.name().into()),
         catalog::GET_TREE => ("the screen".to_owned(), "of"),
         catalog::WEB_CONSOLE => ("the console".to_owned(), "of"),
         catalog::DEVICE_SCREENSHOT => ("a screenshot".to_owned(), "of"),
@@ -150,10 +150,9 @@ fn named(bench: &Bench, asked: &Asked) -> Option<String> {
         }
         _ => return None,
     };
-    let what = screen.covered(what);
-    Some(if is_one_of_many {
-        format!("{what} {joint} {}", screen.name())
-    } else {
-        what
+    let what = Named::from(screen.covered(what));
+    Some(match is_one_of_many {
+        true => what.on(joint, screen.name()),
+        false => what,
     })
 }

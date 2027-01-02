@@ -1,15 +1,16 @@
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, div};
 
 use super::chronicle::{Chronicle, Page};
 use super::words;
-use crate::fault::Notice;
+use crate::cockpit::Cockpit;
+use crate::fault::{Fault, Notice};
 use crate::ids;
+use crate::tip;
 use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
@@ -21,18 +22,26 @@ pub(super) fn instead(page: Option<Page>, chronicle: &Entity<Chronicle>, cx: &Ap
         Some(Page::NoGit) => return without_git(chronicle, cx),
         Some(Page::Failed(fault)) => {
             let cockpit = chronicle.read(cx).cockpit();
-            return div()
-                .id(ids::COMMITS_EMPTY)
-                .size_full()
-                .overflow_y_scroll()
-                .px(space::S5)
-                .py(space::S3)
-                .child(Notice::new(ids::COMMITS, *fault, cockpit).yields_when(true))
-                .test_support()
-                .into_any_element();
+            return in_place_of_the_list([ids::COMMITS_EMPTY, ids::COMMITS], *fault, cockpit);
         }
     };
     line(told, cx).into_any_element()
+}
+
+pub(crate) fn in_place_of_the_list(
+    [id, notice]: [&'static str; 2],
+    fault: Fault,
+    cockpit: &Entity<Cockpit>,
+) -> AnyElement {
+    div()
+        .id(id)
+        .size_full()
+        .overflow_y_scroll()
+        .px(space::S5)
+        .py(space::S3)
+        .child(Notice::new(notice, fault, cockpit).yields_when(true))
+        .test_support()
+        .into_any_element()
 }
 
 fn line(told: &'static str, cx: &App) -> impl IntoElement {
@@ -75,7 +84,7 @@ pub(crate) fn distance(chronicle: &Entity<Chronicle>, cx: &App) -> Option<AnyEle
             .type_note()
             .text_color(cx.theme().muted_foreground)
             .child(SharedString::from(told))
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             .test_support()
             .into_any_element(),
     )
