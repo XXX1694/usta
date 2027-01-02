@@ -2,13 +2,12 @@ use std::cmp::Reverse;
 use std::sync::Arc;
 
 use ade_board::{LaneIs, LaneState, RunState};
-use ade_words::{self as say, Tongue};
+use ade_words::{self as say, Tongue, said_in};
 
 use super::words::the_rest_of;
 
 const BETWEEN: &str = ", ";
 const WEB: &str = "web";
-const PAGE: &str = "Web page";
 
 #[derive(Default)]
 pub(super) struct Heard(Option<(Arc<RunState>, Tongue, Arc<RunState>)>);
@@ -37,7 +36,9 @@ pub(super) fn variant(words: &str) -> String {
 
 fn device<'a>(lane: &LaneState, name: &'a str) -> &'a str {
     match (lane.platform.as_str(), name) {
-        (WEB, PAGE) => say::board::web_page(),
+        (WEB, page) if page == said_in(Tongue::English, say::board::web_page) => {
+            say::board::web_page()
+        }
         _ => name,
     }
 }

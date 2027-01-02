@@ -196,7 +196,7 @@ fn rows() -> Vec<Row> {
             PrSign::Goes,
             None,
             "PR 42, waits for review",
-            "PR 42, ждёт просмотра",
+            "PR 42, ждёт ревью",
         ),
         (
             gate(Gate::Blocked),

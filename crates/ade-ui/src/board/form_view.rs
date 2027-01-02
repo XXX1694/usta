@@ -1,6 +1,7 @@
 use ade_board::Scenario;
 use ade_mcp::Listed;
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
@@ -173,10 +174,11 @@ impl StartForm {
                             .secret(),
                     )
                     .child(page::hint(note, cx).pt(space::S1))
-                    .children(
-                        (asked == Some(name))
-                            .then(|| page::hint(say::board::fill_in(name), cx).pt(space::S1)),
-                    );
+                    .children((asked == Some(name)).then(|| {
+                        let asks = SharedString::from(say::board::fill_in(name));
+                        let hint = page::hint(asks.clone(), cx).pt(space::S1);
+                        hint.test_text(asks)
+                    }));
                 page::chapter(leaf, capital(name), field, cx).into_any_element()
             })
             .collect()

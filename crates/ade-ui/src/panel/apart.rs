@@ -15,7 +15,7 @@ use crate::cockpit::PanelTab;
 use crate::column_head;
 use crate::ids;
 use crate::shortcuts::PanelApart;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, space};
 
 pub(crate) struct Left {
     viewed: HashMap<(SessionId, String), u64>,

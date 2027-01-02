@@ -11,9 +11,7 @@ use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::{registered_paths, snapshots};
 use gpui_kit::test::TestWindowExt as _;
-use gpui_kit::{
-    Entity, Role, ScrollDelta, TestAppContext, VisualTestContext, point, px, size,
-};
+use gpui_kit::{Entity, Role, ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
 use std::sync::Arc;
 
 fn nameless(cx: &mut VisualTestContext) -> Vec<String> {

@@ -24,7 +24,7 @@ ru = "{first} и {second}"
 [and_others]
 with = ["first"]
 en = "{first} and run other commands"
-ru = "{first}, а ещё другие команды"
+ru = "{first} и запустить другие команды"
 
 [and_more]
 with = ["first"]

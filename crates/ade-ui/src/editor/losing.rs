@@ -196,8 +196,8 @@ mod tests {
         let two = "return `${(price.cents / 100).toFixed(2)} €`;";
         let none = "return `${(price.cents / 100).toFixed(0)} €`;";
         let [here] = [Losses::of([(two, none)].into_iter()).all];
-        assert_eq!(here[0].named(&here[1]), "…toFixed(0)} €`;");
-        assert_eq!(here[1].named(&here[0]), "…toFixed(2)} €`;");
+        assert_eq!(here[0].named(&here[1]), "…100).toFixed(0)} €`;");
+        assert_eq!(here[1].named(&here[0]), "…100).toFixed(2)} €`;");
     }
 
     #[test]
