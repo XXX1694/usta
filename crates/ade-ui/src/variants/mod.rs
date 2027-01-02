@@ -21,8 +21,7 @@ use gpui_kit::{
 };
 
 use self::grid::Grid;
-use crate::cockpit::{CenterView, Cockpit, name_of};
-use crate::home::center_width;
+use crate::cockpit::{CenterView, Cockpit, NoDiff, name_of};
 use crate::pinned::{Passed, pinned};
 use crate::session::shelf::open_large;
 use crate::tokens::space;
@@ -34,7 +33,7 @@ pub(crate) use head::head;
 pub(super) enum Difference {
     Looks,
     Is(Vec<FileDiff>),
-    CannotBeRead,
+    No(NoDiff),
 }
 
 pub(super) struct Pair {
@@ -145,7 +144,7 @@ impl VariantsPage {
             let found = found.await;
             let _ = this.update(cx, |this, cx| {
                 if let Some(pair) = this.pair.as_mut().filter(|pair| pair.of == of) {
-                    pair.difference = found.map_or(Difference::CannotBeRead, Difference::Is);
+                    pair.difference = found.map_or_else(Difference::No, Difference::Is);
                     cx.notify();
                 }
             });
@@ -214,7 +213,7 @@ impl Render for VariantsPage {
             return div().into_any_element();
         };
         let columns = group.variants.len();
-        let grid = Grid::of(center_width(&self.cockpit, cx), columns);
+        let grid = Grid::of(page::within_the_island(&self.cockpit, cx), columns);
         let body = match &self.pair {
             Some(pair) => diff::shown(self, pair, grid, cx).into_any_element(),
             None => rows::rows(self, &group, grid, cx).into_any_element(),

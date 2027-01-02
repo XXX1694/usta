@@ -18,10 +18,15 @@ pub(crate) use crate::home::leaf::Leaf;
 use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::entering;
-use crate::tokens::{Type, home, leaf as paper, press, radius, size, space};
+use crate::theme::layout;
+use crate::tokens::{Type, home, island, leaf as paper, press, radius, size, space};
 
 pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
     Leaf::of(center_width(cockpit, cx))
+}
+
+pub fn within_the_island(cockpit: &Entity<Cockpit>, cx: &App) -> Pixels {
+    center_width(cockpit, cx) - (island::EDGE + layout::HAIRLINE) * 2.
 }
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
