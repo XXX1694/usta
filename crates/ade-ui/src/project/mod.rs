@@ -13,6 +13,7 @@ mod logs;
 mod lost;
 mod model;
 mod run;
+mod unfolded;
 mod worktrees;
 
 use std::collections::HashMap;
@@ -90,6 +91,7 @@ pub struct ProjectView {
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
     told_of: Option<ProjectId>,
+    copies: unfolded::Unfolded,
     _observers: [Subscription; 3],
 }
 
@@ -119,6 +121,7 @@ impl ProjectView {
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
             told_of: None,
+            copies: unfolded::Unfolded::default(),
             _observers: observers,
         }
     }
@@ -284,7 +287,7 @@ impl Render for ProjectView {
                 board::saved(&self.cockpit, place, leaf, cx)
             }
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, leaf, cx),
-            ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Worktrees => worktrees::worktrees_tab((self, window), id, &setup, leaf, cx),
         };
         let danger = cx.theme().danger;
         let quiet_ink = cx.theme().muted_foreground;

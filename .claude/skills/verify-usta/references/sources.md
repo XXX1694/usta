@@ -772,11 +772,12 @@ Code: `ade-ui/src/project/kit.rs`, `ade-ui/src/project/editor.rs`, `ade-ui/src/p
 
 ## worktrees
 
-Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-ui/src/project/worktrees.rs`, `ade-ui/src/project/left_behind.rs`, `ade-ui/src/cockpit/slots`
+Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-ui/src/project/worktrees.rs`, `ade-ui/src/project/unfolded.rs`, `ade-ui/src/project/left_behind.rs`, `ade-ui/src/cockpit/slots`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `trees-list` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
+| `trees-open` | 0.15.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
 | `trees-spare` | 0.11.0 | `ade-git/tests/all/pool_holders.rs::a_copy_of_somebody_who_only_answered_does_not_fill_the_pool` |
 | `trees-named` | 0.11.0 | `ade-ui/src/editor/tabs.rs::a_working_copy_is_called_by_its_task` |

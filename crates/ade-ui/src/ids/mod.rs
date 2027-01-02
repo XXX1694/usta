@@ -148,6 +148,7 @@ pub const TERMINAL_OPEN_SHELL: &str = "terminal-open-shell";
 pub const TERMINAL_RESTART: &str = "terminal-restart";
 pub const TERMINAL_ENDED: &str = "terminal-ended";
 pub const SIDEBAR_ADD_PROJECT: &str = "sidebar-add-project";
+pub const ADD_A_PROJECT: &str = "add-a-project";
 pub const SIDEBAR_SETTINGS: &str = "sidebar-settings";
 pub const PALETTE: &str = "palette";
 pub const GALLERY_SCROLL: &str = "gallery-scroll";

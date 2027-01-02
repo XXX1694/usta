@@ -105,7 +105,7 @@ impl Desk<'_> {
     }
 }
 
-fn a_night(cx: &mut TestAppContext) -> (Desk<'_>, Slept, [TaskSession; 2]) {
+pub(super) fn a_night(cx: &mut TestAppContext) -> (Desk<'_>, Slept, [TaskSession; 2]) {
     time::hold(time::now());
     let mut desk = desk(cx);
     let mut night = Slept::after(9);

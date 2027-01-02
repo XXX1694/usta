@@ -14,7 +14,7 @@ ru = "{project} · проверено в {time}"
 
 [no_projects_yet]
 en = "No projects yet"
-ru = "Проектов пока нет"
+ru = "Проектов ещё нет"
 
 [starts_the_servers]
 en = "Starts this project’s MCP servers"

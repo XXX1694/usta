@@ -8,6 +8,7 @@ use super::plan::Plan;
 use super::scale::{Lanes, Scale};
 use super::who::Cast;
 use super::words::{Urgent, urgent};
+use crate::glance::{Glance, Hand};
 
 pub(super) struct Around<'a> {
     pub(super) picture: &'a Picture,
@@ -20,6 +21,7 @@ pub(super) struct Around<'a> {
     pub(super) lanes: Lanes,
     pub(super) eye: &'a Eye<'a>,
     pub(super) line: f32,
+    pub(super) pointed: (Glance, Hand),
     pub(super) is_a_score: bool,
 }
 

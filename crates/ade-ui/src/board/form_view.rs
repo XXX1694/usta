@@ -21,8 +21,9 @@ use crate::choice::{Hang, Options, choice};
 use crate::folio::{blank, measure};
 use crate::ids;
 use crate::page::{self, Leaf, Opening};
+use crate::projects;
 use crate::tokens::{Type, board, leaf as paper, size, space};
-use crate::widgets::{Idle as _, empty_state, quiet};
+use crate::widgets::{Idle as _, empty_state};
 use crate::words::Words as _;
 
 const ASK_TEXT: &str = "Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.";
@@ -298,7 +299,9 @@ impl Render for StartForm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ask_for_secrets(window, cx);
         let Some(home) = self.home(cx) else {
-            return quiet(say::board::no_projects_yet(), cx).into_any_element();
+            let add = projects::adds(&self.cockpit, cx).into_any_element();
+            let told = say::board::no_projects_yet();
+            return empty_state(told, Some(add), cx).into_any_element();
         };
         let kept = match self.kept(cx) {
             None => return div().size_full().into_any_element(),

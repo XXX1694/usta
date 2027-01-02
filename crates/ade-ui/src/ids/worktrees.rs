@@ -30,6 +30,22 @@ pub fn worktree_merge(index: u8) -> ElementId {
     ElementId::from(("worktree-merge", usize::from(index)))
 }
 
+pub fn worktree_opens(index: u8) -> ElementId {
+    ElementId::from(("worktree-opens", usize::from(index)))
+}
+
+pub fn worktree_told(index: u8) -> ElementId {
+    ElementId::from(("worktree-told", usize::from(index)))
+}
+
+pub fn worktree_session(index: u8) -> ElementId {
+    ElementId::from(("worktree-session", usize::from(index)))
+}
+
+pub fn worktree_folder(index: u8) -> ElementId {
+    ElementId::from(("worktree-folder", usize::from(index)))
+}
+
 pub fn worktree_remove(index: u8) -> ElementId {
     ElementId::from(("worktree-remove", usize::from(index)))
 }

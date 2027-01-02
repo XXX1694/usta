@@ -7,6 +7,7 @@ mod plate;
 
 pub use anew::{Words, said_anew};
 pub use edge::{Edge, closing_since, left, opened, turned_at, words_shown};
+pub(crate) use hover::hovering;
 pub use hover::{Press, WeakPress, hover_fill, pressing};
 pub use part::{Part, part_of};
 pub use path::down_and_across;
