@@ -34,6 +34,13 @@ pub(super) struct Row {
     hint: Option<&'static str>,
 }
 
+impl Row {
+    fn with_its_reason(&self) -> Option<String> {
+        let name = split_path(&self.path).1;
+        self.why.map(|why| format!("{name}: {why}"))
+    }
+}
+
 impl Group {
     pub(super) const SCROLLED: [Self; 4] = [Self::Mine, Self::Go, Self::Change, Self::ComeAgain];
 
@@ -119,12 +126,15 @@ pub(super) fn height(kind: Group, seen: &Foreseen, is_whole: bool) -> Option<Pix
 pub(super) fn named_in_a_line(seen: &Foreseen, cx: &Context<Back>) -> impl IntoElement + use<> {
     let rows = Group::Stay.rows(seen);
     let title = Group::Stay.title(rows.len(), "");
+    let why = rows.iter().take(NAMED_THAT_STAY);
+    let mut why: Vec<String> = why.filter_map(Row::with_its_reason).collect();
     let names = rows.iter().map(|row| split_path(&row.path).1);
     let mut names = names.take(NAMED_THAT_STAY).collect::<Vec<_>>().join(", ");
     if rows.len() > NAMED_THAT_STAY {
         names.push('…');
+        why.push(say::back::more(rows.len() - NAMED_THAT_STAY));
     }
-    let spoken = format!("{title}. {names}");
+    let spoken = format!("{title}. {}", why.join(", "));
     h_flex()
         .id(ids::back_group(Group::Stay.name()))
         .aria_label(title.clone())
@@ -136,6 +146,7 @@ pub(super) fn named_in_a_line(seen: &Foreseen, cx: &Context<Back>) -> impl IntoE
             Button::new(ids::back_more(Group::Stay.name()))
                 .label(names)
                 .accessibility_label(spoken)
+                .tooltip(SharedString::from(why.join("\n")))
                 .word(cx.theme().muted_foreground, cx)
                 .on_click(cx.listener(|this, _, _, cx| this.unfolds(Group::Stay, cx))),
         )
