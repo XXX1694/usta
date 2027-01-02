@@ -19,6 +19,7 @@ use crate::ids;
 use crate::look::ActiveLook as _;
 use crate::text_size::within;
 use crate::theme::layout;
+use crate::tokens::scale::Size;
 use crate::tokens::{Type, radius, space};
 use crate::widgets::mono;
 use crate::words::Words as _;
@@ -49,6 +50,7 @@ struct Choice {
     answered: Answered,
     other: Option<Other>,
     is_whole: Option<Whole>,
+    wide: Size,
     yes: FocusHandle,
     no: FocusHandle,
 }
@@ -151,6 +153,7 @@ pub fn decide<B: IntoElement + 'static>(
 ) {
     let mut choice = Choice::new(decision.answer, Weight::Usual, answered, cx);
     choice.other = Some(Other::new(decision.grave, Weight::Destructive, taken, cx));
+    choice.wide = layout::DECISION_WIDTH;
     let first = choice.yes.clone();
     open(decision.title, body, choice, window, cx);
     first.focus(window, cx);
@@ -285,6 +288,7 @@ impl Choice {
             answered: Rc::new(answered),
             other: None,
             is_whole: None,
+            wide: layout::ALERT_WIDTH,
             yes: cx.focus_handle(),
             no: cx.focus_handle(),
         }
@@ -307,7 +311,7 @@ fn open<B: IntoElement + 'static>(
             .bg(cx.theme().popover)
             .px(space::S6)
             .py(space::S5)
-            .width(within(layout::ALERT_WIDTH, window))
+            .width(within(choice.wide, window))
             .title(title.clone())
             .description(body(cx))
             .footer(buttons(&choice, cx))
