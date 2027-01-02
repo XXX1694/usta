@@ -36,7 +36,7 @@ impl NewTaskForm {
                 () if is_kept && self.holds_a_key(cx) => say::queue::schedule_holds_no_key(),
                 () if self.holds_a_key(cx) => say::queue::looks_like_a_key(),
                 () if self.choices.mode == PermissionMode::Plan => say::queue::stops_with_a_plan(),
-                () if is_kept => return self.first_run(cx),
+                () if is_kept => return self.told_of_the_runs(is_unchecked, cx),
                 () if is_unchecked => say::queue::nothing_is_checked(),
                 () => return None,
             };

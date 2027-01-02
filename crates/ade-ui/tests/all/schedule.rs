@@ -55,6 +55,13 @@ fn puts_one(stand: &Stand, cx: &mut VisualTestContext) -> Routine {
     routine
 }
 
+fn told_in_the_form(cx: &mut VisualTestContext) -> Option<String> {
+    cx.update(|window, _| {
+        let told = window.try_find(ids::NEW_TASK_TOLD)?;
+        told.label().map(ToString::to_string)
+    })
+}
+
 #[gpui_kit::test]
 fn a_task_is_put_on_a_schedule_in_the_form_of_a_task(cx: &mut TestAppContext) {
     let (stand, cx) = paused_queue(cx);
@@ -74,6 +81,9 @@ fn a_task_is_put_on_a_schedule_in_the_form_of_a_task(cx: &mut TestAppContext) {
         bounds(cx, ids::NEW_TASK_PLACE).is_none(),
         "every run has a worktree of its own"
     );
+    let told = told_in_the_form(cx).unwrap();
+    assert!(told.starts_with("First run: "), "{told}");
+    assert!(told.contains("Nobody checks the result"), "{told}");
     let add = bounds(cx, ids::NEW_TASK_ADD).unwrap();
     click_on(cx, add.center());
     let routine = the_only_one(&stand, cx);
@@ -147,6 +157,8 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
     frame(cx);
     assert!(bounds(cx, ids::NEW_TASK_DAYS).is_some());
     assert!(bounds(cx, ids::NEW_TASK_START).is_none(), "it stays one");
+    let told = told_in_the_form(cx).unwrap();
+    assert!(told.starts_with("Next run: "), "{told}");
     press(cx, "end");
     cx.simulate_input(" and licences");
     press(cx, "enter");
@@ -155,6 +167,24 @@ fn a_schedule_is_turned_off_with_one_click_and_changed_with_enter(cx: &mut TestA
         text.ends_with("and licences")
     });
     assert_eq!(routines(&stand, cx).remove(0).id, routine.id);
+}
+
+#[gpui_kit::test]
+fn a_schedule_that_is_off_promises_no_run(cx: &mut TestAppContext) {
+    let (stand, cx) = paused_queue(cx);
+    let routine = puts_one(&stand, cx);
+    let turn = QueueDo::Routine(RoutineDo::Turn(routine.id, false));
+    stand
+        .cockpit
+        .update(cx, |it, cx| it.tells_the_queue(turn, cx));
+    wait_until(cx, "it to be off", |cx| {
+        !routines(&stand, cx).remove(0).is_on
+    });
+    cx.update(|window, cx| new_task::reschedule(&stand.cockpit, routine.id, window, cx));
+    frame(cx);
+    assert!(bounds(cx, ids::NEW_TASK_DAYS).is_some());
+    let told = told_in_the_form(cx).unwrap_or_default();
+    assert!(!told.contains("run: "), "{told}");
 }
 
 #[gpui_kit::test]

@@ -26,8 +26,8 @@ Preconditions:
 
 Steps:
 
-- **Set.** Play `scripts/shots/schedule-form.txt`. The row of days and the hour stand together.
-- **Change.** Play `scripts/shots/schedule-change.txt`. The same form opens with the words of the schedule.
+- **Set.** Play `scripts/shots/schedule-form.txt`. The row of days and the hour stand together, and under them the first run, and that nobody checks the result when nothing does.
+- **Change.** Play `scripts/shots/schedule-change.txt`. The same form opens with the words of the schedule and says the next run; for one that is off it says none.
 - **Turn off.** `click id:routine-switch-…`. The name goes quiet and the line says what it was.
 
 ## Gotchas
