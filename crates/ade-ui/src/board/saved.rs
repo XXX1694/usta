@@ -13,6 +13,8 @@ use super::form_view::{about, no_scenarios};
 use super::past;
 use super::unread::unread;
 use crate::cockpit::Cockpit;
+use crate::demo;
+use crate::folio::measure;
 use crate::ids;
 use crate::page::{self, Leaf};
 use crate::tokens::{Type, board, leaf as paper, press, size};
@@ -67,6 +69,11 @@ pub(crate) fn saved(
     let view = cockpit.read(cx);
     let desk = view.desk().read(cx);
     let frame = v_flex().id(ids::SCENARIOS).w_full();
+    if demo::is_here(cx) && !desk.stands_in(root) {
+        let none = page::quiet_row(ids::SCENARIOS_NONE, say::demo::nothing_here(), cx);
+        let none = leaf.row(none.test_support()).pt(paper::SECTION - measure::ROW);
+        return frame.child(none).test_support().into_any_element();
+    }
     let kept = match desk.saved(root) {
         None => return frame.into_any_element(),
         Some(Err(why)) => {

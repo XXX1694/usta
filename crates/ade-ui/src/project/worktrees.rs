@@ -14,6 +14,7 @@ use super::lost::{Lies, lost_variant};
 use super::unfolded::whole;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
+use crate::demo;
 use crate::dialogs::{Question, Weight, ask};
 use crate::fault::Notice;
 use crate::folio::measure;
@@ -126,13 +127,15 @@ fn slot_row(
                     })),
             )
         })
-        .child(
-            page::hint(size, cx)
-                .tabular()
-                .flex_none()
-                .w(width::FIGURE)
-                .text_right(),
-        );
+        .when(!demo::is_here(cx), |line| {
+            line.child(
+                page::hint(size, cx)
+                    .tabular()
+                    .flex_none()
+                    .w(width::FIGURE)
+                    .text_right(),
+            )
+        });
     whole(row, head, told)
 }
 
@@ -224,7 +227,7 @@ pub(super) fn worktrees_tab(
     cx: &Context<ProjectView>,
 ) -> AnyElement {
     let cockpit = view.cockpit.read(cx);
-    let known = cockpit.worktrees(project).cloned().unwrap_or_default();
+    let known = cockpit.copies_to_show(project, cx);
     let problem = cockpit
         .slot_fault(project)
         .cloned()
@@ -251,7 +254,8 @@ pub(super) fn worktrees_tab(
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
     let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
-    let tidy = (!known.slots.is_empty()).then(|| page::tools(leaf, tidying(project, cx)));
+    let may_tidy = !known.slots.is_empty() && !demo::is_here(cx);
+    let tidy = may_tidy.then(|| page::tools(leaf, tidying(project, cx)));
     let above_the_list = match tidy {
         Some(_) => space::S2,
         None => paper::SECTION - measure::ROW,

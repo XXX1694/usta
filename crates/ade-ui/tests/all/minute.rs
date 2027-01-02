@@ -19,14 +19,14 @@ const A_STEP: Duration = Duration::from_millis(500);
 const A_MINUTE: Duration = Duration::from_secs(60);
 const LONGEST: usize = 100;
 
-struct Set<'a> {
-    shell: Entity<Shell>,
-    cockpit: Entity<Cockpit>,
+pub(crate) struct Set<'a> {
+    pub(crate) shell: Entity<Shell>,
+    pub(crate) cockpit: Entity<Cockpit>,
     bus: EventBus,
-    cx: &'a mut VisualTestContext,
+    pub(crate) cx: &'a mut VisualTestContext,
 }
 
-fn begin(cx: &mut TestAppContext) -> Set<'_> {
+pub(crate) fn begin(cx: &mut TestAppContext) -> Set<'_> {
     let bus = EventBus::new(1_024);
     let (shell, cx) = open_on(cx, &bus);
     cx.executor().allow_parking();
@@ -65,19 +65,19 @@ impl Set<'_> {
         })
     }
 
-    fn sees(&mut self, id: impl Into<ElementId>) -> bool {
+    pub(crate) fn sees(&mut self, id: impl Into<ElementId>) -> bool {
         let id = id.into();
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
 
-    fn told(&mut self) -> String {
+    pub(crate) fn told(&mut self) -> String {
         self.cx.update(|window, _| {
             let line = window.find(ids::DEMO_TOLD);
             line.label().unwrap_or_default().to_owned()
         })
     }
 
-    fn star(&mut self) -> Option<SessionId> {
+    pub(crate) fn star(&mut self) -> Option<SessionId> {
         self.cockpit.read_with(self.cx, |cockpit, _| {
             let sessions = cockpit.state().sessions().iter();
             let mut ours = sessions.filter(|it| it.title.starts_with("Face ID"));
@@ -92,7 +92,7 @@ impl Set<'_> {
         })
     }
 
-    fn until(&mut self, what: &str, is_so: impl Fn(&mut Self) -> bool) {
+    pub(crate) fn until(&mut self, what: &str, is_so: impl Fn(&mut Self) -> bool) {
         for _ in 0..LONGEST {
             if is_so(self) {
                 return;

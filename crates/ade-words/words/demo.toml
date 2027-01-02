@@ -186,6 +186,10 @@ ru = "Задачи из очереди идут, пока вы спите."
 en = "In the morning you see how each one went."
 ru = "Утром видно, чем кончилась каждая."
 
+[nothing_here]
+en = "Nothing here in the demo"
+ru = "В демо здесь пусто"
+
 [minute_night_refunds]
 en = "Keys for refunds, so none is paid twice"
 ru = "Ключи для возвратов, чтобы не платить дважды"
