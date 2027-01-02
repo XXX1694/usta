@@ -44,12 +44,18 @@ async fn an_agent_that_commits_the_env_asks_first() {
 
     std::fs::write(shop.join(".env"), "KEY=USTA_LEAK_7f3a9c\n").unwrap();
     let said = asked(&rig, shop, everything).await.unwrap();
-    assert!(said.starts_with(".env looks private"), "{said}");
+    assert!(
+        said.starts_with(".env may hold passwords or keys"),
+        "{said}"
+    );
     assert!(!said.contains("USTA_LEAK"), "{said}");
     assert!(asked(&rig, shop, "git add .env").await.is_some());
     let both = asked(&rig, shop, "git add .env && git push -f origin main").await;
     let both = both.unwrap();
-    assert!(both.starts_with(".env looks private"), "{both}");
+    assert!(
+        both.starts_with(".env may hold passwords or keys"),
+        "{both}"
+    );
     assert!(
         both.contains("overwrite a branch"),
         "the other reason is told too: {both}"

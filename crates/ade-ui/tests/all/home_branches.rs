@@ -86,6 +86,31 @@ fn commits_that_could_not_be_counted_are_not_called_merged(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn another_branch_in_the_same_folder_is_not_called_merged_while_it_is_not_counted(
+    cx: &mut TestAppContext,
+) {
+    let harbor = project("harbor_app");
+    let mut works = session(&harbor, "Uneven splits", AgentStatus::Working);
+    works.project_root = ROOT.into();
+    let (shell, cx) = home(&[&works], cx);
+    let cockpit = cockpit(&shell, cx);
+    let turns = [
+        ("feature/a", 2, true),
+        ("feature/a", 0, true),
+        ("feature/b", 0, false),
+    ];
+    let told = turns.map(|(branch, unmerged, is_counted)| {
+        let mut view = stands(view_of(Path::new(ROOT), 0, 0), "aaaaaaa", unmerged);
+        view.is_counted = is_counted;
+        view.snapshot.branch = Some(branch.to_owned());
+        cockpit.update(cx, |cockpit, cx| cockpit.show_git(ROOT.into(), view, cx));
+        pass(SETTLED, cx);
+        says(cx, works.id).is_some()
+    });
+    assert_eq!(told, [true, false, true]);
+}
+
+#[gpui_kit::test]
 fn a_branch_whose_own_commits_are_all_in_its_base_says_so_and_goes(cx: &mut TestAppContext) {
     let turns = [
         ("aaaaaaa", 2, true),
