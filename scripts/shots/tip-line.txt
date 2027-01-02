@@ -1,5 +1,5 @@
 # scene chat
-# only 1440x900-en 880x640-ru
+# only 1440x900-en 880x684-ru
 # tips
 key cmd-shift-g
 wait 900
