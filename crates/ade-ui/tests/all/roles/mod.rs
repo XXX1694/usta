@@ -15,6 +15,8 @@ const PAINTERS: [&str; 7] = [
     "session/cards/body.rs",
     "team/",
 ];
+const WASHES: [&str; 2] = ["added", "removed"];
+const WASHED: [&str; 2] = ["code/rows.rs", "editor/hunt/lines.rs"];
 const LIGHTS: [&str; 2] = ["over_shadow", "BoxShadow"];
 const FINEST: f32 = 1.5;
 const LEAST_LENGTH: f32 = 3.5;
@@ -142,6 +144,33 @@ fn no_view_names_a_colour() {
         found,
         "a colour is a role in look/, a view asks cx.look() or fill::",
     );
+}
+
+#[test]
+fn the_wash_of_a_diff_line_is_a_ground_and_never_an_ink() {
+    let mut found = Vec::new();
+    for (file, tokens) in views() {
+        if is_in(&file, &OWNERS) || is_in(&file, &WASHED) {
+            continue;
+        }
+        for at in 1..tokens.len() {
+            let rest = &tokens[at..];
+            let is_a_wash = WASHES.iter().any(|wash| rest[0].is(wash));
+            let is_called = tokens[at - 1].text.ends_with(':') && of_a_fill(&tokens[..at]);
+            let is_a_ground = tokens[..at].iter().rev().take(6).any(|it| it.is("bg"));
+            if is_a_wash && is_called && !is_a_ground {
+                found.push(format!("{file}:{} {}", rest[0].line, rest[0].text));
+            }
+        }
+    }
+    assert_none(
+        found,
+        "a wash is a tenth of a colour and cannot be read: a word takes theme.success or theme.danger",
+    );
+}
+
+fn of_a_fill(before: &[Token]) -> bool {
+    before.iter().rev().take(3).any(|it| it.is("fill"))
 }
 
 #[test]

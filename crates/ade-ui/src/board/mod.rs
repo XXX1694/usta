@@ -22,4 +22,5 @@ pub use form::{StartForm, Wish};
 pub use opening::way_back;
 pub use page::BoardPage;
 pub(crate) use saved::saved;
+pub(crate) use variants::capital;
 pub use words::result;

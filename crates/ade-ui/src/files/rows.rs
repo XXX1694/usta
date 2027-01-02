@@ -18,6 +18,7 @@ use super::Files;
 use super::marks::Mark;
 use super::menu::menu;
 use super::model::{Kind, Note, Row};
+use crate::board::capital;
 use crate::cockpit::{Does, Hand};
 use crate::marks::tool_icon;
 use crate::surface::Plates;
@@ -25,7 +26,7 @@ use crate::theme::layout;
 use crate::tokens::{Type, radius, size, space, tree as token};
 use crate::voice::{Spoken as _, Spot};
 use crate::widgets::inline_icon;
-use crate::{fill, ids};
+use crate::{fill, ids, tip};
 
 #[derive(Clone, Debug)]
 struct Carried(PathBuf);
@@ -53,7 +54,7 @@ fn inks(row: &Row, mark: Option<Mark>, cx: &App) -> Inks {
 pub(crate) fn mark_ink(mark: Option<Mark>, cx: &App) -> Hsla {
     match mark {
         Some(Mark::Conflicted) => cx.theme().danger,
-        Some(Mark::Added) => fill::added(cx),
+        Some(Mark::Added) => cx.theme().success,
         _ => fill::idle(cx),
     }
 }
@@ -256,6 +257,11 @@ impl Files {
             (None, 0) => row.leads_to.as_ref().map(|_| "→".into()),
             (None, many) => Some(many.to_string().into()),
         };
+        let told = match (mark, inside) {
+            (Some(mark), _) => Some(capital(mark.spoken())),
+            (None, 0) => None,
+            (None, many) => Some(say::code::so_many_changed(many)),
+        };
         let (hover, ring) = (plates.hover, cx.theme().primary);
         let (path, dropped_on) = (Arc::clone(&row.path), Arc::clone(&row.path));
         let places = self.rows.len();
@@ -305,9 +311,16 @@ impl Files {
                     .rounded_full()
                     .bg(cx.theme().foreground)
             }))
-            .children(
-                letter.map(|letter| div().flex_none().type_note().text_color(ink).child(letter)),
-            )
+            .children(letter.map(|letter| {
+                div()
+                    .id(ids::file_mark(&row.path))
+                    .flex_none()
+                    .type_note()
+                    .text_color(ink)
+                    .child(letter)
+                    .when_some(told, |letter, told| letter.tooltip(tip::shown(told)))
+                    .test_support()
+            }))
             .on_click(cx.listener(move |files, event: &ClickEvent, window, cx| {
                 files.at = Some(path.to_path_buf());
                 window.focus(&files.focus, cx);
@@ -329,5 +342,32 @@ impl Files {
             .test_support()
             .context_menu(menu(&cx.entity(), &row.path, is_folder))
             .into_any_element()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use gpui_kit::TestAppContext;
+
+    use super::*;
+    use crate::look;
+    use crate::look::pairs::TEXT;
+    use crate::look::shade::ratio;
+
+    #[gpui_kit::test]
+    fn the_letter_of_a_new_file_reads_on_every_row(cx: &mut TestAppContext) {
+        cx.update(|cx| {
+            gpui_kit::init(cx);
+            for worn in look::ready() {
+                look::wear(worn, false, cx);
+                let ground = cx.theme().background;
+                for row in [ground, fill::hover(cx), fill::selected(cx), fill::card(cx)] {
+                    for mark in [Mark::Added, Mark::Conflicted] {
+                        let found = ratio(mark_ink(Some(mark), cx), row);
+                        assert!(found >= TEXT, "{}: {mark:?} is {found:.2}:1", worn.id);
+                    }
+                }
+            }
+        });
     }
 }
