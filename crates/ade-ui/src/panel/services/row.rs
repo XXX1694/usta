@@ -14,8 +14,10 @@ use super::{Key, ServicesView, menu, told};
 use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
+use crate::names::Script;
 use crate::surface::pointed_row;
-use crate::tokens::{Type, press, services, size, space};
+use crate::tokens::island::{self, Place};
+use crate::tokens::{Type, face, press, services, size, space};
 use crate::widgets::{Idle as _, ROW_GROUP};
 use crate::words::Words as _;
 
@@ -32,19 +34,18 @@ fn figure(text: String, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-fn under_the_name(seen: SharedString, quiet: Hsla) -> impl IntoElement {
+fn under_the_name(seen: SharedString, quiet: Hsla) -> Div {
     div()
         .w_full()
         .pl(size::ICON.px() + space::S3)
-        .type_meta()
         .text_color(quiet)
-        .child(seen.clone())
-        .test_text(seen)
+        .child(div().w_full().child(seen.clone()).test_text(seen))
 }
 
 fn apart(button: Button) -> Div {
     h_flex()
         .flex_none()
+        .my(-space::S1)
         .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
         .child(button)
 }
@@ -64,6 +65,30 @@ fn page(service: &Service, is_here: bool, cx: &App) -> Option<Div> {
 }
 
 impl ServicesView {
+    fn room_of_a_row(&self, window: &Window, cx: &App) -> Pixels {
+        let whole = match self.stands_apart {
+            true => window.viewport_size().width,
+            false => self.cockpit.read(cx).panel_width(),
+        };
+        let around = island::around(Place::Right, window.viewport_size().width, false);
+        whole - around.across() - (space::S2 + space::S3) * 2.
+    }
+
+    fn fits_beside_the_name(
+        &self,
+        (state, ports): (&str, Option<&str>),
+        column: Pixels,
+        window: &Window,
+        cx: &App,
+    ) -> bool {
+        let words = Script::words(face::BODY.px());
+        let figures = Script::words(face::META.px()).tabular();
+        let ports = ports.map(|ports| figures.reaches(ports, window, cx));
+        let signs = size::ICON.px() * 2. + services::ACT.px() + space::S3 * 4. + space::S2;
+        let taken = signs + column + words.reaches(state, window, cx) + ports.unwrap_or_default();
+        taken.ceil() <= self.room_of_a_row(window, cx)
+    }
+
     fn start(&self, service: &Service, is_here: bool, cx: &mut Context<Self>) -> Option<Div> {
         let is_ours = service.copy.is_none();
         let is_asked = self.asks.is_some() || self.covers(service).is_some();
@@ -117,7 +142,13 @@ impl ServicesView {
         let state = SharedString::from(told::state(&shown));
         let seen = told::is_on_your_network(service)
             .then(|| SharedString::from(say::services::seen_on_your_network()));
-        let ports = told::ports_of(service).map(|ports| figure(ports, cx));
+        let ports = told::ports_of(service);
+        let fits = self.fits_beside_the_name((&state, ports.as_deref()), column, window, cx);
+        let (beside, below) = match fits {
+            true => (Some(state), None),
+            false => (None, Some(state)),
+        };
+        let ports = ports.map(|ports| figure(ports, cx));
         let ports = h_flex().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);
         let act = act.or_else(|| page(service, is_here, cx));
@@ -129,13 +160,14 @@ impl ServicesView {
             .child(told::sign(&shown, cx));
         let words = h_flex()
             .flex_1()
-            .min_w(column)
-            .flex_wrap()
+            .min_w_0()
             .gap_x(space::S2)
             .child(
                 div()
-                    .flex_none()
-                    .w(column)
+                    .map(|name| match fits {
+                        true => name.flex_none().w(column),
+                        false => name.flex_1().min_w_0(),
+                    })
                     .truncate()
                     .type_body()
                     .font_medium()
@@ -143,16 +175,14 @@ impl ServicesView {
                     .child(name.clone())
                     .test_text(name),
             )
-            .child(
+            .children(beside.map(|state| {
                 div()
-                    .flex_auto()
-                    .min_w_0()
-                    .truncate()
+                    .flex_none()
                     .type_body()
                     .text_color(quiet)
                     .child(state.clone())
-                    .test_text(state),
-            );
+                    .test_text(state)
+            }));
         let first = h_flex()
             .w_full()
             .gap(space::S3)
@@ -167,7 +197,8 @@ impl ServicesView {
                     .justify_end()
                     .children(act),
             );
-        let seen = seen.map(|seen| under_the_name(seen, quiet));
+        let state = below.map(|state| under_the_name(state, quiet).type_body());
+        let seen = seen.map(|seen| under_the_name(seen, quiet).type_meta());
         let row = pointed_row(
             ids::service(&told::name(service)),
             false,
@@ -190,7 +221,14 @@ impl ServicesView {
             .on_click(cx.listener(move |this, _, _, cx| this.turn_the_log(key, cx)))
             .keyboard_ring(cx)
             .kept_by_keyboard()
-            .child(v_flex().flex_1().min_w_0().child(first).children(seen))
+            .child(
+                v_flex()
+                    .flex_1()
+                    .min_w_0()
+                    .child(first)
+                    .children(state)
+                    .children(seen),
+            )
             .when(is_open, |row| row.child(self.keeps_in_sight(key)))
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
