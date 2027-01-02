@@ -1,4 +1,5 @@
 use ade_core::ProjectId;
+use ade_project::KitKind;
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -46,8 +47,10 @@ pub(super) fn list(
     let remarks = unread.map(|said| page::remark(leaf, ids::KNOWLEDGE_REMARK, said, quiet));
     let problem = fields.problem.clone();
     let problem = problem.map(|said| page::remark(leaf, ids::KNOWLEDGE_NOTE, said, danger));
-    let with_tools = fields.lines.iter().find(|line| shows_the_kit(line));
-    let with_tools = with_tools.map(|line| line.id.as_str());
+    let opened: Vec<(&str, KitKind)> = fields.lines.iter().filter_map(opened_kit).collect();
+    let noted = [KitKind::Skill, KitKind::Agent]
+        .into_iter()
+        .find(|kind| opened.iter().any(|(_, opened)| opened == kind));
     let sections = Section::ALL.into_iter().filter_map(|section| {
         let mut rows: Vec<Stateful<Div>> = Vec::new();
         let lines = fields.lines.iter().filter(|line| line.section == section);
@@ -63,10 +66,14 @@ pub(super) fn list(
                     entry.child(within(view, &parts, cx))
                 });
             rows.push(entry);
-            if with_tools == Some(line.id.as_str()) {
-                rows.push(kit_tools(project, setup, cx));
-                rows.extend(kit_note(view, cx));
-                rows.extend(kit::suggested(project, setup, cx));
+            if let Some((_, kind)) = opened.iter().find(|(id, _)| *id == line.id) {
+                rows.push(kit_tools(project, *kind, setup, cx));
+                if noted == Some(*kind) {
+                    rows.extend(kit_note(view, cx));
+                }
+                if *kind == KitKind::Agent {
+                    rows.extend(kit::suggested(project, setup, cx));
+                }
             }
         }
         (!rows.is_empty()).then(|| page::section(leaf, section.title(), rows, cx))
@@ -84,15 +91,25 @@ pub(super) fn list(
         .into_any_element()
 }
 
-fn shows_the_kit(line: &Line) -> bool {
-    matches!(line.act, Act::Fold(Fold::Agents | Fold::Skills)) && line.is_open == Some(true)
+fn opened_kit(line: &Line) -> Option<(&str, KitKind)> {
+    let kind = match line.act {
+        Act::Fold(Fold::Agents) => KitKind::Agent,
+        Act::Fold(Fold::Skills) => KitKind::Skill,
+        _ => return None,
+    };
+    (line.is_open == Some(true)).then_some((line.id.as_str(), kind))
 }
 
-fn kit_tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> Stateful<Div> {
-    page::entry(ids::KNOWLEDGE_TOOLS)
+fn kit_tools(
+    project: ProjectId,
+    kind: KitKind,
+    setup: &ProjectSetup,
+    cx: &Context<ProjectView>,
+) -> Stateful<Div> {
+    page::entry(ids::knowledge_tools(kind))
         .py(space::S1)
         .pl(space::S5)
-        .child(kit::tools(project, setup, cx))
+        .child(kit::tools(project, kind, setup, cx))
 }
 
 fn kit_note(view: &ProjectView, cx: &Context<ProjectView>) -> Option<Stateful<Div>> {

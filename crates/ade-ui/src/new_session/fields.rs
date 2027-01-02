@@ -245,7 +245,7 @@ impl NewSessionForm {
             .accessibility_label(say::settings::orchestrator())
             .checked(self.choices.orchestrates)
             .small()
-            .tooltip(say::settings::orchestrates())
+            .tooltip(say::new_session::hands_out_the_work())
             .on_click(cx.listener(|form, wanted: &bool, _, cx| {
                 let wanted = *wanted;
                 form.choose(|choices| choices.orchestrates = wanted, cx);

@@ -240,7 +240,7 @@ fn a_folder_without_prompts_is_told_beside_the_button(cx: &mut TestAppContext) {
     });
     frame(cx);
     cx.update(|window, _| {
-        let button = window.find(ids::KNOWLEDGE_TOOLS).bounds();
+        let button = window.find(ids::knowledge_tools(KitKind::Skill)).bounds();
         let note = window.find(ids::KIT_NOTE).bounds();
         assert!(note.top() >= button.bottom(), "{button:?} {note:?}");
     });

@@ -25,27 +25,21 @@ fn named(path: &Path, root: &Path) -> String {
 pub(crate) fn told_of_what_came(root: &Path, wrote: &[Step]) -> Option<String> {
     let settings = Installer::settings_path(root);
     let folder = settings.parent();
+    let writes = |step: &&Step| matches!(step.does, Does::Makes | Does::Changes);
     let of_the_settings = wrote.iter().find(|step| step.path == settings);
-    let of_the_settings = of_the_settings.and_then(|step| {
-        let file = named(&step.path, root);
-        match step.does {
-            Does::Makes => Some(say::project::usta_made(file)),
-            Does::Changes => Some(say::project::usta_wrote_into(file)),
-            Does::Trims | Does::GivesBack | Does::Removes => None,
-        }
-    });
-    let is_of_git = |step: &&Step| {
-        let writes = matches!(step.does, Does::Makes | Does::Changes);
-        writes && step.path != settings && Some(step.path.as_path()) != folder
-    };
+    let of_the_settings = of_the_settings.filter(writes);
+    let is_of_git =
+        |step: &&Step| writes(step) && step.path != settings && Some(step.path.as_path()) != folder;
     let of_git = wrote.iter().find(is_of_git);
-    let of_git = of_git.map(|step| say::project::and_hid_it(named(&step.path, root)));
-    let mut said: Vec<String> = of_the_settings.into_iter().chain(of_git).collect();
-    if said.is_empty() {
-        return None;
-    }
-    said.push(say::project::out_again_by().to_owned());
-    Some(said.join(" "))
+    let Some(step) = of_the_settings else {
+        return of_git.map(|step| say::project::and_hid_it(named(&step.path, root)));
+    };
+    let file = named(&step.path, root);
+    Some(match (step.does, of_git) {
+        (Does::Makes, Some(_)) => say::project::usta_made_and_hid(file),
+        (Does::Makes, None) => say::project::usta_made(file),
+        _ => say::project::usta_wrote_into(file),
+    })
 }
 
 impl ProjectView {
@@ -131,7 +125,7 @@ mod tests {
     }
 
     #[test]
-    fn a_new_file_and_its_line_in_git_are_named_by_their_place_in_the_project() {
+    fn a_new_file_and_its_line_in_git_are_one_sentence() {
         let wrote = [
             step("/work/shop/.claude", Does::Makes),
             step("/work/shop/.claude/settings.local.json", Does::Makes),
@@ -140,9 +134,7 @@ mod tests {
         let said = told_of_what_came(Path::new("/work/shop"), &wrote).unwrap();
         assert_eq!(
             said,
-            "Usta made .claude/settings.local.json for its hooks. \
-             One line in .git/info/exclude keeps it out of git. \
-             Settings → Projects → Remove… takes it all out again."
+            "Usta made .claude/settings.local.json for itself, and git does not see it."
         );
     }
 
@@ -155,21 +147,17 @@ mod tests {
         let said = told_of_what_came(Path::new("/work/shop"), &wrote).unwrap();
         assert_eq!(
             said,
-            "Usta added its hooks to .claude/settings.local.json; the rest of the file is as it \
-             was. Settings → Projects → Remove… takes it all out again."
+            "Usta added its lines to .claude/settings.local.json; the rest is as it was."
         );
         assert_eq!(told_of_what_came(Path::new("/work/shop"), &[]), None);
     }
 
     #[test]
-    fn a_line_in_a_git_folder_that_lies_elsewhere_is_named_by_its_whole_path() {
-        let wrote = [
-            step("/work/copy/.claude/settings.local.json", Does::Makes),
-            step("/work/shop/.git/info/exclude", Does::Makes),
-        ];
+    fn a_line_of_git_alone_is_named_by_its_whole_path_when_it_lies_elsewhere() {
+        let wrote = [step("/work/shop/.git/info/exclude", Does::Makes)];
         let said = told_of_what_came(Path::new("/work/copy"), &wrote).unwrap();
         assert!(
-            said.contains("One line in /work/shop/.git/info/exclude keeps"),
+            said.starts_with("One line in /work/shop/.git/info/exclude"),
             "{said}"
         );
     }

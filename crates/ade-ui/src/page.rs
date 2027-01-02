@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use crate::cockpit::Cockpit;
 use crate::column_head::edge;
+use crate::commits::cut_below;
 use crate::folio::above;
 use crate::home::center_width;
 pub(crate) use crate::home::leaf::Leaf;
@@ -58,7 +59,7 @@ pub struct Opening {
 
 pub fn sheet(leaf: Leaf, within: impl IntoElement) -> Div {
     leaf.column()
-        .child(div().w_full().max_w(paper::LINE).child(within))
+        .child(div().w_full().max_w(paper::LINE).mx_auto().child(within))
 }
 
 pub fn opening(leaf: Leaf, page: Opening) -> Div {
@@ -113,7 +114,7 @@ pub fn running_head(
             .test_support();
         let line = h_flex()
             .w_full()
-            .max_w(paper::PAGE)
+            .max_w(paper::LINE + space::S8 * 2.)
             .h_full()
             .mx_auto()
             .px(space::S8)
@@ -127,7 +128,8 @@ pub fn running_head(
             .rounded_t(radius::PANE)
             .bg(cx.look().glass.solid(Material::Pane))
             .occlude()
-            .child(line);
+            .child(line)
+            .child(cut_below(cx));
         head.into_any_element()
     })
 }

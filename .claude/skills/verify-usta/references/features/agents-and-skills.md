@@ -7,11 +7,11 @@ The helpers of a project and what they know: taken from a library, written by ha
 - `kit-library`: planner, implementer, reviewer and qa from the library.
 - `kit-edit`: changes instructions, description and model.
 - `kit-import`: makes skills out of a folder of prompts.
-- `kit-remove`: removes one.
+- `kit-remove`: deletes one, its file or folder in `.claude` with it (`Delete agent`, `Delete skill`).
 
 ## How to get to it (user POV)
 
-- The page of a project, tab `Knowledge`, sections `Agents` and `Skills`.
+- The page of a project, tab `Knowledge`, sections `Agents` and `Skills`. Each unfolded section offers its own: `New agent` or `New skill`, `Add from library` of that kind; `Import prompts…` stands under `Skills` alone.
 
 ## Driving it with the driver
 

@@ -236,7 +236,10 @@ fn head(
     };
     let target = cockpit.clone();
     let check = Button::new(ids::CONNECTIONS_CHECK)
-        .label(say::connections::check())
+        .label(match checked {
+            Some(_) => say::connections::check_again(),
+            None => say::connections::check(),
+        })
         .offered(cx.theme().foreground, cx)
         .idle(cx, project.is_none() || is_checking)
         .on_click(move |_, _, cx| check_now(&target, cx));

@@ -12,7 +12,7 @@ The own commands of a project run when an agent says that it has finished. A fai
 
 ## How to get to it (user POV)
 
-- The page of a project, tab `Checks`. `id:bar-add-checks` in the bar when a project has none.
+- The page of a project, tab `Checks`. `id:bar-add-checks` in the bar when a project has none. Without checks the form stands under `They run when the agent finishes`.
 
 ## Driving it with the driver
 

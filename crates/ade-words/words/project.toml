@@ -8,7 +8,7 @@ ru = "Команда"
 
 [not_approved]
 en = "not approved"
-ru = "не одобрены"
+ru = "не разрешены"
 
 [run_when_agent_finishes]
 en = "Run when the agent finishes"
@@ -16,7 +16,7 @@ ru = "Запускать, когда агент закончит"
 
 [approve_these_checks]
 en = "Approve these checks"
-ru = "Одобрите эти проверки"
+ru = "Разрешите эти проверки"
 
 [they_came_with_project]
 en = "They came with the project or changed outside Usta, and run each time the agent finishes."
@@ -24,15 +24,15 @@ ru = "Они пришли с проектом или изменились вне
 
 [changed_since_you_approved]
 en = "Changed since you approved"
-ru = "Изменились после одобрения"
+ru = "Изменились после разрешения"
 
 [version_you_approved_still]
 en = "The version you approved still runs."
-ru = "Пока работает версия, которую вы одобрили."
+ru = "Пока работает версия, которую вы разрешили."
 
 [approve]
 en = "Approve"
-ru = "Одобрить"
+ru = "Разрешить"
 
 [turn_off]
 en = "Turn off"
@@ -112,7 +112,7 @@ ru = "Сначала задайте команду запуска"
 
 [approve_commands_first]
 en = "Approve the commands first"
-ru = "Сначала одобрите команды"
+ru = "Сначала разрешите команды"
 
 [run_in_latest_session]
 en = "Run in the latest session"
@@ -132,7 +132,7 @@ ru = "Остановить"
 
 [run_it]
 en = "Run"
-ru = "Запуск"
+ru = "Запустить"
 
 [new_session]
 en = "New session"
@@ -179,12 +179,12 @@ en = "Skill"
 ru = "Навык"
 
 [remove_agent]
-en = "Remove agent"
-ru = "Убрать агента"
+en = "Delete agent"
+ru = "Удалить агента"
 
 [remove_skill]
-en = "Remove skill"
-ru = "Убрать навык"
+en = "Delete skill"
+ru = "Удалить навык"
 
 [add_from_library]
 en = "Add from library"
@@ -270,29 +270,25 @@ ru = "Проект убран"
 en = "The session's"
 ru = "Как в сессии"
 
-[none]
-en = "None"
-ru = "Нет"
-
 [approve_these_commands]
 en = "Approve these commands"
-ru = "Одобрите эти команды"
+ru = "Разрешите эти команды"
 
 [they_came_with_project_or]
 en = "They came with the project or changed outside Usta. Approval covers exactly this text."
-ru = "Они пришли с проектом или изменились вне Usta. Одобрение относится ровно к этому тексту."
+ru = "Они пришли с проектом или изменились вне Usta. Разрешение относится ровно к этому тексту."
 
 [setup]
 en = "Setup"
 ru = "Подготовка"
 
 [dev]
-en = "Dev"
-ru = "Запуск"
+en = "Run command"
+ru = "Команда запуска"
 
 [to_use]
 en = "Use"
-ru = "Выбрать"
+ru = "Подставить"
 
 [preview_address]
 en = "Preview address"
@@ -410,13 +406,13 @@ ru = { one = "Импортировать {n} навык", few = "Импорти�
 
 [remove_the_agent]
 with = ["name"]
-en = "Remove the agent {name}?"
-ru = "Убрать агента {name}?"
+en = "Delete the agent {name}?"
+ru = "Удалить агента {name}?"
 
 [remove_the_skill]
 with = ["name"]
-en = "Remove the skill {name}?"
-ru = "Убрать навык {name}?"
+en = "Delete the skill {name}?"
+ru = "Удалить навык {name}?"
 
 [remove_what]
 with = ["what"]
@@ -451,7 +447,7 @@ ru = "{minutes} мин {seconds} с"
 [use_this]
 with = ["command"]
 en = "Use {command}"
-ru = "Выбрать {command}"
+ru = "Подставить {command}"
 
 [writes_the_file]
 with = ["file"]
@@ -485,33 +481,46 @@ ru = "Новые ветки начинаются от {base}"
 
 [agent_exists]
 with = ["name"]
-en = "a agent named {name} already exists"
+en = "An agent named {name} already exists"
 ru = "Агент {name} уже есть"
 
 [skill_exists]
 with = ["name"]
-en = "a skill named {name} already exists"
+en = "A skill named {name} already exists"
 ru = "Навык {name} уже есть"
 
 [usta_made]
 with = ["file"]
-en = "Usta made {file} for its hooks."
-ru = "Usta создала {file} для своих хуков."
+en = "Usta made {file} for itself."
+ru = "Usta создала для себя {file}."
 
 [usta_wrote_into]
 with = ["file"]
-en = "Usta added its hooks to {file}; the rest of the file is as it was."
-ru = "Usta добавила свои хуки в {file}; остальное в файле как было."
+en = "Usta added its lines to {file}; the rest is as it was."
+ru = "Usta добавила свои строки в {file}, остальное как было."
 
 [and_hid_it]
 with = ["file"]
 en = "One line in {file} keeps it out of git."
 ru = "Одна строка в {file} скрывает его от git."
 
-[out_again_by]
-en = "Settings → Projects → Remove… takes it all out again."
-ru = "«Настройки» → «Проекты» → «Убрать…» уберёт всё это обратно."
-
 [stays_out]
 en = "Usta was taken out of this project: it writes nothing into its Claude settings, keeps no files to go back to and does not hear a claude typed in a terminal here."
 ru = "Usta убрана из этого проекта: она ничего не пишет в его настройки Claude, не хранит файлы для возврата и не слышит claude, набранный здесь в терминале."
+
+[run_tab]
+en = "Run"
+ru = "Запуск"
+
+[copies_to_keep]
+en = "Copies to keep"
+ru = "Сколько копий держать"
+
+[they_run_when_the_agent_finishes]
+en = "They run when the agent finishes"
+ru = "Запускаются, когда агент закончит"
+
+[usta_made_and_hid]
+with = ["file"]
+en = "Usta made {file} for itself, and git does not see it."
+ru = "Usta создала для себя {file}, git его не видит."

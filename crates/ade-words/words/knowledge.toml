@@ -4,17 +4,17 @@ ru = "Знания"
 
 [before_your_first_message]
 with = ["all"]
-en = "Before your first message Claude reads about {all} tokens,"
-ru = "До вашего первого сообщения Claude читает около {all} токенов,"
+en = "Before your first message Claude reads about {all} tokens,"
+ru = "До вашего первого сообщения Claude читает около {all} токенов,"
 
 [yours_are]
 with = ["yours"]
-en = "{yours} of them yours."
-ru = "из них ваших {yours}."
+en = "{yours} of them yours."
+ru = "из них ваших {yours}."
 
 [known_after_the_first]
-en = "The whole is known after the first session"
-ru = "Целиком станет видно после первой сессии"
+en = "How much Claude reads at the start is known after the first session"
+ru = "Сколько Claude читает на старте, станет видно после первой сессии"
 
 [last_session]
 with = ["when"]
@@ -482,13 +482,13 @@ en = "Not in every request: about {n} tokens, Claude Code loads these descriptio
 ru = "Не в каждом запросе: около {n} токенов, эти описания Claude Code подгружает, когда инструмент понадобится."
 
 [tools_share_is_not_known]
-en = "How much of it goes into each request is not known: Claude Code usually loads descriptions only when a tool is needed."
-ru = "Сколько из этого попадает в каждый запрос, неизвестно: обычно Claude Code подгружает описания, только когда инструмент понадобится."
+en = "Usually loaded only when needed"
+ru = "Обычно грузится, только когда нужен"
 
 [counted_at]
 with = ["time"]
-en = "Counted by Claude Code at {time}. The tools of Usta are weighed by Usta."
-ru = "Claude Code посчитал в {time}. Свои инструменты Usta взвешивает сама."
+en = "Counted by Claude Code at {time}."
+ru = "Claude Code посчитал в {time}."
 
 [count_tokens]
 en = "Count the tokens"

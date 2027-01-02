@@ -17,7 +17,7 @@ One press starts the project with the command Usta knows, and Preview opens at t
 ## How to get to it (user POV)
 
 - `cmd-r` and `cmd-.`, the sign of play in the head of the session, `Run` in Preview.
-- The commands stand on the page of the project, tab `Run`.
+- The commands stand on the page of the project, tab `Run`: `Setup`, `Run command` and `Preview address`, an empty field showing an example. The button in the head of the page is `Run`.
 
 ## Driving it with the driver
 
