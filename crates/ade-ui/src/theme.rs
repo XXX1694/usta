@@ -76,7 +76,7 @@ pub mod layout {
     pub const THREE_PARTS: Pixels = px(640.);
     pub const DIALOG_WIDTH: Size = at(520.);
     pub const ALERT_WIDTH: Size = at(420.);
-    pub const DECISION_WIDTH: Size = at(480.);
+    pub const DECISION_WIDTH: Size = at(520.);
     pub const STAGE_WIDTH: Size = at(720.);
     pub const BACK_WIDTH: Size = at(560.);
     pub const EDITS_WIDTH: Size = at(760.);

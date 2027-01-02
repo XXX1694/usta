@@ -47,7 +47,7 @@ ru = "Оставить работать"
 
 [stop_all]
 en = "Stop and quit"
-ru = "Остановить и завершить"
+ru = "Остановить и завершить Usta"
 
 [tasks_wait]
 with = ["n: count"]
