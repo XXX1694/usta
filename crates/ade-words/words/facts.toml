@@ -309,7 +309,7 @@ ru = "Выполнил не то, о чём спросил"
 
 [reached_its_own_limit]
 en = "Reached its own limit for one turn"
-ru = "Дошёл до своего предела на один ход"
+ru = "Дошёл до своего предела и остановился"
 
 [agent_not_installed]
 en = "The agent is not installed"

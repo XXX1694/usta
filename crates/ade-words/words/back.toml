@@ -12,8 +12,8 @@ en = "The files were not kept: the project has no git"
 ru = "Файлы не сохранялись: в проекте нет git"
 
 [taken_out]
-en = "Usta was taken out of this project, so the files before this message are not kept. Install hooks keeps them again, from the next message on."
-ru = "Usta убрана из этого проекта, поэтому файлы перед этим сообщением не хранятся. «Установить хуки» — и со следующего сообщения они сохраняются снова."
+en = "Usta was taken out of this project, so the files before this message are not kept. Connect Usta again, and they are kept from the next message on."
+ru = "Usta убрана из этого проекта, поэтому файлы перед этим сообщением не хранятся. Подключите Usta снова, и со следующего сообщения они сохраняются."
 
 [go_back_to]
 with = ["at"]
@@ -84,7 +84,7 @@ ru = "Агент его тоже менял"
 
 [counts_as_his]
 en = "What you changed while the agent worked counts as the agent’s."
-ru = "Ваши правки во время хода считаются правками агента."
+ru = "Что вы меняли, пока агент работал, считается его правками."
 
 [nobody_knows]
 en = "Usta does not know which of these you changed yourself."

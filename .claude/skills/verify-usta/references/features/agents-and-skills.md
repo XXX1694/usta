@@ -7,7 +7,7 @@ The helpers of a project and what they know: taken from a library, written by ha
 - `kit-library`: planner, implementer, reviewer and qa from the library.
 - `kit-edit`: changes instructions, description and model.
 - `kit-import`: makes skills out of a folder of prompts.
-- `kit-remove`: deletes one, its file or folder in `.claude` with it (`Delete agent`, `Delete skill`).
+- `kit-remove`: deletes one, its file or folder in `.claude` with it (`Delete agent`, `Delete skill`). What is removed goes to the Trash, and the question says so; a linked skill folder loses the link alone.
 
 ## How to get to it (user POV)
 

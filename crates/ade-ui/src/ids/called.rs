@@ -10,3 +10,7 @@ pub fn call_state(id: EventId) -> ElementId {
 pub fn call_whole(id: EventId) -> ElementId {
     scoped("call-whole", id.to_string())
 }
+
+pub fn row_parts(id: EventId) -> ElementId {
+    scoped("row-parts", id.to_string())
+}

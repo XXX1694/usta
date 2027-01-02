@@ -428,8 +428,8 @@ en = "Nothing of Usta’s is in your projects’ settings"
 ru = "В настройках проектов от Usta ничего нет"
 
 [lines_stay_out]
-en = "Until you install the hooks again, Usta writes nothing there by itself and keeps no files to go back to."
-ru = "Пока вы снова не установите хуки, Usta сама ничего туда не пишет и не хранит файлы для возврата."
+en = "Until you connect Usta again, it writes nothing there by itself and keeps no files to go back to."
+ru = "Пока вы снова не подключите Usta, она сама ничего туда не пишет и не хранит файлы для возврата."
 
 [trusted_folders]
 en = "Trusted folders"

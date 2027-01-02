@@ -7,6 +7,7 @@ use gpui_kit::{AppContext as _, Context, Task};
 
 use super::Cockpit;
 use super::setup::Saved;
+use crate::trash::Trash;
 
 impl Cockpit {
     pub fn add_from_library(
@@ -33,7 +34,12 @@ impl Cockpit {
         name: String,
         cx: &mut Context<Self>,
     ) {
-        self.change_setup(project, move |place| place.kit().remove(kind, &name), cx);
+        let trash = Trash::of(cx);
+        self.change_setup(
+            project,
+            move |place| place.kit().remove(kind, &name, |gone| trash.take(gone)),
+            cx,
+        );
     }
 
     pub fn save_kit_items(

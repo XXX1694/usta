@@ -14,7 +14,7 @@ use crate::support::stand::{Stand, later, stand};
 use crate::support::{feed, frame, trace, wait_until};
 
 const WHY: &str = "Usta was taken out of this project, so the files before this message are not \
-                   kept. Install hooks keeps them again, from the next message on.";
+                   kept. Connect Usta again, and they are kept from the next message on.";
 
 fn message(session: &TaskSession, text: &str) -> TraceEvent {
     let said = TracePayload::Text {

@@ -115,6 +115,20 @@ fn tipped(row: Stateful<Div>, told: impl Into<SharedString>) -> Stateful<Div> {
     row.tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
 }
 
+fn not_understood(line: &str, is_first: bool, cx: &App) -> Stateful<Div> {
+    let named = is_first.then(|| page::hint(say::connections::unknown_state(), cx));
+    let said = SharedString::from(line.to_owned());
+    let words = v_flex()
+        .min_w_0()
+        .children(named)
+        .child(div().min_w_0().child(said));
+    let strange = page::entry(ids::connection(line))
+        .type_body()
+        .text_color(cx.theme().muted_foreground)
+        .child(words);
+    tipped(strange, say::connections::unknown_state())
+}
+
 fn row(
     id: impl Into<SharedString>,
     told: Told,
@@ -331,12 +345,9 @@ pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Lin
         after_the_cards.push(row(known.name().to_owned(), told));
     }
     if let Some(servers) = servers {
-        for line in &servers.unknown {
-            let said = line.clone();
-            let line = SharedString::from(line.clone());
-            let strange = page::quiet_row(ids::connection(&line), line, cx);
-            let strange = tipped(strange, say::connections::unknown_state());
-            after_the_cards.push(Line::told(said, strange));
+        for (at, line) in servers.unknown.iter().enumerate() {
+            let strange = not_understood(line, at == 0, cx);
+            after_the_cards.push(Line::told(line.clone(), strange));
         }
         if !servers.warnings.is_empty() {
             let shown = servers.warnings.iter().take(MOST_WARNINGS);

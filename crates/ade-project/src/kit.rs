@@ -1,5 +1,5 @@
 use std::fs;
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::path::{Path, PathBuf};
 
 use crate::config::write_inside;
@@ -241,7 +241,12 @@ impl Kit {
         }
     }
 
-    pub fn remove(&self, kind: KitKind, name: &str) -> Result<(), ProjectError> {
+    pub fn remove(
+        &self,
+        kind: KitKind,
+        name: &str,
+        trash: impl FnOnce(&Path) -> io::Result<()>,
+    ) -> Result<(), ProjectError> {
         let path = self.path(kind, name)?;
         let target = match kind {
             KitKind::Agent => path,
@@ -256,11 +261,10 @@ impl Kit {
         {
             return Err(ProjectError::LeadsOutside { path: target });
         }
-        let linked = found.file_type().is_symlink();
-        let removed = if kind == KitKind::Agent || linked {
+        let removed = if found.file_type().is_symlink() {
             fs::remove_file(&target)
         } else {
-            fs::remove_dir_all(&target)
+            trash(&target)
         };
         match removed {
             Ok(()) => Ok(()),

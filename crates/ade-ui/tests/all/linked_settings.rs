@@ -144,11 +144,7 @@ fn linked_settings_wait_for_nobody_and_offer_no_install_in_the_menu(cx: &mut Tes
         let linked = window.try_find_by_label("Claude settings: a symbolic link");
         let linked = linked.expect("the menu says why it offers no install");
         assert_eq!(linked.disabled(), Some(true));
-        assert!(
-            window
-                .try_find_by_label("Install Claude Code hooks")
-                .is_none()
-        );
+        assert!(window.try_find_by_label("Connect Usta").is_none());
     });
 }
 

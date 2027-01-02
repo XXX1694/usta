@@ -176,8 +176,8 @@ en = "Started in its worktree"
 ru = "Запущено в своей рабочей копии"
 
 [claude_code_hooks_are]
-en = "Claude Code hooks are missing in the worktree"
-ru = "В рабочей копии нет хуков Claude Code"
+en = "Usta cannot hear Claude Code in the worktree"
+ru = "Usta не слышит Claude Code в рабочей копии"
 
 [restored]
 en = "Restored"

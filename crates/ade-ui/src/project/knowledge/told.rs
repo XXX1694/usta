@@ -8,7 +8,7 @@ use ade_words as say;
 use ade_words::figures::grouped;
 use chrono::DateTime;
 
-use crate::format::age;
+use crate::format::{age, is_now};
 use crate::trouble::reset_time;
 
 pub(super) fn owner(owner: &Owner) -> String {
@@ -34,7 +34,11 @@ pub(super) fn loaded(at: SystemTime) -> String {
 }
 
 pub(super) fn age_of(at: SystemTime) -> String {
-    age(DateTime::from(at), time::now())
+    let (since, now) = (DateTime::from(at), time::now());
+    match is_now(since, now) {
+        true => say::session::just_now().to_owned(),
+        false => age(since, now),
+    }
 }
 
 pub(super) fn weight(tokens: usize) -> String {
