@@ -764,7 +764,7 @@ ru = "Программа, которая показывает экран iPhone,
 
 [iphone_only_by_cable]
 en = "The screen of an iPhone is seen only over a cable. Run and the log work over Wi-Fi too."
-ru = "Экран iPhone виден только по кабелю. Запуск и журнал работают и по Wi-Fi."
+ru = "Экран iPhone виден только по кабелю. Запуск и лог работают и по Wi-Fi."
 
 [iphone_not_shown_here]
 en = "Usta cannot show the screen of an iPhone here."

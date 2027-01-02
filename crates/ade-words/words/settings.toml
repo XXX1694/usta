@@ -59,8 +59,8 @@ en = "Claude taps and types on the simulator without asking"
 ru = "Claude сам нажимает и печатает на симуляторе, без вопросов"
 
 [device_tools_told]
-en = "Taps and types on its own. Only for new agents."
-ru = "Нажимает и печатает сам. Только у новых агентов."
+en = "Starts devices, installs and opens apps, reads the screen and logs, taps, types, records, copies files, runs scenarios. Drawing never asks. Only for new agents."
+ru = "Запускает устройства, ставит и открывает приложения, читает экран и логи, нажимает, печатает, снимает, копирует файлы, гоняет сценарии. Рисунки не спрашивают никогда. Только у новых агентов."
 
 [asks_before_final]
 en = "Ask before what cannot be undone"
