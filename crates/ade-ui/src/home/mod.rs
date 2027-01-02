@@ -57,7 +57,7 @@ use self::entrance::{Entrance, Step};
 use self::entry::{Entry, entries};
 use self::flow::Flow;
 use self::keys::{Keys, Spot};
-use self::lanes::{Lane, Lay};
+use self::lanes::{Lane, Lay, with_the_text};
 use self::night::Ladder;
 pub(crate) use self::overview::limits_now;
 use self::quiet::Quiet;
@@ -201,7 +201,7 @@ fn home(
     let (lay, called) = match (wish, fits.overview) {
         _ if is_empty => (Lay::alone(room.min(paper::LINE.px()), gap), None),
         (Some(false), Some(_)) => (Lay::lanes_alone(room, gap), None),
-        (Some(true), None) => (fits, Some(island::OVERVIEW_LEAST.min(room))),
+        (Some(true), None) => (fits, Some(with_the_text(island::OVERVIEW_LEAST).min(room))),
         _ => (fits, None),
     };
     let band = lay.band(window);
@@ -255,7 +255,7 @@ fn home(
         None => lay.whole.min(paper::LINE.px()) - island::PAD * 2.,
     };
     let said = (lay.overview.is_some(), reach);
-    let sentence = opening::headline(&stand, said, &ask, window, cx);
+    let sentence = opening::headline(&stand, said, window, cx);
     let begin = is_empty.then(|| {
         let examples = begins.map(|project| {
             let examples = first_tasks::before_a_session(cockpit, project, cx);
@@ -361,7 +361,7 @@ fn home(
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
     let goes_on = page::cut_where_it_goes_on(ids::HOME_GOES_ON, &scroll, island::GAP, cx);
-    let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx).child(goes_on);
+    let scrolled = page::scrolled_on_the_window(ids::HOME_SCROLL, &scroll, body, cx).child(goes_on);
     let columns = v_flex()
         .flex_1()
         .min_w_0()

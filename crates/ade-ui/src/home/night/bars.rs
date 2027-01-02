@@ -26,7 +26,7 @@ impl Rung {
         match self.leaf {
             Leaf::Annotated => row
                 .child(name.w(self.name_wide))
-                .child(column.h_full().flex_1()),
+                .child(column.h(self.row()).flex_1()),
             Leaf::Plain => row
                 .child(div().flex_1())
                 .child(column.flex_none().h(self.row()).w(night::SCALE_NARROW)),

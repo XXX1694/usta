@@ -18,7 +18,6 @@ use super::scale::{Part, Scale};
 use super::top::clock;
 use super::{name_wide, opened, under_the_pointer};
 use crate::cockpit::Cockpit;
-use crate::glance::Glance;
 use crate::surface::Joint;
 use crate::tokens::{Type, night, press, size, space};
 use crate::widgets::ROW_GROUP;
@@ -111,8 +110,8 @@ impl Rung {
 
     pub(super) fn row(&self) -> Pixels {
         match self.leaf {
-            Leaf::Annotated => night::ROW.px(),
-            Leaf::Plain => night::ROW_NARROW.px(),
+            Leaf::Annotated => night::ROW.px().round(),
+            Leaf::Plain => night::ROW_NARROW.px().round(),
         }
     }
 
@@ -207,7 +206,7 @@ impl Rung {
         })
     }
 
-    fn told(&self, glance: Glance, cx: &App) -> Option<Div> {
+    fn told(&self, cx: &App) -> Option<Div> {
         let lines = self.details().into_iter().map(|(line, is_bright)| {
             let ink = match is_bright {
                 true => cx.theme().foreground,
@@ -232,13 +231,11 @@ impl Rung {
                 .child(div().flex_none().w(self.name_wide))
                 .child(
                     div()
-                        .relative()
+                        .id(ids::queue_over_told(self.id))
                         .flex_1()
                         .min_w_0()
-                        .h_full()
-                        .children(self.ground(cx))
-                        .children(Self::moment(glance, cx))
-                        .child(lines.pr(space::S2)),
+                        .child(lines.pr(space::S2))
+                        .test_support(),
                 )
                 .child(div().flex_none().w(self.said_wide)),
             Leaf::Plain => row.pl(space::S1).child(lines),
@@ -330,7 +327,7 @@ impl Rung {
             .cursor_pointer()
             .when(is_over, |row| row.aria_expanded(self.is_open))
             .child(line)
-            .children(self.told(glance, cx))
+            .children(self.told(cx))
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);

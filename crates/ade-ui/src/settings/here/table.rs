@@ -8,6 +8,7 @@ use crate::ids;
 use crate::tokens::scale::Size;
 use crate::tokens::{Type, size, space, width};
 use crate::week::{PartTold, Told, WeekTold};
+use crate::widgets::as_many_as_fit;
 
 const NONE: &str = "·";
 
@@ -32,14 +33,8 @@ fn name() -> Div {
     div().flex_1().min_w(width::FIELD).truncate()
 }
 
-fn as_many_as_fit(line: Size) -> Div {
-    h_flex()
-        .min_w_0()
-        .h(line)
-        .flex_wrap()
-        .justify_end()
-        .overflow_hidden()
-        .gap_x(space::S1)
+fn as_many_weeks_as_fit(line: Size) -> Div {
+    as_many_as_fit(line).justify_end().gap_x(space::S1)
 }
 
 fn week_head(week: &WeekTold, is_this_one: bool, cx: &App) -> Stateful<Div> {
@@ -72,7 +67,7 @@ fn head(weeks: &[WeekTold], cx: &App) -> Div {
         .border_color(cx.theme().border)
         .type_note()
         .child(name().text_color(quiet).child(say::week::week_starting()))
-        .child(as_many_as_fit(size::META_LINE).children(cells))
+        .child(as_many_weeks_as_fit(size::META_LINE).children(cells))
 }
 
 fn row(part: &PartTold, weeks: &[WeekTold], cx: &App) -> Div {
@@ -92,5 +87,5 @@ fn row(part: &PartTold, weeks: &[WeekTold], cx: &App) -> Div {
                 .text_color(cx.theme().muted_foreground)
                 .child(part.name.clone()),
         )
-        .child(as_many_as_fit(size::CODE_LINE).children(cells))
+        .child(as_many_weeks_as_fit(size::CODE_LINE).children(cells))
 }

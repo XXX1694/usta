@@ -27,7 +27,7 @@ use crate::signal::{Sign, Told, flag, own};
 use crate::surface::Joint;
 use crate::tip;
 use crate::tokens::{Type, home, island, mix, radius, size, space};
-use crate::widgets::inline_icon;
+use crate::widgets::{as_many_as_fit, inline_icon};
 use crate::words::Words as _;
 use crate::workline::{Drawn, at_home};
 use crate::{ids, session_menu};
@@ -143,10 +143,19 @@ impl Row {
             std::cmp::Ordering::Equal if works => session_sign::ink_of(self.shown.id, cx),
             _ => fill::off(cx),
         });
-        h_flex()
+        let all_of_them = (width + space::S1) * all.total as f32 - space::S1;
+        let road = h_flex()
+            .id(ids::road_of_steps(PLACE, self.shown.id))
             .flex_none()
+            .h(home::FOOT)
             .gap(space::S1)
             .children(inks.map(|ink| segment(width, ink)))
+            .test_support();
+        as_many_as_fit(home::FOOT)
+            .flex_shrink_1()
+            .w(all_of_them.ceil())
+            .child(div().flex_none().w_0().h(home::FOOT))
+            .child(road)
     }
 
     fn steps(&self, steps: Steps, cx: &App) -> impl IntoElement + use<> {
@@ -166,7 +175,8 @@ impl Row {
             .test_text(told);
         h_flex()
             .id(child(&id, HINT))
-            .flex_none()
+            .flex_shrink_1()
+            .min_w_0()
             .h_full()
             .justify_end()
             .gap(space::S2)

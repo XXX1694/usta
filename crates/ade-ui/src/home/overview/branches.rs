@@ -14,8 +14,10 @@ use crate::motion::Edge;
 use crate::pill::{Says, pill};
 use crate::signal::{Sign, changed};
 use crate::tokens::{Type, home, space};
-use crate::widgets::{dot, mono, section_label};
+use crate::widgets::{as_many_as_fit, dot, mono, section_label};
 use crate::{fill, ids, session_sign};
+
+const PLACE: &str = "overview";
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Branch {
@@ -202,19 +204,28 @@ impl Branches {
 
     fn row(branch: &Branch, is_wide: bool, cx: &App) -> AnyElement {
         let name = mono(branch.name.clone(), cx)
-            .flex_1()
-            .min_w_0()
+            .max_w_full()
             .truncate()
             .text_color(cx.theme().foreground)
             .test_text(branch.name.clone());
         let lines = branch.changed.clone().filter(|_| is_wide).map(|told| {
-            div()
+            h_flex()
+                .id(ids::lines_of(PLACE, branch.session))
                 .flex_none()
+                .h(home::BRANCH)
+                .ml_auto()
                 .type_meta()
                 .tabular()
                 .text_color(fill::idle(cx))
                 .child(told)
+                .test_support()
         });
+        let name = h_flex().h(home::BRANCH).max_w_full().child(name);
+        let told = as_many_as_fit(home::BRANCH)
+            .flex_1()
+            .gap_x(space::S2)
+            .child(name)
+            .children(lines);
         let edge = branch.edge();
         let row = h_flex()
             .id(ids::branch_on_home(branch.session))
@@ -223,8 +234,7 @@ impl Branches {
             .opacity(edge.words)
             .pl(home::BRANCH_LANE)
             .gap(space::S2)
-            .child(name)
-            .children(lines)
+            .child(told)
             .child(Self::said(branch, cx))
             .test_support();
         let room = div().flex_none().w_full().h(home::BRANCH * edge.opened);
