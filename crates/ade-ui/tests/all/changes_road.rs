@@ -19,6 +19,7 @@ use crate::support::{frame, open, wait_until};
 const ANSWERED: Duration = Duration::from_millis(520);
 const GONE: Duration = Duration::from_millis(400);
 const HALF_WAY: Duration = Duration::from_millis(120);
+const UNDER_THE_FOOT: Pixels = px(20.);
 
 fn label(cx: &mut VisualTestContext, id: &'static str) -> Option<String> {
     frame(cx);
@@ -192,8 +193,14 @@ fn while_the_agent_works_the_foot_is_one_line_until_somebody_writes(cx: &mut Tes
     status(&shell, session, AgentStatus::Working, cx);
     desk.edit(cx);
     live_for(GONE, cx);
-    assert!(bounds(cx, ids::CHANGES_MESSAGE).is_some());
     assert!(bounds(cx, ids::CHANGES_COMMIT).is_none());
+    frame(cx);
+    let field = bounds(cx, ids::CHANGES_MESSAGE).unwrap();
+    let panel = bounds(cx, ids::PANEL_BODY).unwrap();
+    assert!(
+        panel.bottom() - field.bottom() >= UNDER_THE_FOOT,
+        "{field:?} sticks to the foot of {panel:?}"
+    );
     typed(ids::CHANGES_MESSAGE, "Reword the notes", cx);
     live_for(GONE, cx);
     assert!(bounds(cx, ids::CHANGES_COMMIT).is_some());
