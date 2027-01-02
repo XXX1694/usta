@@ -111,7 +111,6 @@ pub const HOME_ROOMS: &str = "home-rooms";
 pub const HOME_STOOD: &str = "home-stood";
 pub const HOME_ROWS: &str = "home-rows";
 pub const HOME_GONE: &str = "home-gone";
-pub const HOME_TRAVELLER: &str = "home-traveller";
 pub const HOME_UNFOLDED: &str = "home-unfolded";
 pub const HOME_NAMES: &str = "home-names";
 pub const HOME_SHELF: &str = "home-shelf";
