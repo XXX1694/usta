@@ -3,7 +3,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, SharedString, TestSupportExt, div};
+use gpui_kit::{Context, Role, SharedString, TestSupportExt, div};
 
 use super::losing::{Losses, both_ways};
 use super::page::CodePage;
@@ -90,6 +90,7 @@ pub(super) fn reason(
             .text_color(fill::idle(cx))
             .child(more)
     });
+    let whole = told.words.clone();
     let words = h_flex()
         .flex_1()
         .min_w(width::LANE_TOLD)
@@ -120,6 +121,8 @@ pub(super) fn reason(
         .child(answers);
     v_flex()
         .id(ids::CODE_REASON)
+        .role(Role::Group)
+        .aria_label(whole)
         .flex_none()
         .w_full()
         .px(space::S4)

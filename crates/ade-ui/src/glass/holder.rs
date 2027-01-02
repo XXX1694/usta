@@ -94,12 +94,12 @@ impl Screen {
     }
 
     pub(super) fn is_said_of_several(&self) -> bool {
-        !self.is_narrow() && !self.line.shared_by.is_empty()
+        !self.is_short() && !self.line.shared_by.is_empty()
     }
 
     pub(super) fn holder(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
-            let (name, whole) = match (self.is_narrow(), self.is_waited_for()) {
+            let (name, whole) = match (self.is_short(), self.is_waited_for()) {
                 (true, true) => (say::glass::you(), say::glass::agent_waits()),
                 (true, false) => (say::glass::you(), say::glass::you_have_it()),
                 (false, true) => (say::glass::agent_waits(), say::glass::agent_waits()),
@@ -136,7 +136,7 @@ impl Screen {
     }
 
     pub(super) fn agent_has_it(&self) -> &'static str {
-        match self.is_narrow() {
+        match self.is_short() {
             true => say::glass::agent(),
             false => say::glass::agent_uses_it(),
         }
