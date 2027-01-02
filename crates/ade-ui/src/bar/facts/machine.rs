@@ -2,6 +2,7 @@ use ade_core::{AgentKind, PlanUsage, time};
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Entity};
 
+use super::session_of_the_line;
 use crate::cockpit::{CenterView, Cockpit, HomeKey};
 use crate::fault::Fault;
 use crate::home;
@@ -144,7 +145,7 @@ impl Queue {
 
 impl Services {
     pub(super) fn of(view: &Entity<ServicesView>, cockpit: &Cockpit, cx: &App) -> Option<Self> {
-        let session = cockpit.state().session(cockpit.shown_session()?)?;
+        let session = cockpit.state().session(session_of_the_line(cockpit)?)?;
         let view = view.read(cx);
         if !view.is_watching_over(session.project_id?) {
             return None;

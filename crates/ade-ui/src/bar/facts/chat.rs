@@ -2,6 +2,7 @@ use ade_core::forge::Stands;
 use ade_core::{ContextUsage, DiffStat, SessionId, TaskSession};
 use ade_words as say;
 
+use super::session_of_the_line;
 use crate::cockpit::{Cockpit, GitView, RunState};
 use crate::evidence::{Checked, parted};
 use crate::forge::{PrLine, PrMood, name_of};
@@ -172,7 +173,7 @@ impl Chat {
     }
 
     pub(super) fn of(cockpit: &Cockpit, cx: &App) -> Option<Self> {
-        let session = cockpit.state().session(cockpit.shown_session()?)?;
+        let session = cockpit.state().session(session_of_the_line(cockpit)?)?;
         let git = cockpit.git_of(session);
         let changes = git.map(|git| git.stat());
         let runs = matches!(cockpit.run_state(session.id, cx), RunState::Running(_));
