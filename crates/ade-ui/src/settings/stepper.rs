@@ -36,7 +36,7 @@ impl Stepper {
                 ids::SETTINGS_FONT_SIZE,
                 ids::SETTINGS_FONT_LARGER,
             ],
-            shown: format!("{:.0} px", chosen.terminal_font_size),
+            shown: format!("{:.0}\u{a0}px", chosen.terminal_font_size),
             smaller: has_room(-FONT_STEP)
                 .then_some(|prefs: &mut Prefs| prefs.terminal_font_size -= FONT_STEP),
             larger: has_room(FONT_STEP)

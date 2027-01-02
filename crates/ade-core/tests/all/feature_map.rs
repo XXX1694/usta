@@ -108,7 +108,7 @@ struct Ids {
 impl Ids {
     fn of_the_window() -> Self {
         let ids = all_text_in("crates/ade-ui/src/ids");
-        let named = |line: &&str| !line.starts_with("pub const");
+        let named = |line: &&str| !line.starts_with("pub const") || line.contains("_TABS: ");
         let owned = |line: &str| literals(line).map(str::to_owned).collect::<Vec<_>>();
         Self {
             whole: ids.lines().flat_map(owned).collect(),

@@ -17,7 +17,7 @@
 
 - Room in the strip goes by turns: the open pill up to `strip::NAME_WHOLE`, then the pills that wait, then the rest. When every pill can have `strip::NAME_LEAST`, all are named and those that wait are shortened last; else names are given whole one after another, the last one cut, and the rest are signs. What a name leaves at the end of a word goes to the next one.
 - The open pill is never a bare sign while a name of `strip::NAME_LEAST` can be had by folding others into `+N`. The open session always has a pill; an ended one stands last and leaves when another is opened.
-- Every hint is `tip::words` or `tip::shown`: at most `width::TIP` 440 wide and never wider than the window. No view makes a `Tooltip` of plain words itself (`roles::every_hint_is_made_where_it_learns_to_wrap`).
+- Every hint that is not one of a button of the kit is `tip::words` or `tip::shown`: at most `width::TIP` 440 wide and never wider than the window. No view makes a `Tooltip` of plain words itself (`roles::every_hint_is_made_where_it_learns_to_wrap`).
 - A row of Settings hands over a `Control`, which carries the words written on it, so the search sees all that the row shows. Only a bare switch has none.
 - A chapter that was chosen stays marked until the page itself is scrolled.
 - The list of the palette is seen from the frame in which its height is settled.
