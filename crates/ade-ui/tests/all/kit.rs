@@ -2,6 +2,7 @@ use ade_project::{Document, Kit, KitKind, model_in};
 use ade_ui::ids;
 use ade_ui::project::ProjectTab;
 use ade_ui::project::knowledge::Fold;
+use ade_ui::trash::Trash;
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
@@ -32,6 +33,8 @@ fn save(cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
+    let bin = TempDir::new().unwrap();
+    cx.update(|cx| cx.set_global(Trash::Folder(bin.path().to_path_buf())));
     let (shell, cx) = open(cx, None);
     let desk = desk(&shell, |_| {}, cx);
     desk.show(ProjectTab::Kit, cx);
@@ -183,6 +186,10 @@ fn agents_and_skills_are_added_edited_and_imported(cx: &mut TestAppContext) {
     });
     frame(cx);
     assert!(!kit.has(KitKind::Skill, "sql-reviewer"));
+    assert!(
+        bin.path().join("sql-reviewer/SKILL.md").is_file(),
+        "a removed skill waits in the Trash"
+    );
     cx.update(|window, _| {
         assert!(
             window

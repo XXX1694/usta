@@ -155,12 +155,12 @@ en = "When Claude Code should use it"
 ru = "Когда Claude Code его берёт"
 
 [its_file_in_projects]
-en = "Its file in the project's .claude folder is deleted."
-ru = "Его файл в папке .claude проекта будет удалён."
+en = "Its file in the project's .claude folder goes to the Trash."
+ru = "Его файл из .claude проекта уйдёт в Корзину."
 
 [its_folder_in_projects]
-en = "Its folder in the project's .claude folder is deleted, with every file in it."
-ru = "Его папка в .claude проекта будет удалена со всеми файлами."
+en = "Its folder in the project's .claude folder goes to the Trash, with every file in it."
+ru = "Его папка из .claude проекта уйдёт в Корзину со всеми файлами."
 
 [agents]
 en = "Agents"

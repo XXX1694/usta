@@ -1,9 +1,19 @@
 use std::fs;
+use std::io;
+use std::path::Path;
 
 use ade_project::{
     Document, Kit, KitKind, ProjectError, choose_model, describe, drafts, model_in, plain_name,
     slug, valid_name,
 };
+
+fn deletes(gone: &Path) -> io::Result<()> {
+    fs::remove_file(gone)
+}
+
+fn untouched(gone: &Path) -> io::Result<()> {
+    panic!("{} is not for the bin", gone.display())
+}
 
 #[test]
 fn a_new_library_starts_with_the_four_roles_and_is_not_refilled() {
@@ -26,7 +36,7 @@ fn a_new_library_starts_with_the_four_roles_and_is_not_refilled() {
     assert_eq!(reviewer.extra, ["tools: Read, Grep, Glob, Bash"]);
     assert!(reviewer.body.starts_with("You review a change"));
 
-    library.remove(KitKind::Agent, "qa").unwrap();
+    library.remove(KitKind::Agent, "qa", deletes).unwrap();
     library.seed().unwrap();
     assert!(!library.has(KitKind::Agent, "qa"));
 }
@@ -107,9 +117,17 @@ fn agents_and_skills_go_from_the_library_into_the_project_where_claude_code_look
             .body,
         "Changed."
     );
-    kit.remove(KitKind::Skill, "flutter-golden-tests").unwrap();
-    kit.remove(KitKind::Skill, "flutter-golden-tests").unwrap();
+    let bin = tempfile::tempdir().unwrap();
+    let into_the_bin = |gone: &Path| fs::rename(gone, bin.path().join("taken"));
+    kit.remove(KitKind::Skill, "flutter-golden-tests", into_the_bin)
+        .unwrap();
+    kit.remove(KitKind::Skill, "flutter-golden-tests", untouched)
+        .unwrap();
     assert!(!skill_file.exists());
+    assert!(
+        bin.path().join("taken/SKILL.md").is_file(),
+        "the whole folder went to the bin, and back it can come"
+    );
     assert!(agent.exists());
 }
 
@@ -122,7 +140,7 @@ fn names_cannot_leave_the_kit_and_a_description_is_required() {
             .write(KitKind::Agent, &Document::new(name, "d", "b"))
             .unwrap_err();
         assert!(matches!(error, ProjectError::Invalid(_)), "{name}: {error}");
-        assert!(kit.remove(KitKind::Skill, name).is_err());
+        assert!(kit.remove(KitKind::Skill, name, untouched).is_err());
     }
     let bare = kit
         .write(KitKind::Skill, &Document::new("notes", " ", "b"))
@@ -156,7 +174,7 @@ fn a_kit_folder_that_links_out_of_the_project_is_never_written_through() {
         project.path().join(".claude/skills/linked"),
     )
     .unwrap();
-    kit.remove(KitKind::Skill, "linked").unwrap();
+    kit.remove(KitKind::Skill, "linked", untouched).unwrap();
     assert!(elsewhere.path().join("keep.txt").is_file());
     assert!(!project.path().join(".claude/skills/linked").exists());
 }
@@ -180,7 +198,7 @@ fn removing_never_deletes_through_a_folder_that_links_out_of_the_project() {
         fs::write(&kept, "---\ndescription: d\n---\nbody").unwrap();
 
         let error = Kit::of_project(project.path())
-            .remove(kind, name)
+            .remove(kind, name, untouched)
             .unwrap_err();
 
         assert!(

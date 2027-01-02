@@ -89,6 +89,8 @@ pub(crate) fn rewrite(text: &str, cx: &mut VisualTestContext) {
 
 #[gpui_kit::test]
 fn an_agent_with_the_name_of_another_is_removed_alone(cx: &mut TestAppContext) {
+    let bin = TempDir::new().unwrap();
+    cx.update(|cx| cx.set_global(Trash::Folder(bin.path().to_path_buf())));
     let (reader, cx) = reader(
         |project, _| {
             let text = "---\nname: reviewer\ndescription: Looks\n---\nbody\n";
@@ -116,6 +118,7 @@ fn an_agent_with_the_name_of_another_is_removed_alone(cx: &mut TestAppContext) {
     frame(cx);
     let agents = reader.desk.folder.path().join(".claude/agents");
     assert!(!agents.join("qa-engineer.md").exists());
+    assert!(bin.path().join("qa-engineer.md").is_file());
     assert!(agents.join("reviewer.md").exists() && agents.join("deep/one.md").exists());
 }
 
