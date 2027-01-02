@@ -119,7 +119,7 @@ pub(super) fn cost(count: u64) -> String {
 }
 
 pub(super) fn price(dollars: f64) -> String {
-    say::team::price(format!("{dollars:.2}"))
+    say::team::price(figures::money(dollars))
 }
 
 pub(super) struct Headline {

@@ -244,8 +244,8 @@ en = "New terminal"
 ru = "Новый терминал"
 
 [open_shell]
-en = "Open shell"
-ru = "Открыть оболочку"
+en = "Open terminal"
+ru = "Открыть терминал"
 
 [restart]
 en = "Restart"

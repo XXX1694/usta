@@ -121,10 +121,7 @@ impl Card {
             state: say::connections::built_in(),
             way: None,
             warning: None,
-            facts: vec![
-                say::connections::of_usta_itself().to_owned(),
-                wire(Transport::Stdio).to_owned(),
-            ],
+            facts: vec![say::connections::of_usta_itself().to_owned()],
             detail: None,
             tools: tools::of_usta(),
             tokens: Some(weight_of_usta()),

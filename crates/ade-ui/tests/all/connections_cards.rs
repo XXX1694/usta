@@ -332,7 +332,7 @@ fn the_server_of_usta_stands_beside_the_others_as_its_own(cx: &mut TestAppContex
     let (desk, cx) = desk(Says::printed(&report()), cx);
     let own = label(ids::connection(OWN), cx).unwrap();
     let many = catalog::entries().len();
-    let wanted = format!("usta, Built in, Usta’s own, stdio, {many} tools");
+    let wanted = format!("usta, Built in, Usta’s own, {many} tools");
     assert_eq!(own, wanted);
     let sum = label(ids::connection_tools(OWN), cx).unwrap();
     assert!(sum.starts_with(&format!("{many} tools · ≈ ")), "{sum}");

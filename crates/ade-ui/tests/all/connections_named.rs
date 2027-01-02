@@ -83,7 +83,7 @@ fn a_server_of_others_that_is_named_usta_has_a_card_of_its_own(cx: &mut TestAppC
     assert_eq!(named, 2, "two cards carry the name: {written:?}");
     let many = catalog::entries().len();
     let own = label(ids::connection(OWN), cx);
-    let wanted = format!("usta, Built in, Usta’s own, stdio, {many} tools");
+    let wanted = format!("usta, Built in, Usta’s own, {many} tools");
     assert_eq!(own.as_deref(), Some(wanted.as_str()), "the own one stays");
     let theirs = bounds(cx, ids::connection("mcp-usta")).unwrap();
     let own = bounds(cx, ids::connection(OWN)).unwrap();

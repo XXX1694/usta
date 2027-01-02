@@ -1,6 +1,10 @@
 [command_palette]
 en = "Command palette"
-ru = "Команды"
+ru = "Палитра команд"
+
+[best_match]
+en = "Best match"
+ru = "Лучшее совпадение"
 
 [new_session]
 en = "New session"
@@ -520,8 +524,8 @@ ru = "Строка {n}"
 
 [line_beyond]
 with = ["n", "all"]
-en = "Line {n} of {all}: goes to the last"
-ru = "Строки {n} нет, всего {all}: встану на последнюю"
+en = "No line {n}, there are {all}: opens the last"
+ru = "Строки {n} нет, всего {all}: откроется последняя"
 
 [which_line]
 with = ["all"]

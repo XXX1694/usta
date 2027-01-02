@@ -22,7 +22,7 @@ mod state;
 mod tree;
 mod words;
 
-pub(crate) use around::{cut_below, fade_below, fade_into};
+pub(crate) use around::{cut_above, cut_below, fade_below, fade_into};
 pub use chronicle::Chronicle;
 pub(crate) use paint::{Flowing, flowing, trunk};
 pub use reader::Reader;

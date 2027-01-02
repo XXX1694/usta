@@ -11,8 +11,8 @@ en = "Add"
 ru = "Добавить"
 
 [themes_of_your_own]
-en = "Themes of your own"
-ru = "Свои темы"
+en = "Themes"
+ru = "Темы"
 
 [of_the_community]
 en = "Community themes"
@@ -35,8 +35,8 @@ en = "This file is too large for a theme"
 ru = "Этот файл велик для темы"
 
 [from_a_newer_usta]
-en = "This theme is made for a newer Usta"
-ru = "Эта тема сделана для новой Usta"
+en = "This theme needs a newer Usta"
+ru = "Этой теме нужна Usta поновее"
 
 [no_such_base]
 with = ["base"]

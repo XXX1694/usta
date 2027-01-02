@@ -7,8 +7,12 @@ en = "Checks failed"
 ru = "Проверки не прошли"
 
 [shell]
-en = "Shell"
-ru = "Оболочка"
+en = "Terminal"
+ru = "Терминал"
+
+[claude_last_conversation]
+en = "Claude Code, last conversation"
+ru = "Claude Code, прошлый разговор"
 
 [picture_didnt_arrive]
 en = "The picture didn't arrive"

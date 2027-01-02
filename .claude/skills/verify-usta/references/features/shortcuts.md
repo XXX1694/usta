@@ -26,7 +26,7 @@ Preconditions:
 Steps:
 
 - **Search.** Play `scripts/shots/keys-search.txt`. `side` leaves three rows: the side panel, a session beside and a question on the side.
-- **Record.** Play `scripts/shots/keys-recorded.txt`. The row says `Press new keys. Esc cancels, ⌫ removes.`
+- **Record.** Play `scripts/shots/keys-recorded.txt`. The row says `Press the keys. Esc cancels, ⌫ removes.`
 - **Taken.** Play `scripts/shots/keys-taken.txt`. The row names the owner of the key and offers `Move it here`.
 
 ## Gotchas

@@ -79,7 +79,7 @@ ru = "Не удалось прочитать расход. Подробност�
 
 [counting]
 en = "Counting…"
-ru = "Считаю…"
+ru = "Подсчёт…"
 
 [share_of_all]
 with = ["percent"]

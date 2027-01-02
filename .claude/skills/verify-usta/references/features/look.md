@@ -5,7 +5,7 @@ Six themes, own ones, the ones other people made, an accent, a font, a density, 
 ## Sub-features
 
 - `look-theme`: Black, Graphite, High contrast, Light, Kiiz, Dala.
-- `look-day-night`: one by day and one by night, as in macOS.
+- `look-day-night`: `Theme as in macOS`, the first row of the chapter: one theme while macOS is light and one while it is dark.
 - `look-own`: a theme of one's own as a small file: colours, and when the file names them a font and a density. The font of the window that a theme names is worn while `Font` says `As in the theme`, its font of code always, and its density is set when the theme is added or chosen in the list; the font of the window and the density can be changed in Settings afterwards. `Save as file…` writes the look that is worn with its font and the density of the moment.
 - `look-gallery`: `Community themes` leads to the folder `themes` of the repository: the themes people sent, a picture of each and the rules for sending one. A theme from there is worn as any file, with `Add theme…`. It brings colours only: whoever adds one keeps their density and their font, and the check of the folder refuses a file that names either.
 - `look-accent`: the colour of the agent and of the main button.

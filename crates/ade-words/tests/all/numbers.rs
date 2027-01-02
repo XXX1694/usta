@@ -147,3 +147,12 @@ fn numbers_in_english_and_in_russian() {
         ]
     );
 }
+
+#[test]
+fn money_has_the_decimal_point_of_the_tongue() {
+    let told = || figures::money(40.82);
+    assert_eq!(told(), "40.82");
+    assert_eq!(said_in(Tongue::Russian, told), "40,82");
+    assert_eq!(said_in(Tongue::Kazakh, told), "40,82");
+    assert_eq!(said_in(Tongue::Russian, || figures::money(10.1)), "10,10");
+}

@@ -219,7 +219,9 @@ impl Sidebar {
                     .flex_none()
                     .when(!near, |acts| {
                         acts.invisible()
-                            .group_hover(ROW_GROUP, |acts| acts.visible())
+                            .w_0()
+                            .overflow_hidden()
+                            .group_hover(ROW_GROUP, |acts| acts.visible().w_auto())
                     })
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .children(earlier)

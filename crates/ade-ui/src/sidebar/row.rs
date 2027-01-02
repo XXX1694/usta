@@ -70,7 +70,7 @@ fn second_line(row: &Row, look: Look, window: &Window, cx: &App) -> AnyElement {
     let steps = steps.map(|steps| SharedString::from(format!("{}/{}", steps.done, steps.total)));
     let width = |text: &str| Script::words(face::META.px()).reaches(text, window, cx);
     let taken = steps.as_ref().map(|steps| width(steps) + space::S2);
-    let room = room_for_a_line(strip::POPOVER) - taken.unwrap_or_default();
+    let room = room_for_a_line(strip::POPOVER.px()) - taken.unwrap_or_default();
     let said = row.line.fitted(|said| width(said) <= room);
     let steps = steps.map(|steps| {
         div()

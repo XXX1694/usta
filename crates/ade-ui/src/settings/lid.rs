@@ -1,11 +1,17 @@
 use ade_core::{LID_GUARDS, LidGuard, Prefs};
 use ade_words as say;
-use gpui_kit::App;
+use gpui_kit::component::button::Button;
+use gpui_kit::component::popover::Popover;
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::prelude::*;
+use gpui_kit::{Anchor, App, IntoElement, SharedString, TestSupportExt, div};
 
 use super::line::Line;
 use super::switch;
 use crate::ids;
 use crate::page::Aside;
+use crate::tokens::{Type, space, width};
+use crate::words::Words as _;
 
 fn gives_back(guard: LidGuard) -> &'static str {
     match guard {
@@ -21,16 +27,43 @@ pub fn what_the_lid_does() -> String {
     say::settings::lid_closed_does(all.join(", "))
 }
 
+fn all_of_it(cx: &App) -> impl IntoElement + use<> {
+    let told = [
+        SharedString::from(what_the_lid_does()),
+        say::settings::lid_closed_told().into(),
+    ];
+    v_flex()
+        .id(ids::SETTINGS_LID_TOLD)
+        .w(width::POPOVER)
+        .gap(space::S3)
+        .type_meta()
+        .text_color(cx.theme().foreground)
+        .children(told.map(|part| div().child(part)))
+        .test_support()
+}
+
+fn more(cx: &App) -> Popover {
+    let button = Button::new(ids::SETTINGS_LID_MORE)
+        .label(say::settings::lid_closed_more())
+        .word(cx.theme().muted_foreground, cx);
+    Popover::new(ids::SETTINGS_LID_POPOVER)
+        .anchor(Anchor::TopRight)
+        .offset(space::S2)
+        .trigger(button)
+        .content(|_, _, cx| all_of_it(cx))
+}
+
 pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {
     let aside = Aside {
-        regret: Some(what_the_lid_does().into()),
-        told: Some(say::settings::lid_closed_told().into()),
+        regret: Some(say::settings::lid_closed_line().into()),
+        told: None,
     };
-    let control = switch(
+    let switched = switch(
         ids::SETTINGS_LID_CLOSED,
         say::settings::lid_closed(),
         chosen.lid_closed,
         |prefs, on| prefs.lid_closed = on,
     );
+    let control = h_flex().gap(space::S2).child(more(cx)).child(switched);
     Line::setting(say::settings::lid_closed, aside, control, cx)
 }

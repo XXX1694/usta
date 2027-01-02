@@ -103,6 +103,7 @@ pub mod size {
     pub const PLAN: Size = at(400.);
     pub const ASKED_LEAST: Size = at(96.);
     pub const AROUND_ASKED: Size = at(286.);
+    pub const AROUND_REPORT: Size = at(380.);
     pub const LOGO: Size = at(28.);
     pub const TILE: Size = at(40.);
     pub const THUMB: Size = at(16.);
@@ -349,6 +350,7 @@ pub mod width {
     pub const FIGURE: Size = at(52.);
     pub const KNOWN: Size = at(280.);
     pub const LABEL: Size = at(96.);
+    pub const WEEK: Size = at(40.);
     pub const FIELD: Size = at(160.);
     pub const NAME: Size = at(184.);
     pub const LANE_ACTION: Size = at(72.);

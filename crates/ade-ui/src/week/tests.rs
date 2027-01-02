@@ -31,8 +31,8 @@ fn every_part_that_is_counted_is_named_under_the_switch_in_every_tongue() {
         apart.dedup();
         assert_eq!(apart.len(), Opened::ALL.len(), "{names:?}");
         let told = say::said_in(tongue, what_is_counted);
-        let listed = format!(": {}.", names.join(", "));
-        assert!(told.contains(&listed), "{told}");
+        let listed = format!(": {}", names.join(", "));
+        assert!(told.ends_with(&listed), "{told}");
     }
 }
 

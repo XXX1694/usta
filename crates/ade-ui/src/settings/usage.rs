@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use ade_core::spending::{Share, shares, whole};
 use ade_core::{Ability, AgentKind, Spending, TaskSession};
-use ade_words as say;
+use ade_words::{self as say, figures};
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -28,7 +28,7 @@ use crate::widgets::section_label;
 
 const WEEK: u32 = 7;
 const MONTH: u32 = 30;
-const CENTS: u64 = 100;
+const CENTS: f64 = 100.;
 const HALF: RangeInclusive<f32> = 0.45..=0.55;
 const REST: &str = "the-rest";
 const PROJECTS: &str = "usage-project";
@@ -85,7 +85,7 @@ impl Usage {
 }
 
 fn price(cents: u64) -> SharedString {
-    say::usage::dollars(format!("{}.{:02}", cents / CENTS, cents % CENTS)).into()
+    say::usage::dollars(figures::money(cents as f64 / CENTS)).into()
 }
 
 fn named<K: ToString>(shares: Vec<Share<K>>, name: impl Fn(&K) -> SharedString) -> Vec<Line> {

@@ -8,17 +8,23 @@ use super::line::Line;
 use super::stepper::Stepper;
 use super::{fonts, switch, themes};
 use crate::choice::{Hang, Options, choice};
-use crate::look::accent;
+use crate::look::{ActiveLook as _, accent};
 use crate::page::Aside;
 use crate::{ids, prefs, tongue};
 
 fn accents(worn: Option<&str>, cx: &App) -> impl IntoElement {
     let ready = (0..accent::READY.len()).map(Some);
     let all: Vec<Option<usize>> = [None].into_iter().chain(ready).collect();
+    let shades = all.iter().map(|place| accent::sample(*place, cx.look()));
+    let shades: Vec<_> = all.iter().copied().zip(shades).collect();
+    let shade_of = move |place: Option<usize>| {
+        let found = shades.iter().find(|(known, _)| *known == place);
+        found.and_then(|(_, shade)| *shade)
+    };
     choice(
         ids::SETTINGS_ACCENT,
         Hang::End,
-        Options::known(accent::place_of(worn), &all, accent::name_of),
+        Options::known(accent::place_of(worn), &all, accent::name_of).dotted(shade_of),
         |place, cx| {
             let ready = place.and_then(|place| accent::READY.get(place));
             prefs::change(cx, |prefs| {
@@ -47,18 +53,19 @@ fn name_of_glass(glass: Glass) -> &'static str {
 
 pub(super) fn look(chosen: &Prefs, cx: &App) -> Isle {
     let wished = &chosen.look;
-    let mut rows = themes::rows(wished, cx);
-    rows.push(Line::setting(
-        say::settings::as_in_macos,
-        Aside::told(say::settings::light_by_day()),
-        switch(
-            ids::SETTINGS_FOLLOWS_MACOS,
-            say::settings::as_in_macos(),
-            wished.follows_system,
-            |prefs, on| prefs.look.follows_system = on,
-        ),
+    let follows = switch(
+        ids::SETTINGS_FOLLOWS_MACOS,
+        say::settings::theme_as_in_macos(),
+        wished.follows_system,
+        |prefs, on| prefs.look.follows_system = on,
+    );
+    let mut rows = vec![Line::setting(
+        say::settings::theme_as_in_macos,
+        Aside::default(),
+        follows,
         cx,
-    ));
+    )];
+    rows.extend(themes::rows(wished, cx));
     rows.push(Line::setting(
         say::settings::accent,
         Aside::told(say::settings::colour_of_the_agent()),

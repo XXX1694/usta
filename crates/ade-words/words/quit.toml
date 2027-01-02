@@ -178,7 +178,7 @@ ru = "Идёт коммит, он может остаться на полпут�
 
 [it_wont_arrive]
 en = "It won't arrive. Cancel lets it finish."
-ru = "Он не дойдёт. «Отмена» даст закончить."
+ru = "Она не дойдёт. «Отмена» даст закончить."
 
 [it_can_stay_half_done]
 en = "It can stay half done. Cancel lets it finish."

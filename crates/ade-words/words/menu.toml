@@ -12,7 +12,7 @@ ru = "Настройки…"
 
 [command_palette]
 en = "Command Palette…"
-ru = "Команды…"
+ru = "Палитра команд…"
 
 [services]
 en = "Services"

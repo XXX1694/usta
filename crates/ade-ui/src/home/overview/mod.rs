@@ -1,7 +1,7 @@
 mod branches;
 
 use ade_core::{GateStatus, PlanUsage, time};
-use ade_words as say;
+use ade_words::{self as say, figures};
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -14,7 +14,6 @@ use self::branches::Branches;
 use super::Entry;
 use crate::cockpit::Cockpit;
 use crate::look::Material;
-use crate::queue::morning::written;
 use crate::tokens::{Type, home, island, space};
 use crate::widgets::section_label;
 use crate::{fill, ids, surface};
@@ -72,7 +71,7 @@ impl Overview {
             .iter()
             .filter_map(|entry| entry.session.spent.as_ref());
         let spent: f64 = spent.map(|spent| spent.dollars).sum();
-        let spent = (spent >= LEAST_TOLD).then(|| say::home::spent_by_these(written(spent)));
+        let spent = (spent >= LEAST_TOLD).then(|| say::home::spent_by_these(figures::money(spent)));
         Self {
             branches: Branches::of(entries, cockpit),
             checks: checks.collect(),

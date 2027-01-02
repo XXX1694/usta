@@ -1,18 +1,28 @@
+use std::rc::Rc;
+
 use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::command::CommandState;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, SharedString, TestSupportExt, WeakEntity, div};
 
 use super::Palette;
 use super::asked::Sign;
+use super::fit::Fit;
 use crate::key_caps::caps_of;
 use crate::tokens::{Type, radius, space};
 use crate::words::Words as _;
 use crate::{fill, ids};
 
 const TELLS: &str = "cmd-enter";
+
+pub(super) fn under<E: IntoElement>(fit: &Rc<Fit>, shown: E) -> impl IntoElement + use<E> {
+    v_flex()
+        .w_full()
+        .child(fit.edge())
+        .child(div().w_full().pt(space::S1).child(shown))
+}
 
 pub(super) fn foot(
     told: Option<SharedString>,
@@ -80,7 +90,15 @@ pub(super) fn note(told: SharedString, cx: &App) -> impl IntoElement + use<> {
         .test_support()
 }
 
-pub(super) fn signs(state: &Entity<CommandState>, cx: &App) -> impl IntoElement + use<> {
+fn asks_for_a_file(sign: Sign) -> bool {
+    matches!(sign, Sign::Here | Sign::Line)
+}
+
+pub(super) fn signs(
+    state: &Entity<CommandState>,
+    has_a_file: bool,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let sign = |sign: Sign| {
         let (state, hover) = (state.clone(), fill::hover(cx));
         h_flex()
@@ -106,5 +124,10 @@ pub(super) fn signs(state: &Entity<CommandState>, cx: &App) -> impl IntoElement 
         .gap(space::S2)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .children(Sign::SHOWN.map(sign))
+        .children(
+            Sign::SHOWN
+                .into_iter()
+                .filter(|shown| has_a_file || !asks_for_a_file(*shown))
+                .map(sign),
+        )
 }
