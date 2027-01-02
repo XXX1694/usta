@@ -218,7 +218,9 @@ impl Cockpit {
         let is_merged = head
             .zip(seen)
             .is_some_and(|(head, pr)| pr.state == PrState::Merged && pr.head.starts_with(head));
-        is_merged || self.has_landed(&session.project_root)
+        let tracked = self.gits.roots.get(&session.project_root);
+        let has_landed = tracked.is_some_and(|tracked| tracked.work.has_landed());
+        is_merged || (head.is_some() && has_landed)
     }
 
     fn still_differ(&self) -> impl Iterator<Item = &Between> {

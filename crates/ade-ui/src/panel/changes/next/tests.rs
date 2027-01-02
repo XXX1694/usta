@@ -22,6 +22,7 @@ fn view() -> GitView {
         files: Vec::new(),
         base: Some("main".to_owned()),
         unmerged: 0,
+        is_counted: true,
         remote: true,
         server: None,
         repo: None,

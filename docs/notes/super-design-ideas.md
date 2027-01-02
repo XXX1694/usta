@@ -11,7 +11,7 @@
 ## Progress
 
 - `glance` (`crates/ade-ui/src/glance.rs`) is the one way a place under the pointer is told as a moment; the night and the score use it.
-- The overview leaves out a branch that has landed (`Cockpit::branch_is_in_its_base`). It knows a merge made here or a merged pull request whose head is the head of the worktree; a branch merged by somebody else without a pull request leaves only once its worktree is read again with nothing left to merge.
+- The overview calls a branch merged only when Usta knows it (`Cockpit::branch_is_in_its_base`): its pull request was merged at the head of the worktree, or Usta saw commits of its own on it and later all of them in the base with the head unmoved (`cockpit/git/landed.rs`). A branch that took a newer base, threw its commits away, could not be counted, or was committed and merged between two looks stays as it is: what Usta does not know it does not say. The collisions keep their wider `has_landed`, which is shown to nobody.
 
 ## Design
 

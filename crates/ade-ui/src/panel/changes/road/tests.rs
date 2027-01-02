@@ -34,6 +34,7 @@ fn view(unmerged: u32) -> GitView {
         files: Vec::new(),
         base: Some("main".to_owned()),
         unmerged,
+        is_counted: true,
         remote: true,
         server: Some("GitHub"),
         repo: None,

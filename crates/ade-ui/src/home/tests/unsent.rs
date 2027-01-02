@@ -33,6 +33,7 @@ fn on_a_branch_the_server_lacks(session: &TaskSession) -> GitView {
         files: Vec::new(),
         base: Some("main".to_owned()),
         unmerged: 1,
+        is_counted: true,
         remote: true,
         server: Some("GitHub"),
         repo: None,

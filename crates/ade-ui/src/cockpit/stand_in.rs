@@ -163,17 +163,15 @@ impl Cockpit {
         let known = self.gits.roots.get(&root);
         let first_head = known.and_then(|known| known.first_head.clone());
         let first_head = first_head.unwrap_or_else(|| view.snapshot.head.clone());
+        let work = known.map(|known| known.work.clone()).unwrap_or_default();
+        let work = work.sees(&view);
         self.gits.roots.insert(
             root,
             Tracked {
                 view: Some(Arc::new(view)),
-                watch: Watching::Opening,
-                loading: false,
-                stale: false,
-                missing: false,
-                fault: None,
                 first_head: Some(first_head),
-                _listener: Task::ready(()),
+                work,
+                ..Tracked::listening(Task::ready(()))
             },
         );
         cx.notify();
