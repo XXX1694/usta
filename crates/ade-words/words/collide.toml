@@ -47,13 +47,17 @@ ru = { one = "{n} место столкнётся", few = "{n} места сто
 en = "no overlap"
 ru = "не пересекаются"
 
+[open_both_puts]
+en = "Both sessions side by side"
+ru = "Обе сессии рядом"
+
 [open_both]
-en = "Open sessions"
-ru = "Открыть сессии"
+en = "Open"
+ru = "Открыть"
 
 [warn_both]
-en = "Warn sessions"
-ru = "Предупредить сессии"
+en = "Warn"
+ru = "Предупредить"
 
 [warn_both_puts]
 en = "Puts a note into both message boxes. You send it."

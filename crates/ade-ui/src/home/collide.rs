@@ -98,9 +98,11 @@ fn sentence(
         true => 2,
         false => MOST_LINES,
     };
+    let words = cut_for(lines)?;
+    let taken = Script::words(face::BODY.px()).lines(&words, room, window, cx);
     Some(Told {
-        words: cut_for(lines)?.into(),
-        lines,
+        words: words.into(),
+        lines: taken.min(lines),
     })
 }
 
@@ -340,6 +342,7 @@ impl Piece {
         let (warned, hidden) = (Rc::clone(&self.collision), Rc::clone(&self.collision));
         let open = Button::new(ids::collision_open(both))
             .label(say::collide::open_both())
+            .tooltip(say::collide::open_both_puts())
             .word(ink, cx)
             .on_click(move |_, _, cx| {
                 opens.update(cx, |cockpit, cx| cockpit.open_both(both, cx));

@@ -123,10 +123,12 @@ impl Away {
     pub(super) fn beside_the_title(
         &self,
         cockpit: &Entity<Cockpit>,
+        fits: &dyn Fn(&str) -> bool,
         cx: &App,
     ) -> Option<impl IntoElement + use<>> {
-        let [whole, _] = self.spans(cockpit.read(cx))?;
-        let aside = h_flex().gap(space::S2).tabular().child(whole);
+        let spans = self.spans(cockpit.read(cx))?;
+        let span = spans.into_iter().find(|span| fits(span));
+        let aside = h_flex().gap(space::S2).tabular().children(span);
         Some(aside.children(self.marks(cockpit, cx)))
     }
 }

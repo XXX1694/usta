@@ -42,6 +42,11 @@ fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Cont
     cockpit.tells_the_queue(QueueDo::Routine(RoutineDo::Turn(id, on)), cx);
 }
 
+fn room_for_words(room: Pixels) -> Pixels {
+    let inside = room + home::AROUND_A_LINE - space::S2 * 2.;
+    inside - home::SWITCH - space::S2 * 2. - size::ICON.px()
+}
+
 impl Line {
     pub(super) fn of(
         (known, joint): (&Arc<Routine>, Joint),
@@ -60,7 +65,7 @@ impl Line {
             name: routine::name(known).into(),
             when,
             project,
-            lines: lines_of(&said, room - home::BESIDE_A_ROUTINE, window, cx),
+            lines: lines_of(&said, room_for_words(room), window, cx),
             said,
             is_leaving: cockpit.is_leaving_its_schedule(known.id),
             joint,

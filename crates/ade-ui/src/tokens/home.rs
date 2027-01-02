@@ -2,7 +2,7 @@ use gpui_kit::{Pixels, px};
 
 use super::scale::{Size, at};
 
-pub const SIGNS: Pixels = px(24.);
+pub const SIGNS: Size = at(24.);
 pub const TITLE_SHARE: f32 = 0.4;
 pub const AGE: Size = at(52.);
 pub const NAME: Size = at(232.);
@@ -45,7 +45,6 @@ pub const BRANCHES_AT_ONCE: usize = 8;
 pub const SENTENCE_LINES: f32 = 2.5;
 pub const WAITS_SAID: usize = 3;
 pub const REASON_LINES: usize = 2;
-pub const BESIDE_A_TASK: Pixels = px(32.);
-pub const BESIDE_A_ROUTINE: Pixels = px(40.);
+pub const BESIDE_A_CAPSULE: Size = at(108.);
 pub const WIDER_INSIDE: Pixels = px(16.);
 pub const SWITCH: Pixels = px(32.);

@@ -5,7 +5,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
 use super::Entry;
 use super::awake::stays_awake;
@@ -20,12 +20,14 @@ use super::line::{on_a_sheet, part_frame, with_room};
 use super::queue;
 use super::rows::Rows;
 use super::sections::{Fold, Item, Place, Unfolded};
+use super::sheeted::{Sheeted, beneath, left_empty, under_what_shrinks, whole};
 use super::shown::{Hand, Shown};
 use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
+use crate::names::Script;
 use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
-use crate::tokens::{Type, home, space};
+use crate::tokens::{Type, face, home, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
 
@@ -75,7 +77,11 @@ impl Flow<'_> {
             Item::Waiting(waiting) => waiting.drawn(cockpit, self.held, keys, window, cx),
             Item::Row(entry, name) => return self.row(entry, name, window, cx),
             Item::Heading(key, count) => {
-                let aside = self.away.beside_the_title(cockpit, cx);
+                let room = self.lay.width(item.lane()) - home::BESIDE_A_CAPSULE.px();
+                let words = Script::words(face::NOTE.px()).tabular();
+                let title = words.reaches(key.title(), window, cx);
+                let fits = |span: &str| title + words.reaches(span, window, cx) <= room;
+                let aside = self.away.beside_the_title(cockpit, &fits, cx);
                 let aside = aside.filter(|_| *key == HomeKey::Away && !self.night_is_told);
                 let is_kept = *key == HomeKey::Working && cockpit.read(cx).is_at_a_host();
                 let lid = cockpit.read(cx).state().queue().rules().lid;
@@ -185,7 +191,10 @@ impl Flow<'_> {
         let lines = block.lines.iter().map(|item| {
             let shown = pace.step(item).shown(self.steps, window, cx);
             let line = match travelling.contains(&item.place()) {
-                true => with_room(item.room(), div()).into_any_element(),
+                true => {
+                    let under = beneath(&[Sheeted::of(item)], 0., cx);
+                    with_room(item.room(), div().relative().children(under)).into_any_element()
+                }
                 false => self.drawn(item, window, cx),
             };
             match shown < 1.0 {
@@ -208,16 +217,21 @@ impl Flow<'_> {
         pace: &mut Pace,
         window: &mut Window,
         cx: &mut App,
-    ) -> Vec<(Lane, Vec<(Pixels, AnyElement)>)> {
-        let lines = block.lines.iter().map(|item| item.lane());
-        let lanes: Vec<Lane> = lines.collect();
-        let held: Vec<Pixels> = block.lines.iter().map(Item::room).collect();
+    ) -> Vec<Part> {
         let drawn = self.block(block, travelling, pace, window, cx);
-        let mut parts: Vec<(Lane, Vec<(Pixels, AnyElement)>)> = Vec::new();
-        for ((lane, room), line) in lanes.into_iter().zip(held).zip(drawn) {
-            match parts.iter_mut().find(|(known, _)| *known == lane) {
-                Some((_, lines)) => lines.push((room, line)),
-                None => parts.push((lane, vec![(room, line)])),
+        let mut parts: Vec<Part> = Vec::new();
+        for (item, line) in block.lines.iter().zip(drawn) {
+            let (lane, sheet) = (item.lane(), Sheeted::of(item));
+            match parts.iter_mut().find(|part| part.lane == lane) {
+                Some(part) => {
+                    part.sheets.push(sheet);
+                    part.lines.push(line);
+                }
+                None => parts.push(Part {
+                    lane,
+                    sheets: vec![sheet],
+                    lines: vec![line],
+                }),
             }
         }
         parts
@@ -250,13 +264,15 @@ impl Flow<'_> {
         for (block, moved) in blocks {
             let (open, since) = match block.stay {
                 Stay::Stands => {
-                    for (lane, lines) in self.parted(&block, travelling, &mut pace, window, cx) {
-                        let natural = whole(&lines);
-                        let lines = lines.into_iter().map(|(_, line)| line);
+                    for part in self.parted(&block, travelling, &mut pace, window, cx) {
+                        let Part {
+                            lane,
+                            sheets,
+                            lines,
+                        } = part;
                         match block.grows {
                             Some(growth) => {
-                                let lines = lines.collect();
-                                let grown = growing(natural, growth, lines, window, cx);
+                                let grown = growing(&sheets, growth, lines, window, cx);
                                 laid.of(lane).push(grown);
                             }
                             None => laid.of(lane).extend(lines),
@@ -271,57 +287,51 @@ impl Flow<'_> {
                 Reveal::new(&ids::HOME_ROOMS.into(), open, Some(since), window, cx)
             };
             if moved {
-                for (lane, natural) in left_empty(&block) {
+                for (lane, sheets) in left_empty(&block) {
+                    let natural = whole(&sheets);
                     let body = vec![div().flex_none().h(natural).into_any_element()];
                     let reveal = reveal(window, cx);
-                    let clipped = hanging(|body| reveal.clip(body, natural), body);
+                    let under = |_: f32| beneath(&sheets, 0., cx);
+                    let clipped = hanging(|body| reveal.clip_over(under, body, natural), body);
                     laid.of(lane).push(clipped);
                 }
                 continue;
             }
-            for (lane, lines) in self.parted(&block, travelling, &mut pace, window, cx) {
-                let natural = whole(&lines);
-                let body = lines.into_iter().map(|(_, line)| line).collect();
+            for part in self.parted(&block, travelling, &mut pace, window, cx) {
+                let natural = whole(&part.sheets);
                 let reveal = reveal(window, cx);
-                let clipped = hanging(|body| reveal.clip(body, natural), body);
-                laid.of(lane).push(clipped);
+                let under = |words: f32| beneath(&part.sheets, words, cx);
+                let clip = |body| reveal.clip_over(under, body, natural);
+                let clipped = hanging(clip, part.lines);
+                laid.of(part.lane).push(clipped);
             }
         }
         laid
     }
 }
 
-fn left_empty(block: &Block<Item>) -> Vec<(Lane, Pixels)> {
-    let mut rooms: Vec<(Lane, Pixels)> = Vec::new();
-    for item in &block.lines {
-        let (lane, room) = (item.lane(), item.room());
-        match rooms.iter_mut().find(|(known, _)| *known == lane) {
-            Some((_, whole)) => *whole += room,
-            None => rooms.push((lane, room)),
-        }
-    }
-    rooms
-}
-
-fn whole(lines: &[(Pixels, AnyElement)]) -> Pixels {
-    let rooms = lines.iter().map(|(room, _)| *room);
-    rooms.fold(Pixels::ZERO, |total, room| total + room)
+struct Part {
+    lane: Lane,
+    sheets: Vec<Sheeted>,
+    lines: Vec<AnyElement>,
 }
 
 fn growing(
-    natural: Pixels,
+    sheets: &[Sheeted],
     growth: Growth,
     lines: Vec<AnyElement>,
     window: &Window,
     cx: &App,
 ) -> AnyElement {
+    let natural = whole(sheets);
     let room = growth.room(natural, now(cx));
     if room != natural {
         window.request_animation_frame();
     }
+    let under = under_what_shrinks(sheets, room, cx);
     let clip = |body: Div| {
-        let clip = div().w_full().h(room).overflow_hidden().child(body);
-        clip.into_any_element()
+        let clip = div().relative().w_full().h(room).overflow_hidden();
+        clip.children(under).child(body).into_any_element()
     };
     hanging(clip, lines)
 }

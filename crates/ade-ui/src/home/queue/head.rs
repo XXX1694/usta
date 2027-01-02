@@ -90,10 +90,7 @@ impl Top {
             .filter(|head| head.leaves_room_for_a_forecast());
         let forecast = forecast.and_then(|_| {
             let foreseen = cockpit.read(cx).forecast_of_the_queue()?;
-            if !forecast::knows_enough(foreseen) {
-                return None;
-            }
-            let told = SharedString::from(forecast::told(foreseen, state.queue()));
+            let told = SharedString::from(forecast::told(foreseen, state.queue())?);
             let lines = lines_of(&told, columns.text, window, cx);
             Some((told, lines))
         });

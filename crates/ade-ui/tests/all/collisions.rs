@@ -321,7 +321,7 @@ fn what_was_put_away_comes_back_only_with_another_file(cx: &mut TestAppContext) 
     let (headline, advice, answer) = told;
     assert_eq!(headline, "Will collide in theme.dart");
     assert_eq!(advice, "“Profile” changes the same lines.");
-    assert_eq!(answer, Some("Open sessions"));
+    assert_eq!(answer, Some("Open"));
     desk.cockpit
         .update(desk.cx, |cockpit, cx| cockpit.dismiss_sharing(id, cx));
     assert_eq!(desk.told(), 0);
