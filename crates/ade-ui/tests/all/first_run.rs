@@ -8,7 +8,7 @@ use ade_ui::cockpit::{CenterView, Cockpit};
 use ade_ui::{Shell, demo, ids, new_session};
 use gpui_kit::component::WindowExt as _;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 use tempfile::TempDir;
 
 use crate::support::agent::written;
@@ -348,4 +348,30 @@ fn who_signs_in_elsewhere_is_not_held_at_the_sign_in(cx: &mut TestAppContext) {
         !shows(cx, ids::SESSION_NOTICE),
         "the person said that the account is fine"
     );
+}
+
+#[gpui_kit::test]
+fn a_note_that_takes_two_lines_pushes_the_button_down(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    let (_, _, cx) = arrive(&mac, cx);
+    cx.simulate_resize(size(px(520.), px(900.)));
+    frame(cx);
+    let (note, button) = cx.update(|window, _| {
+        let note = window.find(ids::WELCOME_NOTE).bounds();
+        (note, window.find(ids::WELCOME_INSTALL).bounds())
+    });
+    assert!(note.size.height > px(30.), "the note wraps: {note:?}");
+    assert!(note.bottom() <= button.top(), "{note:?} {button:?}");
+}
+
+#[gpui_kit::test]
+fn an_account_that_could_not_be_checked_is_not_said_to_be_done(cx: &mut TestAppContext) {
+    let mac = Mac::new();
+    mac.install("bin", VERSION);
+    mac.account("bin", "nothing to read");
+    let (_, _, cx) = arrive(&mac, cx);
+    until(cx, "the project", |cx| shows(cx, ids::HOME_START));
+    let lane = ids::welcome_place("Account not checked");
+    let said = cx.update(|window, _| window.find(lane).label().map(str::to_owned));
+    assert_eq!(said.as_deref(), Some("Account not checked"));
 }
