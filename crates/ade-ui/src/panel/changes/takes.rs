@@ -78,6 +78,7 @@ mod tests {
             files: files.iter().map(diff).collect(),
             base: None,
             unmerged: 0,
+            is_counted: true,
             remote: false,
             server: None,
             repo: None,

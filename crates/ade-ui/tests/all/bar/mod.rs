@@ -70,6 +70,7 @@ pub(super) fn git(root: &Path, added: u32, ahead: u32) -> GitView {
         files: vec![file],
         base: Some("main".to_owned()),
         unmerged: 0,
+        is_counted: true,
         remote: true,
         server: Some("GitHub"),
         repo: None,

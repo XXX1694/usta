@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use ade_core::{AgentStatus, BusEvent, GateStatus, PlanUsage, Spent, TaskSession};
 use ade_ui::look::ActiveLook as _;
-use ade_ui::{Shell, ids, prefs};
+use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, point, px, size};
@@ -11,14 +11,14 @@ use crate::support::pointer::{bounds, ground_on_top};
 use crate::support::wakeups::{nudge, pass};
 use crate::support::{feed, open, project, session};
 
-const SETTLED: usize = 90;
+pub(super) const SETTLED: usize = 90;
 const AT_REST: usize = 120;
 
 fn told(session: &TaskSession) -> BusEvent {
     BusEvent::Session(Arc::new(session.clone()))
 }
 
-fn home<'a>(
+pub(super) fn home<'a>(
     sessions: &[&TaskSession],
     cx: &'a mut TestAppContext,
 ) -> (Entity<Shell>, &'a mut VisualTestContext) {
@@ -33,7 +33,7 @@ fn home<'a>(
     (shell, cx)
 }
 
-fn said_in(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Vec<String> {
+pub(super) fn said_in(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Vec<String> {
     let id = id.into();
     cx.update(|window, _| {
         let drawn = texts(window);
@@ -188,49 +188,4 @@ fn the_request_of_a_waiting_island_is_told_whole_under_the_pointer(cx: &mut Test
     cx.run_until_parked();
     pass(2, cx);
     assert_eq!(told(cx), 2, "and the pointer is told all of it");
-}
-
-fn two_branches(harbor: &ade_core::Project) -> [TaskSession; 2] {
-    ["one", "two"].map(|name| {
-        let mut ready = session(harbor, name, AgentStatus::ReadyForReview);
-        ready.branch = Some(format!("feature/{name}"));
-        ready
-    })
-}
-
-#[gpui_kit::test]
-fn a_branch_that_goes_folds_and_the_next_one_glides_up(cx: &mut TestAppContext) {
-    let harbor = project("harbor_app");
-    let [one, two] = two_branches(&harbor);
-    let (shell, cx) = home(&[&one, &two], cx);
-    let top = |cx: &mut VisualTestContext, of: &TaskSession| {
-        bounds(cx, ids::branch_on_home(of.id)).map(|row| row.top())
-    };
-    let (first, second) = (top(cx, &one).unwrap(), top(cx, &two).unwrap());
-    let (goes, stays) = if first < second {
-        (&one, &two)
-    } else {
-        (&two, &one)
-    };
-    let (up, down) = (first.min(second), first.max(second));
-    feed(&shell, cx, vec![BusEvent::SessionDeleted(goes.id)]);
-    pass(4, cx);
-    let between = top(cx, stays).unwrap();
-    assert!(up < between && between < down, "{up} {between} {down}");
-    pass(SETTLED, cx);
-    assert_eq!((top(cx, goes), top(cx, stays)), (None, Some(up)));
-    assert_eq!(nudge(cx), 0, "it asks for no more frames");
-}
-
-#[gpui_kit::test]
-fn with_reduce_motion_a_branch_that_goes_is_gone_at_once(cx: &mut TestAppContext) {
-    let harbor = project("harbor_app");
-    let [one, two] = two_branches(&harbor);
-    let (shell, cx) = home(&[&one, &two], cx);
-    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.reduce_motion = Some(true)));
-    pass(1, cx);
-    feed(&shell, cx, vec![BusEvent::SessionDeleted(one.id)]);
-    pass(1, cx);
-    assert_eq!(bounds(cx, ids::branch_on_home(one.id)), None);
-    assert!(bounds(cx, ids::branch_on_home(two.id)).is_some());
 }

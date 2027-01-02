@@ -1,3 +1,4 @@
+mod landed;
 mod nowhere;
 mod ours;
 mod subject;
@@ -13,6 +14,7 @@ use ade_git::{FolderCommand, GitError};
 use gpui_kit::{AppContext as _, Context, Task};
 use tokio::sync::mpsc::unbounded_channel;
 
+use self::landed::Work;
 pub use self::nowhere::SentNowhere;
 pub use self::subject::CommitWords;
 pub use self::view::{GitView, Review};
@@ -30,6 +32,7 @@ pub(super) struct Tracked {
     pub(super) missing: bool,
     pub(super) fault: Option<Fault>,
     pub(super) first_head: Option<Option<String>>,
+    pub(super) work: Work,
     pub(super) _listener: Task<()>,
 }
 
@@ -206,19 +209,7 @@ impl Cockpit {
                 }
             }
         });
-        self.gits.roots.insert(
-            root,
-            Tracked {
-                view: None,
-                watch: Watching::Opening,
-                loading: false,
-                stale: false,
-                missing: false,
-                fault: None,
-                first_head: None,
-                _listener: listener,
-            },
-        );
+        self.gits.roots.insert(root, Tracked::listening(listener));
     }
 
     pub fn refresh_git(&mut self, root: &Path, cx: &mut Context<Self>) {
@@ -274,6 +265,7 @@ impl Cockpit {
                     .is_some_and(|known| files > known.files.len());
                 if tracked.view.as_deref() != Some(&view) {
                     tracked.first_head.get_or_insert(view.snapshot.head.clone());
+                    tracked.work = std::mem::take(&mut tracked.work).sees(&view);
                     tracked.view = Some(Arc::new(view));
                     cx.notify();
                     self.read_the_proofs(root, cx);

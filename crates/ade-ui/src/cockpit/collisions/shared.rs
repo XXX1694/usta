@@ -75,6 +75,7 @@ mod tests {
             files: Vec::new(),
             base: None,
             unmerged: 0,
+            is_counted: true,
             remote: false,
             server: None,
             repo: None,

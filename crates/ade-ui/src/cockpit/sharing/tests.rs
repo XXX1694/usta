@@ -50,6 +50,7 @@ fn with_nothing_changed() -> GitView {
         files: Vec::new(),
         base: Some("main".to_owned()),
         unmerged: 0,
+        is_counted: true,
         remote: false,
         server: None,
         repo: None,
