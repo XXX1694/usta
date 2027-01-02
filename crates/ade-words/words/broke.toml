@@ -4,8 +4,13 @@ ru = "Найти, когда сломалось"
 
 [about_runs]
 with = ["check", "n: count"]
-en = { one = "Check {check}, about one run", other = "Check {check}, about {n} runs" }
-ru = { one = "Проверка {check}, около {n} прогона", few = "Проверка {check}, около {n} прогонов", many = "Проверка {check}, около {n} прогонов" }
+en = { one = "{check}, about one run", other = "{check}, about {n} runs" }
+ru = { one = "{check}, около {n} прогона", few = "{check}, около {n} прогонов", many = "{check}, около {n} прогонов" }
+
+[own_check]
+with = ["name"]
+en = "Check “{name}”"
+ru = "Проверка «{name}»"
 
 [last_run_took]
 with = ["time"]

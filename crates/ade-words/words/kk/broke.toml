@@ -1,5 +1,6 @@
 find_when = "Қашан бұзылғанын табу"
-about_runs = "{check} тексеруі, шамамен {n} рет"
+about_runs = "{check}, шамамен {n} рет"
+own_check = "«{name}» тексеруі"
 last_run_took = "Соңғы тексеруге кеткен уақыт: {time}"
 meets_a_base = "Ескі код дерекқорыңызбен жұмыс істейді: {names}"
 far_base = "{name}, осы Mac-та емес"
