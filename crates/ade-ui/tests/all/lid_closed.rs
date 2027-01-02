@@ -20,11 +20,18 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     settings.update(cx, |cockpit, cx| cockpit.show_settings(cx));
     frame(cx);
     assert!(!is_on(cx), "nobody switched it on");
-    let told = cx.update(|window, _| {
+    let warned = cx.update(|window, _| {
         let name = window.try_find(ids::setting_name("Work with the lid closed"))?;
         name.description().map(str::to_owned)
     });
-    let told = told.expect("the words of the switch");
+    assert_eq!(warned.as_deref(), Some("In a bag: may stay awake"));
+    cx.update(|window, cx| window.click(ids::SETTINGS_LID_MORE, cx));
+    frame(cx);
+    let told = cx.update(|window, _| {
+        let all = window.try_find(ids::SETTINGS_LID_TOLD)?;
+        all.label().map(str::to_owned)
+    });
+    let told = told.expect("the words behind More");
     for guard in LID_GUARDS {
         let gives_back = match guard {
             LidGuard::Display => "with another display",
@@ -33,12 +40,17 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
         };
         assert!(told.contains(gives_back), "{guard:?}: {told}");
     }
-    assert_eq!(
-        told,
-        "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute \
-         it leaves the lid to macOS again: with another display, on battery, when the Mac is hot, \
-         when the agents rest."
+    assert!(
+        told.starts_with(
+            "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a \
+             minute it leaves the lid to macOS again: with another display, on battery, when the \
+             Mac is hot, when the agents rest."
+        ),
+        "{told}"
     );
+    assert!(told.ends_with("not in a bag."), "{told}");
+    cx.update(|window, cx| window.press("escape", cx));
+    frame(cx);
 
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_CLOSED, cx));
     frame(cx);

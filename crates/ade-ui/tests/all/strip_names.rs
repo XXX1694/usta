@@ -131,6 +131,7 @@ fn the_menu_of_the_rest_lists_them_all_with_their_signs_and_says_who_waits(
     let all = hidden.len();
     assert_eq!(named, format!("{all} more, {all} need you"));
     desk.click(ids::STRIP_MORE);
+    pass(UNTIL_IT_STANDS, desk.cx);
     assert!(desk.sees(MENU));
     let listed = hidden
         .iter()

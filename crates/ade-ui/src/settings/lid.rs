@@ -4,7 +4,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, IntoElement, SharedString, TestSupportExt, div};
+use gpui_kit::{Anchor, App, IntoElement, Role, SharedString, TestSupportExt, div};
 
 use super::line::Line;
 use super::switch;
@@ -32,8 +32,11 @@ fn all_of_it(cx: &App) -> impl IntoElement + use<> {
         SharedString::from(what_the_lid_does()),
         say::settings::lid_closed_told().into(),
     ];
+    let spoken = format!("{} {}", told[0], told[1]);
     v_flex()
         .id(ids::SETTINGS_LID_TOLD)
+        .role(Role::Group)
+        .aria_label(SharedString::from(spoken))
         .w(width::POPOVER)
         .gap(space::S3)
         .type_meta()
