@@ -293,6 +293,7 @@ mod remote;
 mod report;
 mod review_edit;
 mod roles;
+mod row_parts;
 mod row_tooltip;
 mod rules;
 mod run;

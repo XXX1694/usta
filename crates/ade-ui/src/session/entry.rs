@@ -7,6 +7,7 @@ use gpui_kit::{
 };
 
 use super::SessionView;
+use super::line_parts;
 use super::sheet::Sheet;
 use crate::emblem::emblem;
 use crate::fill;
@@ -43,6 +44,7 @@ pub(super) struct Line {
     pub at_work: bool,
     pub tint: Option<Hsla>,
     pub label: RowLabel,
+    pub parts: Vec<String>,
     pub extra: Option<AnyElement>,
     pub said: Option<Said>,
     pub toggle: Option<Toggle>,
@@ -102,6 +104,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         at_work,
         tint,
         label,
+        parts,
         extra,
         said,
         toggle,
@@ -121,11 +124,16 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         })
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
-    let rest = (!label.text.is_empty()).then(|| {
-        quiet_part(label.text.clone()).when(coded || said.is_some(), |rest| {
-            rest.flex_none().max_w(width::NAME)
-        })
-    });
+    let rest = match parts.len() {
+        0 | 1 => (!label.text.is_empty()).then(|| {
+            quiet_part(label.text.clone())
+                .when(coded || said.is_some(), |rest| {
+                    rest.flex_none().max_w(width::NAME)
+                })
+                .into_any_element()
+        }),
+        _ => Some(line_parts::drawn(key, parts, label.text.clone())),
+    };
     let body = h_flex()
         .id(id)
         .h(sheet::ENTRY)
