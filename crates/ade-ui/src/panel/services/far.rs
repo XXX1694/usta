@@ -8,7 +8,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, Role, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, MouseButton, Pixels, Role, SharedString, TestSupportExt, Window,
+    div,
 };
 
 use super::told::{self, Shown};
@@ -18,7 +19,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::sources::{Flowing, Place};
 use crate::surface::pointed_row;
-use crate::tokens::{Type, press, services, size, space};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 
@@ -100,6 +101,7 @@ impl ServicesView {
     fn far_row(
         &self,
         source: &LogSource,
+        column: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -135,7 +137,7 @@ impl ServicesView {
             .child(
                 div()
                     .flex_none()
-                    .w(services::NAME)
+                    .w(column)
                     .truncate()
                     .type_body()
                     .font_medium()
@@ -174,6 +176,7 @@ impl ServicesView {
 
     pub(super) fn on_servers(
         &self,
+        column: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -181,7 +184,9 @@ impl ServicesView {
         if known.is_empty() {
             return None;
         }
-        let rows = known.iter().map(|source| self.far_row(source, window, cx));
+        let rows = known
+            .iter()
+            .map(|source| self.far_row(source, column, window, cx));
         let rows: Vec<AnyElement> = rows.collect::<Vec<_>>().into_iter().flatten().collect();
         let title = div()
             .px(space::S3)
