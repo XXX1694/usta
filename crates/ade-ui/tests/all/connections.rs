@@ -169,3 +169,19 @@ fn sentry_is_not_connected_without_its_project(cx: &mut TestAppContext) {
         "{told}"
     );
 }
+
+#[gpui_kit::test]
+fn without_a_project_there_is_one_act_and_it_adds_one(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let cockpit = cockpit(&shell, cx);
+    cockpit.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    let stands = |id: &'static str, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).is_some())
+    };
+    assert!(stands(ids::ADD_A_PROJECT, cx));
+    assert!(
+        !stands(ids::CONNECTIONS_CHECK, cx),
+        "there is nothing to check"
+    );
+}
