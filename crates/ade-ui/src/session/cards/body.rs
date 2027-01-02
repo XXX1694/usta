@@ -91,8 +91,10 @@ fn all_of(lines: &[DetailLine]) -> String {
 }
 
 fn whole_lines(room: Pixels) -> Pixels {
-    let lines = ((room - space::S2) / size::CODE_LINE).floor().max(1.);
-    space::S2 + size::CODE_LINE * lines
+    let lines = ((room - space::S2) / size::CODE_LINE.lines(1.))
+        .floor()
+        .max(1.);
+    space::S2 + size::CODE_LINE.lines(lines)
 }
 
 fn noted<N: Fn(&mut Measured, Pixels) + 'static>(

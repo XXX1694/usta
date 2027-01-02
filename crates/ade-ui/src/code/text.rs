@@ -262,3 +262,54 @@ impl Element for CodeText {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use ade_core::{Density, TEXT_SIZES};
+    use gpui_kit::prelude::*;
+    use gpui_kit::test::TestWindowExt;
+    use gpui_kit::{Context, Render, TestAppContext, TestSupportExt, div};
+
+    use crate::code::code_block;
+    use crate::detail::{DetailLine, LineTone};
+    use crate::tokens::scale::{set_density, set_scale};
+    use crate::tokens::{size, space};
+
+    use super::*;
+
+    const LINES: usize = 7;
+
+    struct Block;
+
+    impl Render for Block {
+        fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+            let lines = [(); LINES].map(|()| DetailLine::new("npm test", LineTone::Plain));
+            let block = div()
+                .id("block")
+                .flex_none()
+                .child(code_block(&lines, None, cx));
+            div().flex().items_start().child(block.test_support())
+        }
+    }
+
+    #[gpui_kit::test]
+    fn code_is_as_tall_as_its_lines_are_counted(cx: &mut TestAppContext) {
+        cx.update(gpui_kit::init);
+        let (block, cx) = cx.add_window_view(|_, _| Block);
+        for density in Density::ALL {
+            for percent in TEXT_SIZES {
+                set_density(density);
+                set_scale(f32::from(percent) / 100.);
+                block.update(cx, |_, cx| cx.notify());
+                let tall = cx.update(|window, cx| {
+                    window.render_frame(cx);
+                    window.find("block").bounds().size.height
+                });
+                let counted = space::S2 * 2. + size::CODE_LINE.lines(LINES as f32);
+                assert_eq!(tall, counted, "{density:?} at {percent}");
+            }
+        }
+        set_density(Density::Usual);
+        set_scale(1.);
+    }
+}
