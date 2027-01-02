@@ -68,112 +68,142 @@ fn level(wants: &[Pixels], room: Pixels) -> Option<Pixels> {
     None
 }
 
-fn grow(
+struct Shares<'a> {
     sizes: Sizes,
-    wishes: &[Wish],
-    (open, others): (Option<usize>, &[usize]),
-    mut spare: Pixels,
-    names: &mut [Option<Pixels>],
-) {
-    if let Some(open) = open
-        && let Some(name) = names[open]
-        && name + sizes.before_a_name == sizes.named(&wishes[open])
-    {
-        let grows = sizes.lacks(&wishes[open]).min(spare);
-        names[open] = Some(name + grows);
-        spare -= grows;
+    wishes: &'a [Wish],
+    takes: &'a dyn Fn(usize, Pixels) -> Pixels,
+    names: Vec<Option<Pixels>>,
+    left: Pixels,
+}
+
+impl Shares<'_> {
+    fn gives(&mut self, at: usize, named: Pixels) {
+        let name = (self.takes)(at, named - self.sizes.before_a_name);
+        self.names[at] = Some(name);
+        self.left -= self.sizes.before_a_name + name;
     }
-    let wants: Vec<Pixels> = others.iter().map(|at| sizes.lacks(&wishes[*at])).collect();
-    let shared = level(&wants, spare);
-    for (at, want) in others.iter().zip(wants) {
-        let grows = shared.map_or(want, |shared| want.min(shared));
-        names[*at] = names[*at].map(|name| name + grows);
+
+    fn names_as_far_as_it_goes(&mut self, at: usize) {
+        let whole = self.sizes.named(&self.wishes[at]);
+        if whole <= self.left || self.left >= self.sizes.least_named() {
+            self.gives(at, whole.min(self.left));
+        }
+    }
+
+    fn grows(&mut self, at: usize) {
+        let wish = &self.wishes[at];
+        let short = wish.name.min(self.sizes.name_most);
+        let Some(name) = self.names[at].filter(|name| *name >= short) else {
+            return;
+        };
+        let more = self.sizes.lacks(wish).min(self.left);
+        if more > Pixels::ZERO {
+            let grown = (self.takes)(at, name + more).max(name);
+            self.names[at] = Some(grown);
+            self.left -= grown - name;
+        }
+    }
+
+    fn shares_out(&mut self, tier: &[usize], kept: Pixels) {
+        let wants = tier.iter().map(|at| self.sizes.named(&self.wishes[*at]));
+        let wants: Vec<Pixels> = wants.collect();
+        let shared = level(&wants, self.left - kept);
+        for (at, want) in tier.iter().zip(wants) {
+            self.gives(*at, shared.map_or(want, |shared| want.min(shared)));
+        }
     }
 }
 
 impl Lay {
-    pub(super) fn of(room: Pixels, sizes: Sizes, wishes: &[Wish], chosen: Option<usize>) -> Self {
+    pub(super) fn of(
+        room: Pixels,
+        sizes: Sizes,
+        wishes: &[Wish],
+        chosen: Option<usize>,
+        takes: &dyn Fn(usize, Pixels) -> Pixels,
+    ) -> Self {
         let bare = sizes.all_bare(wishes);
-        match bare <= room {
-            true => Self::named(room - bare, sizes, wishes, chosen),
-            false => Self::folded(room, sizes, wishes, chosen),
+        let open = chosen.filter(|open| *open < wishes.len());
+        let shares = Shares {
+            sizes,
+            wishes,
+            takes,
+            names: vec![None; wishes.len()],
+            left: room - bare,
+        };
+        let of_the_open = open.map_or(Pixels::ZERO, |open| {
+            sizes.named(&wishes[open]).min(sizes.least_named())
+        });
+        match bare + of_the_open <= room {
+            true => Self::named(shares, open),
+            false => Self::folded(room, shares, open),
         }
     }
 
-    fn named(mut left: Pixels, sizes: Sizes, wishes: &[Wish], chosen: Option<usize>) -> Self {
-        let mut names: Vec<Option<Pixels>> = vec![None; wishes.len()];
-        let give =
-            |(at, cut): (usize, bool), left: &mut Pixels, names: &mut Vec<Option<Pixels>>| {
-                let whole = sizes.named(&wishes[at]);
-                let given = match (whole <= *left, cut && *left >= sizes.least_named()) {
-                    (true, _) => whole,
-                    (false, true) => *left,
-                    (false, false) => return false,
-                };
-                names[at] = Some(given - sizes.before_a_name);
-                *left -= given;
-                given == whole
-            };
-        let open = chosen.filter(|open| *open < wishes.len());
+    fn named(mut shares: Shares, open: Option<usize>) -> Self {
+        let (sizes, wishes) = (shares.sizes, shares.wishes);
         if let Some(open) = open {
-            give((open, true), &mut left, &mut names);
+            shares.names_as_far_as_it_goes(open);
+            shares.grows(open);
         }
-        let others: Vec<usize> = (0..wishes.len()).filter(|at| Some(*at) != open).collect();
-        let wants: Vec<Pixels> = others.iter().map(|at| sizes.named(&wishes[*at])).collect();
-        match level(&wants, left) {
-            Some(shared) if shared < sizes.least_named() => {
-                for at in others {
-                    if !give((at, false), &mut left, &mut names) {
-                        break;
-                    }
-                }
+        let others = (0..wishes.len()).filter(|at| Some(*at) != open);
+        let (waiting, resting): (Vec<usize>, Vec<usize>) =
+            others.partition(|at| wishes[*at].is_marked);
+        let least = |tier: &[usize]| {
+            let least = tier.iter().map(|at| sizes.named(&wishes[*at]));
+            least.fold(Pixels::ZERO, |all, one| all + one.min(sizes.least_named()))
+        };
+        if least(&waiting) + least(&resting) <= shares.left {
+            shares.shares_out(&waiting, least(&resting));
+            shares.shares_out(&resting, Pixels::ZERO);
+        } else {
+            for at in waiting.iter().chain(&resting) {
+                shares.names_as_far_as_it_goes(*at);
             }
-            Some(shared) => {
-                for (at, want) in others.into_iter().zip(wants) {
-                    names[at] = Some(want.min(shared) - sizes.before_a_name);
-                }
-            }
-            None => {
-                for (at, want) in others.iter().zip(&wants) {
-                    names[*at] = Some(*want - sizes.before_a_name);
-                    left -= *want;
-                }
-                grow(sizes, wishes, (open, &others), left, &mut names);
-            }
+        }
+        for at in waiting.iter().chain(&resting) {
+            shares.grows(*at);
         }
         Self {
-            names,
+            names: shares.names,
             shown: (0..wishes.len()).collect(),
             more: 0,
         }
     }
 
-    fn folded(room: Pixels, sizes: Sizes, wishes: &[Wish], chosen: Option<usize>) -> Self {
-        let open = chosen.filter(|open| *open < wishes.len());
-        let alone = sizes.more + sizes.bare + sizes.mark;
-        let named = open.map(|open| sizes.named(&wishes[open]));
-        let named = named.filter(|named| alone + *named <= room);
-        let mut taken = sizes.more + named.unwrap_or_default();
+    fn folded(room: Pixels, mut shares: Shares, open: Option<usize>) -> Self {
+        let (sizes, wishes) = (shares.sizes, shares.wishes);
+        let sign = |at: usize| sizes.bare_of(wishes[at].is_marked) + sizes.between;
+        shares.left = room - sizes.more - sizes.bare - sizes.mark;
+        if let Some(open) = open {
+            shares.names_as_far_as_it_goes(open);
+        }
+        let named = open.and_then(|open| shares.names[open]);
+        let named = named.map_or(Pixels::ZERO, |name| sizes.before_a_name + name);
+        let mut left = room - sizes.more - named;
         let mut shown: Vec<usize> = Vec::new();
-        for (at, wish) in wishes.iter().enumerate() {
-            let pill = sizes.bare_of(wish.is_marked) + sizes.between;
-            if taken + pill > room {
+        for at in 0..wishes.len() {
+            if sign(at) > left {
                 break;
             }
-            taken += pill;
+            left -= sign(at);
             shown.push(at);
         }
         if let Some(open) = open.filter(|open| !shown.contains(open))
             && let Some(last) = shown.last_mut()
         {
+            left += sign(*last) - sign(open);
             *last = open;
         }
-        let mut names: Vec<Option<Pixels>> = vec![None; wishes.len()];
-        if let Some((open, named)) = open.zip(named).filter(|(open, _)| shown.contains(open)) {
-            names[open] = Some(named - sizes.before_a_name);
+        shares.left = left;
+        if let Some(open) = open {
+            match shown.contains(&open) {
+                true => shares.grows(open),
+                false => shares.names[open] = None,
+            }
         }
         Self {
-            names,
+            names: shares.names,
             more: wishes.len() - shown.len(),
             shown,
         }
@@ -207,7 +237,7 @@ mod tests {
     }
 
     fn lay(room: f32, names: &[f32], chosen: Option<usize>) -> Lay {
-        Lay::of(px(room), SIZES, &wishes(names), chosen)
+        Lay::of(px(room), SIZES, &wishes(names), chosen, &|_, given| given)
     }
 
     fn widths(lay: &Lay) -> Vec<f32> {
@@ -258,8 +288,11 @@ mod tests {
             "then the first ones"
         );
         let part = lay(bare + 106. * 2. + 60., &six, Some(4));
+        let one_is_cut = [100., 54., 0., 0., 100., 0.];
+        assert_eq!(widths(&part), one_is_cut, "what is left goes to the next");
+        let scrap = lay(bare + 106. * 2. + 40., &six, Some(4));
         let whole_or_none = [100., 0., 0., 0., 100., 0.];
-        assert_eq!(widths(&part), whole_or_none, "no stub beside whole names");
+        assert_eq!(widths(&scrap), whole_or_none, "no name of three letters");
         let cut = lay(bare + 60., &six, Some(4));
         let only_the_open = [0., 0., 0., 0., 54., 0.];
         assert_eq!(widths(&cut), only_the_open, "the open one alone may be cut");
@@ -293,11 +326,57 @@ mod tests {
             whole: px(100.),
         };
         let waits = [marked(true), marked(false), marked(true)];
-        let with_marks = Lay::of(px(134.), SIZES, &waits, None);
+        let with_marks = Lay::of(px(134.), SIZES, &waits, None, &|_, given| given);
         assert_eq!(with_marks.shown.len(), 3, "34 + 14 + 2 + 34 + 2 + 34 + 14");
-        let short = Lay::of(px(133.), SIZES, &waits, None);
+        let short = Lay::of(px(133.), SIZES, &waits, None, &|_, given| given);
         assert!(short.more > 0, "a mark takes its room too");
         let empty = lay(200., &[], None);
         assert_eq!((empty.shown.len(), empty.more), (0, 0));
+    }
+
+    #[test]
+    fn who_waits_is_named_before_the_others_and_a_short_name_takes_what_is_left() {
+        let wish = |is_marked, name: f32| Wish {
+            is_marked,
+            name: px(name),
+            whole: px(name),
+        };
+        let four = [
+            wish(false, 100.),
+            wish(false, 30.),
+            wish(true, 100.),
+            wish(false, 80.),
+        ];
+        let bare = 34. * 4. + 14. + 2. * 3.;
+        let lay = |room: f32| Lay::of(px(bare + room), SIZES, &four, Some(3), &|_, given| given);
+        assert_eq!(widths(&lay(86. + 106.)), [0., 0., 100., 80.]);
+        assert_eq!(widths(&lay(86. + 60.)), [0., 0., 54., 80.]);
+        assert_eq!(widths(&lay(86. + 40.)), [0., 30., 0., 80.]);
+        let all = widths(&lay(86. + 36. + 106. + 60.));
+        assert_eq!(all, [54., 30., 100., 80.], "the one that waits stays whole");
+    }
+
+    #[test]
+    fn others_fold_before_the_open_pill_loses_its_name() {
+        let six = [100.; 6];
+        let bare = 34. * 6. + 2. * 5.;
+        let folds = lay(bare + 40., &six, Some(4));
+        assert!(folds.more > 0 && folds.shown.contains(&4), "{folds:?}");
+        assert!(widths(&folds)[4] >= 44., "{folds:?}");
+        let nobody = lay(bare + 40., &six, None);
+        assert_eq!(nobody.more, 0, "without an open one nothing folds");
+    }
+
+    #[test]
+    fn what_a_name_leaves_at_the_end_of_a_word_goes_to_the_next_one() {
+        let long = Wish {
+            is_marked: false,
+            name: px(100.),
+            whole: px(300.),
+        };
+        let by_words = |_: usize, given: Pixels| given.min(px(160.));
+        let room = 34. * 2. + 2. + 6. * 2. + 320.;
+        let lay = Lay::of(px(room), SIZES, &[long, long], Some(0), &by_words);
+        assert_eq!(widths(&lay), [160., 160.]);
     }
 }

@@ -1,11 +1,11 @@
 use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Hsla, Pixels, Role, SharedString, TestSupportExt, div};
 
 use crate::cockpit::HomeKey;
 use crate::surface::capsule;
+use crate::tip;
 use crate::tokens::{Type, home, space};
 use crate::widgets::dot;
 use crate::{fill, ids};
@@ -83,7 +83,7 @@ impl Head {
             .aria_label(self.title)
             .when_some(self.hint, |heading, hint| {
                 let heading = heading.aria_description(hint);
-                heading.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
+                heading.tooltip(move |window, cx| tip::words(hint).build(window, cx))
             })
             .flex_none()
             .w_full()

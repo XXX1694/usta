@@ -7,7 +7,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, Input, InputState};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -22,6 +21,7 @@ use super::worded::{always, is_about_edits, is_remembered, note, rules, sentence
 use super::{Held, moved, quiet, slip, title_line};
 use crate::ids;
 use crate::motion::Reveal;
+use crate::tip;
 use crate::tokens::{Type, press, size, space};
 use crate::voice::{Spoken as _, Spot};
 use crate::widgets::{Idle as _, inline_icon};
@@ -327,7 +327,7 @@ pub(crate) fn face(
                     beneath(task, cx)
                         .id(ids::permission_action(id, "task"))
                         .truncate()
-                        .tooltip(move |window, cx| Tooltip::new(who.clone()).build(window, cx))
+                        .tooltip(move |window, cx| tip::words(who.clone()).build(window, cx))
                         .test_support()
                 }))
                 .children(path.filter(|_| !plan).map(|path| {
@@ -378,7 +378,7 @@ fn heading(id: EventId, title: String, path: Option<&str>) -> impl IntoElement +
     let title = title.id(ids::permission_action(id, "title"));
     title
         .when_some(path, |title, path| {
-            title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+            title.tooltip(move |window, cx| tip::words(path.clone()).build(window, cx))
         })
         .test_support()
 }

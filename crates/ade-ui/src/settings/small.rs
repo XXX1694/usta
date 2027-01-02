@@ -6,9 +6,9 @@ use gpui_kit::{App, Entity, Task, Window};
 
 use super::chapters::Chapter;
 use super::isle::Isle;
-use super::line::Line;
+use super::line::{Line, choice};
 use super::switch;
-use crate::choice::{Hang, Options, choice};
+use crate::choice::Options;
 use crate::ids;
 use crate::local_model::away_from_the_window;
 use crate::page::Aside;
@@ -117,7 +117,6 @@ fn offered(models: Vec<Model>, chosen: &str, cx: &App) -> Vec<Line> {
         let known = names.clone();
         let picks = choice(
             ids::SETTINGS_SMALL_MODEL,
-            Hang::End,
             options,
             move |at: Option<usize>, cx| {
                 if let Some(name) = at.and_then(|at| known.get(at)).cloned() {

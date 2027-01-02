@@ -12,10 +12,10 @@ use gpui_kit::{
 
 use super::measure::Grid;
 use super::page::{BoardPage, LaneView};
-use super::tip::tip;
 use super::words::{Sign, lane_says};
 use crate::glass::{Print, Screen, flat};
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, board, size, space};
 use crate::widgets::{agent_mark, inline_icon};
 use crate::words::Words as _;
@@ -196,7 +196,7 @@ fn head(
                 })
                 .type_meta()
                 .child(SharedString::from(name_of(lane).to_owned()))
-                .tooltip(tip(full)),
+                .tooltip(tip::shown(full)),
         )
         .children(screen.map(|screen| hold(at, screen, cx)))
         .children(stop);

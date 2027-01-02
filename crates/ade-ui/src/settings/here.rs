@@ -12,7 +12,7 @@ use gpui_kit::{
 
 use super::chapters::Chapter;
 use super::isle::Isle;
-use super::line::Line;
+use super::line::{Control, Line};
 use super::switch;
 use crate::cockpit::Cockpit;
 use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
@@ -182,6 +182,7 @@ fn foot() -> Div {
 }
 
 fn counts(chosen: &Prefs, forgets: Option<Button>, cx: &App) -> Line {
+    let written = forgets.is_some().then(say::week::forget_the_numbers);
     let counts = h_flex().gap(space::S2).children(forgets).child(switch(
         ids::SETTINGS_COUNTS_OPENED,
         say::week::count_what_i_open(),
@@ -192,7 +193,12 @@ fn counts(chosen: &Prefs, forgets: Option<Button>, cx: &App) -> Line {
         regret: Some(say::week::numbers_stay().into()),
         told: Some(week::what_is_counted().into()),
     };
-    Line::setting(say::week::count_what_i_open, stays, counts, cx)
+    Line::setting(
+        say::week::count_what_i_open,
+        stays,
+        Control::says(written, counts),
+        cx,
+    )
 }
 
 fn asks(chosen: &Prefs, cx: &App) -> Line {
@@ -223,7 +229,10 @@ fn opened(told: &Told, cx: &App) -> Line {
         .py(space::S2)
         .child(table::of(told, cx))
         .child(foot().pt(space::S2).child(copy));
-    Line::sought_as(told.opened_sought.clone(), drawn)
+    Line::told(
+        format!("{}\n{}", told.opened_sought, say::week::copy_the_numbers()),
+        drawn,
+    )
 }
 
 fn forgets_numbers(kept: &Entity<Kept>, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
@@ -308,7 +317,13 @@ fn answered(told: &Told, kept: &Entity<Kept>, cockpit: &Entity<Cockpit>, cx: &Ap
         .aria_label(told.answered.clone())
         .children(rows)
         .child(foot().child(forget).child(copy));
-    Line::sought_as(told.answered_sought.clone(), drawn)
+    let written = [
+        told.answered_sought.as_ref(),
+        say::settings::forget(),
+        say::week::forget_the_answers(),
+        say::week::copy_the_answers(),
+    ];
+    Line::told(written.join("\n"), drawn)
 }
 
 pub(super) fn here(

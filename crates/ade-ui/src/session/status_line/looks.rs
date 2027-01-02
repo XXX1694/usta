@@ -1,6 +1,5 @@
 use ade_core::{SessionId, TaskSession, Tone};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSupportExt, div};
@@ -13,6 +12,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::entering;
+use crate::tip;
 use crate::tokens::{Type, size, space};
 use crate::widgets::inline_icon;
 
@@ -92,7 +92,7 @@ impl SessionView {
             }))
             .when_some(told.hint, |line, hint| {
                 let hint = SharedString::from(hint);
-                line.tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+                line.tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             })
             .when(told.can_open, |line| {
                 line.cursor_pointer()

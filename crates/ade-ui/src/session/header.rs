@@ -5,7 +5,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Role, SharedString, TestSupportExt, Window, div};
@@ -25,6 +24,7 @@ use crate::pulse::in_time;
 use crate::session_sign::sign_of;
 use crate::status::{name_of, status_label};
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, motion, size, space};
 use crate::variants::strip;
 
@@ -91,7 +91,7 @@ impl SessionView {
             .min_w_0()
             .child(h_flex().min_w_0().gap(space::S2).child(own).child(name))
             .children(caption)
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             .test_support();
         let diff = session.diff;
         let changed = (diff.files > 0 && collapsed).then(|| {

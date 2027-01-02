@@ -3,7 +3,6 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{DropdownMenu, PopupMenuItem};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -14,6 +13,7 @@ use super::screen::Screen;
 use crate::fill;
 use crate::ids;
 use crate::surface::Card;
+use crate::tip;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
@@ -101,7 +101,7 @@ impl Screen {
                 .flex_none()
                 .text_color(fill::idle(cx))
                 .child(SharedString::from(say::again(&source.name).into_owned()))
-                .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
+                .tooltip(move |window, cx| tip::words(why.clone()).build(window, cx))
                 .test_support()
         });
         let state = h_flex()
@@ -121,7 +121,7 @@ impl Screen {
             .child(dot(said.color))
             .child(div().min_w_0().truncate().child(said.word))
             .when_some(said.note.or(left_out), |state, note| {
-                state.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+                state.tooltip(move |window, cx| tip::words(note.clone()).build(window, cx))
             })
             .test_support();
         let who = h_flex()

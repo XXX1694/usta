@@ -1,7 +1,6 @@
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, SharedString, TestSupportExt, div};
@@ -10,6 +9,7 @@ use super::chronicle::{Chronicle, Page};
 use super::words;
 use crate::fault::Notice;
 use crate::ids;
+use crate::tip;
 use crate::tokens::{Type, space};
 use crate::words::Words as _;
 
@@ -75,7 +75,7 @@ pub(crate) fn distance(chronicle: &Entity<Chronicle>, cx: &App) -> Option<AnyEle
             .type_note()
             .text_color(cx.theme().muted_foreground)
             .child(SharedString::from(told))
-            .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
             .test_support()
             .into_any_element(),
     )

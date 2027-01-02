@@ -1,7 +1,6 @@
 use ade_core::time;
 use ade_git::{Commit, History, Name, NameKind, Standing};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -13,6 +12,7 @@ use super::look::{Look, middle};
 use super::words;
 use crate::motion::hover_fill;
 use crate::surface::Plates;
+use crate::tip;
 use crate::tokens::{Type, commits as token, inner_ring, radius, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::{fill, ids};
@@ -36,7 +36,7 @@ pub(super) trait Told {
 impl Told for Stateful<Div> {
     fn told_as(self, said: Option<String>) -> Self {
         self.when_some(said.map(SharedString::from), |part, said| {
-            part.tooltip(move |window, cx| Tooltip::new(said.clone()).build(window, cx))
+            part.tooltip(move |window, cx| tip::words(said.clone()).build(window, cx))
         })
     }
 }

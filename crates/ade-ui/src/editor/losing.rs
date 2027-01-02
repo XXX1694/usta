@@ -2,11 +2,11 @@ use std::collections::HashMap;
 
 use ade_core::asked::revealed;
 use ade_words as say;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
+use crate::tip;
 use crate::tokens::{Type, space};
 use crate::{fill, ids};
 
@@ -152,7 +152,7 @@ pub(super) fn loses(
         .type_note()
         .text_color(fill::idle(cx))
         .aria_label(SharedString::from(format!("{told}: {named}")))
-        .tooltip(move |window, cx| Tooltip::new(listed.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(listed.clone()).build(window, cx))
         .child(div().flex_none().child(told))
         .child(
             div()

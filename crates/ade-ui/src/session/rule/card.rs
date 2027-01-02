@@ -7,7 +7,6 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::input::Escape;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, SharedString, TestSupportExt, Window, div};
@@ -21,6 +20,7 @@ use crate::ids;
 use crate::motion::Reveal;
 use crate::session::SessionView;
 use crate::session::sheet::Sheet;
+use crate::tip;
 use crate::tokens::{Type, press, sheet, space};
 use crate::words::Words as _;
 
@@ -102,7 +102,7 @@ fn whole_why(card: &RuleCard) -> String {
 fn hinted(line: Div, id: &'static str, hint: String) -> impl IntoElement {
     let hint = SharedString::from(hint);
     line.id(id)
-        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
         .test_support()
 }
 

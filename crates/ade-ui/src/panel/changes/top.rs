@@ -1,7 +1,6 @@
 use std::time::Duration;
 
 use ade_core::Evidence;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, Pixels, SharedString, TestSupportExt, div};
@@ -12,6 +11,7 @@ use super::road::{Road, height as height_of_the_road, line};
 use crate::evidence::{parted, sign};
 use crate::ids;
 use crate::motion::{risen, words_shown};
+use crate::tip;
 use crate::tokens::motion::{WORDS_COME, WORDS_WAIT};
 use crate::tokens::{Type, drop_to_baseline, ease_out, face, road, size, space};
 use crate::widgets::plain;
@@ -100,7 +100,7 @@ pub(super) fn proof(evidence: Evidence, cx: &App) -> AnyElement {
         .w_full()
         .items_start()
         .gap(space::S2)
-        .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(whole.clone()).build(window, cx))
         .child(h_flex().h(size::TITLE_LINE).child(sign(evidence.tone, cx)))
         .child(
             v_flex()

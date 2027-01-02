@@ -7,7 +7,6 @@ use ade_words::figures::grouped;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, Entity, Hsla, SharedString, Stateful, TestSupportExt, Window, div};
@@ -18,6 +17,7 @@ use super::tools::{ToolTold, Tools};
 use crate::cockpit::Cockpit;
 use crate::fill;
 use crate::ids;
+use crate::tip;
 use crate::tokens::{Type, press, size, space, width};
 use crate::widgets::{inline_icon, row_icon};
 use crate::words::Words as _;
@@ -70,7 +70,7 @@ fn tool(key: &str, tool: &ToolTold, cx: &App) -> impl IntoElement + use<> {
             .text_color(ink)
             .child(touch(known))
             .tooltip(|window: &mut Window, cx: &mut App| {
-                Tooltip::new(say::connections::by_the_name_alone()).build(window, cx)
+                tip::words(say::connections::by_the_name_alone()).build(window, cx)
             })
     });
     let about = tool.about.clone().map(|about| {

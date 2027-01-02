@@ -1,7 +1,6 @@
 use ade_core::{Foreseen, Stays};
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Pixels, SharedString, TestSupportExt, div};
@@ -10,6 +9,7 @@ use super::Back;
 use super::whole::Parts;
 use crate::format::split_path;
 use crate::ids;
+use crate::tip;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::diff_stat;
 use crate::words::Words as _;
@@ -226,7 +226,7 @@ fn file_row(
         .gap(space::S2)
         .type_body()
         .when_some(hint, |line, hint| {
-            line.tooltip(move |window, cx| Tooltip::new(hint).build(window, cx))
+            line.tooltip(move |window, cx| tip::words(hint).build(window, cx))
         })
         .child(
             div()

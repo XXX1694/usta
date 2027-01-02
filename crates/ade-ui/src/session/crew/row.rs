@@ -4,7 +4,6 @@ use ade_core::{Standing, Subagent, time};
 use ade_words as say;
 use chrono::TimeDelta;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -21,6 +20,7 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
 use crate::pulse::in_time;
+use crate::tip;
 use crate::tokens::{Type, crew, inner_ring, motion, radius, size, space};
 use crate::widgets::{ROW_GROUP, inline_icon};
 
@@ -55,7 +55,7 @@ fn state(member: &Subagent, standing: Standing, cx: &App) -> AnyElement {
         .role(Aria::Image)
         .aria_label(told)
         .child(mark)
-        .tooltip(move |window, cx| Tooltip::new(told).build(window, cx))
+        .tooltip(move |window, cx| tip::words(told).build(window, cx))
         .test_support()
         .into_any_element()
 }
@@ -165,7 +165,7 @@ pub(crate) fn face(
         .role(Aria::Button)
         .aria_label(label)
         .hover(move |row| row.bg(hover))
-        .tooltip(move |window, cx| Tooltip::new(hint.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(hint.clone()).build(window, cx))
         .children(sign)
         .child(
             div()

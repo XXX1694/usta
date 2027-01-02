@@ -5,7 +5,6 @@ use ade_words::figures;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{Selectable as _, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, KeyDownEvent, Role, SharedString, TestSupportExt, div};
@@ -14,6 +13,7 @@ use super::super::controls::Room;
 use super::super::{SessionView, composer};
 use crate::choice::{Hang, Options, choice};
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, size, space};
 use crate::widgets::row_icon;
 use crate::{fill, ids};
@@ -120,7 +120,7 @@ impl SessionView {
                     .role(Role::Status)
                     .aria_label(told.clone())
                     .children(yielding(parts))
-                    .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+                    .tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
                     .test_support(),
             )
             .children(feed.and_then(|feed| servers(feed, chosen, cx)))

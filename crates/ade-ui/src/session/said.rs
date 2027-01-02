@@ -3,7 +3,6 @@ use std::sync::Arc;
 use ade_core::EventId;
 use ade_words as say;
 use gpui_kit::base::{MarkdownExtensions, TextView};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::{App, ImageCacheError, ImageSource, SharedUri, Window};
 
 use super::paths::{drawn_link, opens, told};
@@ -11,6 +10,7 @@ use super::setting::{arriving, setting};
 use crate::drawing::{Drawn, drawn};
 use crate::ids;
 use crate::look::ActiveLook as _;
+use crate::tip;
 use crate::tokens::drawing::ROOMS;
 
 pub(crate) const AS_IT_IS: Drawn = Drawn {
@@ -29,7 +29,7 @@ pub fn dressed(text: TextView, look: Drawn, cx: &App) -> TextView {
         .markdown_extensions(drawn(MarkdownExtensions::default().raw_html(false), look))
         .link(drawn_link)
         .on_link_click(|address, _, _, cx| opens(address, cx))
-        .link_tooltip(|address, window, cx| Tooltip::new(told(address)).build(window, cx))
+        .link_tooltip(|address, window, cx| tip::words(told(address)).build(window, cx))
         .image_source(|_: &SharedUri| never_loaded())
         .shared_code_block_highlighter(Arc::clone(&cx.look().highlighter))
 }

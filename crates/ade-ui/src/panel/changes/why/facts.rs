@@ -6,7 +6,6 @@ use ade_git::why::Source;
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Role, SharedString, Stateful, TestSupportExt, div};
@@ -18,6 +17,7 @@ use crate::fill;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::panel::Panel;
+use crate::tip;
 use crate::tokens::{Type, radius, size, space};
 use crate::widgets::inline_icon;
 
@@ -61,7 +61,7 @@ fn leads(
         .role(Role::Button)
         .hover(move |row| row.bg(hover))
         .keyboard_stop(cx)
-        .tooltip(|window, cx| Tooltip::new(say::why::open_in_the_chat()).build(window, cx))
+        .tooltip(|window, cx| tip::words(say::why::open_in_the_chat()).build(window, cx))
         .on_click(cx.listener(move |this, _, _, cx| {
             let place = SpokenPlace { session, event, at };
             this.cockpit.update(cx, |cockpit, cx| {

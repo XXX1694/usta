@@ -4,7 +4,6 @@ use std::rc::Rc;
 use ade_core::{EventId, enclosed as text};
 use ade_words as say;
 use gpui_kit::assets::IconName;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Pixels, Role, TestSupportExt, Window, div};
@@ -17,6 +16,7 @@ use super::{SessionView, large};
 use crate::carried::{Kind, Seen, is_a_picture, is_an_element, without_lines};
 use crate::glass::{is_a_look, name_and_kind_of_an_element, name_of_an_element};
 use crate::ids;
+use crate::tip;
 use crate::tokens::{radius, shelf as shape, size, space};
 
 impl SessionView {
@@ -69,7 +69,7 @@ pub(in crate::session) fn enclosed_files(
             .aria_label(name)
             .when(!is_picture && !has_lines, |tile| {
                 tile.tooltip(|window, cx| {
-                    Tooltip::new(say::common::show_in_finder()).build(window, cx)
+                    tip::words(say::common::show_in_finder()).build(window, cx)
                 })
             })
             .on_click(move |_, window, cx| large::open(&files, &opened, window, cx))

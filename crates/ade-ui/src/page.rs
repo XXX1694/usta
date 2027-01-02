@@ -1,7 +1,6 @@
 use ade_words::{self as say, Tongue};
 use gpui_kit::base::{InteractiveElementExt as _, ScrollBounce};
 use gpui_kit::component::scroll::ScrollableElement;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -19,6 +18,7 @@ use crate::ids;
 use crate::look::{ActiveLook as _, Material};
 use crate::motion::entering;
 use crate::theme::layout;
+use crate::tip;
 use crate::tokens::{Type, home, island, leaf as paper, press, radius, size, space};
 
 pub fn leaf(cockpit: &Entity<Cockpit>, cx: &App) -> Leaf {
@@ -250,7 +250,7 @@ pub fn setting(
         .when_some(spoken, |name, spoken| name.aria_description(spoken))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
-            name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            name.tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
         })
         .test_support();
     entry(ids::setting(named))

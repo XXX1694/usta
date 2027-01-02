@@ -1,11 +1,11 @@
 use ade_core::{RowKind, ServerCall, TraceEvent};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::h_flex;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{Div, ElementId, Hsla, Pixels, Role as Aria, SharedString, Stateful};
 
 use crate::marks::tool_icon;
+use crate::tip;
 use crate::widgets::row_icon;
 
 pub fn emblem(
@@ -24,7 +24,7 @@ pub fn emblem(
         .role(Aria::Image)
         .aria_label(name.clone())
         .child(row_icon(icon))
-        .tooltip(move |window, cx| Tooltip::new(name.clone()).build(window, cx))
+        .tooltip(move |window, cx| tip::words(name.clone()).build(window, cx))
 }
 
 pub fn deed_icon(kind: RowKind, events: &[impl AsRef<TraceEvent>]) -> IconName {

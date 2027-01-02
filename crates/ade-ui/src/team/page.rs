@@ -4,7 +4,6 @@ use ade_core::{EventId, Picture, RowLabel, Team, Word, WordKind};
 use ade_words::{self as say, Crowd};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -23,6 +22,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::marks::tool_icon;
 use crate::session::said;
+use crate::tip;
 use crate::tokens::{Type, radius, sheet, size, space, team};
 use crate::widgets::{inline_icon, mono, section_label};
 use crate::words::Words as _;
@@ -131,7 +131,7 @@ impl TeamView {
                             .when_some(under_the_sign, |sign, kind| {
                                 let kind = SharedString::from(kind);
                                 sign.tooltip(move |window, cx| {
-                                    Tooltip::new(kind.clone()).build(window, cx)
+                                    tip::words(kind.clone()).build(window, cx)
                                 })
                             }),
                     )

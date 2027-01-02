@@ -1,6 +1,5 @@
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
@@ -9,6 +8,7 @@ use super::Pointing;
 use crate::glass::Screen;
 use crate::ids;
 use crate::key_caps::caps;
+use crate::tip;
 use crate::tokens::{Type, size, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
@@ -73,7 +73,7 @@ impl Screen {
                     .truncate()
                     .child(words)
                     .when_some(note, |line, note| {
-                        line.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
+                        line.tooltip(move |window, cx| tip::words(note.clone()).build(window, cx))
                     })
                     .test_support(),
             )

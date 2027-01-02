@@ -3,7 +3,6 @@ use ade_core::broke::Answer;
 use ade_words as say;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::h_flex;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, KeyDownEvent, Role, SharedString, TestSupportExt, Window, div,
@@ -15,6 +14,7 @@ use crate::cockpit::{Hunt, Hunted};
 use crate::focus::Keyboard as _;
 use crate::motion::progress;
 use crate::session::SessionView;
+use crate::tip;
 use crate::tokens::{Type, broke as token, motion, radius};
 use crate::{fill, ids};
 
@@ -167,7 +167,7 @@ pub(super) fn track(
                     view.goes_to_the_message(session, message, cx);
                 }
             }))
-            .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            .tooltip(move |window, cx| tip::words(told.clone()).build(window, cx))
             .child(sign(*answer, is_open, cx))
             .test_support()
             .map(|place| view.places.stop(at, place))

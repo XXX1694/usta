@@ -74,6 +74,7 @@ pub(super) struct Index {
     scroll: ScrollHandle,
     shown: Vec<Chapter>,
     opened: Option<Chapter>,
+    opened_at: Option<Pixels>,
     rooms: Rooms,
     _subscriptions: [Subscription; 1],
 }
@@ -91,6 +92,7 @@ impl Index {
             scroll: scroll.clone(),
             shown: Vec::new(),
             opened: None,
+            opened_at: None,
             rooms: Rooms::default(),
             _subscriptions: [heard],
         }
@@ -163,6 +165,7 @@ impl Index {
 
     pub(super) fn leads_to(&mut self, chapter: Chapter) {
         self.opened = Some(chapter);
+        self.opened_at = None;
         self.walk.stand(chapter.way());
     }
 
@@ -173,11 +176,14 @@ impl Index {
     fn here(&mut self) -> Option<Chapter> {
         let most = self.scroll.max_offset().y;
         let at = -self.scroll.offset().y;
+        let has_not_moved = self.opened_at == Some(at);
         let is_still_there = |chapter: &Chapter| {
             let stands = self.stands_at(*chapter);
-            stands.is_none_or(|stands| (stands.min(most) - at).abs() <= isle::SAME_PLACE)
+            has_not_moved
+                || stands.is_none_or(|stands| (stands.min(most) - at).abs() <= isle::SAME_PLACE)
         };
         if let Some(opened) = self.opened.filter(is_still_there) {
+            self.opened_at = Some(at);
             return Some(opened);
         }
         let above = |chapter: &&Chapter| {
