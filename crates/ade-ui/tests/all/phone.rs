@@ -5,7 +5,9 @@ use ade_core::{
     PermissionDecision, PhoneLack, PhoneLink, PhoneNews, SessionId, Settled, TaskSession,
     TraceEvent, TraceKind, TracePayload, UserReply, time,
 };
+use ade_ui::command_palette::sections;
 use ade_ui::{Shell, ids, toasts};
+use ade_words as say;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
@@ -176,6 +178,22 @@ fn what_is_missing_stands_in_the_place_of_the_invitation(cx: &mut TestAppContext
         lack: PhoneLack::ByOrganization,
     });
     assert!(!desk.shows(ids::PHONE_ACT), "nobody here can mend it");
+}
+
+#[gpui_kit::test]
+fn the_palette_offers_to_disconnect_only_a_phone_that_is_there(cx: &mut TestAppContext) {
+    let mut desk = desk(cx, PhoneLink::Off, AgentKind::Claude);
+    let offers = |desk: &mut Desk<'_>| {
+        let cockpit = cockpit(&desk.shell, desk.cx);
+        cockpit.read_with(desk.cx, |cockpit, cx| {
+            let rows = sections(cockpit, cx).into_iter().flat_map(|it| it.rows);
+            let mut labels = rows.map(|row| row.label.to_string());
+            labels.any(|label| label == say::phone::disconnect_command())
+        })
+    };
+    assert!(!offers(&mut desk));
+    desk.becomes(linked());
+    assert!(offers(&mut desk));
 }
 
 #[gpui_kit::test]
