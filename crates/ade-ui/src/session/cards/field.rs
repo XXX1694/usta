@@ -1,6 +1,7 @@
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::h_flex;
-use gpui_kit::component::input::{IndentInline, OutdentInline, Textarea, TextareaState};
+use gpui_kit::component::button::Button;
+use gpui_kit::component::input::{Textarea, TextareaState};
+use gpui_kit::component::{Size, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Div, ElementId, Entity, SharedString, Stateful, div};
 
@@ -8,6 +9,11 @@ use crate::tokens::{Type, size, space};
 use crate::voice::{Spoken as _, Spot};
 
 pub(super) const REPLY_LINES: usize = 4;
+
+pub(super) fn on_its_last_line(button: Button) -> Div {
+    let line = size::BODY_LINE.px() + Size::Medium.input_py() * 2.;
+    h_flex().flex_none().h(line).child(button)
+}
 
 pub(super) fn written(
     id: ElementId,
@@ -30,14 +36,6 @@ pub(super) fn written(
     };
     h_flex()
         .id(id)
-        .capture_action(|_: &IndentInline, window, cx| {
-            window.focus_next(cx);
-            cx.stop_propagation();
-        })
-        .capture_action(|_: &OutdentInline, window, cx| {
-            window.focus_prev(cx);
-            cx.stop_propagation();
-        })
         .w_full()
         .items_end()
         .pb(space::S1)

@@ -101,11 +101,13 @@ impl Panel {
             let shown = |screen: &&LiveScreen| shown_on(screen.platform, surface);
             live.goes_over_to(surface, cx);
             let narrow = live.screens.iter().filter(shown).count() > SIDE_BY_SIDE;
+            let is_low = has_little_height(window);
             let mut place = 0;
             for screen in &live.screens {
                 let watched = shown_on(screen.platform, surface);
                 screen.view.update(cx, |view, cx| {
                     view.stand_at(place, narrow, cx);
+                    view.stands_low(is_low, cx);
                     view.is_shared_by(helpers.clone(), cx);
                     view.watch(watched, window, cx);
                 });
@@ -213,9 +215,9 @@ pub(super) fn screen(
     surface: Surface,
     (window, cx): (&Window, &Context<Panel>),
 ) -> Option<AnyElement> {
-    let under = match has_little_height(window) {
-        true => space::S2,
-        false => space::S4,
+    let (over, under) = match has_little_height(window) {
+        true => (space::S1, space::S2),
+        false => (phone::ROOM, space::S4),
     };
     let shown: Vec<&LiveScreen> = panel
         .live_screens(session)
@@ -242,7 +244,7 @@ pub(super) fn screen(
             .size_full()
             .gap(space::S6)
             .px(space::S5)
-            .pt(phone::ROOM)
+            .pt(over)
             .pb(under)
             .overflow_hidden()
             .children(figures)

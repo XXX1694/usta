@@ -95,7 +95,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 | What to press beside a sentence that has a line of its own | under the sentence, at its left edge, 8 below it. Beside a bar it stays at the right of the bar |
 | A picture that flies into the message | `motion::down_and_across`: one spring, down first and then across, so it is under the line of the state before it reaches the text. Its words come over 170 ms, 90 ms before the spring rests |
 | The cross of a piece | beside the words in `fill::idle`, bright under the pointer; over the picture only when a piece has no words |
-| The line under a live screen | never two lines: when the words and the buttons of the device do not fit, the buttons fold into "…" (`glass/room.rs`) |
+| The line under a live screen | never two lines: when the words and the buttons of the device do not fit, the buttons fold into "…" (`glass/room.rs`). Large text in a window of usual height may take a second line for the buttons; in a low window the words get shorter instead (`Screen::stands_low`) |
 - The order of a comparison is one at every width: head, checks, change, what the agent says, picture, time, cost, questions. In a narrow window a row that says itself has no name above it. "Touched checks" is no row, it is a second line under the checks.
 - `Take this` is `offered` unless a check fell, then it is a `word`.
 - Under the track of a finding stand two words in `type_note`: the first ends at the last green place, the second begins at the first red one. How many runs agree is in the tooltip of the headline.

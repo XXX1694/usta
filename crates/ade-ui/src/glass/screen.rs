@@ -321,6 +321,7 @@ impl Render for Screen {
         let developed = motion::progress(true, self.opened, DEVELOP, window, cx);
         let focused = self.focus.is_focused(window) && self.can_be_touched();
         let paints = self.paints(focused, cx);
+        self.fits_its_words(window, cx);
         let (size, held) = self.face();
         let body = self.body();
         let at = motion::now(cx);

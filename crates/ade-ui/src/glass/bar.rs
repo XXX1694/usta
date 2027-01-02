@@ -85,6 +85,7 @@ impl Screen {
 
     pub(super) fn bar(&self, focused: bool, window: &Window, cx: &Context<Self>) -> AnyElement {
         let said = self.said(focused, window, cx);
+        let is_unsaid = self.is_brief() && self.can_be_touched() && self.unpainted.is_none();
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
         let why = source.not_the_best.as_deref();
@@ -103,6 +104,7 @@ impl Screen {
                 .tooltip(move |window, cx| tip::words(why.clone()).build(window, cx))
                 .test_support()
         });
+        let unsaid = is_unsaid.then(|| said.word.clone());
         let state = h_flex()
             .id(if self.unpainted.is_some() {
                 ids::live_unpainted(&self.key)
@@ -118,8 +120,10 @@ impl Screen {
             })
             .gap(space::S2)
             .child(dot(said.color))
-            .child(div().min_w_0().truncate().child(said.word))
-            .when_some(said.note.or(left_out), |state, note| {
+            .when(!is_unsaid, |state| {
+                state.child(div().min_w_0().truncate().child(said.word))
+            })
+            .when_some(said.note.or(left_out).or(unsaid), |state, note| {
                 state.tooltip(move |window, cx| tip::words(note.clone()).build(window, cx))
             })
             .test_support();
@@ -171,7 +175,7 @@ impl Screen {
                 h_flex()
                     .gap(space::S2)
                     .child(dot(transparent_black()))
-                    .child(say::glass::live()),
+                    .children((!self.is_brief()).then(say::glass::live)),
             )
             .children(second.map(SharedString::from))
             .child(self.room_of_the_holder())

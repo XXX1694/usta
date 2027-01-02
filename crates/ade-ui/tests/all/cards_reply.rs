@@ -1,16 +1,20 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{BusEvent, EventBus, PermissionDecision, Scene, TimelineItem, TracePayload, time};
-use ade_ui::{ids, stage};
+use ade_core::{
+    BusEvent, EventBus, PermissionDecision, Scene, TextSize, TimelineItem, TracePayload, time,
+};
+use ade_ui::{ids, stage, text_size};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
+use gpui_kit::{Pixels, ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
 
 use crate::support::pointer::bounds;
 use crate::support::wakeups::{let_cards_rest, live_for};
 use crate::support::{cockpit, feed, frame, next_reply, open_on};
 use crate::window_asks::{Card, command, press, reply, says, shown, write};
+
+const UNDER_THE_WORDS: Pixels = px(5.);
 
 #[gpui_kit::test]
 fn the_field_grows_to_four_lines_and_the_card_never_jumps(cx: &mut TestAppContext) {
@@ -49,6 +53,24 @@ fn the_field_grows_to_four_lines_and_the_card_never_jumps(cx: &mut TestAppContex
         next_reply(&mut card.replies),
         reply(&card, PermissionDecision::Deny, Some(&told))
     );
+}
+
+#[gpui_kit::test]
+fn the_words_and_their_button_stand_on_one_line(cx: &mut TestAppContext) {
+    let (card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
+    write(cx, "use pnpm");
+    for percent in [100, 130] {
+        cx.update(|_, cx| text_size::follow(TextSize::nearest(percent), cx));
+        frame(cx);
+        frame(cx);
+        let field = bounds(cx, ids::permission_reason(card.id)).unwrap();
+        let send = bounds(cx, ids::permission_action(card.id, "send")).unwrap();
+        let middle = field.top() + (field.size.height - UNDER_THE_WORDS) / 2.;
+        let apart = (send.center().y - middle).abs();
+        assert!(apart < px(1.), "{percent}: {send:?} in {field:?}");
+    }
+    cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }
 
 fn is_denied(card: &Card, cx: &mut VisualTestContext) {

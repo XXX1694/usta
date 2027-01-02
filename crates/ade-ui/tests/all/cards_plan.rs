@@ -101,6 +101,22 @@ fn a_number_opens_a_note_under_its_step_and_enter_sends_it(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
+fn shift_enter_begins_a_line_in_a_note_and_sends_nothing(cx: &mut TestAppContext) {
+    let mut desk = desk(PLAN, cx);
+    press(desk.cx, "cmd-shift-a");
+    press(desk.cx, "2");
+    frame(desk.cx);
+    desk.writes("keep it small");
+    press(desk.cx, "shift-enter");
+    let_cards_rest(desk.cx);
+    assert!(desk.replies.try_recv().is_none(), "it is not finished");
+    desk.writes("and ask first");
+    press(desk.cx, "enter");
+    let told = "Step 2: keep it small\nand ask first";
+    assert_eq!(desk.refused_with(), told);
+}
+
+#[gpui_kit::test]
 fn notes_go_with_the_reply_as_one_text(cx: &mut TestAppContext) {
     let mut desk = desk(PLAN, cx);
     for (key, words) in [("3", "with a real file"), ("1", "all of it")] {
