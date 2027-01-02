@@ -37,7 +37,7 @@ pub const RING_DASHES: usize = 8;
 pub const BAR_LEAST: f32 = 3.;
 pub const TICK: f32 = 2.;
 pub const TICK_ROOM: Size = at(72.);
-pub const CLOCK_ROOM: Size = at(44.);
+pub const CLOCK_ROOM: Size = at(70.);
 pub const CLOCK: Size = at(64.);
 
 pub const PLATE: Size = at(300.);

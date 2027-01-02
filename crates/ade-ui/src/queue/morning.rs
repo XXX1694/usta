@@ -288,7 +288,7 @@ mod tests {
         );
         assert_eq!(
             told(good, Tongue::Russian),
-            "За ночь закончены и проверены все 8."
+            "За ночь все 8 задач готовы и проверены."
         );
         let only = Night {
             done: 1,
@@ -297,7 +297,7 @@ mod tests {
         };
         assert_eq!(
             told(only, Tongue::Russian),
-            "За ночь закончена и проверена 1."
+            "За ночь 1 задача готова и проверена."
         );
         assert_eq!(
             told(only, Tongue::English),

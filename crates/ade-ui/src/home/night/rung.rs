@@ -10,16 +10,17 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
 
 use super::super::keys::{Acts, Keys, Spot};
-use super::super::leaf::Leaf;
-use super::super::line::{line_frame, sign};
+use super::super::leaf::{Columns, Leaf};
+use super::super::line::part_frame;
 use super::super::queue::Over;
+use super::name_wide;
 use super::opened;
 use super::scale::{Part, Scale};
 use super::top::clock;
-use crate::closed;
 use crate::cockpit::Cockpit;
-use crate::tokens::{Type, home, night, press, size, space};
-use crate::widgets::{ROW_GROUP, dot};
+use crate::surface::Joint;
+use crate::tokens::{Type, night, press, size, space};
+use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
 use crate::{fill, ids, queue};
 
@@ -42,11 +43,8 @@ pub(in crate::home) struct Rung {
     pub(super) leaf: Leaf,
     pub(super) has_a_commit: bool,
     pub(in crate::home) is_open: bool,
-}
-
-fn in_a_slot(sign: impl IntoElement) -> AnyElement {
-    let slot = h_flex().w(size::ICON).justify_center().child(sign);
-    slot.into_any_element()
+    pub(in crate::home) joint: Joint,
+    name_wide: Pixels,
 }
 
 fn first_words(said: &str) -> String {
@@ -82,10 +80,11 @@ impl Rung {
     pub(super) fn of(
         (task, runs): (&Arc<QueuedTask>, &[Stretch]),
         scale: &Rc<Scale>,
-        leaf: Leaf,
+        columns: Columns,
         is_open: bool,
         cockpit: &Cockpit,
     ) -> Self {
+        let leaf = columns.leaf;
         let (stands, said) = match task.step {
             step if step.is_over() => {
                 let over = Over::of(task, cockpit);
@@ -112,11 +111,17 @@ impl Rung {
                 .collect(),
             scale: Rc::clone(scale),
             leaf,
+            joint: Joint::Middle,
+            name_wide: name_wide(columns.text),
             has_a_commit: task
                 .session_id
                 .and_then(|id| cockpit.line_of(id))
                 .is_some_and(|line| line.requests().iter().any(|it| it.commit().is_some())),
         }
+    }
+
+    pub(super) fn joined(self, joint: Joint) -> Self {
+        Self { joint, ..self }
     }
 
     pub(super) fn can_be_folded(&self) -> bool {
@@ -152,17 +157,6 @@ impl Rung {
         match self.is_open {
             true => self.row() + size::META_LINE * self.details().len() as f32 + space::S3,
             false => self.row(),
-        }
-    }
-
-    fn sign(&self, cx: &App) -> Option<AnyElement> {
-        if closed::Part::Line.is_open() {
-            return None;
-        }
-        match &self.stands {
-            Stands::Over(over) => Some(in_a_slot(over.sign(cx))),
-            Stands::Works => Some(in_a_slot(dot(cx.theme().ring))),
-            Stands::Waits => None,
         }
     }
 
@@ -265,8 +259,7 @@ impl Rung {
         let row = h_flex().w_full().flex_1().gap(space::S4).items_start();
         Some(match self.leaf {
             Leaf::Annotated => row
-                .pl(home::SIGNS)
-                .child(div().flex_none().w(home::NAME))
+                .child(div().flex_none().w(self.name_wide))
                 .child(
                     div()
                         .relative()
@@ -277,7 +270,7 @@ impl Rung {
                         .child(lines.pr(space::S2)),
                 )
                 .child(div().flex_none().w(night::SAID)),
-            Leaf::Plain => row.pl(home::SIGNS).child(lines),
+            Leaf::Plain => row.pl(space::S1).child(lines),
         })
     }
 
@@ -326,13 +319,11 @@ impl Rung {
         let name = h_flex()
             .min_w_0()
             .h_full()
-            .child(sign(
-                self.sign(cx).unwrap_or_else(|| div().into_any_element()),
-            ))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
+                    .pl(space::S1)
                     .truncate()
                     .type_body()
                     .font_medium()
@@ -343,7 +334,7 @@ impl Rung {
                     .test_text(self.name.clone()),
             )
             .map(|name| match self.leaf {
-                Leaf::Annotated => name.flex_none().w(home::SIGNS + home::NAME),
+                Leaf::Annotated => name.flex_none().w(self.name_wide),
                 Leaf::Plain => name.flex_1(),
             });
         let line = h_flex()
@@ -371,7 +362,7 @@ impl Rung {
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);
-        line_frame(frame, self.height(), keys, spot, window, cx)
+        part_frame(frame, self.joint, self.height(), keys, spot, window, cx)
             .on_click(move |_, window, cx| pressed(window, cx))
             .child(row)
             .into_any_element()

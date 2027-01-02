@@ -36,8 +36,8 @@ en = "Usta cannot reach its agents"
 ru = "Usta не может связаться со своими агентами"
 
 [tries_again]
-en = "It tries again by itself. New sessions cannot start until then."
-ru = "Она пробует снова сама. До тех пор новые сессии не начнутся."
+en = "Usta keeps trying. New sessions cannot start until then."
+ru = "Usta пробует снова. До тех пор новые сессии не начнутся."
 
 [answer_lost]
 en = "Your answer did not reach the agent"

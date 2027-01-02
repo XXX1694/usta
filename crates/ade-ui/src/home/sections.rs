@@ -179,6 +179,11 @@ impl Item {
     pub(super) fn joint(&self) -> Joint {
         match self {
             Self::Collision(piece) => piece.joint(),
+            Self::NightTop(_) | Self::QueueTop(_) => Joint::Top,
+            Self::Rung(rung) => rung.joint,
+            Self::Routine(line) => line.joint,
+            Self::Task(_) | Self::More(Fold::Queue, _) => Joint::Middle,
+            Self::AddTask | Self::More(Fold::Night | Fold::Routines, _) => Joint::Bottom,
             _ => Joint::Alone,
         }
     }
@@ -256,9 +261,10 @@ impl Placed for Item {
     }
 
     fn room(&self) -> Pixels {
+        let tall = self.tall().round();
         match self.joint().ends() {
-            true => self.tall() + island::GAP,
-            false => self.tall(),
+            true => tall + island::GAP,
+            false => tall,
         }
     }
 }
@@ -345,7 +351,7 @@ pub(super) fn items(
     items.extend(Unsaved::of(cockpit.read(cx)).map(Item::Unsaved));
     items.extend(collisions(cockpit, needs, &unfolded, window, cx));
     items.extend(
-        nowhere::lines(cockpit.read(cx))
+        nowhere::lines(cockpit.read(cx), needs.text, window, cx)
             .into_iter()
             .map(Item::Nowhere),
     );

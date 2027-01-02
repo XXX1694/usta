@@ -37,6 +37,12 @@ pub(in crate::home) struct Top {
     forecast: Option<(SharedString, usize)>,
 }
 
+fn lines_of(said: &str, room: Pixels, window: &Window, cx: &App) -> usize {
+    let words = Script::words(face::BODY.px()).tabular();
+    let room = room + home::WIDER_INSIDE;
+    words.lines(said, room, window, cx).min(home::HEAD_LINES)
+}
+
 fn heading_height() -> Pixels {
     space::S1 + home::CAPSULE.px()
 }
@@ -75,22 +81,18 @@ impl Top {
             Head::of(state.queue(), state.plan(), time::now()).beside_an_unopened(unopened)
         });
         let is_narrow = columns.text < home::HEAD_IN_A_LINE.px();
-        let lines = head.as_ref().filter(|_| is_narrow).map(|head| {
-            let whole = Script::words(face::BODY.px()).reaches(&head.told(time::now()), window, cx);
-            match whole <= columns.text {
-                true => 1,
-                false => home::HEAD_LINES,
-            }
-        });
-        let words = Script::words(face::BODY.px());
+        let lines = head
+            .as_ref()
+            .filter(|_| is_narrow)
+            .map(|head| lines_of(&head.told(time::now()), columns.text, window, cx));
         let forecast = head
             .as_ref()
             .filter(|head| head.leaves_room_for_a_forecast());
         let forecast = forecast.and_then(|_| {
             let foreseen = cockpit.read(cx).forecast_of_the_queue()?;
-            let told = SharedString::from(forecast::told(foreseen, state.queue()));
-            let fits = words.reaches(&told, window, cx) <= columns.text;
-            Some((told, if fits { 1 } else { home::HEAD_LINES }))
+            let told = SharedString::from(forecast::told(foreseen, state.queue())?);
+            let lines = lines_of(&told, columns.text, window, cx);
+            Some((told, lines))
         });
         Self {
             lines,
@@ -126,7 +128,7 @@ impl Top {
         let aside = self.head.as_ref().map(|_| self.aside(cockpit, cx));
         let stands = self.head.as_ref().map(|head| match self.lines {
             None => stands(head, cockpit, cx).into_any_element(),
-            Some(_) => stands_narrow(head, cockpit, cx).into_any_element(),
+            Some(lines) => stands_narrow((head, lines), cockpit, cx).into_any_element(),
         });
         v_flex()
             .id(ids::QUEUE_HEAD)
@@ -232,7 +234,11 @@ fn foreseen((told, lines): (SharedString, usize), cx: &App) -> impl IntoElement 
         .test_support()
 }
 
-fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoElement {
+fn stands_narrow(
+    (head, lines): (&Head, usize),
+    cockpit: &Entity<Cockpit>,
+    cx: &App,
+) -> impl IntoElement {
     let (told, line) = said(head, cx);
     let bar = head.bar.filter(|_| head.shows_a_bar());
     let over = head.has_a_line_over().then(|| {
@@ -259,7 +265,7 @@ fn stands_narrow(head: &Head, cockpit: &Entity<Cockpit>, cx: &App) -> impl IntoE
         .children(over)
         .child(
             line.w_full()
-                .line_clamp(home::HEAD_LINES)
+                .line_clamp(lines)
                 .child(told.clone())
                 .test_text(told),
         )

@@ -26,6 +26,7 @@ mod quiet;
 mod row;
 mod rows;
 mod sections;
+mod sheeted;
 mod shown;
 mod stand;
 pub(crate) mod summary;
@@ -219,7 +220,7 @@ fn home(
     let ask = Ask::of(cockpit, &waiting, (Pixels::ZERO, &rooms), window, cx);
     let asked = ask.session();
     let aside = lay.overview.or(called).map(|width| {
-        let overview = overview::of(cockpit, &entries, in_the_queue, cx);
+        let overview = overview::of(cockpit, &entries, cx);
         (overview, width)
     });
     let is_told = |entry: &Entry| {
@@ -298,6 +299,10 @@ fn home(
     let needs_you = (!is_empty).then(|| {
         let under = stand.lies_under_the_capsule(night_is_told);
         let head = Head::of(HomeKey::NeedsYou, under, cx);
+        let head = match under == stand.waiting {
+            true => head,
+            false => head.uncounted(),
+        };
         div().pb(island::GAP).child(head.drawn(None::<Div>, cx))
     });
     let needs = lane(Lane::Needs, lay.width(Lane::Needs))

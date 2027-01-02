@@ -39,6 +39,7 @@ impl Rung {
             Stands::Works => return None,
             Stands::Waits => (disc(token::WAITS, fill::waiting(cx)), token::WAITS),
             Stands::Over(over) => match over.outcome {
+                _ if over.is_grave() => (disc(token::SAID, quiet), token::SAID),
                 Outcome::Proven => (disc(token::PASSED, theme.success), token::PASSED),
                 Outcome::Failed => {
                     let cut = div().flex_none().w(token::FELL_WIDE).h(token::FELL_HIGH);

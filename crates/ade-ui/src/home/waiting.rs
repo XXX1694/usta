@@ -16,7 +16,7 @@ use super::ask::to_the_chat;
 use super::cut::{Cut, cut};
 use super::held::Held;
 use super::keys::{Keys, Spot};
-use super::line::{Sheet, island_frame, last_place, waits_for};
+use super::line::{Sheet, island_frame, last_place, place_of, waits_for};
 use super::wants::Wants;
 use super::{Entry, PLACE};
 use crate::cockpit::Cockpit;
@@ -49,12 +49,12 @@ impl Waiting {
         let command = command.map(|it| cut(it, home::WAITS_LINES, width, window, cx));
         let command = command.filter(|cut| cut.hidden == 0);
         let said = in_one_line(&wants.title);
-        let reach = Script::words(face::BODY.px()).reaches(&said, window, cx);
-        let lines = (reach * home::WRAPS / width).ceil() as usize;
+        let room = width + home::WIDER_INSIDE;
+        let lines = Script::words(face::BODY.px()).lines(&said, room, window, cx);
         Self {
             entry,
             said,
-            lines: lines.clamp(1, home::WAITS_SAID),
+            lines: lines.min(home::WAITS_SAID),
             command: command.map(Rc::new),
         }
     }
@@ -128,16 +128,7 @@ impl Waiting {
         let acts = keys.acts(spot, window, cx);
         let press = opens(id, held, keys, cx);
         let pressed = press.clone();
-        let quiet = cx.theme().muted_foreground;
-        let place = told.place.map(|place| {
-            div()
-                .flex_1()
-                .min_w_0()
-                .truncate()
-                .type_meta()
-                .text_color(quiet)
-                .child(place)
-        });
+        let place = place_of(session, cockpit, cx);
         let title = div()
             .w_full()
             .h(size::TITLE_LINE)
@@ -150,7 +141,7 @@ impl Waiting {
             .h(size::KEY)
             .gap(space::S2)
             .child(own(id, PLACE))
-            .child(place.unwrap_or_else(|| div().flex_1()))
+            .child(place)
             .child(waits_for(session, now, cx));
         let foot = h_flex()
             .w_full()

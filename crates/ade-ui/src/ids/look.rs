@@ -41,7 +41,6 @@ pub const HOME_OVERVIEW: &str = "home-overview";
 pub const HOME_BRANCHES: &str = "home-branches";
 pub const HOME_CHECKS: &str = "home-checks";
 pub const HOME_SPEND: &str = "home-spend";
-pub const HOME_QUEUED: &str = "home-queued";
 pub const HOME_TOP: &str = "home-top";
 pub const HOME_COMMAND: &str = "home-command";
 pub const HOME_COMMAND_SEND: &str = "home-command-send";

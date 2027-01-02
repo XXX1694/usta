@@ -310,8 +310,8 @@ fn a_change_with_a_step_left_is_ready_and_says_what_is_left(cx: &mut TestAppCont
         desk.sentence(),
         "Nothing needs you. Count the total is ready."
     );
-    assert_eq!(desk.row_words(left.id), "Count the total|1 step left");
-    let answered = "What is a trip|Answered, 1 step left";
+    assert_eq!(desk.row_words(left.id), "Count the total|1 step still open");
+    let answered = "What is a trip|Answered, 1 step still open";
     assert_eq!(desk.row_words(asked.id), answered, "it changed nothing");
     assert!(desk.sees(ids::home_review(left.id)));
 }

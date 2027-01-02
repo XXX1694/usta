@@ -183,6 +183,7 @@ impl Over {
     pub(in crate::home) fn sign(&self, cx: &App) -> impl IntoElement + use<> {
         let (icon, ink) = match self.outcome {
             Outcome::Failed => (IconName::X, cx.theme().danger),
+            _ if self.is_grave() => (IconName::Minus, fill::idle(cx)),
             Outcome::Proven => (IconName::Check, cx.theme().foreground),
             Outcome::NotProven | Outcome::WaitsForYou => (IconName::Check, fill::idle(cx)),
             Outcome::Stopped | Outcome::Skipped => (IconName::Minus, fill::idle(cx)),
@@ -214,12 +215,18 @@ impl Over {
             .font_medium()
             .child(self.name.clone())
             .test_text(self.name.clone());
-        let told = [Some(&self.result), self.notice.as_ref()];
-        let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();
-        let told = SharedString::from(told.join(" "));
+        let told = match &self.secret {
+            Some(file) => say::night::holds(file).into(),
+            None => {
+                let told = [Some(&self.result), self.notice.as_ref()];
+                let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();
+                SharedString::from(told.join(" "))
+            }
+        };
         let told = div()
             .truncate()
             .type_meta()
+            .when(self.is_grave(), |told| told.font_medium())
             .child(told.clone())
             .test_text(told);
         let figures = self.figures();

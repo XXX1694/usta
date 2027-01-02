@@ -42,6 +42,13 @@ impl Head {
         }
     }
 
+    pub(super) fn uncounted(self) -> Self {
+        Self {
+            count: None,
+            ..self
+        }
+    }
+
     pub(super) fn drawn(self, aside: Option<impl IntoElement>, cx: &App) -> AnyElement {
         let theme = cx.theme();
         let count = self.count.map(|count| {

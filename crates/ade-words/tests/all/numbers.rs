@@ -2,6 +2,12 @@ use ade_words::plural::{self, Plural};
 use ade_words::{Tongue, figures, here, said_in, speak, tongue};
 
 #[test]
+fn a_range_with_equal_ends_is_one_number() {
+    assert_eq!(figures::between(4, 8), "4–8");
+    assert_eq!(figures::between(15, 15), "15");
+}
+
+#[test]
 fn plurals_of_russian() {
     for (count, form) in [
         (0, Plural::Many),

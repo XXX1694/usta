@@ -98,9 +98,11 @@ fn sentence(
         true => 2,
         false => MOST_LINES,
     };
+    let words = cut_for(lines)?;
+    let taken = Script::words(face::BODY.px()).lines(&words, room, window, cx);
     Some(Told {
-        words: cut_for(lines)?.into(),
-        lines,
+        words: words.into(),
+        lines: taken.min(lines),
     })
 }
 
@@ -192,11 +194,9 @@ impl Piece {
 
     pub(super) fn room(&self) -> Pixels {
         match &self.what {
-            What::Line(told, _) => match told.lines {
-                1 => size::ROW_LG.px(),
-                2 => size::ROW_TWO.px(),
-                _ => size::ROW_TWO.px() + size::BODY_LINE.px(),
-            },
+            What::Line(told, _) => {
+                size::ROW_LG.px() + size::BODY_LINE.px() * told.lines.saturating_sub(1) as f32
+            }
             What::File(..) | What::MoreFiles(_) => size::ROW_SM.px(),
             What::Acts => size::ROW_XL.px(),
         }
@@ -289,6 +289,7 @@ impl Piece {
             .max_w(sheet::MEASURE)
             .h(self.room())
             .pl(home::SIGNS)
+            .pr(space::S1)
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().muted_foreground)
@@ -341,6 +342,7 @@ impl Piece {
         let (warned, hidden) = (Rc::clone(&self.collision), Rc::clone(&self.collision));
         let open = Button::new(ids::collision_open(both))
             .label(say::collide::open_both())
+            .tooltip(say::collide::open_both_puts())
             .word(ink, cx)
             .on_click(move |_, _, cx| {
                 opens.update(cx, |cockpit, cx| cockpit.open_both(both, cx));

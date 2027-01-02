@@ -9,14 +9,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch, time};
-use gpui_kit::{App, Entity, Window};
+use gpui_kit::{App, Entity, Pixels, Window};
 
 use super::away::Away;
 use super::leaf::Columns;
 use super::sections::{Fold, Item, Unfolded};
 use crate::cockpit::{Absence, Cockpit};
 use crate::ids;
-use crate::tokens::night;
+use crate::surface::Joint;
+use crate::tokens::{home, night};
 use scale::{Scale, end};
 
 pub(super) use rung::Rung;
@@ -29,6 +30,10 @@ pub(super) struct Ladder {
     top: Top,
     sessions: Vec<SessionId>,
     is_low: bool,
+}
+
+fn name_wide(text: Pixels) -> Pixels {
+    (text * night::NAME_SHARE).max(home::NAME.px())
 }
 
 fn stands_here(task: &QueuedTask, absence: Absence) -> bool {
@@ -99,7 +104,7 @@ impl Ladder {
         let view = cockpit.read(cx);
         let rungs = tasks.iter().map(|(task, runs)| {
             let is_open = open == Some(task.id);
-            Rung::of((task, runs), &scale, columns.leaf, is_open, view)
+            Rung::of((task, runs), &scale, columns, is_open, view)
         });
         let rungs = rungs.collect();
         let top = Top::of(scale, away.when(), columns.leaf);
@@ -120,7 +125,7 @@ impl Ladder {
         let all = self.rungs.len();
         let can_be_folded = |rung: &Rung| self.is_low && rung.can_be_folded();
         let quiet = self.rungs.iter().filter(|rung| can_be_folded(rung)).count();
-        let folds = quiet >= night::LEAST_TO_FOLD;
+        let folds = quiet >= night::LEAST_TO_FOLD && quiet < all;
         let shown = self
             .rungs
             .iter()
@@ -131,8 +136,18 @@ impl Ladder {
             true => self.rungs,
             false => shown,
         };
+        let last = match rest {
+            0 => shown.len().checked_sub(1),
+            _ => None,
+        };
         let more = (rest > 0).then(|| Item::More(Fold::Night, (!is_open).then_some(rest)));
-        let rungs = shown.into_iter().map(Item::Rung);
+        let rungs = shown.into_iter().enumerate().map(|(at, rung)| {
+            let joint = match Some(at) == last {
+                true => Joint::Bottom,
+                false => Joint::Middle,
+            };
+            Item::Rung(rung.joined(joint))
+        });
         let top = std::iter::once(Item::NightTop(self.top));
         top.chain(rungs).chain(more).collect()
     }

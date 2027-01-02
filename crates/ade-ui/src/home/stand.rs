@@ -8,6 +8,7 @@ use crate::queue::morning::{Night, When};
 use crate::signal::Sign;
 
 const NAME_IN_A_SENTENCE: usize = 24;
+const CUT: char = '…';
 const ENDS_A_NAME: [char; 3] = ['…', '!', '?'];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -103,7 +104,10 @@ impl Stand {
             .into_iter()
             .filter(|entry| entry.section == HomeKey::Review)
             .collect();
-        let named = |all: &[&Entry]| all.first().map(|entry| name_in_a_sentence(&entry.session));
+        let named = |all: &[&Entry]| {
+            let name = name_in_a_sentence(&all.first()?.session);
+            (!name.ends_with(CUT)).then_some(name)
+        };
         let away = News::of(entries);
         Self {
             waiting: count(HomeKey::NeedsYou)

@@ -15,10 +15,11 @@ use gpui_kit::{
 };
 
 use super::super::keys::{Acts, Keys, Spot};
-use super::super::line::{line_frame, sign};
+use super::super::line::{part_frame, sign};
 use crate::cockpit::Cockpit;
 use crate::figures::figures;
 use crate::names::Script;
+use crate::surface::Joint;
 use crate::tokens::{Type, face, home, press, size, space, width};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
@@ -46,12 +47,26 @@ fn with_the_phone(why: String, task: &QueuedTask) -> String {
     }
 }
 
-fn of_its_project(project: &str, why: &str) -> SharedString {
+fn room_for_words(room: Pixels) -> Pixels {
+    let inside = room + home::AROUND_A_LINE - space::S2 * 2.;
+    inside - home::SIGNS.px() - space::S4 - size::ICON.px()
+}
+
+pub(super) fn lines_of(said: &str, room: Pixels, window: &Window, cx: &App) -> usize {
+    let words = Script::words(face::META.px()).tabular();
+    words.lines(said, room, window, cx).min(home::REASON_LINES)
+}
+
+pub(super) fn of_its_project(project: &str, why: &str) -> SharedString {
     match (project.is_empty(), why.is_empty()) {
         (true, _) => why.to_owned().into(),
         (false, true) => project.to_owned().into(),
         (false, false) => format!("{project} · {why}").into(),
     }
+}
+
+pub(super) fn over_the_name() -> Pixels {
+    (home::LINE_TWO.px() - size::BODY_LINE.px() - size::META_LINE.px()) / 2.
 }
 
 fn in_full(task: &QueuedTask, cockpit: &Cockpit) -> String {
@@ -72,12 +87,7 @@ impl Line {
         let project: SharedString = project.map(|it| it.name.clone()).unwrap_or_default().into();
         let why = with_the_phone(queue::reason(task, state), task);
         let said = of_its_project(&project, &why);
-        let room = room - home::BESIDE_A_TASK;
-        let reach = Script::words(face::META.px()).reaches(&said, window, cx);
-        let lines = match reach <= room {
-            true => 1,
-            false => (reach * home::WRAPS / room).ceil() as usize,
-        };
+        let lines = lines_of(&said, room_for_words(room), window, cx);
         Self {
             id: task.id,
             task: Arc::clone(task),
@@ -85,7 +95,7 @@ impl Line {
             why: why.into(),
             whole: in_full(task, cockpit).into(),
             project,
-            lines: lines.clamp(1, home::REASON_LINES),
+            lines,
             at,
             all,
             is_leaving: cockpit.is_leaving_the_queue(task.id),
@@ -135,8 +145,7 @@ impl Line {
                     .flex_1()
                     .min_w_0()
                     .h_full()
-                    .gap(space::S4)
-                    .child(sign(self.number(cx)))
+                    .child(sign(self.number(cx)).items_start().pt(over_the_name()))
                     .child(self.words(cx))
                     .tooltip(self.told(cockpit))
                     .test_support(),
@@ -147,7 +156,7 @@ impl Line {
             .map(|row| keys.stop(spot, row, cx));
         let (leaving, moves) = (cockpit.clone(), cockpit.clone());
         let frame = ids::queue_task_line(id);
-        line_frame(frame, self.height(), keys, spot, window, cx)
+        part_frame(frame, Joint::Middle, self.height(), keys, spot, window, cx)
             .on_key_down(move |event, _, cx| {
                 let pressed = &event.keystroke;
                 let by = match (pressed.modifiers.alt, pressed.key.as_str()) {
@@ -200,9 +209,10 @@ impl Line {
     fn number(&self, cx: &App) -> Div {
         div()
             .w_full()
-            .pr(space::S2)
+            .pr(space::S1)
             .text_right()
             .type_meta()
+            .line_height(size::BODY_LINE)
             .tabular()
             .text_color(fill::idle(cx))
             .child(figures(ids::queue_number(self.id), self.at.to_string()))

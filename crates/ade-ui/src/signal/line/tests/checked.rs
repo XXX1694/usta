@@ -44,13 +44,13 @@ fn a_row_says_what_the_changes_say() {
             proof(CODE, true, true),
             Sign::Ready,
             "Finished, not checked",
-            "Готово, не проверено",
+            "Закончено, не проверено",
         ),
         (
             proof(CODE, false, false),
             Sign::Ready,
             "Finished, not checked",
-            "Готово, не проверено",
+            "Закончено, не проверено",
         ),
         (fell, Sign::Failed, "Tests failed", "Тесты не прошли"),
     ] {

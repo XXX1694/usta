@@ -297,7 +297,7 @@ fn line_of(names: [&str; 2], cx: &mut TestAppContext) -> (Pixels, String) {
 fn two_long_names_take_a_third_line_in_a_lane_and_stay_whole(cx: &mut TestAppContext) {
     let names = ["Uneven splits for shared", "Biometric unlock on sign-in"];
     let (height, said) = line_of(names, cx);
-    assert_eq!(height, px(70.), "{said}");
+    assert_eq!(height, px(80.), "{said}");
     assert!(names.iter().all(|name| said.contains(name)), "{said}");
 }
 
@@ -305,7 +305,7 @@ fn two_long_names_take_a_third_line_in_a_lane_and_stay_whole(cx: &mut TestAppCon
 fn two_short_names_take_two_lines_in_a_lane(cx: &mut TestAppContext) {
     let names = ["Pay", "Profile"];
     let (height, said) = line_of(names, cx);
-    assert_eq!(height, px(48.), "{said}");
+    assert_eq!(height, px(58.), "{said}");
     assert!(names.iter().all(|name| said.contains(name)), "{said}");
 }
 
@@ -321,7 +321,7 @@ fn what_was_put_away_comes_back_only_with_another_file(cx: &mut TestAppContext) 
     let (headline, advice, answer) = told;
     assert_eq!(headline, "Will collide in theme.dart");
     assert_eq!(advice, "“Profile” changes the same lines.");
-    assert_eq!(answer, Some("Open both"));
+    assert_eq!(answer, Some("Open"));
     desk.cockpit
         .update(desk.cx, |cockpit, cx| cockpit.dismiss_sharing(id, cx));
     assert_eq!(desk.told(), 0);

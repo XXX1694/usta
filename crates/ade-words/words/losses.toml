@@ -8,5 +8,5 @@ en = "Usta could not save this session itself. It may be missing from the list a
 ru = "Usta не смогла сохранить саму эту сессию. После перезапуска её может не быть в списке."
 
 [came_again]
-en = "What Usta could not save before came again and is written."
-ru = "То, что Usta не смогла сохранить раньше, пришло снова и записано."
+en = "Lines of the chat that were not saved before are saved now."
+ru = "Строки чата, которые раньше не сохранились, теперь записаны."

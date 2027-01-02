@@ -12,7 +12,7 @@ use gpui_kit::{TestAppContext, px, size as sized};
 use super::{Desk, RESTED, desk, told};
 use crate::cockpit::HomeKey;
 use crate::ids;
-use crate::tokens::{home, island};
+use crate::tokens::{home, island, night as tokens_night};
 
 pub(super) struct Slept {
     pub(super) began: DateTime<Utc>,
@@ -134,6 +134,12 @@ fn the_night_is_a_ladder_in_the_order_of_time(cx: &mut TestAppContext) {
     let order = [1, 0, 2, 3].map(|at| ids::queue_over(night.tasks[at].id));
     let tops = order.map(|row| desk.top_of(row));
     assert!(tops.is_sorted_by(|one, next| one < next), "{tops:?}");
+    let apart = tops.windows(2).map(|two| two[1] - two[0]);
+    let row = tokens_night::ROW.px();
+    assert!(
+        apart.into_iter().all(|apart| (apart - row).abs() < px(0.6)),
+        "the night is one sheet, no row has a frame of its own: {tops:?}"
+    );
     let question = desk.top_of(ids::session_menu("home", asks.id));
     assert!(tops[3] < question, "the question stands right under it");
     assert!(
@@ -211,6 +217,24 @@ fn a_low_window_keeps_the_news_of_the_night_and_folds_the_rest(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn a_good_night_never_folds_into_hours_over_nothing(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    let mut night = Slept::after(9);
+    let good = (QueueStep::Done, Outcome::Proven);
+    let names = ["First", "Second", "Third"];
+    let ended = names.iter().zip([5, 100, 200]);
+    let ended = ended.map(|(name, at)| night.ended(&desk, name, good, &[(at, at + 60)]));
+    let mut events: Vec<BusEvent> = ended.collect();
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let rows = night.tasks.iter().map(|task| ids::queue_over(task.id));
+    assert!(rows.into_iter().all(|row| desk.sees(row)));
+}
+
+#[gpui_kit::test]
 fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
     time::hold(time::now());
     let mut desk = desk(cx);
@@ -276,7 +300,7 @@ fn a_reverted_edit_updates_the_night_ladder_and_its_summary(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
-fn in_the_morning_the_capsule_counts_what_lies_under_it(cx: &mut TestAppContext) {
+fn in_the_morning_the_capsule_says_no_second_number(cx: &mut TestAppContext) {
     let (mut desk, _night, [_, asks]) = a_night(cx);
     let sentence = desk.sentence();
     assert!(
@@ -291,8 +315,8 @@ fn in_the_morning_the_capsule_counts_what_lies_under_it(cx: &mut TestAppContext)
     });
     assert_eq!(
         count,
-        ["1"],
-        "the step that fell lies in the ladder above the lanes, not under this capsule"
+        Vec::<String>::new(),
+        "the step that fell lies in the ladder, so the capsule says no number beside the sentence"
     );
     assert!(desk.sees(ids::session_menu("home", asks.id)));
     let strip = desk.cx.update(|window, _| {
@@ -303,6 +327,6 @@ fn in_the_morning_the_capsule_counts_what_lies_under_it(cx: &mut TestAppContext)
     assert_eq!(
         strip.as_deref(),
         Some("1 needs you"),
-        "the strip counts the same as the capsule, not the sentence"
+        "the strip counts the sessions, not the steps of the night"
     );
 }

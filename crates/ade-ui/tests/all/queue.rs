@@ -45,10 +45,6 @@ fn the_tasks_of_the_queue_stand_on_home_in_their_order(cx: &mut TestAppContext) 
         .map(|(at, it)| task(&harbor, it, at))
         .collect();
     let (_shell, cx) = home(cx, &harbor, &tasks);
-    assert!(
-        bounds(cx, ids::HOME_QUEUED).is_some(),
-        "the overview counts them"
-    );
     for width in WIDTHS {
         cx.simulate_resize(size(px(width), px(800.)));
         frame(cx);
@@ -61,6 +57,12 @@ fn the_tasks_of_the_queue_stand_on_home_in_their_order(cx: &mut TestAppContext) 
         assert!(head.right() <= px(width) && head.size.height >= px(38.));
         assert!(rows.windows(2).all(|two| two[0].bottom() <= two[1].top()));
         assert!(rows.iter().all(|row| row.right() <= px(width)), "{width}");
+        let add = bounds(cx, ids::QUEUE_ADD).unwrap();
+        let lines: Vec<_> = rows.iter().copied().chain([add]).collect();
+        let on_one_sheet = |two: &[gpui_kit::Bounds<gpui_kit::Pixels>]| {
+            (two[1].top() - two[0].bottom()).abs() < px(0.6)
+        };
+        assert!(lines.windows(2).all(on_one_sheet), "{width}: {lines:?}");
     }
 }
 
