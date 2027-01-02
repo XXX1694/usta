@@ -13,7 +13,7 @@ ru = "Забрать в проект"
 
 [is_taking]
 en = "Getting the files"
-ru = "Переносит файлы"
+ru = "Перенос файлов…"
 
 [came]
 with = ["n: count"]
