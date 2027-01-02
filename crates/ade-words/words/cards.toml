@@ -181,7 +181,7 @@ ru = { one = "⋯ здесь скрыт {n} знак ⋯", few = "⋯ здесь
 [not_shown]
 with = ["n: count"]
 en = { one = "{n} character is not shown here. Read the whole request in the terminal before you allow it.", other = "{n} characters are not shown here. Read the whole request in the terminal before you allow it." }
-ru = { one = "Здесь не видно {n} знака. Прочтите просьбу в терминале целиком, прежде чем разрешать.", few = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать.", many = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать." }
+ru = { one = "Здесь не видно {n} знака. Прочтите запрос в терминале целиком, прежде чем разрешать.", few = "Здесь не видно {n} знаков. Прочтите запрос в терминале целиком, прежде чем разрешать.", many = "Здесь не видно {n} знаков. Прочтите запрос в терминале целиком, прежде чем разрешать." }
 
 [outside_the_sandbox]
 en = "Runs outside the sandbox"
@@ -201,7 +201,7 @@ ru = "Файл станет пустым"
 
 [no_text_of_the_plan]
 en = "The request did not include the text of the plan"
-ru = "Текста плана в просьбе нет"
+ru = "Текста плана в запросе нет"
 
 [replaces_the_file]
 en = "Replaces the existing file"

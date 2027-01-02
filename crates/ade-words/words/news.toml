@@ -120,8 +120,8 @@ en = "The line of work"
 ru = "Линия работы"
 
 [line_line]
-en = "Every request is a dot on it"
-ru = "Каждая просьба это точка"
+en = "Every message is a dot on it"
+ru = "Каждое сообщение это точка"
 
 [phone]
 en = "Answer from your phone"

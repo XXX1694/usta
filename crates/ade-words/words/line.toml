@@ -9,8 +9,8 @@ ru = { one = "{n} сообщение", few = "{n} сообщения", many = "{
 
 [request_of]
 with = ["at", "all"]
-en = "Request {at} of {all}"
-ru = "Просьба {at} из {all}"
+en = "Message {at} of {all}"
+ru = "Сообщение {at} из {all}"
 
 [step_of]
 with = ["at", "all"]
@@ -46,8 +46,8 @@ ru = "Ещё {n} позже"
 
 [edits_of_this]
 with = ["at"]
-en = "Edits of this request, {at}"
-ru = "Правки этой просьбы, {at}"
+en = "Edits of this message, {at}"
+ru = "Правки этого сообщения, {at}"
 
 [to_the_present]
 en = "All changes"
@@ -58,12 +58,12 @@ en = "No file changed"
 ru = "Файлы не менялись"
 
 [previous_request]
-en = "Previous request"
-ru = "Предыдущая просьба"
+en = "Previous message"
+ru = "Предыдущее сообщение"
 
 [next_request]
-en = "Next request"
-ru = "Следующая просьба"
+en = "Next message"
+ru = "Следующее сообщение"
 
 [requests_also]
 en = "message prompt line of work up down jump"

@@ -27,7 +27,7 @@
 
 ![The pointer runs along the line under the head of a chat and leads to an earlier request and its edits](docs/screens/line.gif)
 
-**The line of work.** Every request is a dot. Point to read it, click to go there and see its edits.
+**The line of work.** Every message is a dot. Point to read it, click to go there and see its edits.
 
 ![Commit, push, a pull request, its checks and the merge in one panel](docs/screens/pr.gif)
 

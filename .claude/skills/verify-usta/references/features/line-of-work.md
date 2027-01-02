@@ -22,7 +22,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 ## How to get to it (user POV)
 
 - Under the head of an open chat, from its first request on.
-- `cmd-alt-up` and `cmd-alt-down`, `Previous request` and `Next request` in the palette.
+- `cmd-alt-up` and `cmd-alt-down`, `Previous message` and `Next message` in the palette.
 
 ## Driving it with the driver
 
