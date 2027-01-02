@@ -189,23 +189,23 @@ mod tests {
         ),
         (
             "switches to the plan mode for the rest of the session",
-            "включается режим plan до конца сессии",
+            "включится режим plan до конца сессии",
         ),
         (
             "allows WebFetch for \"domain:example.com\" without asking in this project",
-            "без вопроса разрешены WebFetch для «domain:example.com» в этом проекте",
+            "без вопроса будут разрешены WebFetch для «domain:example.com» в этом проекте",
         ),
         (
             "allows every use of Bash, the command \"ls\" and every use of Read without asking",
-            "без вопроса разрешены любые обращения к Bash, команды «ls» и любые обращения к Read",
+            "без вопроса будут разрешены любые обращения к Bash, команды «ls» и любые обращения к Read",
         ),
         (
             "refuses the command \"echo \"a, b\" and c\" for the rest of the session",
-            "отказ получают команды «echo \"a, b\" and c» до конца сессии",
+            "отказ будут получать команды «echo \"a, b\" and c» до конца сессии",
         ),
         (
             "replaces the earlier rules: refuses every use of Bash",
-            "прежние правила заменяются: отказ получают любые обращения к Bash",
+            "прежние правила заменятся: отказ будут получать любые обращения к Bash",
         ),
         (
             "\"npm test …\" in this project",
@@ -217,19 +217,19 @@ mod tests {
         ),
         (
             "accepts every edit without asking for the rest of the session",
-            "правки принимаются без вопроса до конца сессии",
+            "правки будут приниматься без вопроса до конца сессии",
         ),
         (
             "allows commands that start with \"npm test\" without asking in this project",
-            "без вопроса разрешены команды, которые начинаются с «npm test» в этом проекте",
+            "без вопроса будут разрешены команды, которые начинаются с «npm test» в этом проекте",
         ),
         (
             "allows the command \"ls -la\" without asking in this project for everyone who works on it",
-            "без вопроса разрешены команды «ls -la» в этом проекте для всех, кто над ним работает",
+            "без вопроса будут разрешены команды «ls -la» в этом проекте для всех, кто над ним работает",
         ),
         (
             "refuses every use of Bash for the rest of the session",
-            "отказ получают любые обращения к Bash до конца сессии",
+            "отказ будут получать любые обращения к Bash до конца сессии",
         ),
         ("something newer", "something newer"),
     ];

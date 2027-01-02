@@ -14,7 +14,7 @@ use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
-use super::answers::{Answers, decide};
+use super::answers::{Answers, decide, explained};
 use super::body::{body, count, hands_the_keyboard_on, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, on_a_server, stated, why_fetched};
@@ -116,7 +116,7 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             let always = button("always")
                 .label(label)
                 .when_some(spoken, |always, spoken| always.accessibility_label(spoken))
-                .when_some(whole, |always, whole| always.tooltip(whole));
+                .when_some(whole, explained);
             Some((PermissionDecision::AllowAlways, always))
         }
     };
