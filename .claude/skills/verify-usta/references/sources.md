@@ -370,6 +370,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | `card-auto` | 0.6.2 | `ade-ui/tests/all/cards_auto.rs::the_word_is_there_only_where_auto_is_a_step_forward` |
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
 | `card-final` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::what_cannot_be_undone_is_said_and_the_keyboard_stands_on_deny` |
+| `card-tall` | 0.15.0 | `ade-ui/tests/all/cards_tall.rs::a_request_taller_than_the_chat_shows_who_asks` |
 | `card-question` | 0.1.0 | `ade-ui/tests/all/cards_keys.rs::arrows_walk_the_options_and_tab_leaves_them_as_one_stop` |
 | `card-below` | 0.13.0 | `ade-ui/tests/all/question_below.rs::an_open_question_stands_on_the_place_of_the_composer` |
 | `card-plan` | 0.6.1 | `ade-ui/tests/all/cards_plan.rs::notes_go_with_the_reply_as_one_text` |
