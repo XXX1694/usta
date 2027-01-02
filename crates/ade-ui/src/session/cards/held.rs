@@ -11,7 +11,7 @@ use ade_core::{
 use ade_words as say;
 use gpui_kit::base::text::TextViewState;
 use gpui_kit::component::input::{InputEvent, InputState};
-use gpui_kit::{App, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
+use gpui_kit::{App, ClickEvent, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
 use super::notes::{Notes, Sent};
@@ -75,23 +75,6 @@ impl Held {
         self.measured.get().content > self.room
     }
 
-    pub(crate) fn takes_keys(&self) -> bool {
-        self.notes.is_some() || (!self.whole && self.is_cut())
-    }
-
-    pub(crate) fn first_stop(&self) -> &FocusHandle {
-        let is_unseen = self.measured.get().content <= px(0.);
-        if self.is_final {
-            &self.deny
-        } else if self.takes_keys() {
-            &self.reading.focus
-        } else if is_unseen {
-            &self.deny
-        } else {
-            &self.allow
-        }
-    }
-
     pub(crate) fn fit(&mut self, plan: bool, window: &Window) {
         self.room = room(plan, window);
     }
@@ -106,7 +89,7 @@ impl Held {
         self.room = (feed - around - space::S6 - space::S3).max(size::ASKED_LEAST.px());
     }
 
-    fn said_instead(&self, cx: &App) -> Option<String> {
+    pub(super) fn said_instead(&self, cx: &App) -> Option<String> {
         let words = self.reason.read(cx).value().trim().to_owned();
         (self.says && !words.is_empty()).then_some(words)
     }
@@ -318,9 +301,10 @@ impl SessionView {
         });
     }
 
-    fn refuse_with_words(
+    pub(super) fn refuse_with_words(
         &mut self,
         (card, session_id, request_id): &(EventId, SessionId, String),
+        click: Option<&ClickEvent>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -333,7 +317,7 @@ impl SessionView {
             decision: PermissionDecision::Deny,
             reason: Some(words),
         };
-        self.reply_if_meant(*card, None, denied, window, cx);
+        self.reply_if_meant(*card, click, denied, window, cx);
     }
 
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -376,13 +360,13 @@ impl SessionView {
             window,
             move |this, _, event: &InputEvent, window, cx| {
                 if matches!(event, InputEvent::PressEnter { .. }) {
-                    this.refuse_with_words(&own, window, cx);
+                    this.refuse_with_words(&own, None, window, cx);
                 }
             },
         );
         let noted = held.notes.as_ref().map(|notes| {
             let sends = cx.subscribe_in(notes, window, move |this, _, _: &Sent, window, cx| {
-                this.refuse_with_words(&request, window, cx);
+                this.refuse_with_words(&request, None, window, cx);
             });
             [sends, cx.observe(notes, |_, _, cx| cx.notify())]
         });

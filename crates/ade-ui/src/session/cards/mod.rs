@@ -1,3 +1,4 @@
+mod answers;
 mod asker;
 mod below;
 mod body;
@@ -20,6 +21,7 @@ mod worded;
 
 pub(super) use below::Towards;
 pub(super) use decision::told_of;
+pub(crate) use answers::Answers;
 pub(crate) use face::{Asks, Face, actions, face};
 pub(crate) use held::Held;
 pub(super) use held::{HeldCards, LastSeen, room};

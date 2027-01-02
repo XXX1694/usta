@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -7,7 +7,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
+    AnyElement, App, Bounds, Context, Div, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
     TestSupportExt, Window, div, relative,
 };
 
@@ -39,6 +39,7 @@ pub(super) enum Part {
 pub(super) struct Sight {
     pub(super) wanted: Rc<Cell<Option<Part>>>,
     pub(super) still_grows: Rc<Cell<bool>>,
+    pub(super) drawn: Rc<RefCell<Vec<Bounds<Pixels>>>>,
     held: Option<Part>,
 }
 
@@ -196,6 +197,7 @@ impl SessionView {
             .flex_shrink_1()
             .min_h_0()
             .child(asked_here)
+            .child(self.ends_on_a_whole_part(cx))
             .vertical_scrollbar(rolls)
             .into_any_element()
     }

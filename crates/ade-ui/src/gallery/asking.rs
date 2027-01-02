@@ -1,6 +1,6 @@
 use ade_core::asked::ASKED_BYTES;
 use ade_core::wish::Weight;
-use ade_core::{Asked, AskedKind, EventId, Wish};
+use ade_core::{Asked, AskedKind, EventId, PermissionDecision, Wish};
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -8,7 +8,7 @@ use gpui_kit::{AnyElement, App, Div, SharedString, TestSupportExt, ViewElement, 
 
 use crate::ids;
 use crate::motion::Reveal;
-use crate::session::cards::{Asks, Face, Held, actions, face};
+use crate::session::cards::{Answers, Asks, Face, Held, actions, face};
 use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
@@ -150,10 +150,17 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         says: false,
         writes: false,
     };
-    let footer = actions(&asks, held, cx)
+    let (widening, first): (Vec<_>, Vec<_>) = actions(&asks, held, cx)
         .into_iter()
-        .map(|(_, button)| button)
-        .collect();
+        .partition(|(decision, _)| *decision == PermissionDecision::AllowAlways);
+    let bare = |buttons: Vec<(PermissionDecision, Button)>| {
+        buttons.into_iter().map(|(_, button)| button).collect()
+    };
+    let footer = Answers {
+        first: bare(first),
+        widening: bare(widening),
+        send: None,
+    };
     let terminal = (asked.hidden > 0).then(|| {
         Button::new(SharedString::from(format!("{}-terminal", sample.key)))
             .label("Show in terminal")

@@ -29,7 +29,6 @@ pub(super) enum Row<'a> {
     },
     More {
         count: usize,
-        asks: usize,
     },
 }
 
@@ -137,23 +136,35 @@ fn folded<'a>(
     found
 }
 
+fn is_urgent(row: &Row<'_>) -> bool {
+    let urgent = [Standing::Failed, Standing::AsksYou];
+    matches!(row, Row::Member { member, .. } if urgent.contains(&member.standing()))
+}
+
 fn cut(rows: &mut Vec<Row<'_>>, room: f32, height: impl Fn(&Row<'_>) -> f32) {
-    let mut taken = 0.0;
-    let fits = rows.iter().take_while(|row| {
-        taken += height(row);
-        taken <= room - team::ROW.points()
-    });
-    let kept = fits.count().max(1);
-    let hidden: Vec<Row<'_>> = rows.drain(kept..).collect();
+    let stays = |at: usize, row: &Row<'_>| at == 0 || is_urgent(row);
+    let held = rows.iter().enumerate().filter(|(at, row)| stays(*at, row));
+    let mut taken: f32 = held.map(|(_, row)| height(row)).sum();
+    let mut open = true;
+    let (kept, hidden): (Vec<_>, Vec<_>) =
+        rows.drain(..).enumerate().partition(|(at, row)| {
+            if stays(*at, row) {
+                return true;
+            }
+            taken += height(row);
+            open &= taken <= room - team::ROW.points();
+            open
+        });
+    rows.extend(kept.into_iter().map(|(_, row)| row));
+    let hidden: Vec<Row<'_>> = hidden.into_iter().map(|(_, row)| row).collect();
     let count = hidden.iter().map(|row| match row {
         Row::Done { count, .. } => *count,
         _ => 1,
     });
-    let asks = hidden.iter().filter(
-        |row| matches!(row, Row::Member { member, .. } if member.standing() == Standing::AsksYou),
-    );
-    let (count, asks) = (count.sum(), asks.count());
-    rows.push(Row::More { count, asks });
+    let count = count.sum();
+    if count > 0 {
+        rows.push(Row::More { count });
+    }
 }
 
 fn everybody(picture: &Picture) -> Vec<Row<'_>> {
@@ -306,6 +317,18 @@ mod tests {
         assert!(matches!(low.rows.last(), Some(Row::More { .. })));
         assert_eq!(counted(&low), 16, "nobody is lost");
         assert!(height(&low, &many) <= 260.0);
+    }
+
+    #[test]
+    fn who_failed_or_asks_is_never_folded_into_the_rest() {
+        let long = picture(Scene::TeamLong);
+        let urgent = |rows: &[Row<'_>]| rows.iter().filter(|row| is_urgent(row)).count();
+        let all = Plan::of(&long, room(2_000.0), &HashSet::new());
+        let low = Plan::of(&long, room(120.0), &HashSet::new());
+        assert!(urgent(&all.rows) > 1);
+        assert!(matches!(low.rows.last(), Some(Row::More { .. })));
+        assert_eq!(urgent(&low.rows), urgent(&all.rows));
+        assert_eq!(counted(&low), counted(&all), "nobody is lost");
     }
 
     #[test]

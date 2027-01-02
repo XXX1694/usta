@@ -141,9 +141,9 @@ fn an_ordinary_request_is_read_first_and_a_digit_never_allows_it(cx: &mut TestAp
     let label = desk.label(ids::permission_card(desk.card));
     assert!(!label.contains("undone"), "{label}");
     press(desk.cx, "cmd-shift-a");
-    assert!(!has_focus(
+    assert!(has_focus(
         desk.cx,
-        ids::permission_action(desk.card, "deny")
+        ids::permission_action(desk.card, "allow")
     ));
     let_cards_rest(desk.cx);
     for digit in ["1", "2", "3"] {

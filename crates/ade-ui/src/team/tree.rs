@@ -32,7 +32,7 @@ impl TeamView {
             .flex_none()
             .w_full()
             .pt(space::S3)
-            .children(self.shared_files(around, cx));
+            .children(self.shared_files(around, window, cx));
         let foot = match around.plan.talk {
             Talk::Silent | Talk::Whole => foot,
             Talk::InALine => foot.children(self.last_said(around, window, cx)),

@@ -14,6 +14,7 @@ use gpui_kit::{
     AnyElement, App, Div, ElementId, Entity, Role, SharedString, Stateful, TestSupportExt, div,
 };
 
+use super::answers::{Answers, decide};
 use super::body::{body, count, noted_card};
 use super::rest::not_yet;
 use super::stated::{consequence, on_a_server, stated, why_fetched};
@@ -118,9 +119,13 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
             Some((PermissionDecision::AllowAlways, always))
         }
     };
+    let wider_ink = match plan {
+        true => ink,
+        false => cx.theme().muted_foreground,
+    };
     let wider = wider.map(|(decision, button)| {
         let is_shut = sent || goes_back || (says && !plan);
-        (decision, button.word(ink, cx).idle(cx, is_shut))
+        (decision, button.word(wider_ink, cx).idle(cx, is_shut))
     });
     let once = button("allow").label(match plan {
         true => say::cards::approve(),
@@ -140,11 +145,16 @@ pub(crate) fn actions(asks: &Asks<'_>, held: &Held, cx: &App) -> Vec<(Permission
     }
 }
 
-pub(crate) fn says(id: EventId, open: bool, sent: bool, cx: &App) -> Button {
+pub(crate) fn says(id: EventId, tool: &str, open: bool, sent: bool, cx: &App) -> Button {
     let quiet = cx.theme().muted_foreground;
+    let what_it_does = match is_plan(tool) {
+        true => say::cards::keep_planning_and_say(),
+        false => say::cards::deny_and_say(),
+    };
     Button::new(ids::permission_action(id, "says"))
         .px(press::TIGHT)
         .label(say::cards::reply())
+        .tooltip(what_it_does)
         .word(if open { cx.theme().foreground } else { quiet }, cx)
         .idle(cx, sent)
 }
@@ -201,7 +211,7 @@ pub(super) fn written(
 
 pub(crate) fn face(
     face: Face<'_>,
-    buttons: Vec<Button>,
+    answers: Answers,
     terminal: Option<Button>,
     open: Button,
     cx: &App,
@@ -276,15 +286,21 @@ pub(crate) fn face(
             let text = say::cards::what_it_does(name, rules(asked));
             quiet(ids::permission_action(id, "lasting"), text, cx)
         });
+    let Answers {
+        first: buttons,
+        widening,
+        send,
+    } = answers;
     let field = (!in_terminal && words.shown()).then(|| {
         let reason = ids::permission_reason(id);
         let field = written(reason, &held.reason, say::cards::instead(), sent, cx)
             .track_focus(&held.field)
             .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
+            .children(send)
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
-    let decide = decide(buttons, lasting, plan).opacity(not_yet(ready));
+    let decide = decide(buttons, widening, lasting).opacity(not_yet(ready));
     slip(in_terminal || !sent, cx)
         .child(noted_card(held))
         .id(ids::permission_card(id))
@@ -350,39 +366,6 @@ fn heading(id: EventId, title: String, path: Option<&str>) -> Stateful<Div> {
     title.when_some(path, |title, path| {
         title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
     })
-}
-
-fn row(buttons: impl IntoIterator<Item = Button>) -> Div {
-    let words_start_with_the_text = -press::TIGHT;
-    h_flex()
-        .flex_wrap()
-        .gap(space::S1)
-        .ml(words_start_with_the_text)
-        .children(buttons)
-}
-
-fn decide(mut buttons: Vec<Button>, lasting: Option<AnyElement>, plan: bool) -> Div {
-    let Some(lasting) = lasting else {
-        return row(buttons).w_full();
-    };
-    if plan {
-        let under_the_wider = div().w_full().child(lasting);
-        let rows = v_flex().w_full().gap(space::S1);
-        return rows.child(row(buttons).w_full()).child(under_the_wider);
-    }
-    let wider = buttons.pop();
-    let under_the_wider = v_flex()
-        .flex_1()
-        .min_w(press::LASTING)
-        .pl(press::TIGHT)
-        .gap(space::S1);
-    h_flex()
-        .w_full()
-        .flex_wrap()
-        .items_start()
-        .gap(space::S1)
-        .child(row(buttons).flex_none().max_w_full())
-        .child(under_the_wider.child(row(wider)).child(lasting))
 }
 
 pub(super) fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {

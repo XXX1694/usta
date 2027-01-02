@@ -172,3 +172,25 @@ fn a_reader_of_the_screen_hears_everybody() {
     assert_eq!(told.matches("at work").count(), 6);
     assert!(told.ends_with("Tester needs you"), "{told}");
 }
+
+#[test]
+fn the_narrowest_line_keeps_who_waits_and_who_failed() {
+    use Standing::*;
+    let _here = here(Tongue::Russian);
+    let crew = crew(&[("Сборщик 2", AsksYou), ("Сборщик 3", Works), ("Тестер", Failed)]);
+    assert_eq!(
+        whole_of(&crew, Form::Asking),
+        "Сборщик 2 | ждёт вас | 1 не справился"
+    );
+    assert_eq!(
+        whole_of(&crew, Form::Unnamed),
+        "1 агент | ждёт вас | 1 не справился"
+    );
+}
+
+fn whole_of(crew: &[Named], form: Form) -> String {
+    let head = head(crew, form);
+    let parts = [Some(head.bright), Some(head.quiet), head.failed];
+    let parts = parts.into_iter().flatten().filter(|part| !part.is_empty());
+    parts.collect::<Vec<_>>().join(" | ")
+}

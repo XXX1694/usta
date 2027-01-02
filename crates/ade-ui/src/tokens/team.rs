@@ -48,7 +48,6 @@ pub const PLATE_FILES: usize = 3;
 pub const WORD: Size = at(44.);
 pub const NEWEST: Size = at(28.);
 pub const TALK_LEAST: Size = at(180.);
-pub const TALK_WIDE: Size = at(440.);
 pub const FROM_SHARE: f32 = 0.6;
 
 pub const ASKED_LINES: usize = 8;

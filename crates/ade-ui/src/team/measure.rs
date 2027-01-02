@@ -24,16 +24,30 @@ pub(crate) fn width_of(
     f32::from(line.width())
 }
 
-pub(super) fn as_many_as_fit(
-    parts: &[String],
+pub(super) fn fits(
+    told: &str,
     room: f32,
     (size, window, cx): (Pixels, &Window, &App),
+) -> bool {
+    width_of(&at_its_widest(told), size, FontWeight::NORMAL, window, cx) <= room
+}
+
+pub(super) fn as_many_as_fit<R: Ord + Copy>(
+    parts: &[(R, String)],
+    room: f32,
+    measured: (Pixels, &Window, &App),
 ) -> String {
-    let told = |count: usize| parts[..count].join(", ");
-    let fits = |told: &String| {
-        let told = at_its_widest(told);
-        width_of(&told, size, FontWeight::NORMAL, window, cx) <= room
+    let mut by_rank: Vec<usize> = (0..parts.len()).collect();
+    by_rank.sort_by_key(|at| parts[*at].0);
+    let told = |count: usize| {
+        let mut kept = by_rank[..count].to_vec();
+        kept.sort_unstable();
+        let kept = kept.into_iter().map(|at| parts[at].1.as_str());
+        kept.collect::<Vec<_>>().join(", ")
     };
     let counts = (1..=parts.len()).rev();
-    counts.map(told).find(fits).unwrap_or_default()
+    counts
+        .map(told)
+        .find(|told| fits(told, room, measured))
+        .unwrap_or_default()
 }

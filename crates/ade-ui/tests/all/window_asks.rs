@@ -313,3 +313,31 @@ fn a_plan_offers_approval_with_edits_and_keeps_planning(cx: &mut TestAppContext)
         reply(&card, PermissionDecision::AllowAcceptingEdits, None)
     );
 }
+
+#[gpui_kit::test]
+fn the_words_have_a_button_of_their_own_once_they_are_written(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
+    assert!(!is_shown(cx, ids::permission_action(card.id, "send")));
+
+    write(cx, "use pnpm");
+    click(cx, ids::permission_action(card.id, "send"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
+    );
+}
+
+#[gpui_kit::test]
+fn a_request_that_scrolls_takes_the_keyboard_itself(cx: &mut TestAppContext) {
+    let (card, cx) = shown(cx, "Bash", command());
+    press(cx, "cmd-shift-a");
+    cx.update(|window, _| {
+        for answer in ["allow", "deny"] {
+            let button = window.find(ids::permission_action(card.id, answer));
+            assert_eq!(button.focused(), Some(false), "{answer}");
+        }
+        let all = window.find(ids::permission_card(card.id));
+        assert_eq!(all.focused(), Some(true));
+    });
+}

@@ -1,8 +1,28 @@
 use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, UserReply};
-use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
+use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window, px};
 
 use super::super::SessionView;
 use super::super::island::Part;
+use super::Held;
+
+impl Held {
+    pub(crate) fn takes_keys(&self) -> bool {
+        self.notes.is_some() || (!self.whole && self.is_cut())
+    }
+
+    pub(crate) fn first_stop(&self) -> &FocusHandle {
+        let is_unseen = self.measured.get().content <= px(0.);
+        if self.is_final {
+            &self.deny
+        } else if self.takes_keys() {
+            &self.reading.focus
+        } else if is_unseen {
+            &self.deny
+        } else {
+            &self.allow
+        }
+    }
+}
 
 fn numbered(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()?.checked_sub(1)

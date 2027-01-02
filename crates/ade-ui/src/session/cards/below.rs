@@ -1,12 +1,18 @@
 use std::rc::Rc;
 
 use ade_core::EventId;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, FocusHandle, KeyDownEvent, Window, canvas, point, px};
+use gpui_kit::{
+    App, Bounds, Context, FocusHandle, KeyDownEvent, Pixels, Window, canvas, fill, point, px, size,
+};
 
 use super::super::SessionView;
 use super::super::island::Part;
 use crate::focus::overshoot;
+use crate::surface::ground_of_what_waits;
+use crate::theme::layout;
+use crate::tokens::DIM_ALPHA;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in super::super) enum Towards {
@@ -89,9 +95,11 @@ impl SessionView {
         let (sight, rolls) = self.sight_below();
         let (wanted, still_grows) = (sight.wanted.clone(), sight.still_grows.clone());
         let rolls = rolls.clone();
+        let drawn = sight.drawn.clone();
         let rest = self.cards.rest(card).map(Rc::clone);
         canvas(
             move |bounds, window, cx| {
+                drawn.borrow_mut().push(bounds);
                 if wanted.get() != Some(part) {
                     return;
                 }
@@ -114,4 +122,35 @@ impl SessionView {
         .absolute()
         .inset_0()
     }
+    pub(in super::super) fn ends_on_a_whole_part(&self, cx: &App) -> impl IntoElement + use<> {
+        let (sight, rolls) = self.sight_below();
+        let (drawn, rolls) = (sight.drawn.clone(), rolls.clone());
+        let ground = ground_of_what_waits(cx);
+        let line = cx.theme().input.opacity(DIM_ALPHA);
+        canvas(
+            |_, _, _| (),
+            move |_, (), window, _| {
+                let seen = rolls.bounds();
+                let parts = drawn.take();
+                let Some(cut) = cut_by_the_foot(&parts, seen.bottom()) else {
+                    return;
+                };
+                let from = point(seen.left(), cut.top());
+                let rest = size(seen.size.width, seen.bottom() - cut.top());
+                window.paint_quad(fill(Bounds::new(from, rest), ground));
+                let from = point(cut.left(), cut.top());
+                let thin = size(cut.size.width, layout::HAIRLINE);
+                window.paint_quad(fill(Bounds::new(from, thin), line));
+            },
+        )
+        .absolute()
+        .inset_0()
+    }
+}
+
+fn cut_by_the_foot(parts: &[Bounds<Pixels>], foot: Pixels) -> Option<Bounds<Pixels>> {
+    let cut = parts
+        .iter()
+        .filter(|part| part.top() < foot && part.bottom() > foot + px(1.));
+    cut.copied().next()
 }

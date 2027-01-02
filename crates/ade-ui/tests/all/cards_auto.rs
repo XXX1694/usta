@@ -235,6 +235,24 @@ fn beside_the_text_of_others_auto_is_offered_once_it_is_trusted(cx: &mut TestApp
 }
 
 #[gpui_kit::test]
+fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
+    let desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        desk.cx.update(|window, _| window.refresh());
+        desk.cx.simulate_resize(size(px(880.), px(640.)));
+        for _ in 0..4 {
+            frame(desk.cx);
+        }
+        let auto = bounds(desk.cx, ids::permission_action(desk.card, AUTO)).unwrap();
+        let always = bounds(desk.cx, ids::permission_action(desk.card, "always")).unwrap();
+        let allow = bounds(desk.cx, ids::permission_action(desk.card, "allow")).unwrap();
+        assert_eq!(auto.center().y, always.center().y, "{tongue:?}");
+        assert!(auto.top() >= allow.top(), "{tongue:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn in_a_narrow_card_with_large_text_it_takes_a_line_of_its_own(cx: &mut TestAppContext) {
     let desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
     for tongue in Tongue::ALL {
