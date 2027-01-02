@@ -45,6 +45,7 @@ pub(crate) fn ask(
         };
         v_flex()
             .w_full()
+            .pt(space::S2)
             .gap(space::S4)
             .child(labelled(
                 say::servers::name(),

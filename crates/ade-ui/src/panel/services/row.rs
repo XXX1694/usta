@@ -6,8 +6,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, Pixels, Role, SharedString, TestSupportExt, Window,
-    div,
+    AnyElement, App, Context, Div, Hsla, MouseButton, Pixels, Role, SharedString, TestSupportExt,
+    Window, div,
 };
 
 use super::{Key, ServicesView, menu, told};
@@ -30,6 +30,16 @@ fn figure(text: String, cx: &App) -> AnyElement {
         .child(text.clone())
         .test_text(text)
         .into_any_element()
+}
+
+fn under_the_name(seen: SharedString, quiet: Hsla) -> impl IntoElement {
+    div()
+        .w_full()
+        .pl(size::ICON.px() + space::S3)
+        .type_meta()
+        .text_color(quiet)
+        .child(seen.clone())
+        .test_text(seen)
 }
 
 fn apart(button: Button) -> Div {
@@ -142,15 +152,22 @@ impl ServicesView {
                     .text_color(quiet)
                     .child(state.clone())
                     .test_text(state),
-            )
-            .children(seen.map(|seen| {
-                div()
-                    .w_full()
-                    .type_meta()
-                    .text_color(quiet)
-                    .child(seen.clone())
-                    .test_text(seen)
-            }));
+            );
+        let first = h_flex()
+            .w_full()
+            .gap(space::S3)
+            .child(sign)
+            .child(words)
+            .child(ports)
+            .child(more)
+            .child(
+                h_flex()
+                    .flex_none()
+                    .w(services::ACT)
+                    .justify_end()
+                    .children(act),
+            );
+        let seen = seen.map(|seen| under_the_name(seen, quiet));
         let row = pointed_row(
             ids::service(&told::name(service)),
             false,
@@ -165,7 +182,6 @@ impl ServicesView {
             .h_auto()
             .min_h(size::ROW_XL)
             .py(space::S1)
-            .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)
             .group(ROW_GROUP)
@@ -174,17 +190,7 @@ impl ServicesView {
             .on_click(cx.listener(move |this, _, _, cx| this.turn_the_log(key, cx)))
             .keyboard_ring(cx)
             .kept_by_keyboard()
-            .child(sign)
-            .child(words)
-            .child(ports)
-            .child(more)
-            .child(
-                h_flex()
-                    .flex_none()
-                    .w(services::ACT)
-                    .justify_end()
-                    .children(act),
-            )
+            .child(v_flex().flex_1().min_w_0().child(first).children(seen))
             .when(is_open, |row| row.child(self.keeps_in_sight(key)))
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
