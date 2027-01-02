@@ -222,7 +222,9 @@ impl Screen {
         if self.is_short() {
             let signs = self.line.shared_by.iter().map(|_| sign());
             let signs = h_flex().gap(space::S1).children(signs);
-            return row.child(signs).child(self.line.shared_by.len().to_string());
+            return row
+                .child(signs)
+                .child(self.line.shared_by.len().to_string());
         }
         let helpers = self.line.shared_by.iter().map(|_| {
             h_flex()

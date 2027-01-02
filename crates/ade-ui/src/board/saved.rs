@@ -71,7 +71,9 @@ pub(crate) fn saved(
     let frame = v_flex().id(ids::SCENARIOS).w_full();
     if demo::is_here(cx) && !desk.stands_in(root) {
         let none = page::quiet_row(ids::SCENARIOS_NONE, say::demo::nothing_here(), cx);
-        let none = leaf.row(none.test_support()).pt(paper::SECTION - measure::ROW);
+        let none = leaf
+            .row(none.test_support())
+            .pt(paper::SECTION - measure::ROW);
         return frame.child(none).test_support().into_any_element();
     }
     let kept = match desk.saved(root) {

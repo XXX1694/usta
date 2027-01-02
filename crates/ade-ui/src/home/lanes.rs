@@ -40,8 +40,11 @@ impl Lane {
     }
 }
 
+const OF_THE_TEXT: f32 = 0.75;
+
 pub(super) fn with_the_text(overview: Pixels) -> Pixels {
-    (overview * scale().max(1.)).round()
+    let grown = (scale().max(1.) - 1.) * OF_THE_TEXT;
+    (overview * (1. + grown)).round()
 }
 
 fn narrowest_share() -> f32 {
@@ -191,10 +194,10 @@ mod tests {
     #[test]
     fn the_overview_grows_with_the_text_while_every_lane_keeps_its_least() {
         for (percent, window, overview) in [
-            (1.3, 1440., 520.),
-            (1.1, 1440., 440.),
+            (1.3, 1440., 490.),
+            (1.1, 1440., 430.),
             (1.3, 1184., 352.),
-            (1.3, 1300., 416.),
+            (1.3, 1300., 392.),
             (0.9, 1440., 400.),
         ] {
             set_scale(percent);
