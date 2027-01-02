@@ -10,18 +10,19 @@ use std::sync::Arc;
 use ade_core::{QueueStep, QueuedTask, SessionId};
 use gpui_kit::{App, Entity, Pixels, Window};
 
-use self::head::Top;
+use self::head::{Heading, Top};
 use self::task::Line;
 use super::away::Away;
+use super::fold::Fold;
 use super::leaf::Columns;
-use super::sections::{Fold, Item};
+use super::sections::Item;
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::surface::Joint;
 use crate::tokens::home;
 
 pub(super) use add::add_task;
-pub(super) use head::Top as QueueTop;
+pub(super) use head::{Heading as QueueHead, Top as QueueTop};
 pub(super) use over::Over;
 pub(super) use routine::Line as RoutineLine;
 pub(super) use task::Line as QueueLine;
@@ -99,13 +100,9 @@ pub(super) fn items(
         true => all,
         false => home::TASKS_AT_ONCE,
     };
-    let mut items = vec![Item::QueueTop(Top::of(
-        cockpit,
-        all > 0,
-        columns,
-        window,
-        cx,
-    ))];
+    let mut items = vec![Item::Queue(Heading::of(view, all))];
+    let top = (all > 0).then(|| Top::of(cockpit, columns, window, cx));
+    items.extend(top.map(Item::QueueTop));
     let lines = tasks.into_iter().take(shown).enumerate();
     let room = columns.text;
     let line = |(at, task): (usize, Arc<QueuedTask>)| {
@@ -113,7 +110,10 @@ pub(super) fn items(
     };
     items.extend(lines.map(line));
     items.extend((rest > 0).then(|| Item::More(Fold::Queue, (!is_whole).then_some(rest))));
-    items.push(Item::AddTask);
+    items.push(Item::AddTask(match all {
+        0 => Joint::Alone,
+        _ => Joint::Bottom,
+    }));
     items.extend(routines);
     items
 }

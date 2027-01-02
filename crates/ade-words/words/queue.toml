@@ -209,8 +209,8 @@ en = "next"
 ru = "следующая"
 
 [places]
-en = "when one finishes"
-ru = "когда закончится другая"
+en = "when a place is free"
+ru = "когда освободится место"
 
 [after_good]
 with = ["name"]
@@ -686,7 +686,7 @@ en = "Overnight"
 ru = "За ночь"
 
 [while_away]
-en = "While you were away"
+en = "While you were away,"
 ru = "Пока вас не было,"
 
 [lately]
@@ -760,44 +760,44 @@ en = "On a schedule"
 ru = "По расписанию"
 
 [on_weekdays]
-en = "on weekdays"
-ru = "по будням"
+en = "on weekdays"
+ru = "по будням"
 
 [every_day]
-en = "every day"
-ru = "каждый день"
+en = "every day"
+ru = "каждый день"
 
 [every_week]
-en = "every week"
-ru = "каждую неделю"
+en = "every week"
+ru = "каждую неделю"
 
 [on_mondays]
-en = "on Mondays"
-ru = "по понедельникам"
+en = "on Mondays"
+ru = "по понедельникам"
 
 [on_tuesdays]
-en = "on Tuesdays"
-ru = "по вторникам"
+en = "on Tuesdays"
+ru = "по вторникам"
 
 [on_wednesdays]
-en = "on Wednesdays"
-ru = "по средам"
+en = "on Wednesdays"
+ru = "по средам"
 
 [on_thursdays]
-en = "on Thursdays"
-ru = "по четвергам"
+en = "on Thursdays"
+ru = "по четвергам"
 
 [on_fridays]
-en = "on Fridays"
-ru = "по пятницам"
+en = "on Fridays"
+ru = "по пятницам"
 
 [on_saturdays]
-en = "on Saturdays"
-ru = "по субботам"
+en = "on Saturdays"
+ru = "по субботам"
 
 [on_sundays]
-en = "on Sundays"
-ru = "по воскресеньям"
+en = "on Sundays"
+ru = "по воскресеньям"
 
 [next_time]
 with = ["at", "often"]
@@ -806,8 +806,8 @@ ru = "{at}, {often}"
 
 [turned_off]
 with = ["days", "clock"]
-en = "off, {days} at {clock}"
-ru = "выключено, {days} в {clock}"
+en = "off, {days} at {clock}"
+ru = "выключено, {days} в {clock}"
 
 [turn_on]
 en = "Turn on"
@@ -842,6 +842,11 @@ ru = "Поставить по расписанию"
 with = ["at"]
 en = "First run: {at}. Each time in a new worktree. It starts with the window closed too."
 ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Сработает и при закрытом окне."
+
+[next_run]
+with = ["at"]
+en = "Next run: {at}. Each time in a new worktree. It starts with the window closed too."
+ru = "Следующий запуск: {at}. Каждый раз в новой рабочей копии. Сработает и при закрытом окне."
 
 [schedule_holds_no_key]
 en = "There is a key in the text. A schedule is kept for long: take the key out."

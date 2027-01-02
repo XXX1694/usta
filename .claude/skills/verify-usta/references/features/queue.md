@@ -14,7 +14,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 - `queue-same-copy`: goes on in the worktree of the task above.
 - `queue-check`: verifies with the checks of the project, a command or nothing.
 - `queue-order`: moves, changes, stops and removes a task, with one undo.
-- `queue-pause`: `Pause` and `Go on` for the whole queue.
+- `queue-pause`: `Pause` beside the capsule `Queue`, and `Go on` in its head, for the whole queue.
 - `queue-recovers`: goes on after a limit, a lost network and one crash.
 - `queue-awake`: keeps the Mac awake while an agent works.
 - `queue-lid`: goes on with the lid closed when the person switched that on, only on power, without another display and while the Mac is not hot.
@@ -22,8 +22,8 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 
 ## How to get to it (user POV)
 
-- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the queue on Home, in the lane `Ready`, the queue cell of the bar.
-- The dots of the queue on Home hold `Tasks at once` and `Leave for me`.
+- `cmd-shift-n`, `Session` > `New task`, `Add a task` under the capsule `Queue` on Home, in the lane where `Ready` is, the queue cell of the bar.
+- The dots beside the capsule `Queue` on Home hold `Tasks at once` and `Leave for me`.
 
 ## Driving it with the driver
 

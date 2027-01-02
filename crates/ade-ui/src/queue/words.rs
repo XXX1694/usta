@@ -345,7 +345,7 @@ mod tests {
         let (first, second) = (task("Receipts", 1), task("Swims", 2));
         let queued = knowing([&later, &first, &second]);
         assert_eq!(reason(&first, &queued), "next");
-        assert_eq!(reason(&second, &queued), "when one finishes");
+        assert_eq!(reason(&second, &queued), "when a place is free");
     }
 
     #[test]

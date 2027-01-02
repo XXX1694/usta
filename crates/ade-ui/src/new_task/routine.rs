@@ -54,11 +54,34 @@ impl NewTaskForm {
         }))
     }
 
-    pub(super) fn first_run(&self, cx: &App) -> Option<SharedString> {
+    pub(super) fn told_of_the_runs(&self, is_unchecked: bool, cx: &App) -> Option<SharedString> {
+        let unchecked = is_unchecked.then(say::queue::nothing_is_checked);
+        match (self.next_run(cx), unchecked) {
+            (Some(run), Some(unchecked)) => Some(format!("{run} {unchecked}").into()),
+            (None, Some(unchecked)) => Some(unchecked.into()),
+            (run, None) => run,
+        }
+    }
+
+    fn next_run(&self, cx: &App) -> Option<SharedString> {
+        let changes = match self.purpose {
+            Purpose::Reschedule(id) => Some(id),
+            _ => None,
+        };
+        let queue = self.cockpit.read(cx).state().queue();
+        let known = changes.and_then(|id| queue.routine(id));
+        if known.is_some_and(|routine| !routine.is_on) {
+            return None;
+        }
         let clock = when::clock_in(&self.hour.read(cx).value())?;
         let now = time::now();
         let next = self.days.next(clock, now, &Local)?;
-        Some(say::queue::first_run(comes_at(next, now)).into())
+        let at = comes_at(next, now);
+        let told = match changes {
+            Some(_) => say::queue::next_run(at),
+            None => say::queue::first_run(at),
+        };
+        Some(told.into())
     }
 
     fn days_and_hour(&self, cx: &Context<Self>) -> [Div; 2] {

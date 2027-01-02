@@ -38,11 +38,6 @@ with = ["n: count"]
 en = { one = "{n} place", other = "{n} places" }
 ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
 
-[places_will_collide]
-with = ["n: count"]
-en = { one = "{n} place will collide", other = "{n} places will collide" }
-ru = { one = "{n} место столкнётся", few = "{n} места столкнутся", many = "{n} мест столкнутся" }
-
 [other_places]
 en = "no overlap"
 ru = "не пересекаются"
@@ -105,4 +100,4 @@ ru = "Сессия «{title}» работает в этой же папке. П�
 [letter_both_changed]
 with = ["files"]
 en = "You both changed: {files}."
-ru = "Вы обе правили: {files}."
+ru = "Эти файлы правили обе сессии: {files}."

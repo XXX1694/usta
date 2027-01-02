@@ -148,7 +148,7 @@ fn the_queue_of_a_day_away_is_titled_queue(cx: &mut TestAppContext) {
     time::hold(at_the_hour(18));
     let Night { mut desk, .. } = a_night_in_two_projects(cx);
     let (head, is_of_a_night, title) = titled(&mut desk);
-    assert!(head.starts_with("While you were away "), "{head}");
+    assert!(head.starts_with("While you were away, "), "{head}");
     assert!(!is_of_a_night, "nine hours up to six in the evening");
     assert_eq!(title, "Queue");
 }

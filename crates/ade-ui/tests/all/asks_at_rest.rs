@@ -87,6 +87,30 @@ fn an_answer_that_ends_with_a_question_waits_in_every_place(cx: &mut TestAppCont
 }
 
 #[gpui_kit::test]
+fn a_question_is_read_on_home_also_while_many_wait(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    let harbor = project("harbor");
+    let long = format!("{} or that one?", "This one ".repeat(20));
+    let asking = [
+        ("Prices", "Which one?"),
+        ("Names", "Which name?"),
+        ("Ports", &long),
+    ];
+    let mut events = vec![BusEvent::Project(Arc::new(harbor.clone()))];
+    for (title, asks) in asking {
+        let known = session(&harbor, title, AgentStatus::Idle);
+        events.push(BusEvent::Session(Arc::new(known.clone())));
+        events.push(said(&known, TraceKind::Prompt, REQUEST));
+        events.push(said(&known, TraceKind::Message, asks));
+    }
+    feed(&desk.shell, desk.cx, events);
+    frame(desk.cx);
+    assert_eq!(waiting(&mut desk).0, 3);
+    let told = ["Which one?", "Which name?"].map(|asks| says(desk.cx, asks));
+    assert!(told.iter().all(|is_told| *is_told), "{told:?}");
+}
+
+#[gpui_kit::test]
 fn a_question_before_more_work_asks_nobody(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
     let harbor = project("harbor");

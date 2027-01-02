@@ -4,12 +4,13 @@ use gpui_kit::{App, Entity, Pixels, SharedString, Window};
 use super::Entry;
 use super::away::Away;
 use super::collide::{self, Part, Piece};
+use super::fold::{Fold, Unfolded};
 use super::keys::Spot;
 use super::lanes::{Lane, Lay};
 use super::leaf::Columns;
 use super::night::{self, Rung};
 use super::nowhere::{self, NowhereLine};
-use super::queue::{self, Over, QueueLine, QueueTop, RoutineLine};
+use super::queue::{self, Over, QueueHead, QueueLine, QueueTop, RoutineLine};
 use super::row::island_high;
 use super::unsaved::Unsaved;
 use super::waiting::Waiting;
@@ -28,32 +29,6 @@ const SECTIONS: [HomeKey; 4] = [
     HomeKey::Idle,
 ];
 
-const QUEUE: &str = "queue";
-const NIGHT: &str = "night";
-const ROUTINES: &str = "routines";
-const COLLISIONS: &str = "collisions";
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub(super) enum Fold {
-    Section(HomeKey),
-    Queue,
-    Night,
-    Routines,
-    Collisions,
-}
-
-impl Fold {
-    pub(super) fn name(self) -> &'static str {
-        match self {
-            Self::Section(key) => key.name(),
-            Self::Queue => QUEUE,
-            Self::Night => NIGHT,
-            Self::Routines => ROUTINES,
-            Self::Collisions => COLLISIONS,
-        }
-    }
-}
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub(super) enum Place {
     Session(SessionId),
@@ -62,6 +37,8 @@ pub(super) enum Place {
     Nowhere(ProjectId),
     Heading(HomeKey),
     More(Fold),
+    Space(Fold),
+    Queue,
     QueueTop,
     Task(QueueTaskId),
     Routines,
@@ -81,44 +58,16 @@ pub(super) enum Item {
     Row(Entry, SharedString),
     Heading(HomeKey, usize),
     More(Fold, Option<usize>),
+    Space(Fold),
+    Queue(QueueHead),
     QueueTop(QueueTop),
     Task(QueueLine),
     Routines,
     Routine(RoutineLine),
-    AddTask,
+    AddTask(Joint),
     Over(Over, HomeKey),
     NightTop(night::Top),
     Rung(Rung),
-}
-
-#[derive(Default)]
-pub(super) struct Unfolded(Vec<Fold>);
-
-impl Unfolded {
-    pub(super) fn kept(window: &mut Window, cx: &mut App) -> Entity<Self> {
-        window.use_keyed_state(ids::HOME_UNFOLDED, cx, |_, _| Self::default())
-    }
-
-    pub(super) fn has(&self, key: Fold) -> bool {
-        self.0.contains(&key)
-    }
-
-    fn opens(&mut self, keys: impl IntoIterator<Item = Fold>) {
-        for key in keys {
-            if !self.has(key) {
-                self.0.push(key);
-            }
-        }
-    }
-
-    pub(super) fn turn(&mut self, key: Fold) {
-        match self.0.iter().position(|known| *known == key) {
-            Some(at) => {
-                self.0.remove(at);
-            }
-            None => self.0.push(key),
-        }
-    }
 }
 
 impl Item {
@@ -131,11 +80,13 @@ impl Item {
             | Self::Unsaved(_)
             | Self::Nowhere(_)
             | Self::More(..)
+            | Self::Space(_)
+            | Self::Queue(_)
             | Self::QueueTop(_)
             | Self::Task(_)
             | Self::Routines
             | Self::Routine(_)
-            | Self::AddTask
+            | Self::AddTask(_)
             | Self::NightTop(_)
             | Self::Rung(_)
             | Self::Over(..) => None,
@@ -157,13 +108,24 @@ impl Item {
             Self::Heading(key, _) | Self::Over(_, key) => Lane::of(*key),
             Self::More(Fold::Section(key), _) => Lane::of(*key),
             Self::More(..)
+            | Self::Space(_)
+            | Self::Queue(_)
             | Self::QueueTop(_)
             | Self::Task(_)
             | Self::Routines
             | Self::Routine(_)
-            | Self::AddTask
+            | Self::AddTask(_)
             | Self::NightTop(_)
             | Self::Rung(_) => Lane::Ready,
+        }
+    }
+
+    fn heads(&self) -> Option<Fold> {
+        match self {
+            Self::Heading(key, _) => Some(Fold::Section(*key)),
+            Self::Queue(_) => Some(Fold::Queue),
+            Self::Routines => Some(Fold::Routines),
+            _ => None,
         }
     }
 
@@ -171,7 +133,9 @@ impl Item {
         match self {
             Self::Row(entry, ..) => entry.section == HomeKey::Away && !entry.fell_meanwhile(),
             Self::Heading(key, _) | Self::Over(_, key) => *key == HomeKey::Away,
-            Self::More(Fold::Section(key), _) => *key == HomeKey::Away,
+            Self::More(Fold::Section(key), _) | Self::Space(Fold::Section(key)) => {
+                *key == HomeKey::Away
+            }
             _ => false,
         }
     }
@@ -183,7 +147,8 @@ impl Item {
             Self::Rung(rung) => rung.joint,
             Self::Routine(line) => line.joint,
             Self::Task(_) | Self::More(Fold::Queue, _) => Joint::Middle,
-            Self::AddTask | Self::More(Fold::Night | Fold::Routines, _) => Joint::Bottom,
+            Self::AddTask(joint) => *joint,
+            Self::More(Fold::Night | Fold::Routines, _) => Joint::Bottom,
             _ => Joint::Alone,
         }
     }
@@ -195,13 +160,10 @@ impl Item {
             Self::Unsaved(unsaved) => unsaved.room(),
             Self::Nowhere(line) => line.height(),
             Self::Row(..) => island_high(),
-            Self::Heading(key, _) => match Lane::of(*key).key() == *key {
-                true => home::CAPSULE.px(),
-                false => home::OVER_A_CAPSULE + home::CAPSULE.px(),
-            },
-            Self::Routines => home::OVER_A_CAPSULE + home::CAPSULE.px(),
+            Self::Space(_) => home::OVER_A_CAPSULE,
+            Self::Heading(..) | Self::Queue(_) | Self::Routines => home::CAPSULE.px(),
             Self::More(Fold::Night, _) => tokens_night::ROW_NARROW.px(),
-            Self::More(..) | Self::AddTask => size::ROW_LG.px(),
+            Self::More(..) | Self::AddTask(_) => size::ROW_LG.px(),
             Self::QueueTop(top) => top.height(),
             Self::Task(line) => line.height(),
             Self::Routine(line) => line.height(),
@@ -219,7 +181,7 @@ impl Item {
             Self::Nowhere(line) => Some(Spot::Nowhere(line.project)),
             Self::Task(line) => Some(Spot::Task(line.id)),
             Self::Routine(line) => Some(Spot::Routine(line.id)),
-            Self::AddTask => Some(Spot::AddTask),
+            Self::AddTask(_) => Some(Spot::AddTask),
             Self::Over(over, _) => Some(Spot::Over(over.id)),
             Self::Rung(rung) => Some(Spot::Over(rung.id)),
             _ => self.session().map(Spot::Session),
@@ -240,11 +202,13 @@ impl Placed for Item {
             Self::Nowhere(line) => Place::Nowhere(line.project),
             Self::Heading(key, _) => Place::Heading(*key),
             Self::More(key, _) => Place::More(*key),
+            Self::Space(fold) => Place::Space(*fold),
+            Self::Queue(_) => Place::Queue,
             Self::QueueTop(_) => Place::QueueTop,
             Self::Task(line) => Place::Task(line.id),
             Self::Routines => Place::Routines,
             Self::Routine(line) => Place::Routine(line.id),
-            Self::AddTask => Place::AddTask,
+            Self::AddTask(_) => Place::AddTask,
             Self::Over(over, key) => Place::Over(over.id, *key),
             Self::NightTop(_) => Place::NightTop,
             Self::Rung(rung) => Place::Rung(rung.id),
@@ -260,9 +224,13 @@ impl Placed for Item {
         is_whole(self) != is_whole(was)
     }
 
+    fn has_left_its_column(&self, was: &Self) -> bool {
+        self.lane() != was.lane()
+    }
+
     fn room(&self) -> Pixels {
         let tall = self.tall().round();
-        match self.joint().ends() {
+        match self.joint().ends() && !matches!(self, Self::Space(_)) {
             true => tall + island::GAP,
             false => tall,
         }
@@ -311,6 +279,25 @@ fn collisions(
     pieces.map(Item::Collision).chain(more).collect()
 }
 
+fn spaced(items: Vec<Item>, is_lifted: impl Fn(&Item) -> bool) -> Vec<Item> {
+    let mut is_led = false;
+    let mut spaced = Vec::with_capacity(items.len());
+    for item in items {
+        if item.lane() == Lane::Ready {
+            let (fold, is_lifted) = (item.heads(), is_lifted(&item));
+            let fold = fold.filter(|_| is_led || is_lifted);
+            spaced.extend(fold.map(Item::Space));
+            is_led |= !is_lifted;
+        }
+        spaced.push(item);
+    }
+    spaced
+}
+
+pub(super) fn is_lifted(item: &Item, lay: &Lay) -> bool {
+    lay.across < 3 && item.tells_the_absence()
+}
+
 pub(super) fn items(
     cockpit: &Entity<Cockpit>,
     entries: Vec<Entry>,
@@ -323,7 +310,7 @@ pub(super) fn items(
     if cockpit.update(cx, |cockpit, _| cockpit.takes_the_unfolding()) {
         kept.update(cx, |kept, _| kept.opens([Fold::Queue, Fold::Routines]));
     }
-    let unfolded = Unfolded(kept.read(cx).0.clone());
+    let unfolded = kept.read(cx).clone();
     let needs = lay.columns(Lane::Needs, window);
     let ready = lay.columns(Lane::Ready, window);
     let mut sections = named(entries, lay.narrowest(window), window, cx);
@@ -363,7 +350,7 @@ pub(super) fn items(
         let over = queue::over(cockpit, away, key, cx);
         let is_told = night_is_told && key == HomeKey::Away;
         let mut over = over.filter(|_| !is_told).peekable();
-        let heads_a_lane = heads && Lane::of(key).key() == key;
+        let heads_a_lane = heads && key == HomeKey::Working;
         let names_the_absence = key == HomeKey::Away && has_fallen && !is_told;
         if !these.is_empty() || over.peek().is_some() || heads_a_lane || names_the_absence {
             let fold = Fold::Section(key);
@@ -386,5 +373,5 @@ pub(super) fn items(
             items.extend(queue::items(cockpit, ready, is_open, window, cx));
         }
     }
-    items
+    spaced(items, |item| is_lifted(item, lay))
 }

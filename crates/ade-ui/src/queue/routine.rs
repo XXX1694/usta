@@ -71,18 +71,18 @@ mod tests {
         for (days, english, russian) in [
             (
                 RoutineDays::Every,
-                "09:00 tomorrow, every day",
-                "завтра в 09:00, каждый день",
+                "09:00 tomorrow, every\u{a0}day",
+                "завтра в 09:00, каждый\u{a0}день",
             ),
             (
                 RoutineDays::Weekdays,
-                "09:00 on Monday, on weekdays",
-                "в понедельник в 09:00, по будням",
+                "09:00 on Monday, on\u{a0}weekdays",
+                "в понедельник в 09:00, по\u{a0}будням",
             ),
             (
                 RoutineDays::On(Weekday::Wed),
-                "09:00 on Wednesday, every week",
-                "в среду в 09:00, каждую неделю",
+                "09:00 on Wednesday, every\u{a0}week",
+                "в среду в 09:00, каждую\u{a0}неделю",
             ),
         ] {
             let routine = at_nine(days, friday);
@@ -97,8 +97,11 @@ mod tests {
         let now = noon_on(25);
         let off = at_nine(RoutineDays::On(Weekday::Mon), now).turned(false, now);
         let told = |tongue| said_in(tongue, || when(&off, now));
-        assert_eq!(told(Tongue::English), "off, on Mondays at 09:00");
-        assert_eq!(told(Tongue::Russian), "выключено, по понедельникам в 09:00");
+        assert_eq!(told(Tongue::English), "off, on\u{a0}Mondays at\u{a0}09:00");
+        assert_eq!(
+            told(Tongue::Russian),
+            "выключено, по\u{a0}понедельникам в\u{a0}09:00"
+        );
         assert_eq!(name(&off), "Check the dependencies");
     }
 

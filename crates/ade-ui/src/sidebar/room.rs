@@ -18,6 +18,10 @@ pub(crate) trait Placed: Clone {
     fn is_another_kind(&self, _was: &Self) -> bool {
         false
     }
+
+    fn has_left_its_column(&self, _was: &Self) -> bool {
+        false
+    }
 }
 
 struct Held<T> {
@@ -90,7 +94,11 @@ impl<T: Placed> Rooms<T> {
             .iter()
             .map(|line| known.get(&line.place()).copied())
             .collect();
-        let order = in_order(&places);
+        let stays = places.iter().zip(&lines).map(|(known, line)| {
+            let stays = |at: &usize| !line.has_left_its_column(&was[*at].line);
+            (*known).filter(stays)
+        });
+        let order = in_order(&stays.collect::<Vec<_>>());
         let begins = places.iter().zip(&order).zip(&lines);
         let begins = begins.filter_map(|((known, kept), line)| {
             let at = known.filter(|at| kept.is_none() && !was[*at].stay.is_gone())?;
