@@ -84,8 +84,8 @@ en = "Create it again"
 ru = "Создать заново"
 
 [left_unsaved]
-en = "Not saved yet."
-ru = "Ещё не сохранено."
+en = "Not saved."
+ru = "Не сохранено."
 
 [discard]
 en = "Discard"
@@ -125,6 +125,11 @@ ru = "Открыть в…"
 with = ["n: count"]
 en = { one = "and {n} more reason", other = "and {n} more reasons" }
 ru = { one = "и ещё {n} причина", few = "и ещё {n} причины", many = "и ещё {n} причин" }
+
+[reasons_besides]
+with = ["n: count"]
+en = { one = "{n} more reason", other = "{n} more reasons" }
+ru = { one = "Ещё {n} причина", few = "Ещё {n} причины", many = "Ещё {n} причин" }
 
 [he_joined]
 with = ["n: count", "who"]
@@ -528,7 +533,7 @@ ru = "Выражение не закончено"
 
 [hints_run_the_code]
 with = ["server"]
-en = "Show mistakes in the code? This runs {server} and code of this project."
+en = "Show mistakes in the code? This runs {server} and this project's code."
 ru = "Показывать ошибки в коде? Для этого запустится {server} и код проекта."
 
 [server_fell]
@@ -666,7 +671,7 @@ ru = "Маска не закончена"
 [searching_so_far]
 with = ["n: count"]
 en = { one = "Searching… {n} so far", other = "Searching… {n} so far" }
-ru = { one = "Идёт поиск… {n} пока", few = "Идёт поиск… {n} пока", many = "Идёт поиск… {n} пока" }
+ru = { one = "Идёт поиск, уже {n}", few = "Идёт поиск, уже {n}", many = "Идёт поиск, уже {n}" }
 
 [first_places]
 with = ["n: count"]
@@ -698,7 +703,7 @@ ru = "У секретного файла только путь"
 
 [the_old_text_will_be_seen]
 en = "Not saved: the agent will see the old text. Click to save."
-ru = "Не сохранено: агент увидит старый текст. Щёлкните, чтобы сохранить."
+ru = "Не сохранено: агент увидит старый текст. Нажмите, чтобы сохранить."
 
 [the_agent]
 en = "the agent"
@@ -726,7 +731,7 @@ ru = "Программа по умолчанию"
 [did_not_open]
 with = ["name"]
 en = "{name} did not open. Click to try again."
-ru = "{name}: не открылось. Щёлкните, чтобы попробовать ещё раз."
+ru = "{name}: не открылось. Нажмите, чтобы попробовать ещё раз."
 
 [change_the_line]
 en = "Change the line"
@@ -734,7 +739,7 @@ ru = "Править строку"
 
 [a_line_is_changed]
 en = "The line is changed. Click to undo."
-ru = "Строка изменена. Щёлкните, чтобы отменить."
+ru = "Строка изменена. Нажмите, чтобы отменить."
 
 [saved_without_a_form]
 en = "Saved as it was: the server did not format it in time"
@@ -775,7 +780,7 @@ ru = { one = "{n} файл изменён, вернуть не вышло: {name
 [changed_in_files]
 with = ["n: count"]
 en = { one = "Changed in {n} file. Click to undo.", other = "Changed in {n} files. Click to undo." }
-ru = { one = "Изменено в {n} файле. Щёлкните, чтобы отменить.", few = "Изменено в {n} файлах. Щёлкните, чтобы отменить.", many = "Изменено в {n} файлах. Щёлкните, чтобы отменить." }
+ru = { one = "Изменено в {n} файле. Нажмите, чтобы отменить.", few = "Изменено в {n} файлах. Нажмите, чтобы отменить.", many = "Изменено в {n} файлах. Нажмите, чтобы отменить." }
 
 [server_silent]
 with = ["server"]
@@ -832,7 +837,7 @@ ru = "Всё моё"
 
 [all_theirs]
 en = "All theirs"
-ru = "Взять всё чужое"
+ru = "Всё чужое"
 
 [all_from_this_mac]
 en = "All from this Mac"
@@ -873,6 +878,10 @@ ru = "Здесь пусто"
 en = "Next file"
 ru = "Следующий файл"
 
+[to_the_conflict]
+en = "Go to the conflict"
+ru = "К конфликту"
+
 [finish_the_merge]
 en = "Finish the merge"
 ru = "Завершить слияние"
@@ -886,16 +895,16 @@ en = "When Claude stops"
 ru = "Когда Claude закончит"
 
 [give_up]
-en = "Give up"
-ru = "Отказаться"
+en = "Abort the merge"
+ru = "Прервать слияние"
 
 [give_up_dots]
-en = "Give up the merge…"
-ru = "Отказаться от слияния…"
+en = "Abort the merge…"
+ru = "Прервать слияние…"
 
 [give_up_question]
-en = "Give up the merge?"
-ru = "Отказаться от слияния?"
+en = "Abort the merge?"
+ru = "Прервать слияние?"
 
 [give_up_note]
 en = "Everything goes back to before the merge. What you chose here will be lost."

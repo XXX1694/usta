@@ -16,7 +16,7 @@ ru = "Нет живого экрана, на который можно указ�
 
 [click_what_you_mean]
 en = "Click what you mean"
-ru = "Щёлкните по элементу"
+ru = "Нажмите на элемент"
 
 [reading_the_screen]
 en = "Reading the screen"
@@ -28,7 +28,7 @@ ru = "Съёмка элемента…"
 
 [screen_has_moved]
 en = "The screen has moved, click once more"
-ru = "Экран сдвинулся, щёлкните ещё раз"
+ru = "Экран сдвинулся, нажмите ещё раз"
 
 [screen_was_not_read]
 en = "The screen could not be read"

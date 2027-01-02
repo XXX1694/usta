@@ -20,6 +20,7 @@ pub(super) struct Shown<'a> {
     pub(super) is_busy: bool,
     pub(super) has_an_agent_at_work: bool,
     pub(super) is_at_an_open_file: bool,
+    pub(super) is_at_a_parted_file: bool,
     pub(super) has_unsaved: bool,
     pub(super) asks: String,
 }
@@ -31,6 +32,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         is_busy,
         has_an_agent_at_work,
         is_at_an_open_file,
+        is_at_a_parted_file,
         has_unsaved,
         ref asks,
     } = *shown;
@@ -39,9 +41,8 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
     let count = say::code::files_settled(merging.settled.len(), merging.files());
     let gives_up = Button::new(ids::MERGE_GIVE_UP)
         .label(say::code::give_up())
-        .tooltip(match has_an_agent_at_work {
-            true => say::code::when_the_agent_stops(),
-            false => say::code::give_up_dots(),
+        .when(has_an_agent_at_work, |button| {
+            button.tooltip(say::code::when_the_agent_stops())
         })
         .control(cx)
         .idle(cx, rests)
@@ -54,8 +55,12 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         .on_click(cx.listener(move |page, _, window, cx| {
             page.gives_the_merge_to_the_agent(session, window, cx);
         }));
+    let onwards = match is_at_a_parted_file {
+        true => say::code::next_file(),
+        false => say::code::to_the_conflict(),
+    };
     let next = Button::new(ids::MERGE_NEXT_FILE)
-        .label(say::code::next_file())
+        .label(onwards)
         .offered(cx.theme().foreground, cx)
         .on_click(cx.listener(move |page, _, window, cx| {
             page.goes_to_the_next_parted(session, window, cx);

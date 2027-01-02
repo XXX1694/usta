@@ -135,6 +135,7 @@ impl CodePage {
             is_busy: cockpit.git_busy(here.session),
             has_an_agent_at_work: self.someone_works_in(here.session, cx),
             is_at_an_open_file: here.left(document.path()).is_some(),
+            is_at_a_parted_file: here.is_about(document.path()),
             has_unsaved: !cockpit.unsaved_in(here.session).is_empty(),
             asks: asks_to_resolve(cockpit.state().session(here.session).map(|known| &**known)),
         };
