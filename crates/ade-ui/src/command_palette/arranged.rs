@@ -324,6 +324,20 @@ mod tests {
     }
 
     #[test]
+    fn the_row_that_leads_stands_under_its_own_heading() {
+        let commands = [section(Kind::Commands, vec![command("Commit")])];
+        let from = Sources {
+            sections: &commands,
+            earlier: &[],
+            files: &[],
+            recent: &[],
+        };
+        let arranged = arranged(&from, &Sought::new("comm"), None, &HashSet::new());
+        assert_eq!(arranged.sections[0].title, "Best match");
+        assert_eq!(arranged.sections[0].rows.len(), 1);
+    }
+
+    #[test]
     fn a_long_group_is_short_until_it_is_opened() {
         let files: Vec<Rc<Row>> = (0..30)
             .map(|at| file(&format!("lib/file_{at}.dart")))

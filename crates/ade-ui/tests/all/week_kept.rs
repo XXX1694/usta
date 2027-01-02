@@ -96,7 +96,10 @@ fn the_chapter_says_how_many_answers_are_kept_and_when_the_card_stays_away(
     let limit = format!("The last {KEPT_ANSWERS} answers are kept");
     assert!(told.contains(&limit), "{told}");
     assert!(told.starts_with("Answers never leave this Mac."), "{told}");
-    assert!(told.contains("older ones leave by themselves"), "{told}");
+    assert!(
+        told.contains("older ones are deleted by themselves"),
+        "{told}"
+    );
     assert!(told.contains("works or waits for you"), "{told}");
 }
 
@@ -218,7 +221,7 @@ fn all_answers_are_forgotten_only_after_the_person_said_so(cx: &mut TestAppConte
     });
     click(ids::SETTINGS_FORGET_ANSWERS, cx);
     let asked = label(cx, ids::QUESTION_NOTE);
-    let leave = "They leave this Mac for good. Copy them first if you want to keep them.";
+    let leave = "They are deleted for good. Copy them first if you want to keep them.";
     assert_eq!(asked.as_deref(), Some(leave), "the person is asked first");
     assert_eq!(kept_words(&kept).len(), 2, "nothing went yet");
     click(ids::QUESTION_CANCEL, cx);

@@ -24,8 +24,8 @@ en = "Forget all the numbers?"
 ru = "Забыть все числа?"
 
 [numbers_leave_for_good]
-en = "The counts of every week leave this Mac for good. Copy them first if you want to keep them."
-ru = "Числа за все недели уйдут с этого Mac насовсем. Сначала скопируйте их, если хотите сохранить."
+en = "The counts of every week are deleted for good. Copy them first if you want to keep them."
+ru = "Числа за все недели удалятся насовсем. Сначала скопируйте их, если хотите сохранить."
 
 [nothing_counted]
 en = "Nothing is counted yet."
@@ -94,8 +94,8 @@ ru = "Ответы не уходят с этого Mac"
 
 [asks_when]
 with = ["n: count"]
-en = { one = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last answer is kept, older ones leave by themselves", other = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last {n} answers are kept, older ones leave by themselves" }
-ru = { one = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последний {n} ответ хранится, более старые уходят сами", few = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответа хранятся, более старые уходят сами", many = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответов хранятся, более старые уходят сами" }
+en = { one = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last answer is kept, older ones are deleted by themselves", other = "A card on Home, at most once in seven days, never while an agent works or waits for you and never at night. The last {n} answers are kept, older ones are deleted by themselves" }
+ru = { one = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последний {n} ответ хранится, более старые удаляются сами", few = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответа хранятся, более старые удаляются сами", many = "Карточка на Главной, не чаще раза в семь дней. Её нет, пока агент работает или ждёт вас, и ночью. Последние {n} ответов хранятся, более старые удаляются сами" }
 
 [no_answers]
 en = "No answers yet."
@@ -124,8 +124,8 @@ en = { one = "Forget the answer?", other = "Forget all {n} answers?" }
 ru = { one = "Забыть {n} ответ?", few = "Забыть все {n} ответа?", many = "Забыть все {n} ответов?" }
 
 [answers_leave_for_good]
-en = "They leave this Mac for good. Copy them first if you want to keep them."
-ru = "Они уйдут с этого Mac насовсем. Сначала скопируйте их, если хотите сохранить."
+en = "They are deleted for good. Copy them first if you want to keep them."
+ru = "Они удалятся насовсем. Сначала скопируйте их, если хотите сохранить."
 
 [not_forgotten]
 en = "Could not be forgotten. Details are in the log."

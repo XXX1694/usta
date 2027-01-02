@@ -194,7 +194,8 @@ fn the_question_counts_what_goes_on() {
             ..Staying::default()
         };
         let (_, note, _) = staying.words().unwrap();
-        assert_eq!(note, format!("They go on without the window. {more}"));
+        let told = format!("They go on without the window. {more} Stopping pauses the queue.");
+        assert_eq!(note, told);
     }
     let left_behind = Staying {
         working: 1,

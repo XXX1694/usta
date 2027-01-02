@@ -5,6 +5,7 @@ use ade_ui::{ids, prefs, toasts};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
+use crate::support::pointer::bounds;
 use crate::support::stored::stand_at_a_host;
 use crate::support::{cockpit, feed, frame, open, project, session};
 
@@ -58,6 +59,23 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_CLOSED, cx));
     frame(cx);
     assert!(!is_on(cx));
+}
+
+#[gpui_kit::test]
+fn the_words_behind_more_scroll_in_a_small_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(880.), px(4000.)));
+    let settings = cockpit(&shell, cx);
+    settings.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_LID_MORE, cx));
+    frame(cx);
+    let tall = bounds(cx, ids::SETTINGS_LID_TOLD).expect("the words behind More");
+    cx.simulate_resize(size(px(880.), px(500.)));
+    frame(cx);
+    let short = bounds(cx, ids::SETTINGS_LID_TOLD).expect("they stay open");
+    assert!(short.size.height < tall.size.height, "{short:?} {tall:?}");
+    assert!(short.size.height < px(250.), "{short:?}");
 }
 
 #[gpui_kit::test]

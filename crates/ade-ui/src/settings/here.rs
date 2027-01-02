@@ -62,7 +62,7 @@ impl Read {
 
 enum Known {
     Reading,
-    Read(Read),
+    Read(Box<Read>),
     Failed,
 }
 
@@ -77,10 +77,10 @@ impl Kept {
         let this = Week::of(time::now(), &Local);
         let read = cx.background_spawn(async move {
             let Some(store) = store else {
-                return Known::Read(Read::of(Vec::new(), Vec::new(), this));
+                return Known::Read(Box::new(Read::of(Vec::new(), Vec::new(), this)));
             };
             match (store.opened_by_week(), store.answers_of_the_weeks()) {
-                (Ok(opened), Ok(answers)) => Known::Read(Read::of(opened, answers, this)),
+                (Ok(opened), Ok(answers)) => Known::Read(Box::new(Read::of(opened, answers, this))),
                 (Err(error), _) | (_, Err(error)) => {
                     tracing::warn!(%error, "what the week holds is not known");
                     Known::Failed
@@ -104,7 +104,7 @@ impl Kept {
         let known = std::mem::replace(&mut self.known, Known::Reading);
         self.known = match known {
             Known::Read(read) if read.told.this != this => {
-                Known::Read(Read::of(read.opened, read.answers, this))
+                Known::Read(Box::new(Read::of(read.opened, read.answers, this)))
             }
             known => known,
         };
@@ -113,7 +113,7 @@ impl Kept {
     fn has_forgotten(&mut self, forgotten: &WeekAsk) {
         let known = std::mem::replace(&mut self.known, Known::Reading);
         self.known = match known {
-            Known::Read(read) => Known::Read(read.without(forgotten)),
+            Known::Read(read) => Known::Read(Box::new(read.without(forgotten))),
             known => known,
         };
     }
