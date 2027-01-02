@@ -36,8 +36,9 @@ pub(super) fn decide(
         let under = told.take();
         v_flex()
             .when(under.is_some(), |own| own.flex_1().min_w(press::LASTING))
+            .max_w_full()
             .gap(space::S1)
-            .child(row([button]))
+            .child(row([button]).max_w_full())
             .children(under)
     });
     let part = || {
@@ -78,6 +79,18 @@ pub(super) fn sends(
         .on_click(cx.listener(move |this, click: &ClickEvent, window, cx| {
             this.refuse_with_words(&request, Some(click), window, cx);
         }))
+}
+
+pub(super) fn wrapping(button: Button, label: String) -> Button {
+    let told = SharedString::from(label.clone());
+    button
+        .accessibility_label(label)
+        .h_auto()
+        .min_h(press::TALL)
+        .py(space::S1)
+        .max_w_full()
+        .flex_shrink_1()
+        .child(div().min_w_0().whitespace_normal().text_left().child(told))
 }
 
 pub(super) fn explained(button: Button, what_follows: impl Into<SharedString>) -> Button {

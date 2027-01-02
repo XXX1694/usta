@@ -1,5 +1,5 @@
 use ade_words::{self as say, Tongue};
-use gpui_kit::component::input::InputState;
+use gpui_kit::component::input::{InputState, TextareaState};
 use gpui_kit::component::set_locale;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Global, Window};
@@ -68,6 +68,30 @@ pub(crate) fn field(
         .detach();
         InputState::new(window, cx).placeholder(hint())
     })
+}
+
+pub(crate) fn growing_field(
+    hint: fn() -> &'static str,
+    most_lines: usize,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<TextareaState> {
+    cx.new(|cx: &mut Context<TextareaState>| {
+        cx.observe_global_in::<Spoken>(window, move |field, window, cx| {
+            field.set_placeholder(hint(), window, cx);
+        })
+        .detach();
+        answering(most_lines, window, cx).placeholder(hint())
+    })
+}
+
+pub(crate) fn answering(
+    most_lines: usize,
+    window: &mut Window,
+    cx: &mut Context<TextareaState>,
+) -> TextareaState {
+    let field = TextareaState::new(window, cx).auto_grow(1, most_lines);
+    field.submit_on_enter(true)
 }
 
 #[cfg(target_os = "macos")]

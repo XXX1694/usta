@@ -251,6 +251,7 @@ impl Cockpit {
         self.backs.forget(id);
         self.hunts.forget(id);
         self.links.forget(id);
+        self.forgets_what_was_said(id);
         self.side_talks.forget(id);
         self.forge.forget(id);
         self.repairs.forget(id);

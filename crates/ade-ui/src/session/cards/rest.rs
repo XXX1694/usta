@@ -151,6 +151,22 @@ impl SessionView {
         self.is_drawn(card, cx) && rest.is_some_and(|rest| rest.is_meant(click, now(cx)))
     }
 
+    pub(super) fn refuse_as_written(
+        &mut self,
+        card: EventId,
+        click: Option<&ClickEvent>,
+        refusal: UserReply,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if click.is_some() {
+            self.reply_if_meant(card, click, refusal, window, cx);
+        } else if self.is_drawn(card, cx) {
+            self.spend_enter(true, cx);
+            self.reply(card, refusal, window, cx);
+        }
+    }
+
     pub(super) fn reply_if_meant(
         &mut self,
         card: EventId,

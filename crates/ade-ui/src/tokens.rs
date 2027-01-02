@@ -350,6 +350,7 @@ pub mod press {
     pub const DOTS: Size = at(34.);
     pub const ANSWER: Size = at(68.);
     pub const LASTING: Size = at(150.);
+    pub const TALL: Size = at(32.);
 }
 
 pub mod width {

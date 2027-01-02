@@ -1,8 +1,9 @@
+use std::collections::HashMap;
 use std::time::Duration;
 
 use ade_core::{AgentKind, Cause, SessionId, TaskSession, UserReply, time};
 use chrono::{DateTime, Utc};
-use gpui_kit::{App, Context, Task};
+use gpui_kit::{App, Context, SharedString, Task};
 
 use super::{Change, Cockpit, SendBlock, nothing_was_said};
 
@@ -48,11 +49,42 @@ fn is_answered(session: &TaskSession, sent: &Sent) -> bool {
         || session.turn_started_at.is_some_and(|turn| turn >= sent.at)
 }
 
+pub(super) type SaidBack = HashMap<(SessionId, String), SharedString>;
+
 impl Cockpit {
+    fn keeps_what_was_said(&self, reply: &UserReply) {
+        let UserReply::Permission {
+            session_id,
+            request_id,
+            reason,
+            ..
+        } = reply
+        else {
+            return;
+        };
+        let request = (*session_id, request_id.clone());
+        let mut said = self.links.said_back.borrow_mut();
+        match reason.as_deref().map(str::trim) {
+            Some(words) if !words.is_empty() => said.insert(request, words.to_owned().into()),
+            _ => said.remove(&request),
+        };
+    }
+
+    pub(super) fn forgets_what_was_said(&self, id: SessionId) {
+        let mut said = self.links.said_back.borrow_mut();
+        said.retain(|(session, _), _| *session != id);
+    }
+
+    pub(crate) fn said_back(&self, session: SessionId, request: &str) -> Option<SharedString> {
+        let said = self.links.said_back.borrow();
+        said.get(&(session, request.to_owned())).cloned()
+    }
+
     pub fn reply(&self, reply: UserReply) -> bool {
         match &self.bus {
             Some(bus) => {
                 self.notes_the_answer(&reply);
+                self.keeps_what_was_said(&reply);
                 bus.publish_reply(reply);
                 true
             }
