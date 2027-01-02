@@ -44,13 +44,13 @@ fn parts(shares: &Shares, cx: &App) -> [Part; 4] {
             id: "usta",
             name: say::knowledge::usta(),
             tokens: shares.usta,
-            ink: fill::idle(cx),
+            ink: cx.theme().muted_foreground,
         },
         Part {
             id: "rest",
             name: say::knowledge::claude_code_and_tools(),
             tokens: shares.rest,
-            ink: fill::at_rest(cx),
+            ink: fill::the_rest(cx),
         },
     ]
 }
@@ -116,6 +116,7 @@ pub(super) fn strip(looked: &Looked, leaf: Leaf, cx: &App) -> Div {
         .id(ids::KNOWLEDGE_STRIP)
         .w_full()
         .h(space::S1)
+        .gap(space::S0_5)
         .role(Role::Image)
         .aria_label(SharedString::from(told))
         .children(shown.iter().map(|part| {
@@ -160,7 +161,11 @@ mod tests {
 
     use super::{headline, parts};
     use crate::ids;
-    use crate::look::{self, pairs::MARK, shade::ratio};
+    use crate::look::{
+        self,
+        pairs::{LEVELS, MARK},
+        shade::{apart, over, ratio},
+    };
     use crate::tokens::size;
 
     const COLUMN: Pixels = px(552.);
@@ -207,6 +212,13 @@ mod tests {
                 assert!(seen.iter().all(|by| *by >= MARK), "{}: {seen:?}", look.id);
                 let falls = seen.windows(2).all(|pair| pair[0] > pair[1]);
                 assert!(falls, "{}: {seen:?}", look.id);
+                let on_the_page = |ink| over(ink, page);
+                let steps = parts
+                    .windows(2)
+                    .map(|pair| apart(on_the_page(pair[0].ink), on_the_page(pair[1].ink)));
+                let steps: Vec<f32> = steps.collect();
+                let told_apart = steps.iter().all(|step| *step >= LEVELS * 1.5);
+                assert!(told_apart, "{}: {steps:?} {seen:?}", look.id);
             }
         });
     }
