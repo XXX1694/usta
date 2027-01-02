@@ -24,7 +24,7 @@ The box under the chat is an island of its own. It takes words, files, commands 
 
 - `cmd-l` puts the keyboard there. A click on a session does it too.
 - The plus holds `Add files…`, `Start goal`, `Ask on the side`, `Compact context`, `Review changes`, `Security review`, `Write CLAUDE.md`, `Clear conversation`.
-- `Save as a request` stands in the plus while something is written, and in the menu of a sent message.
+- `Save the message` stands in the plus while something is written, and in the menu of a sent message.
 - Press ⌘D anywhere in the window, or click the microphone mark next to the plus, and talk; press again to end.
 - `escape` in the box or `cmd-shift-.` anywhere stops the agent.
 

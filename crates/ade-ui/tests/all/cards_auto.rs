@@ -234,6 +234,9 @@ fn beside_the_text_of_others_auto_is_offered_once_it_is_trusted(cx: &mut TestApp
     }
 }
 
+const INSIDE: Pixels = px(16.);
+const BETWEEN: Pixels = px(4.);
+
 #[gpui_kit::test]
 fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
     let desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
@@ -263,8 +266,13 @@ fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
             let follows = always.left() >= auto.right() && always.top() == auto.top();
             let is_under = always.top() >= auto.bottom() && always.left() == auto.left();
             assert!(follows || is_under, "{told}: {auto:?} {always:?}");
-            let has_room = wide > 1_000. && tongue != Tongue::Kazakh;
-            assert!(follows || !has_room, "{told}: there is room for one line");
+            let card = bounds(desk.cx, ids::permission_card(card)).expect("the card");
+            let line = card.right() - auto.left() - INSIDE;
+            let takes = auto.size.width + BETWEEN + always.size.width;
+            assert!(
+                follows == (takes <= line),
+                "{told}: {takes:?} of {line:?}, in one line: {follows}"
+            );
         }
     }
 }

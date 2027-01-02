@@ -5,8 +5,8 @@ ru = "В этой рабочей копии нет {name}"
 
 [git_ignores_it]
 with = ["names"]
-en = "Git ignores such files, so they stayed in the project: {names}. Usta can list them in .worktreeinclude, and every worktree will get them."
-ru = "Git такие файлы не хранит, они остались в проекте: {names}. Usta может вписать их в .worktreeinclude, и они будут в каждой рабочей копии."
+en = "Git ignores such files, so they stayed in the project: {names}. Usta can list them in .worktreeinclude: this worktree and new ones will get them."
+ru = "Git такие файлы не хранит, они остались в проекте: {names}. Usta может вписать их в .worktreeinclude: их получат эта рабочая копия и новые."
 
 [bring_them]
 en = "Bring them along"

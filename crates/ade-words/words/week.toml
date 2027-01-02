@@ -12,7 +12,7 @@ ru = "Числа не уходят с этого Mac"
 
 [counts_stay]
 with = ["parts"]
-en = "Counted by week: {parts}"
+en = "Opens counted by week: {parts}"
 ru = "Считаются открытия за неделю: {parts}"
 
 [forget_the_numbers]

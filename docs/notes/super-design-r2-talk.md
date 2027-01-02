@@ -3,7 +3,7 @@
 - The name of a password field in a preview always says that its value is hidden, also beside a small phone with large text.
 - A request that does not fit ends with a whole line at every density and every size of the text, and code breathes with the density everywhere.
 - What `Stop asking (Auto)` and `Always allow` will do is explained below them, so the explanation no longer covers `Allow` and `Deny`.
-- In Russian a rule for the future is told in the future, and the button reads "Больше не спрашивать (Авто)".
+- In Russian a rule for the future is told in the future, and the button reads "Не спрашивать (Авто)".
 - The line under the name of a chat counts messages: "4 messages".
 - The edits of one request lead back to `All changes`.
 - The search for what broke the tests calls them tests, as the line above it does.
