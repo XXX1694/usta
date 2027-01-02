@@ -344,8 +344,8 @@ mod tests {
         later.after = TaskAfter::Time(time::now() + chrono::TimeDelta::hours(3));
         let (first, second) = (task("Receipts", 1), task("Swims", 2));
         let queued = knowing([&later, &first, &second]);
-        assert_eq!(reason(&first, &queued), "next, when a place is free");
-        assert_eq!(reason(&second, &queued), "when a place is free");
+        assert_eq!(reason(&first, &queued), "next");
+        assert_eq!(reason(&second, &queued), "when one finishes");
     }
 
     #[test]

@@ -16,7 +16,7 @@ use super::held::Held;
 use super::keys::{Keys, Spot};
 use super::lanes::{Lane, Lay};
 use super::leaf::Columns;
-use super::line::{line_frame, on_a_sheet, with_room};
+use super::line::{on_a_sheet, part_frame, with_room};
 use super::queue;
 use super::rows::Rows;
 use super::sections::{Fold, Item, Place, Unfolded};
@@ -25,7 +25,6 @@ use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::motion::{Reveal, now};
 use crate::sidebar::{Block, Growth, Placed as _, Rooms, Stay};
-use crate::surface::Joint;
 use crate::tokens::{Type, home, space};
 use crate::widgets::inline_icon;
 use crate::{fill, ids};
@@ -86,10 +85,10 @@ impl Flow<'_> {
                 };
                 under(above, head.drawn(aside, cx))
             }
-            Item::More(key, rest) => self.more(*key, (*rest, item.tall()), window, cx),
+            Item::More(key, rest) => self.more(*key, *rest, item, window, cx),
             Item::QueueTop(top) => {
                 let top = top.drawn(cockpit, cx);
-                on_a_sheet(Joint::Alone, top, cx).into_any_element()
+                on_a_sheet(item.joint(), top, cx).into_any_element()
             }
             Item::Task(line) => line.drawn(cockpit, keys, window, cx),
             Item::Routines => {
@@ -104,8 +103,7 @@ impl Flow<'_> {
             Item::AddTask => queue::add_task(cockpit, keys, window, cx),
             Item::NightTop(top) => {
                 let top = top.drawn(cockpit, self.away, self.band, window, cx);
-                let top = div().pl(home::SIGNS).child(top);
-                on_a_sheet(Joint::Alone, top, cx).into_any_element()
+                on_a_sheet(item.joint(), top, cx).into_any_element()
             }
             Item::Rung(rung) => rung.drawn(cockpit, keys, window, cx),
         };
@@ -130,7 +128,8 @@ impl Flow<'_> {
     fn more(
         &self,
         key: Fold,
-        (rest, height): (Option<usize>, Pixels),
+        rest: Option<usize>,
+        item: &Item,
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
@@ -162,9 +161,17 @@ impl Flow<'_> {
             .test_support()
             .map(|row| self.keys.stop(spot, row, cx));
         let frame = ids::home_more_line(key.name());
-        line_frame(frame, height, self.keys, spot, window, cx)
-            .child(row)
-            .into_any_element()
+        part_frame(
+            frame,
+            item.joint(),
+            item.tall(),
+            self.keys,
+            spot,
+            window,
+            cx,
+        )
+        .child(row)
+        .into_any_element()
     }
 
     fn block(

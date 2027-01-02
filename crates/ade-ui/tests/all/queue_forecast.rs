@@ -116,8 +116,8 @@ fn the_head_of_the_queue_tells_the_forecast_of_the_history(cx: &mut TestAppConte
     let told = waits_for_a_word(cx);
     assert_eq!(
         told,
-        "The queue takes about 15–15% of the 5-hour limit. \
-         Probably not before your 20%: “Invoices”."
+        "The queue takes about 15% of the 5-hour limit. \
+         May not run before your 20% is reached: “Invoices”."
     );
     let store = Store::open(&stand.file()).unwrap();
     let now = time::now();
@@ -149,11 +149,12 @@ fn the_head_of_the_queue_tells_the_forecast_of_the_history(cx: &mut TestAppConte
 }
 
 #[gpui_kit::test]
-fn after_a_few_tasks_the_queue_says_that_it_knows_too_little(cx: &mut TestAppContext) {
+fn after_a_few_tasks_the_queue_keeps_its_forecast_to_itself(cx: &mut TestAppContext) {
     let (stand, harbor, cx) = a_queue_after(2, 70, cx);
     adds(&stand, &harbor, &["Receipts"], cx);
-    assert_eq!(
-        waits_for_a_word(cx),
-        "Too little data for a forecast: 2 finished tasks on Opus, 5 are needed."
-    );
+    wait_until(cx, "the queue to count", |cx| {
+        let cockpit = &stand.cockpit;
+        cockpit.read_with(cx, |it, _| it.forecast_of_the_queue().is_some())
+    });
+    assert_eq!(foretold(cx), None);
 }

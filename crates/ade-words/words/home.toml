@@ -122,8 +122,8 @@ ru = "Не проверено"
 
 [steps_left]
 with = ["n: count"]
-en = { one = "{n} step left", other = "{n} steps left" }
-ru = { one = "Остался {n} шаг", few = "Осталось {n} шага", many = "Осталось {n} шагов" }
+en = { one = "{n} step still open", other = "{n} steps still open" }
+ru = { one = "Не закрыт {n} шаг", few = "Не закрыто {n} шага", many = "Не закрыто {n} шагов" }
 
 [review]
 en = "Review"

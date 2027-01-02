@@ -136,7 +136,7 @@ impl NewTaskForm {
             Button::new(ids::NEW_TASK_TONIGHT)
                 .label(say::queue::overnight_at_two())
                 .tooltip(say::queue::starts_while_you_sleep())
-                .word(cx.theme().muted_foreground, cx)
+                .word(crate::fill::control(cx), cx)
                 .on_click(cx.listener(|form, _, _, cx| {
                     form.start = Start::At;
                     form.problem = None;

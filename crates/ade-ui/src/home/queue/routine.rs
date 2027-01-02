@@ -15,10 +15,11 @@ use gpui_kit::{
 };
 
 use super::super::keys::{Acts, Keys, Spot};
-use super::super::line::{line_frame, sign};
-use super::task::entry;
+use super::super::line::{part_frame, sign};
+use super::task::{entry, lines_of, of_its_project, over_the_name};
 use crate::cockpit::Cockpit;
 use crate::queue::routine;
+use crate::surface::Joint;
 use crate::tokens::{Type, home, press, share, size, space};
 use crate::widgets::ROW_GROUP;
 use crate::words::Words as _;
@@ -31,7 +32,10 @@ pub(in crate::home) struct Line {
     name: SharedString,
     when: SharedString,
     project: SharedString,
+    said: SharedString,
+    lines: usize,
     is_leaving: bool,
+    pub(in crate::home) joint: Joint,
 }
 
 fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Context<Cockpit>) {
@@ -39,20 +43,32 @@ fn turns(cockpit: &mut Cockpit, id: RoutineId, on: bool, cx: &mut gpui_kit::Cont
 }
 
 impl Line {
-    pub(super) fn of(known: &Arc<Routine>, cockpit: &Cockpit) -> Self {
+    pub(super) fn of(
+        (known, joint): (&Arc<Routine>, Joint),
+        room: Pixels,
+        cockpit: &Cockpit,
+        window: &Window,
+        cx: &App,
+    ) -> Self {
         let project = cockpit.state().project(known.project());
+        let project: SharedString = project.map(|it| it.name.clone()).unwrap_or_default().into();
+        let when: SharedString = routine::when(known, time::now()).into();
+        let said = of_its_project(&project, &when);
         Self {
             id: known.id,
             is_on: known.is_on,
             name: routine::name(known).into(),
-            when: routine::when(known, time::now()).into(),
-            project: project.map(|it| it.name.clone()).unwrap_or_default().into(),
+            when,
+            project,
+            lines: lines_of(&said, room - home::BESIDE_A_ROUTINE, window, cx),
+            said,
             is_leaving: cockpit.is_leaving_its_schedule(known.id),
+            joint,
         }
     }
 
     pub(in crate::home) fn height(&self) -> Pixels {
-        home::LINE_TWO.px()
+        home::LINE_TWO.px() + size::META_LINE.px() * (self.lines - 1) as f32
     }
 
     fn spoken(&self) -> SharedString {
@@ -79,14 +95,19 @@ impl Line {
         let row = h_flex().id(ids::routine(id)).size_full();
         let row = keys
             .walkable(row, spot, self.spoken(), press, cx)
-            .gap(space::S4)
-            .child(sign(self.switch(cockpit, cx)))
+            .gap(space::S2)
+            .child(
+                sign(h_flex().h(size::BODY_LINE).child(self.switch(cockpit, cx)))
+                    .w(home::SWITCH)
+                    .items_start()
+                    .pt(over_the_name()),
+            )
             .child(self.words(cx))
             .child(self.last_place(cockpit, acts, cx))
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::routine_line(id);
-        let line = line_frame(frame, self.height(), keys, spot, window, cx)
+        let line = part_frame(frame, self.joint, self.height(), keys, spot, window, cx)
             .on_key_down(move |event, _, cx| {
                 let pressed = &event.keystroke;
                 if pressed.key == "backspace" && !pressed.modifiers.modified() {
@@ -128,10 +149,10 @@ impl Line {
 
     fn words(&self, cx: &App) -> Div {
         let theme = cx.theme();
-        let (ink, when) = match (self.is_leaving, self.is_on) {
+        let (ink, said) = match (self.is_leaving, self.is_on) {
             (true, _) => (theme.muted_foreground, say::queue::removed().into()),
-            (false, true) => (theme.foreground, self.when.clone()),
-            (false, false) => (theme.muted_foreground, self.when.clone()),
+            (false, true) => (theme.foreground, self.said.clone()),
+            (false, false) => (theme.muted_foreground, self.said.clone()),
         };
         let name = div()
             .min_w_0()
@@ -141,23 +162,17 @@ impl Line {
             .text_color(ink)
             .child(self.name.clone())
             .test_text(self.name.clone());
-        let quiet = |text: SharedString| {
-            div()
-                .truncate()
-                .type_meta()
-                .tabular()
-                .text_color(theme.muted_foreground)
-                .child(text.clone())
-                .test_text(text)
-        };
-        let words = |words: Div| words.flex_1().min_w_0();
-        words(v_flex()).child(name).child(
-            h_flex()
-                .min_w_0()
-                .gap(space::S2)
-                .child(quiet(when))
-                .child(quiet(self.project.clone()).flex_none()),
-        )
+        let said = div()
+            .w_full()
+            .h(size::META_LINE * self.lines as f32)
+            .line_clamp(self.lines)
+            .text_ellipsis()
+            .type_meta()
+            .tabular()
+            .text_color(theme.muted_foreground)
+            .child(said.clone())
+            .test_text(said);
+        v_flex().flex_1().min_w_0().child(name).child(said)
     }
 
     fn last_place(&self, cockpit: &Entity<Cockpit>, acts: Acts, cx: &App) -> Div {

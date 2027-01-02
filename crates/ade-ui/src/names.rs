@@ -1,5 +1,5 @@
 use gpui_kit::component::ActiveTheme;
-use gpui_kit::{App, FontWeight, Pixels, SharedString, Window};
+use gpui_kit::{App, FontWeight, Pixels, SharedString, TextRun, Window};
 
 use crate::tokens::tabular_figures;
 
@@ -134,14 +134,29 @@ impl Script {
         }
     }
 
-    pub fn reaches(self, text: &str, window: &Window, cx: &App) -> Pixels {
+    pub fn lines(self, text: &str, room: Pixels, window: &Window, cx: &App) -> usize {
+        let run = self.run(text, window, cx);
+        let system = window.text_system();
+        let shaped = system.shape_text(text.to_owned().into(), self.size, &[run], Some(room), None);
+        let lines = shaped.map(|lines| {
+            let lines = lines.iter().map(|line| line.wrap_boundaries().len() + 1);
+            lines.sum()
+        });
+        lines.unwrap_or(1)
+    }
+
+    fn run(self, text: &str, window: &Window, cx: &App) -> TextRun {
         let mut style = window.text_style();
         style.font_family = cx.theme().font_family.clone();
         style.font_weight = self.weight;
         if self.is_tabular {
             style.font_features = tabular_figures();
         }
-        let run = style.to_run(text.len());
+        style.to_run(text.len())
+    }
+
+    pub fn reaches(self, text: &str, window: &Window, cx: &App) -> Pixels {
+        let run = self.run(text, window, cx);
         let text = SharedString::from(text.replace('\n', " "));
         let system = window.text_system();
         system.shape_line(text, self.size, &[run], None).width

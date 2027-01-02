@@ -8,7 +8,7 @@ mod task;
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueuedTask, SessionId};
-use gpui_kit::{App, Entity, Window};
+use gpui_kit::{App, Entity, Pixels, Window};
 
 use self::head::Top;
 use self::task::Line;
@@ -17,6 +17,7 @@ use super::leaf::Columns;
 use super::sections::{Fold, Item};
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, HomeKey};
+use crate::surface::Joint;
 use crate::tokens::home;
 
 pub(super) use add::add_task;
@@ -88,7 +89,7 @@ pub(super) fn items(
     let view = cockpit.read(cx);
     let tasks = listed(view);
     let all = tasks.len();
-    let routines = routines(view, is_open(Fold::Routines));
+    let routines = routines(is_open(Fold::Routines), columns.text, view, window, cx);
     if all == 0 && routines.is_empty() && !may_begin(view) {
         return Vec::new();
     }
@@ -117,7 +118,13 @@ pub(super) fn items(
     items
 }
 
-fn routines(cockpit: &Cockpit, is_whole: bool) -> Vec<Item> {
+fn routines(
+    is_whole: bool,
+    room: Pixels,
+    cockpit: &Cockpit,
+    window: &Window,
+    cx: &App,
+) -> Vec<Item> {
     let known = cockpit.state().queue().routines();
     let all = known.len();
     if all == 0 || !Part::Schedule.is_open() {
@@ -125,8 +132,11 @@ fn routines(cockpit: &Cockpit, is_whole: bool) -> Vec<Item> {
     }
     let rest = all.saturating_sub(home::ROUTINES_AT_ONCE);
     let shown = all - if is_whole { 0 } else { rest };
-    let lines = known.iter().take(shown);
-    let lines = lines.map(|routine| Item::Routine(RoutineLine::of(routine, cockpit)));
+    let lines = known.iter().take(shown).enumerate();
+    let lines = lines.map(|(at, routine)| {
+        let joint = Joint::at(at, shown + usize::from(rest > 0));
+        Item::Routine(RoutineLine::of((routine, joint), room, cockpit, window, cx))
+    });
     let more = || Item::More(Fold::Routines, (!is_whole).then_some(rest));
     let heading = std::iter::once(Item::Routines);
     heading.chain(lines).chain((rest > 0).then(more)).collect()

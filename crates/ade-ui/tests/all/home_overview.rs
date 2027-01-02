@@ -77,11 +77,10 @@ fn the_overview_says_what_the_sessions_of_home_stand_at(cx: &mut TestAppContext)
     }
     let without = bounds(cx, ids::branch_on_home(asks.id));
     assert_eq!(without, None, "a session without a branch has no row");
-    let limits = said_in(cx, ids::HOME_SPEND);
     assert_eq!(
-        limits,
-        ["5h 41%", "week 18%"],
-        "each limit once, and no cost"
+        bounds(cx, ids::HOME_SPEND),
+        None,
+        "the strip says the limits, and there is no cost"
     );
     ready.spent = Some(Spent {
         dollars: 2.5,
@@ -91,9 +90,9 @@ fn the_overview_says_what_the_sessions_of_home_stand_at(cx: &mut TestAppContext)
     feed(&shell, cx, vec![told(&ready)]);
     pass(SETTLED, cx);
     let spend = said_in(cx, ids::HOME_SPEND);
-    assert_eq!(spend.len(), 3, "{spend:?}");
+    assert_eq!(spend.len(), 1, "{spend:?}");
     assert!(
-        spend[2].contains("2.50"),
+        spend[0].contains("2.50"),
         "what these sessions cost: {spend:?}"
     );
 }

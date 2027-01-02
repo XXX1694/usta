@@ -31,7 +31,7 @@ fn what_it_takes_is_said_as_the_drawing_says_it() {
         both(&knows(4.4, 8., 34)),
         [
             "About 4–8% of the 5-hour limit. Used now: 34%.",
-            "Примерно 4–8\u{a0}% пятичасового лимита. Сейчас занято 34\u{a0}%.",
+            "Примерно 4–8% пятичасового лимита. Сейчас занято 34%.",
         ]
     );
     let near = knows(39.6, 52., 34);

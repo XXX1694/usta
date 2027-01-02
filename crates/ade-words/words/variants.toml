@@ -39,33 +39,33 @@ en = "Add to the queue"
 ru = "В очередь"
 
 [takes_five_hours]
-with = ["low", "high", "used"]
-en = "About {low}–{high}% of the 5-hour limit. Used now: {used}%."
-ru = "Примерно {low}–{high}\u00A0% пятичасового лимита. Сейчас занято {used}\u00A0%."
+with = ["share", "used"]
+en = "About {share}% of the 5-hour limit. Used now: {used}%."
+ru = "Примерно {share}% пятичасового лимита. Сейчас занято {used}%."
 
 [takes_the_week]
-with = ["low", "high", "used"]
-en = "About {low}–{high}% of the weekly limit. Used now: {used}%."
-ru = "Примерно {low}–{high}\u00A0% недельного лимита. Сейчас занято {used}\u00A0%."
+with = ["share", "used"]
+en = "About {share}% of the weekly limit. Used now: {used}%."
+ru = "Примерно {share}% недельного лимита. Сейчас занято {used}%."
 
 [from_all_projects]
 en = "Counted from all your projects."
 ru = "Посчитано по всем проектам."
 
 [may_reach]
-with = ["low", "high", "kept"]
-en = "About {low}–{high}%, may reach your {kept}%."
-ru = "Примерно {low}–{high}\u00A0%, может дойти до ваших {kept}\u00A0%."
+with = ["share", "kept"]
+en = "About {share}%, may reach your {kept}%."
+ru = "Примерно {share}%, может дойти до ваших {kept}%."
 
 [may_use_up]
-with = ["low", "high"]
-en = "About {low}–{high}%, may use the plan up."
-ru = "Примерно {low}–{high}\u00A0%, план может кончиться."
+with = ["share"]
+en = "About {share}%, may use the plan up."
+ru = "Примерно {share}%, план может кончиться."
 
 [takes_dollars]
-with = ["low", "high"]
-en = "About ${low}–{high}."
-ru = "Примерно {low}–{high}\u00A0$."
+with = ["share"]
+en = "About ${share}."
+ru = "Примерно {share}\u00A0$."
 
 [without_one]
 with = ["no", "model"]
@@ -84,7 +84,7 @@ ru = "Пока не знаем: Usta ещё мало видела, как рас
 [used_now]
 with = ["used"]
 en = "Used now: {used}%."
-ru = "Сейчас занято {used}\u00A0%."
+ru = "Сейчас занято {used}%."
 
 [will_not_be_there]
 with = ["n: count"]
@@ -366,9 +366,9 @@ en = "Open the chat"
 ru = "Открыть чат"
 
 [expected_and_came]
-with = ["low", "high", "came"]
-en = "All together: {came}% of the 5-hour limit, expected {low}–{high}%"
-ru = "Все вместе: {came}\u00A0% пятичасового лимита, ждали {low}–{high}\u00A0%"
+with = ["share", "came"]
+en = "All together: {came}% of the 5-hour limit, expected {share}%"
+ru = "Все вместе: {came}% пятичасового лимита, ждали {share}%"
 
 [goes_on]
 with = ["no", "day"]

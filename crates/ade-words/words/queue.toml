@@ -2,11 +2,6 @@
 en = "Queue"
 ru = "Очередь"
 
-[in_the_queue]
-with = ["n: count"]
-en = { one = "{n} in the queue", other = "{n} in the queue" }
-ru = { one = "{n} в очереди", few = "{n} в очереди", many = "{n} в очереди" }
-
 [so_many_in_the_queue]
 with = ["n: spelled"]
 en = { one = "{^n} in the queue.", other = "{^n} in the queue." }
@@ -35,24 +30,24 @@ en = "Keep as one task"
 ru = "Оставить одной задачей"
 
 [takes_of_five_hours]
-with = ["low", "high"]
-en = "The queue takes about {low}–{high}% of the 5-hour limit."
-ru = "Очередь займёт примерно {low}–{high}\u00A0% пятичасового лимита."
+with = ["share"]
+en = "The queue takes about {share}% of the 5-hour limit."
+ru = "Очередь займёт примерно {share}% пятичасового лимита."
 
 [takes_of_the_week]
-with = ["low", "high"]
-en = "The queue takes about {low}–{high}% of the weekly limit."
-ru = "Очередь займёт примерно {low}–{high}\u00A0% недельного лимита."
+with = ["share"]
+en = "The queue takes about {share}% of the weekly limit."
+ru = "Очередь займёт примерно {share}% недельного лимита."
 
 [takes_dollars]
-with = ["low", "high"]
-en = "The queue costs about ${low}–{high}."
-ru = "Очередь обойдётся примерно в {low}–{high}\u00A0$."
+with = ["share"]
+en = "The queue costs about ${share}."
+ru = "Очередь обойдётся примерно в {share}\u00A0$."
 
 [may_reach_the_reserve]
 with = ["kept"]
 en = "It may reach your {kept}%."
-ru = "Может дойти до ваших {kept}\u00A0%."
+ru = "Очередь может дойти до ваших {kept}%."
 
 [may_use_the_plan_up]
 en = "It may use the plan up."
@@ -60,13 +55,13 @@ ru = "Лимит может кончиться."
 
 [will_not_come_before_the_reserve]
 with = ["kept", "names"]
-en = "Probably not before your {kept}%: {names}."
-ru = "До ваших {kept}\u00A0% скорее не дойдут: {names}."
+en = "May not run before your {kept}% is reached: {names}."
+ru = "Скорее всего не успеют до ваших {kept}%: {names}."
 
 [will_not_fit_the_plan]
 with = ["names"]
-en = "Probably not before the limit: {names}."
-ru = "До лимита скорее не дойдут: {names}."
+en = "May not run before the limit: {names}."
+ru = "Скорее всего не успеют до лимита: {names}."
 
 [in_quotes]
 with = ["name"]
@@ -109,8 +104,8 @@ en = "Spend them too"
 ru = "Потратить запас"
 
 [keep_again]
-en = "Keep them again"
-ru = "Снова беречь"
+en = "Leave them for me again"
+ru = "Снова оставить мне"
 
 [start_now]
 en = "Start now"
@@ -141,8 +136,8 @@ en = "Tasks at once"
 ru = "Задач сразу"
 
 [keep_back]
-en = "Keep back of my plan"
-ru = "Беречь от моего плана"
+en = "Leave for me"
+ru = "Оставить мне из лимита"
 
 [nothing_kept_back]
 en = "Nothing"
@@ -219,12 +214,12 @@ en = "{used}% of the weekly limit used. The queue stops at {stops}%."
 ru = "Израсходовано {used}% недельного лимита. Очередь остановится на {stops}%."
 
 [next]
-en = "next, when a place is free"
-ru = "следующая, когда освободится место"
+en = "next"
+ru = "следующая"
 
 [places]
-en = "when a place is free"
-ru = "когда освободится место"
+en = "when one finishes"
+ru = "когда закончится другая"
 
 [after_good]
 with = ["name"]
@@ -365,7 +360,7 @@ ru = "остановилась у вашего запаса"
 
 [not_checked]
 en = "Finished, not checked."
-ru = "Закончена, не проверена."
+ru = "Закончено, не проверено."
 
 [asks_in_words]
 en = "Finished with a question."
@@ -555,8 +550,8 @@ en = "Start"
 ru = "Начать"
 
 [when_free]
-en = "When a place is free"
-ru = "Когда есть место"
+en = "In turn"
+ru = "По очереди"
 
 [after_above_good]
 en = "After the task above, if it works out"
@@ -854,8 +849,8 @@ ru = "Поставить по расписанию"
 
 [first_run]
 with = ["at"]
-en = "First run: {at}. Each time in a new worktree. It starts with the window closed too, while the Mac is awake."
-ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Сработает и при закрытом окне, если Mac не спит."
+en = "First run: {at}. Each time in a new worktree. It starts with the window closed too."
+ru = "Первый запуск: {at}. Каждый раз в новой рабочей копии. Сработает и при закрытом окне."
 
 [schedule_holds_no_key]
 en = "There is a key in the text. A schedule is kept for long: take the key out."

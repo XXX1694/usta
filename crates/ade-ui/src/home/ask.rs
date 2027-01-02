@@ -14,7 +14,7 @@ use super::answering::Asker;
 use super::cut::{Cut, cut};
 use super::held::{Folding, Held, Turn};
 use super::keys::{Keys, Spot};
-use super::line::waits_for;
+use super::line::{place_of, waits_for};
 use super::sections::Item;
 use super::turn::{coming, words};
 use super::wants::Wants;
@@ -295,16 +295,7 @@ fn head(
         }
         entered.update(cx, |cockpit, cx| cockpit.open_session(id, cx));
     };
-    let quiet = cx.theme().muted_foreground;
-    let place = told.place.map(|place| {
-        div()
-            .flex_1()
-            .min_w_0()
-            .truncate()
-            .type_meta()
-            .text_color(quiet)
-            .child(place)
-    });
+    let place = place_of(session, cockpit, cx);
     let who = h_flex().id(ids::session_menu(PLACE, id));
     let who = keys
         .walkable(who, spot, spoken(session, &entry.line), press, cx)
@@ -323,7 +314,7 @@ fn head(
         .h(size::KEY)
         .gap(space::S2)
         .child(own(id, PLACE))
-        .child(place.unwrap_or_else(|| div().flex_1()))
+        .child(place)
         .child(waits_for(session, time::now(), cx));
     v_flex()
         .w_full()

@@ -10,7 +10,7 @@ use crate::support::wakeups::pass;
 use crate::support::{cockpit, feed, frame, open, project, session};
 
 const SETTLED: usize = 60;
-const READY: &str = "1 step left";
+const READY: &str = "1 step still open";
 const UNTIL_IT_IS_PROVEN_OR_NOT: usize = 240;
 const A_TURN_OF_THE_SIGN: std::ops::RangeInclusive<usize> = 12..=15;
 

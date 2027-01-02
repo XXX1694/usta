@@ -10,11 +10,12 @@ use gpui_kit::{
 
 use super::super::away::Away;
 use super::super::leaf::{Columns, Leaf};
+use super::name_wide;
 use super::scale::Scale;
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::names::Script;
 use crate::queue::morning::When;
-use crate::tokens::{Type, face, home, night, size, space};
+use crate::tokens::{Type, face, night, size, space};
 use crate::{fill, ids};
 
 #[derive(Clone)]
@@ -30,7 +31,7 @@ pub(super) fn clock(at: DateTime<Utc>) -> String {
 
 fn scale_width(columns: Columns) -> Pixels {
     match columns.leaf {
-        Leaf::Annotated => columns.text - home::NAME - night::SAID - space::S4 * 2.,
+        Leaf::Annotated => columns.text - name_wide(columns.text) - night::SAID - space::S4 * 2.,
         Leaf::Plain => night::SCALE_NARROW.px(),
     }
 }
@@ -107,12 +108,12 @@ impl Top {
     ) -> AnyElement {
         let hours = self.hours(scale_width(columns), window, cx);
         let line = || h_flex().flex_none().h(size::META_LINE);
-        let title = line().child(self.title);
+        let title = line().pl(space::S1).child(self.title);
         let ends = |width: Pixels| line().w(width).justify_end();
         let body = h_flex().gap(space::S4);
         let body = match self.leaf {
             Leaf::Annotated => body
-                .child(title.w(home::NAME))
+                .child(title.w(name_wide(columns.text)))
                 .child(hours.flex_1())
                 .child(ends(night::SAID.px()).children(away.beside_the_title(cockpit, cx))),
             Leaf::Plain => {

@@ -15,7 +15,7 @@ use super::Entry;
 use crate::cockpit::Cockpit;
 use crate::look::Material;
 use crate::queue::morning::written;
-use crate::tokens::{Type, home, island, space};
+use crate::tokens::{Type, home, island, space, strip};
 use crate::widgets::section_label;
 use crate::{fill, ids, surface};
 
@@ -35,7 +35,6 @@ pub(super) struct Overview {
     checks: Vec<Check>,
     limits: Vec<(SharedString, u8)>,
     spent: Option<SharedString>,
-    queued: usize,
 }
 
 fn used(percent: Option<u8>, resets: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<u8> {
@@ -59,7 +58,9 @@ pub(crate) fn limits_now(cockpit: &Cockpit) -> Vec<(SharedString, u8)> {
 }
 
 impl Overview {
-    pub(super) fn of(entries: &[Entry], queued: usize, cockpit: &Cockpit) -> Self {
+    pub(super) fn of(entries: &[Entry], cockpit: &Cockpit) -> Self {
+        let is_said_above = cockpit.fit_widths().window >= strip::LIMITS_FROM;
+        let plan = cockpit.state().plan().filter(|_| !is_said_above);
         let checks = entries.iter().filter_map(|entry| {
             Some(match entry.session.gate_status {
                 GateStatus::NotRun => return None,
@@ -76,9 +77,8 @@ impl Overview {
         Self {
             branches: Branches::of(entries, cockpit),
             checks: checks.collect(),
-            limits: limits(cockpit.state().plan(), time::now()),
+            limits: limits(plan, time::now()),
             spent: spent.map(SharedString::from),
-            queued,
         }
     }
 
@@ -110,7 +110,7 @@ impl Overview {
                     .child(told.clone())
                     .test_text(told.clone()),
             );
-        let strip = h_flex()
+        let bars = h_flex()
             .w_full()
             .h(home::CHECK_HIGH)
             .gap(home::CHECK_GAP)
@@ -122,7 +122,7 @@ impl Overview {
             .w_full()
             .gap(space::S2)
             .child(head)
-            .child(strip);
+            .child(bars);
         Some(checks.test_support().into_any_element())
     }
 
@@ -181,21 +181,6 @@ impl Overview {
         Some(spend.test_support().into_any_element())
     }
 
-    fn queue(&self, cx: &App) -> Option<AnyElement> {
-        if self.queued == 0 {
-            return None;
-        }
-        let told = SharedString::from(say::queue::in_the_queue(self.queued));
-        let line = div()
-            .id(ids::HOME_QUEUED)
-            .w_full()
-            .type_meta()
-            .text_color(cx.theme().muted_foreground)
-            .child(told.clone())
-            .test_text(told);
-        Some(line.test_support().into_any_element())
-    }
-
     pub(super) fn drawn(
         &self,
         sentence: Option<AnyElement>,
@@ -219,17 +204,11 @@ impl Overview {
             .children(self.branches.drawn(width >= island::OVERVIEW, cx))
             .children(self.checks(cx))
             .children(self.spend(cx))
-            .children(self.queue(cx))
             .test_support()
             .into_any_element()
     }
 }
 
-pub(super) fn of(
-    cockpit: &Entity<Cockpit>,
-    entries: &[Entry],
-    queued: usize,
-    cx: &App,
-) -> Overview {
-    Overview::of(entries, queued, cockpit.read(cx))
+pub(super) fn of(cockpit: &Entity<Cockpit>, entries: &[Entry], cx: &App) -> Overview {
+    Overview::of(entries, cockpit.read(cx))
 }

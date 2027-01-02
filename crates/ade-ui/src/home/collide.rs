@@ -192,11 +192,9 @@ impl Piece {
 
     pub(super) fn room(&self) -> Pixels {
         match &self.what {
-            What::Line(told, _) => match told.lines {
-                1 => size::ROW_LG.px(),
-                2 => size::ROW_TWO.px(),
-                _ => size::ROW_TWO.px() + size::BODY_LINE.px(),
-            },
+            What::Line(told, _) => {
+                size::ROW_LG.px() + size::BODY_LINE.px() * told.lines.saturating_sub(1) as f32
+            }
             What::File(..) | What::MoreFiles(_) => size::ROW_SM.px(),
             What::Acts => size::ROW_XL.px(),
         }
@@ -289,6 +287,7 @@ impl Piece {
             .max_w(sheet::MEASURE)
             .h(self.room())
             .pl(home::SIGNS)
+            .pr(space::S1)
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().muted_foreground)

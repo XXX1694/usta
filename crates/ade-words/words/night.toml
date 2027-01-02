@@ -26,11 +26,11 @@ ru = "Работает"
 
 [proven]
 en = "Checked"
-ru = "Проверена"
+ru = "Проверено"
 
 [not_proven]
 en = "Not checked"
-ru = "Не проверена"
+ru = "Не проверено"
 
 [failed]
 en = "Failed"
@@ -47,7 +47,7 @@ ru = "Пропущена"
 [holds]
 with = ["file"]
 en = "{file} committed"
-ru = "{file} в коммите"
+ru = "{file} попал в коммит"
 
 [card_night]
 en = "Night queue"

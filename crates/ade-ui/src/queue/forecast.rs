@@ -1,6 +1,7 @@
 use ade_core::forecast::{ENOUGH, OfTheQueue};
 use ade_core::{Expected, PlanWindow};
 use ade_words as say;
+use ade_words::figures;
 
 use super::words::name_of;
 use crate::cockpit::Queued;
@@ -28,6 +29,14 @@ fn of_the_reserve(kept: u8, left_out: Option<String>) -> String {
     }
 }
 
+pub fn knows_enough(forecast: &OfTheQueue) -> bool {
+    let expected = forecast.whole.expected();
+    !matches!(
+        expected,
+        Expected::FewTasks { .. } | Expected::FewSteps { .. }
+    )
+}
+
 pub fn told(forecast: &OfTheQueue, queued: &Queued) -> String {
     let whole = &forecast.whole;
     let mut said = match whole.expected() {
@@ -39,13 +48,15 @@ pub fn told(forecast: &OfTheQueue, queued: &Queued) -> String {
             ..
         } => {
             let takes = match window {
-                PlanWindow::Weekly => say::queue::takes_of_the_week(low, high),
-                _ => say::queue::takes_of_five_hours(low, high),
+                PlanWindow::Weekly => say::queue::takes_of_the_week(figures::between(low, high)),
+                _ => say::queue::takes_of_five_hours(figures::between(low, high)),
             };
             let reserve = may_reach.map(|kept| of_the_reserve(kept, names(forecast, queued)));
             [Some(takes), reserve].into_iter().flatten().collect()
         }
-        Expected::Dollars { low, high } => vec![say::queue::takes_dollars(low, high)],
+        Expected::Dollars { low, high } => {
+            vec![say::queue::takes_dollars(figures::between(low, high))]
+        }
         Expected::FewTasks {
             model, finished, ..
         } => vec![say::queue::few_finished(finished, model.label(), ENOUGH)],
@@ -147,10 +158,10 @@ mod tests {
         said_in(Tongue::English, || {
             assert_eq!(
                 Night::of(5, 10).told(),
-                "The queue takes about 25–25% of the 5-hour limit."
+                "The queue takes about 25% of the 5-hour limit."
             );
-            let behind = "The queue takes about 25–25% of the 5-hour limit. \
-                 Probably not before your 20%: “Exporter”, “Invoices” and 2 more.";
+            let behind = "The queue takes about 25% of the 5-hour limit. \
+                 May not run before your 20% is reached: “Exporter”, “Invoices” and 2 more.";
             assert_eq!(Night::of(5, 72).told(), behind);
             let few = "Too little data for a forecast: \
                  2 finished tasks on Opus, 5 are needed.";

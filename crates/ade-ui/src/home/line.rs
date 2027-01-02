@@ -50,7 +50,10 @@ pub(super) fn part_frame(
     cx: &mut App,
 ) -> Stateful<Div> {
     island_frame(id, Sheet::Plain(joint), keys, spot, window, cx)
-        .h(height)
+        .map(|frame| match joint.ends() {
+            true => frame.h(height.round()),
+            false => frame.h_full(),
+        })
         .px(space::S2)
 }
 
@@ -58,6 +61,7 @@ pub(super) fn on_a_sheet(joint: Joint, inside: impl IntoElement, cx: &App) -> Di
     div()
         .relative()
         .w_full()
+        .when(!joint.ends(), |sheet| sheet.h_full())
         .child(beneath_an_island(joint, cx))
         .child(div().relative().w_full().px(space::S2).child(inside))
 }
@@ -137,6 +141,7 @@ pub(super) fn sign(sign: impl IntoElement) -> Div {
         .flex_none()
         .h_full()
         .w(home::SIGNS)
+        .pl(space::S1)
         .items_center()
         .child(sign)
 }
@@ -226,6 +231,26 @@ pub(super) fn under_the_pointer(acts: Acts, button: Button) -> Div {
                 .group_hover(ROW_GROUP, |button| button.visible())
         })
         .child(button)
+}
+
+pub(super) fn project_named(name: SharedString, stack: Option<&str>, cx: &App) -> Div {
+    let said = div().min_w_0().truncate().child(name.clone());
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S2)
+        .type_meta()
+        .text_color(cx.theme().muted_foreground)
+        .child(quiet_logo(stack, cx))
+        .child(said.test_text(name))
+}
+
+pub(super) fn place_of(session: &TaskSession, cockpit: &Entity<Cockpit>, cx: &App) -> Div {
+    let project = cockpit.read(cx).state().project_of(session);
+    match project {
+        Some(project) => project_named(project.name.clone().into(), project.stack.as_deref(), cx),
+        None => div().flex_1(),
+    }
 }
 
 pub(super) fn logo(project: &Project, cx: &App) -> Div {

@@ -52,6 +52,15 @@ pub enum Joint {
 }
 
 impl Joint {
+    pub fn at(place: usize, of: usize) -> Self {
+        match (place == 0, place + 1 >= of) {
+            (true, true) => Joint::Alone,
+            (true, false) => Joint::Top,
+            (false, false) => Joint::Middle,
+            (false, true) => Joint::Bottom,
+        }
+    }
+
     pub fn ends(self) -> bool {
         matches!(self, Joint::Alone | Joint::Bottom)
     }

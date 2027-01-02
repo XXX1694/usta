@@ -44,16 +44,16 @@ en = { one = "{n} place will collide", other = "{n} places will collide" }
 ru = { one = "{n} место столкнётся", few = "{n} места столкнутся", many = "{n} мест столкнутся" }
 
 [other_places]
-en = "other lines"
-ru = "разные строки"
+en = "no overlap"
+ru = "не пересекаются"
 
 [open_both]
-en = "Open both"
-ru = "Открыть обе"
+en = "Open sessions"
+ru = "Открыть сессии"
 
 [warn_both]
-en = "Warn both"
-ru = "Предупредить обе"
+en = "Warn sessions"
+ru = "Предупредить сессии"
 
 [warn_both_puts]
 en = "Puts a note into both message boxes. You send it."

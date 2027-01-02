@@ -14,7 +14,7 @@ use gpui_kit::{
 use super::PLACE;
 use super::ask::to_the_chat;
 use super::keys::{Keys, Spot};
-use super::line::{Sheet, clock, island_frame, last_place};
+use super::line::{Sheet, clock, island_frame, last_place, project_named};
 use super::shown::{Shown, Steps, Way, segment_width};
 use super::turn::{turned, words as comes};
 use crate::cockpit::{Cockpit, HomeKey};
@@ -24,7 +24,6 @@ use crate::motion::{Words, child, part_of, said_anew};
 use crate::pill::{Says, pill};
 use crate::session_sign;
 use crate::shortcuts::asks_where_it_pushes;
-use crate::sidebar::quiet_logo;
 use crate::signal::{Sign, Told, flag, own};
 use crate::surface::Joint;
 use crate::tokens::{Type, home, island, mix, radius, size, space};
@@ -232,18 +231,8 @@ impl Row {
     fn head(&self, cx: &App) -> Div {
         let shown = &self.shown;
         let id = shown.id;
-        let place = shown.place.as_ref().map(|(name, stack)| {
-            let said = div().min_w_0().truncate().child(name.clone());
-            let name = said.test_text(name.clone());
-            h_flex()
-                .flex_1()
-                .min_w_0()
-                .gap(space::S2)
-                .type_meta()
-                .text_color(cx.theme().muted_foreground)
-                .child(quiet_logo(stack.as_deref(), cx))
-                .child(name)
-        });
+        let place = shown.place.as_ref();
+        let place = place.map(|(name, stack)| project_named(name.clone(), stack.as_deref(), cx));
         h_flex()
             .w_full()
             .h(size::KEY)

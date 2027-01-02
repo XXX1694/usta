@@ -183,14 +183,14 @@ const EXPECTED: [Expected; 30] = [
         "25 ready and not checked",
         Sign::Ready,
         "Finished, not checked",
-        "Готово, не проверено",
+        "Закончено, не проверено",
         None,
     ),
     (
         "26 steps are left",
         Sign::Ready,
-        "2 steps left",
-        "Осталось 2 шага",
+        "2 steps still open",
+        "Не закрыто 2 шага",
         None,
     ),
     (

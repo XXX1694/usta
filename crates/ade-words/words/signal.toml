@@ -108,12 +108,12 @@ ru = "Готово, не отправлено"
 
 [finished_not_checked]
 en = "Finished, not checked"
-ru = "Готово, не проверено"
+ru = "Закончено, не проверено"
 
 [answered_steps_left]
 with = ["n: count"]
-en = { one = "Answered, {n} step left", other = "Answered, {n} steps left" }
-ru = { one = "Ответил, остался {n} шаг", few = "Ответил, осталось {n} шага", many = "Ответил, осталось {n} шагов" }
+en = { one = "Answered, {n} step still open", other = "Answered, {n} steps still open" }
+ru = { one = "Ответил, не закрыт {n} шаг", few = "Ответил, не закрыто {n} шага", many = "Ответил, не закрыто {n} шагов" }
 
 [finished]
 en = "Finished"
