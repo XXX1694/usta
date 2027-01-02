@@ -170,18 +170,27 @@ fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
         _ if news_of(pr).is_some() => say::pr::facts(name, &pr.base, commits),
         _ => say::pr::into(&pr.base, commits),
     };
-    let told = format!("{commits}, {}", say::next::files(pr.files));
     let counted = |count: usize| u32::try_from(count).unwrap_or(u32::MAX);
     let (added, removed) = (counted(pr.added), counted(pr.removed));
     h_flex()
         .id(ids::PR_FILES)
         .min_w_0()
         .flex_1()
-        .gap(space::S2)
+        .flex_wrap()
+        .gap_x(space::S1)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .child(div().min_w_0().truncate().child(plain(told.into())))
-        .child(figures::stat(&ids::PR_STAT.into(), added, removed, cx))
+        .child(div().min_w_0().child(plain(format!("{commits},").into())))
+        .child(
+            h_flex()
+                .id(ids::PR_NUMBERS)
+                .flex_none()
+                .gap(space::S2)
+                .child(plain(say::next::files(pr.files).into()))
+                .child(figures::stat(&ids::PR_STAT.into(), added, removed, cx))
+                .test_support(),
+        )
+        .test_support()
 }
 
 fn opening(

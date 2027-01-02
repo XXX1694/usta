@@ -5,6 +5,7 @@ use gpui_kit::{App, Context, Entity, Window};
 use super::folds::{is_hidden, opens_around};
 
 const HALF: f64 = 0.5;
+const OVER_THE_TEXT: f64 = 8.;
 pub(super) const A_THIRD: f64 = 1. / 3.;
 
 struct Stays {
@@ -92,6 +93,18 @@ pub(super) fn is_seen(field: &EditorState, place: usize) -> bool {
     top >= height && top + height * 2. <= seen
 }
 
+fn whole_lines(scrolled: f64, least: f64, height: f64) -> f64 {
+    let stands = |lines: f64| match lines > 0. {
+        true => lines * height + OVER_THE_TEXT,
+        false => 0.,
+    };
+    let higher = stands((scrolled / height).floor());
+    match higher >= least {
+        true => higher,
+        false => stands((scrolled / height).ceil()),
+    }
+}
+
 pub(super) fn shows(field: &Entity<EditorState>, place: usize, cx: &mut App) {
     shows_below(field, place, HALF, cx);
 }
@@ -104,7 +117,7 @@ pub(super) fn shows_below(field: &Entity<EditorState>, place: usize, part: f64, 
         opens_around(field, place, cx);
         let seen = f64::from(f32::from(field.input_bounds().size.height));
         let middle = row_of(field, place) * height - (seen - height) * part;
-        field.set_scroll_y_f64(-middle.max(0.), cx);
+        field.set_scroll_y_f64(-whole_lines(middle, 0., height), cx);
     });
 }
 
@@ -123,8 +136,22 @@ pub(super) fn shows_site(
         let seen = f64::from(f32::from(field.input_bounds().size.height));
         let wanted = (seen - height) * part;
         let fits = (seen - rows as f64 * height).max(0.);
-        let top = wanted.min(fits);
-        let middle = row_of(field, place) * height - top;
-        field.set_scroll_y_f64(-middle.max(0.), cx);
+        let row = row_of(field, place) * height;
+        let scrolled = whole_lines(row - wanted.min(fits), row - fits, height);
+        field.set_scroll_y_f64(-scrolled, cx);
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_first_line_in_sight_is_whole() {
+        let of = |scrolled, least| whole_lines(scrolled, least, 20.);
+        assert_eq!(of(-30., -90.), 0.);
+        assert_eq!(of(12., 0.), 0., "half a line is not worth the way");
+        assert_eq!(of(50., 0.), 2. * 20. + OVER_THE_TEXT);
+        assert_eq!(of(59., 55.), 3. * 20. + OVER_THE_TEXT, "the end stays in");
+    }
 }

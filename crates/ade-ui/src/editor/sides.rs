@@ -78,6 +78,9 @@ impl Told {
     pub(super) fn nothing(&self) -> SharedString {
         match (self.kind, self.who.as_deref()) {
             (Kind::WrittenOver, _) => say::code::nothing_was_here().into(),
+            (Kind::Clash, Some(branch)) if self.names.is_some() => {
+                say::code::removed_in(branch).into()
+            }
             (Kind::Clash, Some(who)) => say::code::he_removed(who).into(),
             (Kind::Clash, None) => say::code::removed_on_disk().into(),
         }

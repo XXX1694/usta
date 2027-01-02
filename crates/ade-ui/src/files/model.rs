@@ -176,6 +176,10 @@ impl Model {
         self.folders.get(folder)
     }
 
+    pub fn is_gone(&self) -> bool {
+        self.folder(&self.root) == Some(&Folder::Gone)
+    }
+
     pub fn rows(&self, naming: Option<&Naming>) -> Vec<Row> {
         let room = self.folders.values().map(Folder::count).sum();
         let mut rows = Vec::with_capacity(room);

@@ -67,7 +67,7 @@ fn told_of(files: &[String], told: impl Fn(&str) -> String) -> String {
     let first = files.first().map(|file| told(file)).unwrap_or_default();
     match files.len() {
         0 | 1 => first,
-        many => format!("{first} · {}", say::code::more_reasons(many - 1)),
+        many => format!("{first} · {}", say::project::and_more_files(many - 1)),
     }
 }
 
@@ -233,7 +233,7 @@ mod tests {
         );
         assert_eq!(
             stays(InTheWay::OwnEdits(files(&["menu.txt", "prices.txt"]))),
-            "The new commits bring menu.txt, and your version is not committed · and 1 more reason"
+            "The new commits bring menu.txt, and your version is not committed · and 1 more file"
         );
     }
 }

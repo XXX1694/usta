@@ -11,6 +11,7 @@ The tree of files is a tab of the right island, with what git says of them and w
 - `files-trash`: into the Trash and back.
 - `files-live`: shows where an agent is at work.
 - `files-place`: on Home and on the page of a project the tree is the folder of the project, in a session it is the copy the session works in; over the text of a file from a copy stands which worktree it is.
+- `files-gone`: when the folder of the project is gone, the tab says so as `Commits` does, with `Find the folder…`, and the plus for a new file is not there.
 
 ## How to get to it (user POV)
 

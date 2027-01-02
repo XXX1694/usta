@@ -9,6 +9,7 @@ use crate::widgets::{dot, inline_icon};
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum PrSign {
     Goes,
+    Mends,
     NeedsYou,
     Passed,
     Ended,
@@ -20,6 +21,8 @@ pub(crate) fn sign(sign: PrSign, is_dim: bool, cx: &App) -> AnyElement {
     let quiet = theme.muted_foreground;
     let (icon, ink) = match sign {
         PrSign::Goes => return dot(quiet).into_any_element(),
+        PrSign::Mends if is_dim => return dot(quiet).into_any_element(),
+        PrSign::Mends => return dot(theme.primary).into_any_element(),
         PrSign::NeedsYou if is_dim => return dot(quiet).into_any_element(),
         PrSign::NeedsYou => return dot(fill::waiting(cx)).into_any_element(),
         PrSign::Passed if is_dim => (IconName::Check, quiet),

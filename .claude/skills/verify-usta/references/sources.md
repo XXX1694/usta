@@ -607,6 +607,7 @@ Code: `ade-ui/src/files`, `ade-files/src/tree`, `ade-files/src/index.rs`, `ade-f
 | `files-trash` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_goes_into_the_bin_and_comes_back` |
 | `files-live` | 0.8.0 | `ade-ui/tests/all/files_tree.rs::a_file_that_an_agent_edits_is_not_binned_without_a_word` |
 | `files-place` | 0.11.0 | `ade-ui/tests/all/files_place.rs::home_shows_the_folder_of_the_project_and_a_session_its_copy` |
+| `files-gone` | 0.15.0 | `ade-ui/tests/all/files_place.rs::a_project_folder_that_is_gone_is_told_as_in_commits` |
 
 ## editor
 

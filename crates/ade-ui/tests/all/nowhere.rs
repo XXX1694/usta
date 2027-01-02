@@ -96,7 +96,7 @@ fn a_merge_says_what_is_left_open_and_takes_my_commits_along(cx: &mut TestAppCon
     click(ids::CHANGES_PR, cx);
     assert_eq!(
         label(cx, ids::PR_STILL_OPEN).as_deref(),
-        Some("2 comments are still open")
+        Some("2 comments are not resolved")
     );
     assert_eq!(
         label(cx, ids::PR_WITHOUT_MINE).as_deref(),

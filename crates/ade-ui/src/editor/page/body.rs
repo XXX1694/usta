@@ -12,7 +12,7 @@ use super::CodePage;
 use crate::editor::beside::{Block, beside};
 use crate::editor::disk::Shut;
 use crate::editor::document::Document;
-use crate::editor::reasons::told;
+use crate::editor::reasons::{Who, told};
 use crate::editor::tongue::{menu, naming as naming_of, remedies};
 use crate::editor::{find, glow, gutter, path, reason, saying, vim};
 use crate::fill;
@@ -80,7 +80,12 @@ impl CodePage {
         if is_in_three {
             reasons.retain(|reason| !reason.is_of_a_place());
         }
-        if let Some(told) = told(&reasons, who.as_deref()) {
+        let is_a_branch = of_the_merge.is_some() || read.merges_with().is_some();
+        let named = who.as_deref().map(|who| match is_a_branch {
+            true => Who::Branch(who),
+            false => Who::Agent(who),
+        });
+        if let Some(told) = told(&reasons, named) {
             let losses = read.losses(cx);
             let other = read.merges_with();
             let names = other.map(|other| self.names_of_the_sides(other, cx));

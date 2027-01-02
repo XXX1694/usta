@@ -29,5 +29,5 @@ pub use reader::Reader;
 pub(crate) use reader::changed;
 pub(crate) use server::Server;
 pub(crate) use show::{project_at_work, still};
-pub(crate) use state::distance;
+pub(crate) use state::{distance, in_place_of_the_list};
 pub use tree::Tree;

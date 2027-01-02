@@ -16,7 +16,7 @@ use gpui_kit::{
 use super::beside::{Block, Face};
 use super::document::{Document, Kind};
 use super::glow::rows_of;
-use super::losing::{Loss, loses};
+use super::losing::{Loss, of_both};
 use super::settle::{Pick, Site};
 use super::sides::{Names, Told};
 use crate::code::source_text;
@@ -186,18 +186,12 @@ impl Place {
     }
 
     fn drops(&self, told: &Told, cx: &App) -> Vec<AnyElement> {
-        let sides = told.sides(self.is_touched).into_iter();
-        let losses = self.losses.iter().flatten();
-        let lines = ["drops-mine", "drops-theirs"].into_iter().zip(sides);
-        let lines = lines.zip(losses).filter_map(|((part, side), loss)| {
-            loses(
-                ids::code_site(&self.key, part),
-                &side,
-                [loss, &Loss::default()],
-                cx,
-            )
-        });
-        lines.collect()
+        let Some(losses) = &self.losses else {
+            return Vec::new();
+        };
+        let [mine, theirs] = told.sides(self.is_touched);
+        let parts = ["drops-mine", "drops-theirs"].map(|part| ids::code_site(&self.key, part));
+        of_both(parts, [&mine, &theirs], losses, cx)
     }
 
     fn unfolds(&self, more: usize, cx: &App) -> impl IntoElement + use<> {

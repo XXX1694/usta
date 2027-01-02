@@ -89,17 +89,27 @@ impl Files {
         }
         let root = self.model.root().to_owned();
         let asked = root.clone();
+        let project = self.root_of_the_project(cx);
         let read = cx.background_spawn(async move {
             let read = folders.into_iter().map(|folder| {
                 let inside = read(&root, &folder);
                 (folder, inside)
             });
-            read.collect::<Vec<_>>()
+            let read: Vec<_> = read.collect();
+            let is_gone = read
+                .iter()
+                .any(|(folder, inside)| *folder == root && *inside == Folder::Gone);
+            let lost = project.filter(|project| is_gone && !project.is_dir());
+            (read, lost.is_some())
         });
         cx.spawn(async move |this, cx| {
-            let read = read.await;
+            let (read, has_lost_the_project) = read.await;
             this.update(cx, |files, cx| {
                 if *files.model.root() == *asked {
+                    if has_lost_the_project != files.has_lost_the_project {
+                        files.has_lost_the_project = has_lost_the_project;
+                        cx.notify();
+                    }
                     files.has_read(read, cx);
                 }
             })

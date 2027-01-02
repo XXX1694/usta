@@ -10,13 +10,15 @@ use gpui_kit::component::ActiveTheme as _;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{
     App, Bounds, Entity, FontFeatures, FontWeight, Pixels, Point, SharedString, TestAppContext,
-    VisualTestContext, Window, px, size,
+    VisualTestContext, Window, point, px, size,
 };
 
 use crate::editor_merge::{Bench, two_branches};
 use crate::support::repo::lines;
 use crate::support::review::{FILE, desk};
 use crate::support::{frame, open, wait_and_tell, wait_until};
+
+const OVER_THE_TEXT: Pixels = px(8.);
 
 fn note_width(text: &str, tabular: bool, window: &Window, cx: &App) -> Pixels {
     let mut style = window.text_style();
@@ -174,7 +176,9 @@ fn out_of_sight(
     cx: &mut App,
 ) -> Option<String> {
     let field = page.read(cx).front().unwrap().read(cx).field().unwrap();
-    let viewport = field.read(cx).input_bounds();
+    let inside = field.read(cx).input_bounds();
+    let corner = point(inside.left(), inside.top() - OVER_THE_TEXT);
+    let viewport = Bounds::from_corners(corner, inside.bottom_right());
     let line = field.read(cx).row_bounds(149);
     if let Some(wrong) = outside("line 150", line, viewport) {
         return Some(wrong);
@@ -324,4 +328,53 @@ fn a_window_that_grew_and_shrank_keeps_the_first_buttons_in_sight(cx: &mut TestA
 #[gpui_kit::test]
 fn a_medium_window_without_panel_opens_the_first_conflict_in_three_ways(cx: &mut TestAppContext) {
     check_first_conflict_in_sight(cx, 1000., 700., false, true);
+}
+
+fn cut_on_top(page: &Entity<CodePage>, cx: &App) -> Option<String> {
+    let field = page.read(cx).front()?.read(cx).field()?.read(cx);
+    let edge = field.input_bounds().top() - OVER_THE_TEXT;
+    (0..200).find_map(|line| {
+        let row = field.row_bounds(line)?;
+        let is_cut = row.top() < edge - px(0.5) && row.bottom() > edge + px(0.5);
+        is_cut.then(|| format!("line {} {row:?} is cut at {edge:?}", line + 1))
+    })
+}
+
+#[gpui_kit::test]
+fn the_first_line_of_a_result_is_never_cut(cx: &mut TestAppContext) {
+    let (mut bench, file) = stands_at_the_first_conflict(cx, (880., 678.), false, false);
+    for height in [678., 684., 691., 700., 707.] {
+        bench.cx.simulate_resize(size(px(880.), px(height)));
+        let what = format!("the first conflict in a window {height} high");
+        comes_in_sight(&mut bench, &file, true, &what);
+        let page = bench.page.clone();
+        wait_and_tell(bench.cx, "a whole first line", |cx| {
+            cx.update(|_, cx| cut_on_top(&page, cx))
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn the_end_of_a_merge_never_stands_alone_in_its_row(cx: &mut TestAppContext) {
+    let (bench, _) = stands_at_the_first_conflict(cx, (1060., 744.), true, false);
+    for tongue in [Tongue::English, Tongue::Russian, Tongue::Kazakh] {
+        let _here = here(tongue);
+        frame(bench.cx);
+        frame(bench.cx);
+        bench.cx.update(|window, _| {
+            let of = |id: &'static str| window.find(id).bounds();
+            let (asks, ends) = (of(ids::MERGE_ASK), of(ids::MERGE_FINISH));
+            let (gives_up, count) = (of(ids::MERGE_GIVE_UP), of(ids::MERGE_SETTLED));
+            assert!(
+                (asks.center().y - ends.center().y).abs() < px(1.),
+                "{tongue:?}: {asks:?} {ends:?} {:?} {:?}",
+                of(ids::MERGE_BAR),
+                window.try_find(ids::MERGE_NEXT_FILE).is_some()
+            );
+            assert!(
+                (gives_up.center().y - count.center().y).abs() < px(3.),
+                "{tongue:?}: {gives_up:?} {count:?}"
+            );
+        });
+    }
 }

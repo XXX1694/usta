@@ -25,7 +25,7 @@ pub(crate) fn unsaved_told(files: &[PathBuf]) -> Option<String> {
     let told = say::code::tab_unsaved(file_name(&first));
     Some(match files.len() {
         1 => told,
-        many => format!("{told} · {}", say::code::more_reasons(many - 1)),
+        many => format!("{told} · {}", say::project::and_more_files(many - 1)),
     })
 }
 
@@ -95,5 +95,30 @@ impl Cockpit {
         let seen = Arc::clone(self.git_of(self.state.session(session)?)?);
         let files = self.unsaved_in(session);
         (!files.is_empty()).then_some(ToSave { files, seen })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use ade_words::{Tongue, said_in};
+
+    use super::*;
+
+    #[test]
+    fn files_that_are_not_saved_are_counted_as_files() {
+        let told = |files: &[&str], tongue| {
+            let files: Vec<PathBuf> = files.iter().map(PathBuf::from).collect();
+            said_in(tongue, || unsaved_told(&files)).unwrap()
+        };
+        let three = ["/shop/a.dart", "/shop/b.dart", "/shop/c.dart"];
+        assert_eq!(told(&three[..1], Tongue::Russian), "a.dart, не сохранено");
+        assert_eq!(
+            told(&three[..2], Tongue::Russian),
+            "a.dart, не сохранено · и ещё 1 файл"
+        );
+        assert_eq!(
+            told(&three, Tongue::English),
+            "a.dart, not saved · and 2 more files"
+        );
     }
 }
