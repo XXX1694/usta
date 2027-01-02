@@ -252,7 +252,7 @@ fn checked(stand: Checked, line: Option<&str>) -> Facts {
 #[test]
 fn checks_are_quiet_until_one_falls() {
     for (stand, told) in [
-        (Checked::Going, ["Checking", "Проверяет"]),
+        (Checked::Going, ["Checking", "Проверка…"]),
         (Checked::Passed, ["Checks passed", "Проверки прошли"]),
         (Checked::Unknown, ["Not checked", "Не проверено"]),
         (
