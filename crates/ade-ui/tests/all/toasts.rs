@@ -74,6 +74,21 @@ fn away_from_home(shell: &Entity<Shell>, cx: &mut VisualTestContext) {
 }
 
 #[gpui_kit::test]
+fn on_home_a_toast_stands_above_the_command_island(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(900.)));
+    let (_, _, _, events) = world();
+    feed(&shell, cx, events);
+    cx.update(|window, cx| toasts::push(Toast::error("not saved"), window, cx));
+    live_for(OPENED, cx);
+    let (island, toast) = cx.update(|window, _| {
+        let island = window.find(ids::HOME_COMMAND).bounds();
+        (island, window.find(ids::toast(1)).bounds())
+    });
+    assert!(toast.bottom() <= island.top(), "{toast:?} over {island:?}");
+}
+
+#[gpui_kit::test]
 fn a_toast_never_covers_the_first_words_of_home(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(880.), px(640.)));

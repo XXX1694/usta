@@ -70,7 +70,7 @@ use crate::queue::morning::{Night, When};
 use crate::release::count;
 use crate::tips::{self, Tip};
 use crate::tokens::{Type, home as measure, island, leaf as paper, sheet, size, space};
-use crate::{first_tasks, ids, motion, page, surface, week};
+use crate::{first_tasks, ids, motion, page, surface, toasts, week};
 
 const PLACE: &str = "home";
 
@@ -364,7 +364,7 @@ fn home(
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(div().flex_1().min_h_0().child(scrolled))
+        .child(toasts::at_the_foot_of(scrolled, cx))
         .child(command::island(cockpit, lay.gap, window, cx))
         .children(tip_line(cockpit, cx));
     let is_called = called.is_some();

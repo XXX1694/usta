@@ -254,6 +254,15 @@ impl IntoElement for Layer {
     }
 }
 
+pub(crate) fn at_the_foot_of(page: impl IntoElement, cx: &App) -> Div {
+    div()
+        .relative()
+        .flex_1()
+        .min_h_0()
+        .child(page)
+        .children(layer(Side::Bottom, cx))
+}
+
 pub fn layer(side: Side, cx: &App) -> Option<AnyElement> {
     let drawn = cx.try_global::<Stack>()?.drawn();
     (!drawn.is_empty()).then(|| Layer(drawn, side).into_any_element())
