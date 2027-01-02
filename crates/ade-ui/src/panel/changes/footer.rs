@@ -17,7 +17,7 @@ use super::next::Foot;
 use super::road::Road;
 use super::sheet::{offers_to_run_again, tells_it_all};
 use super::steps::Steps;
-use super::stopping::may_be_stopped;
+use super::stopping::{may_be_stopped, waits_for_the_server};
 use super::taking::brings_it_in;
 use super::unsaved::before_it_goes;
 use crate::closed::Part;
@@ -364,6 +364,7 @@ pub(super) fn footer(
     let buttons = buttons(steps, foot, cx);
     let taking = brings_it_in(panel, session.id, cx);
     let stopping = may_be_stopped(panel, session.id, cx);
+    let waits = waits_for_the_server(panel, session.id, steps.view, cx);
     let has_words = over.is_some() || under.is_some() || row.is_some() || needs.is_some();
     let is_there = has_words || buttons.is_some() || taking.is_some() || stopping.is_some();
     is_there.then(|| {
@@ -377,6 +378,7 @@ pub(super) fn footer(
             .children(before_it_goes(panel, session.id, foot, cx))
             .children(taking)
             .children(stopping)
+            .children(waits)
             .children(buttons)
     })
 }

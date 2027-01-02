@@ -99,6 +99,10 @@ fn a_green_pr_is_merged_after_one_question(cx: &mut TestAppContext) {
     };
     assert!(!is_told(cx), "the head does not run ahead of the button");
     assert_eq!(server.heard("merge"), [format!("merge 42 Squash {HEAD}")]);
+    assert!(
+        !stands(cx, ids::CHANGES_SERVER_WORKS),
+        "a moment needs no line"
+    );
     let mut words: Vec<String> = Vec::new();
     for _ in 0..80 {
         cx.executor().advance_clock(STEP);
@@ -258,4 +262,21 @@ fn enter_before_the_rules_are_known_leaves_the_question_where_it_is(cx: &mut Tes
     assert!(server.heard("merge").is_empty());
     press(cx, "escape");
     assert!(!stands(cx, ids::PR_MERGE_ASKS));
+}
+
+#[gpui_kit::test]
+fn a_server_that_takes_its_time_is_named_over_the_button(cx: &mut TestAppContext) {
+    let server = green();
+    let (desk, _shell, cx) = followed(cx, &server);
+    asks_to_merge(cx);
+    has_ways(&desk, cx);
+    click(ids::PR_MERGES, cx);
+    assert!(!stands(cx, ids::CHANGES_SERVER_WORKS));
+    for _ in 0..70 {
+        cx.executor().advance_clock(STEP);
+        cx.run_until_parked();
+    }
+    assert_eq!(label(cx, ids::CHANGES_PR).as_deref(), Some("Merging"));
+    let told = label(cx, ids::CHANGES_SERVER_WORKS);
+    assert_eq!(told.as_deref(), Some("GitHub is still merging PR 42"));
 }

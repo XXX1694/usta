@@ -122,6 +122,16 @@ with = ["time"]
 en = "as of {time}"
 ru = "на {time}"
 
+[still_merging]
+with = ["server", "name"]
+en = "{server} is still merging {name}"
+ru = "{server} ещё вливает {name}"
+
+[still_opening]
+with = ["server", "name"]
+en = "{server} is still opening the {name}"
+ru = "{server} ещё открывает {name}"
+
 [no_connection]
 with = ["server"]
 en = "No connection to {server}, Usta tries again"
