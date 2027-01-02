@@ -331,6 +331,9 @@ pub mod phone {
     pub const CAPTURE_HEIGHT: Pixels = px(96.);
     pub const ROOM: Pixels = px(14.);
     pub const LINES: usize = 2;
+    pub const LEAST: Pixels = px(300.);
+    pub const STAGE_SHARE: f32 = 0.75;
+    pub const LEAST_UNFOLDED: f32 = 4.;
 }
 
 pub mod press {

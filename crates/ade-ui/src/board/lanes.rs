@@ -7,7 +7,8 @@ use gpui_kit::component::scroll::ScrollableElement;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, Hsla, Pixels, Role, SharedString, TestSupportExt, div,
+    AnyElement, App, Context, Div, Entity, Hsla, Pixels, Role, SharedString, Stateful,
+    TestSupportExt, div,
 };
 
 use super::measure::Grid;
@@ -35,13 +36,11 @@ pub(super) fn sideways(
     row: &str,
     grid: Grid,
     cells: impl IntoIterator<Item = AnyElement>,
-    cx: &App,
-) -> Div {
-    let moved = page.aside.offset().x < Pixels::ZERO;
-    let has_more = grid.all_lanes + page.aside.offset().x > grid.seen + layout::HAIRLINE;
-    let strip = div()
+) -> Stateful<Div> {
+    div()
         .id(ids::board_sideways(row))
-        .w_full()
+        .flex_1()
+        .min_w_0()
         .overflow_x_scroll()
         .lock_scroll_axis()
         .track_scroll(&page.aside)
@@ -62,16 +61,17 @@ pub(super) fn sideways(
                         .into_iter()
                         .map(|cell| div().flex_none().w(grid.lane).child(cell)),
                 ),
-        );
-    div()
-        .relative()
-        .flex_1()
-        .min_w_0()
-        .child(strip)
-        .when(moved, |strip| strip.child(cut(cx).left(-board::GAP / 2.)))
-        .when(has_more, |strip| {
-            strip.child(cut(cx).right(-board::GAP / 2.))
-        })
+        )
+}
+
+pub(super) fn cuts(page: &BoardPage, grid: Grid, edge: Pixels, cx: &App) -> [Option<Div>; 2] {
+    let moved = page.aside.offset().x < Pixels::ZERO;
+    let has_more = grid.all_lanes + page.aside.offset().x > grid.seen + layout::HAIRLINE;
+    let before = edge + grid.steps + board::GAP / 2.;
+    [
+        moved.then(|| cut(cx).left(before)),
+        has_more.then(|| cut(cx).right(edge - board::GAP / 2.)),
+    ]
 }
 
 fn cut(cx: &App) -> Div {
@@ -264,7 +264,7 @@ pub(super) fn heads(page: &BoardPage, run: &RunState, grid: Grid, cx: &Context<B
     } else {
         RESULTS
     };
-    let strip = sideways(page, row, grid, cells, cx);
+    let strip = sideways(page, row, grid, cells);
     let named = div()
         .absolute()
         .top_0()
@@ -284,9 +284,14 @@ pub(super) fn heads(page: &BoardPage, run: &RunState, grid: Grid, cx: &Context<B
         .child(named)
         .child(div().flex_none().w(grid.steps))
         .child(if grid.is_too_wide() {
-            strip.horizontal_scrollbar(&page.aside)
+            div()
+                .relative()
+                .flex_1()
+                .min_w_0()
+                .child(strip)
+                .horizontal_scrollbar(&page.aside)
         } else {
-            strip
+            div().flex_1().min_w_0().child(strip)
         })
 }
 
@@ -315,11 +320,13 @@ pub(super) fn names(page: &BoardPage, run: &RunState, grid: Grid, cx: &App) -> D
     });
     let cells: Vec<AnyElement> = cells.collect();
     h_flex()
+        .relative()
         .w_full()
         .items_start()
         .gap(board::GAP)
         .px(grid.edge)
         .py(space::S2)
         .child(div().flex_none().w(grid.steps))
-        .child(sideways(page, PINNED, grid, cells, cx))
+        .child(sideways(page, PINNED, grid, cells))
+        .children(cuts(page, grid, grid.edge, cx).into_iter().flatten())
 }

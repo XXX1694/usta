@@ -46,6 +46,10 @@ pub fn variant_chat(no: u8) -> ElementId {
     of("variant-chat", no)
 }
 
+pub fn variant_row_name(row: &'static str) -> ElementId {
+    ElementId::Name(format!("variant-row-name-{row}").into())
+}
+
 pub fn variant_row(row: &'static str) -> ElementId {
     ElementId::Name(format!("variant-row-{row}").into())
 }

@@ -19,6 +19,7 @@ mod turn;
 mod verification;
 mod wired;
 
+use std::cell::Cell;
 use std::collections::HashMap;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
@@ -27,7 +28,7 @@ use ade_core::{SessionId, Surface, TaskSession};
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EntityId, Subscription, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, Entity, EntityId, Pixels, Subscription, TestSupportExt, Window, div};
 
 use self::outputs::{FileView, Outputs};
 pub use self::phone_log::PhoneLog;
@@ -55,6 +56,7 @@ pub struct Panel {
     live: Option<live::Live>,
     review: changes::ReviewState,
     shows_more_steps: bool,
+    stage_tall: Rc<Cell<Pixels>>,
     turned: turn::Turned,
     team: Entity<TeamView>,
     services: Entity<ServicesView>,
@@ -124,6 +126,7 @@ impl Panel {
             live: None,
             review: changes::ReviewState::new(window, cx),
             shows_more_steps: false,
+            stage_tall: Rc::default(),
             turned: turn::Turned::default(),
             team,
             services,

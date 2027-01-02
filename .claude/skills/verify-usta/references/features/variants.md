@@ -6,7 +6,7 @@ One task is done by two to four agents, each in a copy of its own, and stands co
 
 - `variants-start`: `Try it several ways…` with a model, an effort and other words for each.
 - `variants-forecast`: says before the start what it takes of the plan.
-- `variants-compare`: columns with the picture, the last words, checks, size, time and cost.
+- `variants-compare`: columns with the picture, the last words, checks, size, time and the cost at API prices (a hint on the name of the row says that a plan is not billed by it).
 - `variants-take`: `Take this` lets one go on and the others rest, also when that one was stopped.
 - `variants-kept`: keeps the others for seven days and brings one back whole.
 - `variants-one-line`: a group is one line on Home and in the list of projects.

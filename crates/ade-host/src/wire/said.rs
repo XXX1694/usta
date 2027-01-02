@@ -272,10 +272,18 @@ pub enum LedgerIs {
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct NamesAsked {
+    #[serde(flatten)]
+    pub asked: Asked,
+    #[serde(default)]
+    pub apart: bool,
+}
+
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", content = "of", rename_all = "snake_case")]
 pub enum ToolAsked {
     Call(Asked),
-    Names(Asked),
+    Names(NamesAsked),
     Heard {
         session: SessionId,
         tool_use: String,

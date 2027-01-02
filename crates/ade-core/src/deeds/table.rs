@@ -1,6 +1,9 @@
 use ade_words::{self as say, Tongue, said_in, tongue};
 
+use super::called::{Named, at};
 use crate::toil::Toil;
+
+const INTO: &str = "into ";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tense {
@@ -282,7 +285,8 @@ pub(super) const CLAUDES: [Deed; 9] = [
     ),
 ];
 
-const THINGS: [fn() -> &'static str; 11] = [
+const THINGS: [fn() -> &'static str; 12] = [
+    say::deeds::a_hidden_password,
     say::deeds::a_web_page,
     say::deeds::an_ios_simulator,
     say::deeds::an_android_emulator,
@@ -315,11 +319,30 @@ impl Deed {
     }
 
     pub fn say(&self, tense: Tense, named: Option<&str>) -> String {
+        self.say_at(tense, named, None)
+    }
+
+    pub(super) fn say_of(&self, tense: Tense, named: &Named) -> String {
+        if tongue() == Tongue::English {
+            return self.say(tense, Some(&named.said));
+        }
+        let (what, device) = named.apart();
+        match what.strip_prefix(INTO).filter(|_| self.verb == Verb::Type) {
+            Some(field) => {
+                let into = at(&say::deeds::into_a_field(field), device);
+                say::deeds::with_a_thing(self.verb.said(tense), into)
+            }
+            None => self.say_at(tense, Some(what), device),
+        }
+    }
+
+    fn say_at(&self, tense: Tense, named: Option<&str>, device: Option<&str>) -> String {
         let named = named.map(str::trim).filter(|named| !named.is_empty());
+        let named = named.filter(|named| *named != said_in(Tongue::English, self.unnamed));
         let verb = self.verb.said(tense);
         match named {
-            Some(named) => say::deeds::with_a_name(verb, shown(named)),
-            None => say::deeds::with_a_thing(verb, (self.unnamed)()),
+            Some(named) => say::deeds::with_a_name(verb, at(shown(named), device)),
+            None => say::deeds::with_a_thing(verb, at((self.unnamed)(), device)),
         }
     }
 

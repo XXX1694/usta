@@ -364,7 +364,7 @@ ru = "Настройки Claude здесь только для чтения"
 
 [usta_writes_through_no_link]
 en = "Usta leaves it alone. Its agents are heard, a claude typed in a terminal here is not."
-ru = "Usta их не трогает. Своих агентов она слышит, а claude из этого терминала — нет."
+ru = "Usta их не трогает. Своих агентов она слышит, а claude, набранный здесь в терминале, нет."
 
 [this_projects_claude_settings]
 en = "This project's Claude settings have a mistake"

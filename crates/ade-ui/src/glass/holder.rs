@@ -4,7 +4,9 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, Window, div,
+};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -95,7 +97,7 @@ impl Screen {
         !self.is_narrow() && !self.line.shared_by.is_empty()
     }
 
-    pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
+    pub(super) fn holder(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
             let (name, whole) = match (self.is_narrow(), self.is_waited_for()) {
                 (true, true) => (say::glass::you(), say::glass::agent_waits()),
@@ -115,9 +117,19 @@ impl Screen {
         match who.and_then(|who| who.kind.clone()) {
             Some(kind) => {
                 let id = ids::live_button(&self.key, "role");
-                let icon = Role::of(&kind).icon();
+                let role = Role::of(&kind);
                 let ink = cx.theme().muted_foreground;
-                self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink), whole)
+                let name = Some(role.noun()).filter(|name| self.names_a_role(name, window, cx));
+                let who = h_flex()
+                    .gap(space::S1)
+                    .child(emblem(id, role.icon(), kind, LINE.px(), ink))
+                    .children(name.map(|name| {
+                        div()
+                            .id(ids::live_button(&self.key, "role-name"))
+                            .child(name)
+                            .test_support()
+                    }));
+                self.held_by(sign, who, whole)
             }
             None => self.held_by(sign, SharedString::from(self.agent_has_it()), whole),
         }

@@ -180,20 +180,22 @@ impl Lay {
         }
         let named = open.and_then(|open| shares.names[open]);
         let named = named.map_or(Pixels::ZERO, |name| sizes.before_a_name + name);
-        let mut left = room - sizes.more - named;
+        let of_the_open = open.map_or(Pixels::ZERO, sign);
+        let mut left = room - sizes.more - named - of_the_open;
         let mut shown: Vec<usize> = Vec::new();
         for at in 0..wishes.len() {
+            if Some(at) == open {
+                shown.push(at);
+                continue;
+            }
             if sign(at) > left {
                 break;
             }
             left -= sign(at);
             shown.push(at);
         }
-        if let Some(open) = open.filter(|open| !shown.contains(open))
-            && let Some(last) = shown.last_mut()
-        {
-            left += sign(*last) - sign(open);
-            *last = open;
+        if let Some(open) = open.filter(|open| !shown.contains(open)) {
+            shown.push(open);
         }
         shares.left = left;
         if let Some(open) = open {
@@ -325,6 +327,15 @@ mod tests {
             name: px(100.),
             whole: px(100.),
         };
+        let mut last_is_marked = vec![marked(false); 11];
+        last_is_marked.push(marked(true));
+        let room = px(290.);
+        let open_last = Lay::of(room, SIZES, &last_is_marked, Some(11), &|_, given| given);
+        let signs = open_last.shown.iter();
+        let signs = signs.map(|at| SIZES.bare_of(last_is_marked[*at].is_marked) + SIZES.between);
+        let signs = signs.fold(SIZES.more, |all, sign| all + sign);
+        let name = open_last.names[11].map_or(Pixels::ZERO, |name| SIZES.before_a_name + name);
+        assert!(signs + name <= room, "{open_last:?}");
         let waits = [marked(true), marked(false), marked(true)];
         let with_marks = Lay::of(px(134.), SIZES, &waits, None, &|_, given| given);
         assert_eq!(with_marks.shown.len(), 3, "34 + 14 + 2 + 34 + 2 + 34 + 14");

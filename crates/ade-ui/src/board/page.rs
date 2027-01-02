@@ -294,18 +294,34 @@ impl Render for BoardPage {
             .px(grid.edge)
             .pt(leaf::TOP)
             .pb(space::S12)
-            .child(opening::opening(self, &run, center >= leaf::ANNOTATED, cx))
+            .child(opening::opening(
+                self,
+                &run,
+                center - grid.edge * 2.,
+                window,
+                cx,
+            ))
             .when(!going, |column| {
                 column.children(evidence::evidence(self, &run, grid, cx))
             })
-            .child(lanes::heads(self, &run, grid, cx))
             .child(
                 v_flex()
+                    .relative()
                     .w_full()
-                    .on_key_down(cx.listener(move |this, event, _, cx| {
-                        this.walked(event, grid.lane, cx);
-                    }))
-                    .children(table::rows(self, &run, grid, window, cx)),
+                    .child(lanes::heads(self, &run, grid, cx))
+                    .child(
+                        v_flex()
+                            .w_full()
+                            .on_key_down(cx.listener(move |this, event, _, cx| {
+                                this.walked(event, grid.lane, cx);
+                            }))
+                            .children(table::rows(self, &run, grid, window, cx)),
+                    )
+                    .children(
+                        lanes::cuts(self, grid, Pixels::ZERO, cx)
+                            .into_iter()
+                            .flatten(),
+                    ),
             )
             .child(div().w_full().h_0().child(self.table_end.watches(
                 &self.scroll,

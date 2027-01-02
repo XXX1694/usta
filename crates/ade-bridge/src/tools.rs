@@ -5,6 +5,7 @@ use std::pin::Pin;
 use std::time::Duration;
 
 use ade_core::SessionId;
+use ade_core::deeds::Named;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
@@ -63,7 +64,7 @@ pub trait Tools: Send + Sync + 'static {
         true
     }
 
-    fn names(&self, _asked: &Asked) -> Option<String> {
+    fn names(&self, _asked: &Asked) -> Option<Named> {
         None
     }
 

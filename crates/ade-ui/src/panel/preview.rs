@@ -223,18 +223,24 @@ pub(super) fn preview(
         .children(left_a_port(panel, session.id, cx))
         .children(reloads::reloads(panel, session.id, cx))
         .children(wired::note(panel, session.id, cx))
-        .child(div().flex_1().min_h_0().child(stage.body))
-        .children(wired::below(panel, session.id, active, cx))
-        .children(
-            is_touched
-                .then(|| tips::line(Tip::TouchTheScreen, &panel.cockpit, cx))
-                .flatten()
-                .map(|tip| div().flex_none().px(space::S5).child(tip)),
+        .child(
+            v_flex()
+                .relative()
+                .flex_1()
+                .min_h_0()
+                .child(verification::measures_the_stage(panel, cx))
+                .child(div().flex_1().min_h_0().child(stage.body))
+                .children(wired::below(panel, session.id, active, cx))
+                .children(
+                    is_touched
+                        .then(|| tips::line(Tip::TouchTheScreen, &panel.cockpit, cx))
+                        .flatten()
+                        .map(|tip| div().flex_none().px(space::S5).child(tip)),
+                )
+                .when(!steps.is_empty(), |body| {
+                    body.child(verification::verification(&steps, panel, window, cx))
+                }),
         )
-        .when(!steps.is_empty(), |body| {
-            let is_whole = panel.shows_more_steps;
-            body.child(verification::verification(&steps, is_whole, window, cx))
-        })
         .into_any_element()
 }
 

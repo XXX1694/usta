@@ -98,6 +98,11 @@ impl Screen {
         taken > wide
     }
 
+    pub(super) fn names_a_role(&self, name: &str, window: &Window, cx: &App) -> bool {
+        let regular = |word: &str| long(word, FontWeight::NORMAL, window, cx);
+        size::ICON.px() + space::S1 + regular(name) <= regular(self.agent_has_it())
+    }
+
     fn width_of_the_agents(&self, window: &Window, cx: &App) -> Pixels {
         let regular = |word: &str| long(word, FontWeight::NORMAL, window, cx);
         let one = cursor::SIGN + space::S1 + size::ICON.px() + space::S2;

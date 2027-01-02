@@ -1,5 +1,5 @@
 use ade_core::asked::revealed;
-use ade_core::deeds::{self, Tense};
+use ade_core::deeds::{self, Named, Tense};
 use ade_core::guard::{self, Guard};
 use ade_core::wish::{Place, Request, Wish};
 use ade_core::{Fact, Line};
@@ -179,10 +179,11 @@ pub fn tool_label(tool: &str) -> String {
     }
 }
 
-fn doing(tool: &str, input: &Value, named: Option<&str>) -> Option<Line> {
+fn doing(tool: &str, input: &Value, named: Option<&Named>) -> Option<Line> {
     deeds::of(tool)?;
     let own = named.is_none().then(|| deeds::named(tool, input)).flatten();
-    let named = named.map(str::to_owned).or(own).map(|named| shown(&named));
+    let named = named.cloned().or_else(|| own.map(Named::from));
+    let named = named.map(|named| named.map(shown));
     let tool = tool.to_owned();
     Some(Fact::Deed { tool, named }.into())
 }
@@ -191,7 +192,7 @@ fn cut(line: Line) -> Line {
     line.map(|text| shorten(&revealed(text), SUMMARY_LIMIT))
 }
 
-pub fn summary(tool: &str, input: &Value, named: Option<&str>) -> Line {
+pub fn summary(tool: &str, input: &Value, named: Option<&Named>) -> Line {
     let input = &*kept(tool, input);
     if let Some(line) = doing(tool, input, named) {
         return cut(line);
@@ -271,7 +272,7 @@ pub fn shell_line(input: &Value) -> Option<&str> {
     text(input, "command")
 }
 
-pub fn activity(tool: &str, input: &Value, named: Option<&str>, place: Place<'_>) -> Line {
+pub fn activity(tool: &str, input: &Value, named: Option<&Named>, place: Place<'_>) -> Line {
     let file = || path_name(input).map(shown);
     let told = |told: Told| Some(Line::from(told));
     let line = match tool {

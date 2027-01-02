@@ -1,4 +1,5 @@
 use ade_bridge::{Asked, Tools as _};
+use ade_core::deeds::Named;
 use ade_core::deeds::{self, OURS, Tense};
 use ade_core::{BusEvent, BusRecv, SessionId, TraceKind};
 use ade_devices::Beats;
@@ -101,6 +102,7 @@ async fn the_toolbox_names_the_element_before_it_is_tapped() {
     let named = |tool: &str, arguments: Value| {
         desk.toolbox
             .names(&asked(desk.session, tool, arguments, None))
+            .map(|named| named.said)
     };
     assert_eq!(named("device_tap", json!({ "ref": "e2" })), None);
     desk.call(
@@ -131,8 +133,9 @@ async fn with_two_devices_the_words_say_which_one() {
     let machine = std::sync::Arc::new(DemoMachine::with_company(Beats::default()));
     let toolbox = Toolbox::on(bus, home.path(), machine);
     let session = SessionId::new();
-    let named =
+    let parts =
         |tool: &str, arguments: Value| toolbox.names(&asked(session, tool, arguments, None));
+    let named = |tool: &str, arguments: Value| parts(tool, arguments).map(|named| named.said);
     let (iphone, pixel) = ("ios:harbor-17-pro", "android:harbor-pixel");
 
     toolbox.call(session, "list_devices", json!({})).await;
@@ -146,7 +149,10 @@ async fn with_two_devices_the_words_say_which_one() {
     toolbox
         .call(session, "device_start", json!({ "device": pixel }))
         .await;
-    assert_eq!(named("device_key", back), Some(format!("Back on {first}")));
+    assert_eq!(
+        parts("device_key", back),
+        Some(Named::from("Back").on("on", first.as_str()))
+    );
     let read = named("get_accessibility_tree", json!({ "device": pixel })).unwrap();
     let second = read.strip_prefix("the screen of ").unwrap().to_owned();
     assert_ne!(first, second);
@@ -185,7 +191,7 @@ async fn a_call_heard_late_is_still_told_by_what_was_tapped() {
     look().await;
     let tap = |id| asked(session, "device_tap", json!({ "ref": "e5" }), Some(id));
     let before = toolbox.names(&tap("toolu_1"));
-    assert_eq!(before.as_deref(), Some("Sign in"));
+    assert_eq!(before, Some("Sign in".into()));
 
     assert!(!toolbox.answer(tap("toolu_1")).await.failed);
     look().await;

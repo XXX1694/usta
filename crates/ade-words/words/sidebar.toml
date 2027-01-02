@@ -69,8 +69,8 @@ en = "Usta is connected"
 ru = "Usta подключена"
 
 [install_hooks]
-en = "Connect Usta"
-ru = "Подключить Usta"
+en = "Write Usta into Claude's settings"
+ru = "Вписать Usta в настройки Claude"
 
 [hooks_unreadable]
 en = "Claude Code settings cannot be read"

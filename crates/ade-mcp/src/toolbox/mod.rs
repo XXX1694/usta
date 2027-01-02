@@ -33,12 +33,13 @@ use std::time::SystemTime;
 
 use ade_board::Stop;
 use ade_bridge::{Answering, Asked, Caller, Card, Tools};
+use ade_core::deeds::Named;
 use ade_core::{EventBus, SessionId};
 use ade_devices::live::Live;
 use serde_json::{Value, json};
 use tokio::sync::{broadcast, watch};
 
-pub use acts::{Act, Deed, News};
+pub use acts::{Act, Deed, Look, News};
 pub use board::{BoardView, SCENARIO};
 pub use cable::{AtHand, Workshop};
 pub use demo::DemoMachine;
@@ -286,7 +287,7 @@ impl Tools for Toolbox {
         self.shared.agreed.hears(card)
     }
 
-    fn names(&self, asked: &Asked) -> Option<String> {
+    fn names(&self, asked: &Asked) -> Option<Named> {
         naming::told(&self.bench(asked.session), asked)
     }
 
