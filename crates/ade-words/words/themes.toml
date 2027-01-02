@@ -20,7 +20,7 @@ ru = "Темы сообщества"
 
 [a_theme_is_a_file]
 en = "A theme is a small text file, you can share it"
-ru = "Тема это небольшой текстовый файл, им можно поделиться"
+ru = "Тема — это небольшой текстовый файл, им можно поделиться"
 
 [was_not_added]
 en = "The theme was not added"

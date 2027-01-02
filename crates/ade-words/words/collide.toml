@@ -40,7 +40,7 @@ ru = { one = "{n} место", few = "{n} места", many = "{n} мест" }
 
 [other_places]
 en = "no overlap"
-ru = "не пересекаются"
+ru = "места разные"
 
 [open_both_puts]
 en = "Both sessions side by side"

@@ -116,7 +116,7 @@ ru = "Скрыть полосу"
 
 [checking]
 en = "Checking"
-ru = "Проверка…"
+ru = "Проверка"
 
 [so_many_failed]
 with = ["n"]

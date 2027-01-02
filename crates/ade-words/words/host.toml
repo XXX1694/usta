@@ -13,19 +13,19 @@ ru = "Часть Usta, в которой работают агенты, не о�
 
 [no_lock]
 en = "The folder of the host cannot be locked"
-ru = "Не удалось занять папку хозяина"
+ru = "Не удалось занять папку службы Usta"
 
 [no_threads]
 en = "The host cannot start its threads"
-ru = "Хозяин не смог запустить свои потоки"
+ru = "Служба Usta не смогла запустить свои потоки"
 
 [deaf]
 en = "The host cannot listen"
-ru = "Хозяин не может слушать свой сокет"
+ru = "Служба Usta не может слушать свой сокет"
 
 [no_journal]
 en = "The host has no journal"
-ru = "У хозяина нет журнала"
+ru = "У службы Usta нет журнала"
 
 [too_long]
 en = "It is too long for a terminal. Save it in a file and give the program the path."
@@ -49,8 +49,8 @@ ru = "Он всё ещё ждёт. Ответьте на карточку ещё
 
 [never_stood]
 en = "The host did not start, see the lines above"
-ru = "Хозяин не запустился, причина строкой выше"
+ru = "Служба Usta не запустилась, причина строкой выше"
 
 [fell_too_often]
 en = "The host fell four times in a row and is left alone"
-ru = "Хозяин упал четыре раза подряд, больше его не поднимаем"
+ru = "Служба Usta упала четыре раза подряд, больше её не поднимаем"

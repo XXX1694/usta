@@ -4,7 +4,7 @@ ru = "Считать меня в открытом счётчике"
 
 [what_goes]
 en = "Once a day +1 on GitHub. No name, no ID"
-ru = "Раз в день +1 на GitHub. Без имени и номера"
+ru = "Раз в день +1 на GitHub. Без имени и идентификатора"
 
 [how_many]
 en = "How many of us"
@@ -12,4 +12,4 @@ ru = "Сколько нас"
 
 [told]
 en = "Once a day Usta adds +1 to an open counter on GitHub. No name, no ID. Switch it off in Settings"
-ru = "Раз в день Usta прибавляет +1 к открытому счётчику на GitHub. Без имени и номера. Выключается в Настройках"
+ru = "Раз в день Usta прибавляет +1 к открытому счётчику на GitHub. Без имени и идентификатора. Выключается в Настройках"
