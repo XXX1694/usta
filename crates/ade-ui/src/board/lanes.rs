@@ -23,6 +23,7 @@ use crate::{fill, ids};
 
 const HEADS: &str = "heads";
 const RESULTS: &str = "results";
+const PINNED: &str = "pinned";
 
 pub(super) fn name_of(lane: &LaneState) -> &str {
     let suffix = format!(", {}", lane.variant);
@@ -267,7 +268,15 @@ pub(super) fn heads(
         RESULTS
     };
     let strip = sideways(page, row, grid, cells, cx);
+    let named = div()
+        .absolute()
+        .top_0()
+        .left_0()
+        .w_full()
+        .h(space::S6 + size::ROW_SM.px())
+        .child(page.names.watches(&page.scroll, Pixels::ZERO, cx));
     h_flex()
+        .relative()
         .w_full()
         .items_start()
         .gap(board::GAP)
@@ -275,10 +284,45 @@ pub(super) fn heads(
         .pb(space::S2)
         .border_b_1()
         .border_color(cx.theme().border)
+        .child(named)
         .child(div().flex_none().w(grid.steps))
         .child(if grid.is_too_wide(center) {
             strip.horizontal_scrollbar(&page.aside)
         } else {
             strip
         })
+}
+
+pub(super) fn names(page: &BoardPage, run: &RunState, grid: Grid, cx: &App) -> Div {
+    let quiet = cx.theme().muted_foreground;
+    let varied = run.lanes.iter().any(|lane| !lane.variant.is_empty());
+    let cells = run.lanes.iter().map(|lane| {
+        let variant = varied.then(|| {
+            div()
+                .h(size::META_LINE)
+                .truncate()
+                .type_note()
+                .text_color(quiet)
+                .child(SharedString::from(lane.variant.clone()))
+        });
+        v_flex()
+            .w_full()
+            .child(
+                div()
+                    .truncate()
+                    .type_meta()
+                    .child(SharedString::from(name_of(lane).to_owned())),
+            )
+            .children(variant)
+            .into_any_element()
+    });
+    let cells: Vec<AnyElement> = cells.collect();
+    h_flex()
+        .w_full()
+        .items_start()
+        .gap(board::GAP)
+        .px(grid.edge)
+        .py(space::S2)
+        .child(div().flex_none().w(grid.steps))
+        .child(sideways(page, PINNED, grid, cells, cx))
 }

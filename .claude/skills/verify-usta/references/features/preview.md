@@ -40,6 +40,7 @@ Steps:
 
 - **Open.** Open scene `preview`. The phone `id:preview-frame` shows a screen with the cursor of the agent.
 - **Take over.** Press on the screen. `id:live-holder` says `You have it`.
+- **Little room.** With two agents at once, large text or a narrow column, the buttons under the phone take a line of their own, `Point` is its icon alone, and a part that has no room leaves whole: the name of the second best source first, then the words about who has the screen, whose sign stays and says them under the pointer.
 - **Second phone.** In `preview-pair`, choose the other tab. Its own screen comes out of the first one.
 
 ## Gotchas

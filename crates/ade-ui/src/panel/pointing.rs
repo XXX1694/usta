@@ -9,6 +9,7 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
+use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Subscription, Window};
 
 use super::Panel;
@@ -92,31 +93,30 @@ pub(super) fn listened_to(
     )
 }
 
-pub(super) fn button(
+pub(super) fn can_point(
     panel: &Panel,
     session: SessionId,
     surface: Surface,
     cx: &Context<Panel>,
-) -> Option<Button> {
+) -> bool {
     let screens = panel.screens_on(session, surface);
-    let can_point = screens
-        .iter()
-        .any(|screen| screen.read(cx).can_be_pointed_at(cx));
-    if !can_point || closed::hides(&PointAtElement) {
-        return None;
-    }
+    let mut screens = screens.iter();
+    screens.any(|screen| screen.read(cx).can_be_pointed_at(cx)) && !closed::hides(&PointAtElement)
+}
+
+pub(super) fn button(panel: &Panel, is_named: bool, cx: &Context<Panel>) -> Button {
     let points = panel.points(cx);
     let ink = match points {
         true => cx.theme().foreground,
         false => cx.theme().muted_foreground,
     };
-    let button = Button::new(ids::PREVIEW_POINT)
+    Button::new(ids::PREVIEW_POINT)
         .icon(inline_icon(IconName::SquareDashedMousePointer))
-        .label(say::point::point())
+        .when(is_named, |button| button.label(say::point::point()))
+        .accessibility_label(say::point::point())
         .tooltip_with_action(say::point::point_at_an_element(), &PointAtElement, None)
         .word(ink, cx)
-        .on_click(cx.listener(|this, _, window, cx| this.point_or_stop(window, cx)));
-    Some(button)
+        .on_click(cx.listener(|this, _, window, cx| this.point_or_stop(window, cx)))
 }
 
 impl Panel {

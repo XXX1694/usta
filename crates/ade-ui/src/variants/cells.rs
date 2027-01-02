@@ -8,7 +8,7 @@ use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Hsla, ObjectFit, Role, SharedString, TestSupportExt, div, img,
+    AnyElement, App, Context, Div, Hsla, ObjectFit, Role, SharedString, TestSupportExt, div, img,
 };
 
 use super::VariantsPage;
@@ -44,6 +44,29 @@ fn below(text: String, ink: Hsla) -> AnyElement {
         .into_any_element()
 }
 
+pub(super) fn name(page: &VariantsPage, variant: &Variant, cx: &App) -> Div {
+    let no = variant.no;
+    let number = div()
+        .type_title()
+        .text_color(match page.at == Some(no) {
+            true => cx.theme().foreground,
+            false => fill::idle(cx),
+        })
+        .child(SharedString::from(no.to_string()));
+    h_flex()
+        .gap(space::S2)
+        .items_baseline()
+        .child(number)
+        .child(
+            div()
+                .min_w_0()
+                .truncate()
+                .type_body()
+                .font_medium()
+                .child(SharedString::from(models(variant))),
+        )
+}
+
 pub(super) fn head(
     page: &VariantsPage,
     group: &VariantGroup,
@@ -55,28 +78,10 @@ pub(super) fn head(
     let (no, session) = (variant.no, variant.session);
     let cockpit = page.cockpit.read(cx);
     let told = state(variant, cockpit, time::now());
-    let (models, is_at) = (models(variant), page.at == Some(no));
+    let models = models(variant);
     let spoken = say::variants::spoken(no, &models, &told);
     let hint = SharedString::from(variant.hint.clone());
-    let number = div()
-        .type_title()
-        .text_color(match is_at {
-            true => theme.foreground,
-            false => fill::idle(cx),
-        })
-        .child(SharedString::from(no.to_string()));
-    let name = h_flex()
-        .gap(space::S2)
-        .items_baseline()
-        .child(number)
-        .child(
-            div()
-                .min_w_0()
-                .truncate()
-                .type_body()
-                .font_medium()
-                .child(SharedString::from(models)),
-        );
+    let name = name(page, variant, cx);
     let opens = page.cockpit.clone();
     v_flex()
         .id(ids::variant_head(no))

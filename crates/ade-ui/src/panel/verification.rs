@@ -141,6 +141,7 @@ pub(super) fn verification(
         h_flex()
             .id(ids::QA_RESULT)
             .flex_none()
+            .ml_auto()
             .gap(space::S2)
             .type_meta()
             .tabular()
@@ -155,11 +156,11 @@ pub(super) fn verification(
     });
     let title = h_flex()
         .w_full()
+        .flex_wrap()
         .gap(space::S2)
         .pb(space::S2)
         .child(div().type_running_head().child(say::panel::verification()))
         .children(more)
-        .child(div().flex_1())
         .children(result);
     v_flex()
         .id(ids::QA_CARD)

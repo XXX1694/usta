@@ -55,8 +55,8 @@ ru = "Поправить"
 
 [accept_all]
 with = ["n"]
-en = "Accept all {n}"
-ru = "Принять все {n}"
+en = "All {n} as they should be"
+ru = "Так и надо везде ({n})"
 
 [larger]
 en = "Open large"

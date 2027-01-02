@@ -23,6 +23,7 @@ use gpui_kit::{
 use self::grid::Grid;
 use crate::cockpit::{CenterView, Cockpit, name_of};
 use crate::home::center_width;
+use crate::pinned::{Passed, pinned};
 use crate::session::shelf::open_large;
 use crate::tokens::space;
 use crate::{ids, page};
@@ -61,7 +62,8 @@ pub struct VariantsPage {
     pub(super) taking: Option<Taking>,
     pub(super) pair: Option<Pair>,
     shown: Option<VariantGroupId>,
-    scroll: ScrollHandle,
+    pub(super) scroll: ScrollHandle,
+    pub(super) names: Passed,
     focus: FocusHandle,
     _follows: Subscription,
 }
@@ -79,6 +81,7 @@ impl VariantsPage {
             pair: None,
             shown: None,
             scroll: ScrollHandle::new(),
+            names: Passed::default(),
             focus: cx.focus_handle(),
             _follows: follows,
         }
@@ -224,6 +227,10 @@ impl Render for VariantsPage {
             .child(body);
         let feet = self.pair.is_none();
         let feet = feet.then(|| acts::feet(self, &group, grid, window, cx));
+        let names = (feet.is_some() && self.names.is_past()).then(|| {
+            let line = rows::names(self, &group, grid, cx);
+            pinned(ids::VARIANTS_NAMES, line, cx)
+        });
         let walks = Arc::clone(&group);
         v_flex()
             .id(ids::VARIANTS_PAGE)
@@ -235,12 +242,9 @@ impl Render for VariantsPage {
             .on_key_down(cx.listener(move |this, event, window, cx| {
                 this.walked(event, &walks, window, cx);
             }))
-            .child(div().flex_1().min_h_0().child(page::scrolled(
-                ids::VARIANTS_SCROLL,
-                &self.scroll,
-                column,
-                cx,
-            )))
+            .child(div().flex_1().min_h_0().child(
+                page::scrolled(ids::VARIANTS_SCROLL, &self.scroll, column, cx).children(names),
+            ))
             .children(feet)
             .test_support()
             .into_any_element()

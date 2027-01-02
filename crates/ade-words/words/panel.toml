@@ -350,8 +350,8 @@ ru = "{name}: завершён."
 
 [passed_count]
 with = ["n: count"]
-en = { one = "{n} passed", other = "{n} passed" }
-ru = { one = "{n} пройдена", few = "{n} пройдены", many = "{n} пройдено" }
+en = { one = "{n} check passed", other = "{n} checks passed" }
+ru = { one = "{n} проверка пройдена", few = "{n} проверки пройдены", many = "{n} проверок пройдено" }
 
 [failed_count]
 with = ["n: count"]

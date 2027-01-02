@@ -5,14 +5,16 @@ use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, Div, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Div, Pixels, Role, SharedString, TestSupportExt, div};
 
 use super::VariantsPage;
 use super::cells;
 use super::grid::Grid;
 use super::words::came_to;
 use crate::ids;
-use crate::tokens::{Type, space, variants as measure};
+use crate::tokens::{Type, size, space, variants as measure};
+
+const HEAD: &str = "head";
 
 type Cell = fn(&VariantsPage, &VariantGroup, &Variant, Grid, &Context<VariantsPage>) -> AnyElement;
 
@@ -40,7 +42,7 @@ fn all(group: &VariantGroup) -> [Row; 8] {
     let size = row("size", say::variants::row_size(), cells::size);
     [
         Row {
-            id: "head",
+            id: HEAD,
             name: None,
             says_itself: true,
             cell: cells::head,
@@ -83,7 +85,18 @@ fn drawn(
             .min_w_0()
             .child((row.cell)(page, group, variant, grid, cx))
     });
+    let named = (row.id == HEAD).then(|| {
+        div()
+            .absolute()
+            .top_0()
+            .left_0()
+            .w_full()
+            .h(space::S3 + size::TITLE_LINE.px())
+            .child(page.names.watches(&page.scroll, Pixels::ZERO, cx))
+    });
     v_flex()
+        .relative()
+        .children(named)
         .id(ids::variant_row(row.id))
         .role(Role::Row)
         .aria_label(row.name.unwrap_or_default())
@@ -103,6 +116,29 @@ fn drawn(
                 .children(cells),
         )
         .test_support()
+}
+
+pub(super) fn names(
+    page: &VariantsPage,
+    group: &VariantGroup,
+    grid: Grid,
+    cx: &Context<VariantsPage>,
+) -> Div {
+    let beside = grid.names.map(|width| div().flex_none().w(width));
+    let columns = group.variants.iter().map(|variant| {
+        div()
+            .flex_none()
+            .w(grid.column)
+            .min_w_0()
+            .child(cells::name(page, variant, cx))
+    });
+    h_flex()
+        .w_full()
+        .px(grid.edge)
+        .py(space::S2)
+        .gap(measure::GAP)
+        .children(beside)
+        .children(columns)
 }
 
 pub(super) fn rows(

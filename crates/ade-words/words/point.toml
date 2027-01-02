@@ -44,8 +44,8 @@ ru = "Живой экран не дал снимка"
 
 [covered]
 with = ["kind"]
-en = "{kind}, its text is covered"
-ru = "{kind}, текст закрыт"
+en = "{kind}, its value is hidden"
+ru = "{kind}, значение скрыто"
 
 [whole_screen]
 en = "Whole screen"

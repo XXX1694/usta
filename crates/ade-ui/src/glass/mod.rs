@@ -44,7 +44,7 @@ use glance::Glance;
 pub(crate) use holder::Helper;
 use painter::Painter;
 pub use pointing::{Pick, Pointed, Pointing};
-pub(crate) use pointing::{TakesOff, name_and_kind_of_an_element, name_of_an_element};
+pub(crate) use pointing::{TakesOff, is_a_look, name_and_kind_of_an_element, name_of_an_element};
 pub use screen::Screen;
 pub use touches::Touches;
 use worker::{Aim, Desk, Face, Trouble};

@@ -1,10 +1,14 @@
 use ade_core::pointed::Recalled;
 use ade_words as say;
 
+use crate::before::step_told;
+
 type Kind = (&'static [&'static str], fn() -> &'static str);
 
+const LOOK: &str = "look";
+
 const KINDS: [Kind; 17] = [
-    (&["look"], say::before::before_and_after),
+    (&[LOOK], say::before::before_and_after),
     (&["screen", "page", "application"], say::point::whole_screen),
     (
         &["button", "imagebutton", "popupbutton"],
@@ -49,19 +53,30 @@ pub(crate) fn kind_of(role: &str) -> &'static str {
     known.map_or_else(say::point::element, |(_, word)| word())
 }
 
+pub(crate) fn is_a_look(element: &Recalled) -> bool {
+    element.element.role.eq_ignore_ascii_case(LOOK)
+}
+
+fn called(element: &Recalled) -> String {
+    match is_a_look(element) {
+        true => step_told(&element.element.name),
+        false => element.element.name.clone(),
+    }
+}
+
 pub(crate) fn name_of_an_element(element: &Recalled) -> (String, String) {
     let kind = kind_of(&element.element.role).to_owned();
     let device = element.device.split(" (").next().unwrap_or_default();
-    match element.element.name.as_str() {
-        "" => (kind, device.to_owned()),
-        name => (name.to_owned(), format!("{kind} · {device}")),
+    match called(element) {
+        name if name.is_empty() => (kind, device.to_owned()),
+        name => (name, format!("{kind} · {device}")),
     }
 }
 
 pub(crate) fn name_and_kind_of_an_element(element: &Recalled) -> String {
     let kind = kind_of(&element.element.role);
-    match element.element.name.as_str() {
-        "" => kind.to_owned(),
+    match called(element) {
+        name if name.is_empty() => kind.to_owned(),
         name => format!("{name} · {kind}"),
     }
 }
@@ -77,6 +92,16 @@ mod tests {
         assert_eq!(kind_of("button"), "Button");
         assert_eq!(kind_of("StaticTextThing"), "Element");
         assert_eq!(kind_of("Application"), "Whole screen");
+    }
+
+    #[test]
+    fn a_compared_step_is_called_by_its_words_without_the_word_of_the_scenario() {
+        let look = Recalled {
+            element: Named::new("look", "Check: The last currency comes first"),
+            device: "Harbor phone (ios)".to_owned(),
+            is_private: false,
+        };
+        assert_eq!(name_of_an_element(&look).0, "The last currency comes first");
     }
 
     #[test]

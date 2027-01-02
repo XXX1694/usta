@@ -105,8 +105,7 @@ pub fn queue_list(
                         .child(say::session::queued())
                         .tooltip(move |window, cx| Tooltip::new(when).build(window, cx)),
                 )
-                .children(waits.map(|told| div().min_w_0().truncate().child(told)))
-                .child(div().flex_1())
+                .child(div().flex_1().min_w_0().children(waits))
                 .children(send_now)
                 .children(at_once),
         )

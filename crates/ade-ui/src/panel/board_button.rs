@@ -4,7 +4,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::prelude::*;
-use gpui_kit::{App, FontWeight, Window, px};
+use gpui_kit::{App, FontWeight, Pixels, Window, px};
 
 use super::Panel;
 use crate::ids;
@@ -15,32 +15,44 @@ use crate::tokens::{face, press, size, space};
 use crate::widgets::inline_icon;
 use crate::words::Words as _;
 
-pub(super) fn has_room_for_the_board(
+pub(super) struct Named {
+    pub(super) point: bool,
+    pub(super) board: bool,
+}
+
+pub(super) fn named_in_the_strip(
     panel: &Panel,
     session: &TaskSession,
     (can_point, signs): (bool, usize),
     window: &Window,
     cx: &App,
-) -> bool {
+) -> Named {
     let cockpit = panel.cockpit.read(cx);
     let surfaces = cockpit.surfaces_of(session);
     let services = cockpit.has_services(session);
     let services = services.then(say::services::services);
     let count = surfaces.len() + usize::from(services.is_some());
     let words = surfaces.iter().map(|surface| surface.label());
-    let words = words.chain(services).chain([say::panel::device_board()]);
-    let words = words.chain(can_point.then(say::point::point));
-    let words = words.map(|word| {
+    let word = |word: &str| {
         let size = face::META.px();
-        width_of(word, size, FontWeight::MEDIUM, window, cx)
-    });
+        px(width_of(word, size, FontWeight::MEDIUM, window, cx))
+    };
+    let tabs = words
+        .chain(services)
+        .map(word)
+        .fold(Pixels::ZERO, |all, one| all + one);
     let between = space::S6 * count as f32;
     let button = size::ICON.px() + space::S2 + press::PAD.px() * 2.;
     let buttons = button * (signs + 1) as f32;
     let wide = panel.width(window, cx);
-    let room = wide - space::S5 * 2. - between - buttons;
-    let is_wide = wide >= layout::PANEL_WIDTH;
-    is_wide && px(words.sum()) <= room
+    let room = wide - space::S5 * 2. - between - buttons - tabs;
+    let point = can_point.then(|| word(say::point::point()));
+    let point_is_named = point.is_some_and(|point| point <= room);
+    let all = point.unwrap_or_default() + word(say::panel::device_board());
+    Named {
+        point: point_is_named,
+        board: wide >= layout::PANEL_WIDTH && all <= room,
+    }
 }
 
 pub(super) fn several_devices(panel: &Panel, is_named: bool, cx: &App) -> Button {

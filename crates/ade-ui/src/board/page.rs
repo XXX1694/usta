@@ -21,7 +21,8 @@ use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Walk;
 use crate::glass::{Glass, Hides, Screen, Shown};
 use crate::home::center_width;
-use crate::tokens::{board, leaf, space};
+use crate::pinned::{Passed, pinned};
+use crate::tokens::{board, leaf, size, space};
 use crate::widgets::quiet;
 use crate::{ids, page};
 
@@ -42,6 +43,8 @@ pub struct BoardPage {
     pub(super) walk: Walk<usize>,
     pub(super) scroll: ScrollHandle,
     pub(super) aside: ScrollHandle,
+    pub(super) names: Passed,
+    pub(super) table_end: Passed,
     pub(super) all_earlier: bool,
     form: Entity<StartForm>,
     run: Option<String>,
@@ -72,6 +75,8 @@ impl BoardPage {
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
             aside: ScrollHandle::new(),
+            names: Passed::default(),
+            table_end: Passed::default(),
             all_earlier: false,
             form,
             run: None,
@@ -303,9 +308,21 @@ impl Render for BoardPage {
                     }))
                     .children(table::rows(self, &run, grid, window, cx)),
             )
+            .child(div().w_full().h_0().child(self.table_end.watches(
+                &self.scroll,
+                size::ROW_LG.px(),
+                cx,
+            )))
             .when(!going, |column| {
                 column.children(past::chapter(self, &run, grid, cx))
             });
-        page::scrolled(ids::BOARD_SCROLL, &self.scroll, column, cx).into_any_element()
+        let is_among_steps = self.names.is_past() && !self.table_end.is_past();
+        let names = is_among_steps.then(|| {
+            let line = lanes::names(self, &run, grid, cx);
+            pinned(ids::BOARD_NAMES, line, cx)
+        });
+        page::scrolled(ids::BOARD_SCROLL, &self.scroll, column, cx)
+            .children(names)
+            .into_any_element()
     }
 }

@@ -1,5 +1,6 @@
 use ade_bridge::Greeting;
 use ade_core::{Cause, Limit, Trouble, time};
+use ade_words as say;
 use chrono::TimeDelta;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -12,10 +13,6 @@ use crate::session::sheet::Sheet;
 use crate::tokens::{Type, space, width};
 use crate::trouble::{Act, Case, acts, told};
 use crate::words::Words as _;
-
-const DETAILS: &str = "Details";
-const HIDE: &str = "Hide details";
-const COPY: &str = "Copy details";
 
 fn samples() -> Vec<(&'static str, Trouble, bool)> {
     let now = time::now();
@@ -81,10 +78,10 @@ fn sample(at: usize, trouble: &Trouble, is_open: bool, cx: &App) -> AnyElement {
             .into_any_element()
     });
     let details = trouble.said.as_ref().map(|_| match is_open {
-        true => word("trouble-hide", HIDE, cx),
-        false => word("trouble-details", DETAILS, cx),
+        true => word("trouble-hide", say::common::hide_details(), cx),
+        false => word("trouble-details", say::common::details(), cx),
     });
-    let copy = is_open.then(|| word("trouble-copy", COPY, cx));
+    let copy = is_open.then(|| word("trouble-copy", say::common::copy_details(), cx));
     let shown = Face {
         told: told(trouble, now),
         sign: sign(trouble, now),

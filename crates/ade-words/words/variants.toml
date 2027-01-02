@@ -59,8 +59,8 @@ ru = "Примерно {share}%, может дойти до ваших {kept}%."
 
 [may_use_up]
 with = ["share"]
-en = "About {share}%, may use the plan up."
-ru = "Примерно {share}%, план может кончиться."
+en = "About {share}%, may use the limit up."
+ru = "Примерно {share}%, лимит может кончиться."
 
 [takes_dollars]
 with = ["share"]
@@ -78,8 +78,8 @@ en = { one = "Not known yet: {n} finished task on {model}, {needed} are needed."
 ru = { one = "Пока не знаем: на {model} закончена {n} задача, нужно {needed}.", few = "Пока не знаем: на {model} закончено {n} задачи, нужно {needed}.", many = "Пока не знаем: на {model} закончено {n} задач, нужно {needed}." }
 
 [few_steps]
-en = "Not known yet: Usta has seen too little of how the plan is used."
-ru = "Пока не знаем: Usta ещё мало видела, как расходуется план."
+en = "Not known yet: Usta has seen too little of how the limit is used."
+ru = "Пока не знаем: Usta ещё мало видела, как расходуется лимит."
 
 [used_now]
 with = ["used"]
@@ -148,12 +148,12 @@ ru = "Снимает вариант {no} из {all}"
 
 [waits_for_the_plan]
 with = ["at"]
-en = "Variants stopped at the plan, go on {at}"
-ru = "Варианты стоят из-за плана, продолжат {at}"
+en = "Variants stopped at the limit, go on {at}"
+ru = "Варианты стоят из-за лимита, продолжат {at}"
 
 [waits_for_the_plan_somehow]
-en = "Variants stopped at the plan"
-ru = "Варианты стоят из-за плана"
+en = "Variants stopped at the limit"
+ru = "Варианты стоят из-за лимита"
 
 [none_worked]
 with = ["n: count"]
@@ -185,8 +185,12 @@ ru = { one = "{n} вариант от {from}", few = "{n} варианта от 
 
 [diff_of]
 with = ["one", "other"]
-en = "Diff of {one} and {other}"
-ru = "Дифф {one} и {other}"
+en = "{one} and {other}"
+ru = "{one} и {other}"
+
+[compare_code]
+en = "Compare code"
+ru = "Сравнить код"
 
 [no_difference]
 en = "These two are the same"
@@ -277,21 +281,21 @@ ru = "Правок нет"
 [changed_tests]
 with = ["n"]
 en = "Changed tests: {n}"
-ru = "Правил тесты: {n}"
+ru = "Изменил тесты: {n}"
 
 [changed_rules]
 en = "Changed the checks of the project"
-ru = "Правил проверки проекта"
+ru = "Изменил проверки проекта"
 
 [changed_pipelines]
 with = ["n"]
 en = "Changed CI: {n}"
-ru = "Правил CI: {n}"
+ru = "Изменил CI: {n}"
 
 [changed_likenesses]
 with = ["n"]
 en = "Changed snapshots of tests: {n}"
-ru = "Правил эталоны: {n}"
+ru = "Изменил эталоны: {n}"
 
 [waited_for_you]
 with = ["time"]
@@ -300,8 +304,8 @@ ru = "ждал вас {time}"
 
 [waited_for_the_plan]
 with = ["time"]
-en = "waited {time} for the plan"
-ru = "ждал план {time}"
+en = "waited {time} for the limit"
+ru = "ждал лимит {time}"
 
 [cost_not_seen]
 en = "Not seen"
@@ -357,6 +361,10 @@ ru = "Страница не открылась"
 en = "Take this"
 ru = "Взять этот"
 
+[still_works]
+en = "Still working"
+ru = "Ещё работает"
+
 [taken]
 en = "Taken"
 ru = "Взят"
@@ -367,13 +375,13 @@ ru = "Открыть чат"
 
 [expected_and_came]
 with = ["share", "came"]
-en = "All together: {came}% of the 5-hour limit, expected {share}%"
-ru = "Все вместе: {came}% пятичасового лимита, ждали {share}%"
+en = "All together: {came}% of the 5-hour limit, forecast {share}%"
+ru = "Все вместе: {came}% пятичасового лимита, прогноз был {share}%"
 
 [goes_on]
 with = ["no", "day"]
 en = "Variant {no} goes on. The others stay until {day}."
-ru = "Дальше идёт вариант {no}. Остальные лежат до {day}."
+ru = "Дальше идёт вариант {no}. Остальные хранятся до {day}."
 
 [change_my_mind]
 en = "Change my mind"
@@ -385,8 +393,8 @@ en = "Take variant {no} and stop the others?"
 ru = "Взять вариант {no} и остановить остальные?"
 
 [still_at_work]
-en = "They are still working. What they did is kept for 7 days."
-ru = "Они ещё работают. Сделанное останется на 7 дней."
+en = "Whoever has not finished stops. What was done is kept for 7 days."
+ru = "Кто не закончил, остановится. Сделанное останется на 7 дней."
 
 [take_it]
 en = "Take it"
@@ -407,8 +415,8 @@ ru = "Не брать"
 
 [folders_leave]
 with = ["day", "until"]
-en = "Folders leave on {day}. Their changes can be brought back until {until}."
-ru = "Папки уйдут {day}. Правки можно вернуть до {until}."
+en = "Folders are deleted on {day}. Their changes can be brought back until {until}."
+ru = "Папки удалятся {day}. Правки можно вернуть до {until}."
 
 [did_not_come_back]
 with = ["no"]
@@ -417,13 +425,13 @@ ru = "Папку варианта {no} не удалось вернуть. Ег�
 
 [left_already]
 with = ["until"]
-en = "The folder has left. Its changes can be brought back until {until}."
-ru = "Папка ушла. Правки можно вернуть до {until}."
+en = "The folder is deleted. Its changes can be brought back until {until}."
+ru = "Папка удалена. Правки можно вернуть до {until}."
 
 [kept_until]
 with = ["day"]
 en = "Kept until {day}"
-ru = "Лежит до {day}"
+ru = "Хранится до {day}"
 
 [changed_after]
 with = ["no"]
@@ -463,7 +471,7 @@ ru = "Убрать папку варианта {no}?"
 
 [remove_note]
 en = "Its changes can be brought back for 30 days. Files that cannot be kept are moved out beside it."
-ru = "Правки можно вернуть 30 дней. Файлы, которые не сохранить, переедут рядом."
+ru = "Правки можно вернуть 30 дней. Файлы, которые не сохранить, окажутся рядом."
 
 [keep]
 en = "Keep"
