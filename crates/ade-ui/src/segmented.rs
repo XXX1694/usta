@@ -8,7 +8,8 @@ use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, App, Context, Div, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div, px,
+    Anchor, App, Context, Div, ElementId, FontWeight, Hsla, Pixels, SharedString, TestSupportExt,
+    Window, div, px,
 };
 
 use self::ground::Marked;
@@ -304,7 +305,7 @@ fn track(
                                 .type_meta()
                                 .whitespace_nowrap()
                                 .font_medium()
-                                .child(segment.label)
+                                .child(div().id((id, at)).child(segment.label).test_support())
                                 .children(
                                     segment.signs.into_iter().map(|sign| sign.mark(size::DOT)),
                                 )
