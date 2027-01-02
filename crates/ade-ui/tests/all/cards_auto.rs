@@ -9,7 +9,7 @@ use ade_core::{
 use ade_ui::{Shell, ids, text_size};
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, press};
 use crate::support::pointer::bounds;
@@ -240,15 +240,32 @@ fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
     for tongue in Tongue::ALL {
         let _here = here(tongue);
         desk.cx.update(|window, _| window.refresh());
-        desk.cx.simulate_resize(size(px(880.), px(640.)));
-        for _ in 0..4 {
-            frame(desk.cx);
+        for (wide, high) in [(880., 684.), (1_440., 900.)] {
+            desk.cx.simulate_resize(size(px(wide), px(high)));
+            for _ in 0..4 {
+                frame(desk.cx);
+            }
+            let card = desk.card;
+            let mut place = |action: &'static str| {
+                let button = bounds(desk.cx, ids::permission_action(card, action));
+                button.unwrap_or_else(|| panic!("{action} is not drawn"))
+            };
+            let answers = ["allow", "deny", "says"].map(&mut place);
+            let [auto, always] = [AUTO, "always"].map(&mut place);
+            let told = format!("{tongue:?}, {wide}");
+            let is_after = |answer: &Bounds<Pixels>| {
+                auto.top() >= answer.bottom() || auto.left() >= answer.right()
+            };
+            assert!(
+                answers.iter().all(is_after),
+                "{told}: Auto is amid the answers"
+            );
+            let follows = always.left() >= auto.right() && always.top() == auto.top();
+            let is_under = always.top() >= auto.bottom() && always.left() == auto.left();
+            assert!(follows || is_under, "{told}: {auto:?} {always:?}");
+            let has_room = wide > 1_000. && tongue != Tongue::Kazakh;
+            assert!(follows || !has_room, "{told}: there is room for one line");
         }
-        let auto = bounds(desk.cx, ids::permission_action(desk.card, AUTO)).unwrap();
-        let always = bounds(desk.cx, ids::permission_action(desk.card, "always")).unwrap();
-        let allow = bounds(desk.cx, ids::permission_action(desk.card, "allow")).unwrap();
-        assert!(auto.top() >= allow.top(), "{tongue:?}");
-        assert!(always.top() >= auto.top(), "{tongue:?}");
     }
 }
 
