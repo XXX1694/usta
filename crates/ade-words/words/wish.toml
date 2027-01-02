@@ -130,8 +130,8 @@ en = "Looking at the git history"
 ru = "Смотрит историю git"
 
 [to_read_secrets]
-en = "read private files"
-ru = "прочитать секретные файлы"
+en = "read files that may hold passwords"
+ru = "прочитать файлы, где могут быть пароли"
 
 [now_read_secrets]
 en = "Reading private files"

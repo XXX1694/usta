@@ -21,7 +21,7 @@
  {
   "command": "npm i a b c",
   "en": "wants to install 3 packages",
-  "ru": "хочет поставить пакеты (3)",
+  "ru": "хочет поставить 3 пакета",
   "notes": [
    [
     "A package may run its own scripts.",

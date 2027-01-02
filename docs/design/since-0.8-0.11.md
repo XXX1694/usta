@@ -39,7 +39,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - In the tree one types to filter, there is no field to click. Escape brings the tree back as it was, a second one gives the keyboard back.
 - At the right end of the path: «Reading the project…» or «2 errors», nothing else.
 - Lines above the text: «Hints run the code of this project: gopls. Start · Not here», «gopls stopped 3 times. Start again · Copy its journal», «No gopls on this Mac: there will be no hints and no code checks. Copy the command · Don't show». Usta installs nothing.
-- The line stands between the questions and the first section of Home, `ROW_LG`, all of it in `ink.quiet`, with a sign in the lane and a chevron after the words. It opens in place: files with their places, then Warn both, Open both, Hide. At most two lines, the rest under "3 more". No amber: nobody waits for an answer.
+- The line stands between the questions and the first section of Home, `ROW_LG`, all of it in `ink.quiet`, with a sign in the lane and a chevron after the words. It opens in place: files with their places, then Warn, Open, Hide. At most two lines, the rest under "3 more". No amber: nobody waits for an answer.
 - The same file in other places is never on Home, only the sign `UsersRound` in the head of a file, with its words in the tooltip.
 - The menu of a message has "Continue separately" and, in a repository, "Separately, in a worktree of its own". Neither is a sign in the margin: two signs there are enough.
 - The goal card has the sign of going back (`Undo2`) before Status, only while there is a point to go to.

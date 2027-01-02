@@ -447,11 +447,11 @@ fn a_command_says_how_many_things_it_is_about() {
             "delete 2 files and folders",
             "удалить файлы и папки (2)",
         ),
-        ("npm i a b", "install 2 packages", "поставить пакеты (2)"),
+        ("npm i a b", "install 2 packages", "поставить 2 пакета"),
         (
             "npm i a && npm i -D b",
             "install 2 packages",
-            "поставить пакеты (2)",
+            "поставить 2 пакета",
         ),
         (
             "cargo add serde --features derive",
@@ -471,7 +471,7 @@ fn a_command_says_how_many_things_it_is_about() {
         (
             "flutter pub add dio path",
             "install 2 packages",
-            "поставить пакеты (2)",
+            "поставить 2 пакета",
         ),
         ("npm uninstall a b", "remove 2 packages", "убрать 2 пакета"),
         (
