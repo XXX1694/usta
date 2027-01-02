@@ -351,7 +351,10 @@ fn a_new_tab_takes_the_first_free_number(cx: &mut TestAppContext) {
             .iter()
             .map(|tab| tab.name.as_str())
             .collect();
-        assert_eq!(names, ["Terminal", "Terminal 3", "Terminal 2", "Terminal 4"]);
+        assert_eq!(
+            names,
+            ["Terminal", "Terminal 3", "Terminal 2", "Terminal 4"]
+        );
     });
 }
 

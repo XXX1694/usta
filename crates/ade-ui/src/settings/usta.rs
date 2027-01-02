@@ -87,10 +87,5 @@ fn report(cockpit: &Entity<Cockpit>, cx: &App) -> Line {
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
         .on_click(move |_, window, cx| about::open(&target, window, cx));
-    Line::setting(
-        say::settings::problem_or_idea,
-        Aside::default(),
-        report,
-        cx,
-    )
+    Line::setting(say::settings::problem_or_idea, Aside::default(), report, cx)
 }

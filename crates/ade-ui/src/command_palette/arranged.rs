@@ -166,9 +166,9 @@ pub(super) fn arranged(
             title: say::commands::best_match(),
             ..section(Kind::Best, best.iter().cloned().collect())
         }]
-            .into_iter()
-            .chain(rest)
-            .collect(),
+        .into_iter()
+        .chain(rest)
+        .collect(),
         sought: meant,
         best: best.clone(),
     }

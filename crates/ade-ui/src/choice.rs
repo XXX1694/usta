@@ -1,9 +1,9 @@
 use std::rc::Rc;
 
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::{Popover, PopoverState};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _, Hsla, IntoElement,
@@ -125,10 +125,7 @@ fn dotted_item(shade: Option<Hsla>, label: SharedString) -> PopupMenuItem {
     let spoken = label.clone();
     PopupMenuItem::element(move |_, _| {
         let sample = shade.map_or_else(|| dot(transparent_black()), dot);
-        h_flex()
-            .gap(space::S2)
-            .child(sample)
-            .child(label.clone())
+        h_flex().gap(space::S2).child(sample).child(label.clone())
     })
     .accessibility_label(spoken)
 }

@@ -12,7 +12,10 @@ const NONE: &str = "·";
 
 pub(super) fn of(told: &Told, cx: &App) -> Div {
     let rows = told.parts.iter().map(|part| row(part, &told.weeks, cx));
-    v_flex().w_full().child(head(&told.weeks, cx)).children(rows)
+    v_flex()
+        .w_full()
+        .child(head(&told.weeks, cx))
+        .children(rows)
 }
 
 fn cell() -> Div {
@@ -38,7 +41,10 @@ fn week_head(week: &WeekTold, is_this_one: bool, cx: &App) -> Stateful<Div> {
     cell()
         .id(ids::opened_in_week(week.key.clone()))
         .text_color(ink)
-        .aria_label(SharedString::from(format!("{}: {}", week.name, week.opened)))
+        .aria_label(SharedString::from(format!(
+            "{}: {}",
+            week.name, week.opened
+        )))
         .children(lines)
 }
 
@@ -72,6 +78,10 @@ fn row(part: &PartTold, weeks: &[WeekTold], cx: &App) -> Div {
         .mt(space::S1)
         .gap(space::S1)
         .type_meta()
-        .child(name().text_color(cx.theme().muted_foreground).child(part.name.clone()))
+        .child(
+            name()
+                .text_color(cx.theme().muted_foreground)
+                .child(part.name.clone()),
+        )
         .children(cells)
 }

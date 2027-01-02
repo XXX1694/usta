@@ -138,7 +138,13 @@ fn row(
     let spoken = SharedString::from(spoken.join(", "));
     let cockpit = cockpit.clone();
     let unseen = unseen.filter(|_| !matches!(way, Some(Way::Connect(_))));
-    let unseen = unseen.map(|unseen| div().flex_none().type_body().text_color(quiet).child(unseen));
+    let unseen = unseen.map(|unseen| {
+        div()
+            .flex_none()
+            .type_body()
+            .text_color(quiet)
+            .child(unseen)
+    });
     let button = way.map(|way| {
         Button::new(ids::connection_way(&id))
             .label(way.label())

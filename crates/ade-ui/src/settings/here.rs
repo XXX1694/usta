@@ -327,8 +327,8 @@ pub(super) fn here(
     };
     let failed = matches!(known, Known::Failed);
     let has_weeks = told.is_some_and(|told| !told.weeks.is_empty());
-    let forgets = (!chosen.counts_what_opens && has_weeks)
-        .then(|| forgets_numbers(&kept, cockpit, cx));
+    let forgets =
+        (!chosen.counts_what_opens && has_weeks).then(|| forgets_numbers(&kept, cockpit, cx));
     let numbers = match told.filter(|_| has_weeks) {
         Some(told) => opened(told, cx),
         None if failed => Line::quiet(ids::SETTINGS_OPENED, say::week::not_read(), cx),
