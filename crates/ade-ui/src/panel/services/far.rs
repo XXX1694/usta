@@ -19,7 +19,7 @@ use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::sources::{Flowing, Place};
 use crate::surface::pointed_row;
-use crate::tokens::{Type, press, size, space};
+use crate::tokens::{Type, press, services, size, space};
 use crate::widgets::{inline_icon, mono};
 use crate::words::Words as _;
 
@@ -132,8 +132,9 @@ impl ServicesView {
         });
         let words = h_flex()
             .flex_1()
-            .min_w_0()
-            .gap(space::S2)
+            .min_w(column)
+            .flex_wrap()
+            .gap_x(space::S2)
             .child(
                 div()
                     .flex_none()
@@ -146,7 +147,10 @@ impl ServicesView {
             )
             .child(
                 div()
-                    .min_w_0()
+                    .map(|state| match is_at_rest {
+                        true => state.min_w_0(),
+                        false => state.flex_1().min_w(services::STATE),
+                    })
                     .truncate()
                     .type_body()
                     .text_color(quiet)
@@ -157,7 +161,9 @@ impl ServicesView {
         let row = pointed_row(ids::far_log(&source.name), false, |_, _| (), window, cx)
             .relative()
             .flex_none()
-            .h(size::ROW_XL)
+            .h_auto()
+            .min_h(size::ROW_XL)
+            .py(space::S1)
             .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)

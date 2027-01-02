@@ -120,7 +120,8 @@ impl ServicesView {
         let words = h_flex()
             .flex_1()
             .min_w(column)
-            .gap(space::S2)
+            .flex_wrap()
+            .gap_x(space::S2)
             .child(
                 div()
                     .flex_none()
@@ -134,7 +135,7 @@ impl ServicesView {
             )
             .child(
                 v_flex()
-                    .flex_1()
+                    .flex_auto()
                     .min_w_0()
                     .child(
                         div()
@@ -146,7 +147,8 @@ impl ServicesView {
                     )
                     .children(seen.map(|seen| {
                         div()
-                            .truncate()
+                            .w_0()
+                            .min_w_full()
                             .type_meta()
                             .text_color(quiet)
                             .child(seen.clone())
@@ -164,7 +166,9 @@ impl ServicesView {
         let row = row
             .relative()
             .flex_none()
-            .h(size::ROW_XL)
+            .h_auto()
+            .min_h(size::ROW_XL)
+            .py(space::S1)
             .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)
