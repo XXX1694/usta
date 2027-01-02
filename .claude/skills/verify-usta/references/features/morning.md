@@ -4,7 +4,7 @@ Home tells what the queue did: a ladder of bars on one scale from the evening to
 
 ## Sub-features
 
-- `morning-ladder`: every task is a bar on one scale, failures first. The pointer over the scale shows its moment: a line through every row and the time over it.
+- `morning-ladder`: every task is a bar on one scale, failures first. The pointer over the scale shows its moment: a line through every row and the time over it. A secret that went into a commit is told by its file, and that line is never cut at its end; why a task stopped is told without its details until the row is opened.
 - `morning-result`: a click unfolds the price, the time and the change.
 - `morning-found`: an agent that changed nothing tells what it found.
 - `morning-secret`: a commit that holds a private file says so in its row.

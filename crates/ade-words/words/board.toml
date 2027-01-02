@@ -95,8 +95,8 @@ en = "Take over"
 ru = "Взять управление"
 
 [lane_waits_20_seconds]
-en = "The lane waits 20 seconds for you, then it fails"
-ru = "Дорожка подождёт вас 20 секунд, потом упадёт"
+en = "The lane waits 20\u00A0seconds for you, then it fails"
+ru = "Дорожка ждёт вас 20\u00A0секунд, потом не пройдёт"
 
 [give_back]
 en = "Give back"
@@ -279,8 +279,8 @@ ru = "{name} в момент сбоя"
 
 [fill_in]
 with = ["name"]
-en = "Fill in {name}"
-ru = "Заполните {name}"
+en = "Fill in “{name}”"
+ru = "Заполните «{name}»"
 
 [no_app_for]
 with = ["kind"]
@@ -339,8 +339,8 @@ ru = { one = "{name}, {n} дорожка", few = "{name}, {n} дорожки", m
 
 [stopped_with]
 with = ["passed", "all"]
-en = "stopped, {passed} of {all} lanes passed"
-ru = "остановлено, прошло {passed} из {all}"
+en = "stopped, {passed}\u00A0of\u00A0{all}\u00A0lanes passed"
+ru = "остановлено, прошло\u00A0{passed}\u00A0из\u00A0{all}"
 
 [both_passed]
 en = "both lanes passed"
@@ -348,13 +348,13 @@ ru = "обе дорожки прошли"
 
 [all_passed]
 with = ["all"]
-en = "all {all} lanes passed"
-ru = "все прошли: {all}"
+en = "all\u00A0{all}\u00A0lanes passed"
+ru = "прошли все\u00A0{all}"
 
 [some_passed]
 with = ["passed", "all"]
-en = "{passed} of {all} lanes passed"
-ru = "прошло {passed} из {all}"
+en = "{passed}\u00A0of\u00A0{all}\u00A0lanes passed"
+ru = "прошло\u00A0{passed}\u00A0из\u00A0{all}"
 
 [passed]
 en = "passed"

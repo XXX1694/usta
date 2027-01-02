@@ -1,3 +1,5 @@
+use ade_words::{Tongue, here};
+
 use super::*;
 
 fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
@@ -16,6 +18,20 @@ fn work(working: usize, running: usize, queued: usize) -> Work<'static> {
 
 fn warned(working: usize, running: usize, queued: usize) -> Option<String> {
     warning(&work(working, running, queued))
+}
+
+#[test]
+fn one_session_has_one_conversation_in_every_tongue() {
+    for (tongue, one, many) in [
+        (Tongue::Russian, "Разговор и", "Разговоры и"),
+        (Tongue::English, "Its conversation", "Their conversations"),
+    ] {
+        let _here = here(tongue);
+        let said = saved(&work(1, 0, 0)).unwrap_or_default();
+        assert!(said.starts_with(one), "{said}");
+        let said = saved(&work(21, 0, 0)).unwrap_or_default();
+        assert!(said.starts_with(many), "{said}");
+    }
 }
 
 #[test]

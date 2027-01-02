@@ -43,6 +43,10 @@ impl Command {
         code::NEED_A_FILE.contains(&(self.action)().name())
     }
 
+    pub fn needs_a_linked_phone(&self) -> bool {
+        (self.action)().partial_eq(&DisconnectPhone)
+    }
+
     pub fn name(&self) -> &'static str {
         own::name_of(&*(self.action)())
     }

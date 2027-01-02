@@ -9,7 +9,7 @@ The containers of the compose file of a project: what is healthy, what fell, the
 - `serv-danger`: names before the first start what is dangerous in the file.
 - `serv-port`: says who holds a taken port.
 - `serv-others`: asks before stopping what another session needs.
-- `serv-log`: the log with `Errors` alone.
+- `serv-log`: the log with `Errors` alone. It takes what the list leaves: the log gives way first, and the row whose log is open stays whole above it.
 - `serv-give`: gives the log to Claude without its keys.
 
 ## How to get to it (user POV)

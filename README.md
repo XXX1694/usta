@@ -25,9 +25,9 @@
 
 **Read, then committed.** The diff stands beside the chat, you press Commit, and the next step is Push.
 
-![The pointer runs along the line under the head of a chat and leads to an earlier request and its edits](docs/screens/line.gif)
+![The pointer runs along the line under the head of a chat and leads to an earlier message and its edits](docs/screens/line.gif)
 
-**The line of work.** Every request is a dot. Point to read it, click to go there and see its edits.
+**The line of work.** Every message is a dot. Point to read it, click to go there and see its edits.
 
 ![Commit, push, a pull request, its checks and the merge in one panel](docs/screens/pr.gif)
 
@@ -38,7 +38,7 @@
 - **Home.** Who needs you, who works and what is ready, across all your projects, in plain words. Every session is an island of its own, in one of three lanes, and a pill in the strip on top of the window. A thin bar at the bottom of the window keeps the rest in sight: the branch, the checks, who needs you, how much of your plan is used. An answer that ends with a question says "Asks you", not "Ready".
 - **A chat you can read.** What the agent did is one quiet line, what it asks is a card you answer on the spot. Enter puts your next message into a queue, ⌘Enter sends it into the turn that runs. The agent is your real Claude Code, and Usta sends it only what you wrote or put in the queue yourself, `continue` when a task of the queue goes on after a pause, and the log of a failed check when you asked it to mend a pull request.
 - **Your voice.** Press ⌘D in any field of plain text and speak: the words appear while you talk. Press again and they stay; nothing is sent. English, Russian or Kazakh is recognized by itself, on this Mac. So far it was proven on recorded speech, not with a live microphone.
-- **The line of work.** Under the head of a chat every request is a dot, and its shape says what came of it: edited, checks passed, checks failed, committed. Point at a dot to read the request, click to go there, lead along the line to walk through the whole talk.
+- **The line of work.** Under the head of a chat every message of yours is a dot, and its shape says what came of it: edited, checks passed, checks failed, committed. Point at a dot to read the message, click to go there, lead along the line to walk through the whole talk.
 - **Changes.** The diff of a session, a comment on any line, commit, push, and the pull request up to its merge: its checks, the log of a failed one and the comments stand in the same place. Press a line, and you see the message it came from. A failed check is mended by Claude when you ask. Agents that work side by side get a worktree each and, if you like, a database of its own. Text that is not saved goes into the commit, a conflict says which lines a choice drops, and what was merged comes into the folder of the project with one press.
 - **Code.** The files of a project open beside the chat: tabs, search and replace, hints from the language servers you already have, Vim keys if you like. You see what the agent writes as it writes it, and a merge conflict is settled right there.
 - **Preview.** iPhone simulators, Android emulators and web pages, live inside the window. Touch the screen, and the agent waits. Point at an element, and it goes into your message. A real phone, on a cable or in the same Wi-Fi, runs the project too: an Android phone shows its screen and takes touches, an iPhone on a cable shows its screen, only to look at, and gives its log.

@@ -6,7 +6,7 @@ The person points at an element of a live screen, and it stands in the message a
 
 - `point-click`: frames what the pointer is over, a click gives it.
 - `point-keys`: the arrows walk the elements.
-- `point-private`: what stands in a password field never goes along.
+- `point-private`: what stands in a password field never goes along. The chip says so whole beside the smallest phone; its name is cut first.
 
 ## How to get to it (user POV)
 

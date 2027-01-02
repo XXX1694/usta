@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 pub use check::{Ended, ProvenCheck};
 pub use page::is_of_a_screen;
 pub use request::Stood;
+pub use standing::names_all_the_tests;
 pub use told::{Evidence, Tone, WhichChecks};
 
 use place::Place;

@@ -29,7 +29,7 @@ Preconditions:
 Steps:
 
 - **Going.** Open `board`. Lanes stand side by side, `key down` walks the steps, `key enter` unfolds one.
-- **Over.** Open `board-report`. The heading says how many lanes passed, `id:board-conclusion` how long it took and what else is to know. The failed step and why it failed stand once, under What failed: the table has only the marks, and the words of a row come when it is opened. Scrolled past the heads of the lanes, `id:board-names` keeps their names on top.
+- **Over.** Open `board-report`. The heading says how many lanes passed, `id:board-conclusion` how long it took and what else is to know. The failed step and why it failed stand once, under What failed: the table has only the marks, and the words of a row come when it is opened. Scrolled past the heads of the lanes, `id:board-names` keeps their names on top. Lanes that do not fit are cut between two of them, with a hairline at the side where more are.
 - **New run.** In scene `home`, `key cmd-shift-d`. `id:board-scenario` asks for a scenario, `id:board-start` runs it. A secret that is still empty is asked for under its field.
 
 ## Gotchas

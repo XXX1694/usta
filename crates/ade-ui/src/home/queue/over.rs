@@ -12,6 +12,7 @@ use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportEx
 
 use super::super::keys::{Keys, Spot};
 use super::super::line::{line_frame, sign};
+use super::super::night;
 use crate::cockpit::Cockpit;
 use crate::queue::{self, morning};
 use crate::signal::changed;
@@ -36,6 +37,7 @@ pub(in crate::home) struct Over {
     pub(in crate::home) result: SharedString,
     pub(in crate::home) notice: Option<SharedString>,
     pub(in crate::home) secret: Option<SharedString>,
+    holds: Option<SharedString>,
     lasted: Option<SharedString>,
     price: Option<SharedString>,
     diff: Option<SharedString>,
@@ -82,11 +84,19 @@ impl Over {
                 .or(more)
                 .map(SharedString::from),
             secret: morning::secret(known).map(|file| file_name(file).to_owned().into()),
+            holds: None,
             lasted: lasted.map(SharedString::from),
             price: price.map(SharedString::from),
             way: way_of(task, diff.is_some()),
             diff: diff.map(SharedString::from),
         }
+    }
+
+    pub(in crate::home) fn within(self, lane: Pixels, window: &Window, cx: &App) -> Self {
+        let room = night::beside_a_button(lane);
+        let holds = self.secret.as_deref();
+        let holds = holds.map(|file| night::holds(file, room, window, cx).into());
+        Self { holds, ..self }
     }
 
     pub(in crate::home) fn is_grave(&self) -> bool {
@@ -215,8 +225,8 @@ impl Over {
             .font_medium()
             .child(self.name.clone())
             .test_text(self.name.clone());
-        let told = match &self.secret {
-            Some(file) => say::night::holds(file).into(),
+        let told = match &self.holds {
+            Some(holds) => holds.clone(),
             None => {
                 let told = [Some(&self.result), self.notice.as_ref()];
                 let told: Vec<&str> = told.into_iter().flatten().map(|it| &**it).collect();

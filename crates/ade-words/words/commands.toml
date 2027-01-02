@@ -704,11 +704,11 @@ ru = "следить правки смотреть"
 
 [step_back]
 en = "Back to the place before"
-ru = "Назад, где были"
+ru = "К прежнему месту"
 
 [step_ahead]
 en = "Forward to the next place"
-ru = "Вперёд, куда шли"
+ru = "К следующему месту"
 
 [step_also]
 en = "history navigate jump"

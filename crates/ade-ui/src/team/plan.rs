@@ -99,7 +99,7 @@ fn height_of(row: &Row<'_>, picture: &Picture, width: f32) -> f32 {
         return team::ROW.points();
     };
     let lines = urgent_lines(member, picture, width - text_left(*depth));
-    let under = lines as f32 * f32::from(size::CODE_LINE);
+    let under = f32::from(size::CODE_LINE.lines(lines as f32));
     let pad = if lines > 0 { team::UNDER.points() } else { 0.0 };
     team::ROW.points() + under + pad
 }

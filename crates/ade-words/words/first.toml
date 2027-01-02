@@ -16,7 +16,7 @@ ru = "Открой сайт в браузере и скажи, что не ра�
 
 [run_the_tests]
 en = "Run the tests and fix the first one that fails."
-ru = "Запусти тесты и исправь первый, который упадёт."
+ru = "Запусти тесты и исправь первый, который не пройдёт."
 
 [read_the_notes]
 en = "List what is unfinished here and suggest what to do first."

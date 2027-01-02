@@ -71,7 +71,7 @@ ru = "Не удалось разобрать"
 
 [heard_nothing]
 en = "Heard nothing. Check which microphone the Mac uses."
-ru = "Ничего не услышал. Проверьте, какой микрофон выбран на Mac."
+ru = "Ничего не слышно. Проверьте, какой микрофон выбран на Mac."
 
 [dictate]
 en = "Dictate"

@@ -20,7 +20,6 @@ use super::{evidence, lanes, opening, past, table};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Walk;
 use crate::glass::{Glass, Hides, Screen, Shown};
-use crate::home::center_width;
 use crate::pinned::{Passed, pinned};
 use crate::tokens::{board, leaf, size, space};
 use crate::widgets::quiet;
@@ -125,7 +124,7 @@ impl BoardPage {
 
     fn grid(&self, run: &RunState, cx: &App) -> Grid {
         let has_a_phone = run.lanes.iter().any(|lane| lane.platform != PAGE);
-        let center = center_width(&self.cockpit, cx);
+        let center = page::within_the_island(&self.cockpit, cx);
         Grid::of(center, run.lanes.len(), has_a_phone)
     }
 
@@ -284,7 +283,7 @@ impl Render for BoardPage {
                 .test_support()
                 .into_any_element();
         };
-        let center = center_width(&self.cockpit, cx);
+        let center = page::within_the_island(&self.cockpit, cx);
         let grid = self.grid(&run, cx);
         let held = self.walk.is_focused(window);
         self.walk
@@ -299,7 +298,7 @@ impl Render for BoardPage {
             .when(!going, |column| {
                 column.children(evidence::evidence(self, &run, grid, cx))
             })
-            .child(lanes::heads(self, &run, grid, center, cx))
+            .child(lanes::heads(self, &run, grid, cx))
             .child(
                 v_flex()
                     .w_full()

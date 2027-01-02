@@ -234,7 +234,7 @@ pub fn told(reasons: &[Reason], who: Option<&str>) -> Option<Told> {
         reason,
         words: reason.words(who),
         acts: reason.acts(),
-        more: (more > 0).then(|| say::code::more_reasons(more).into()),
+        more: (more > 0).then(|| say::code::reasons_besides(more).into()),
         place: reason.place(),
         waits: reason.waits(),
     })
@@ -311,11 +311,11 @@ mod tests {
         let foreign = Reason::OnlyRead(Why::NotUtf8("Windows-1251"));
         assert_eq!(
             said(&[Reason::Private, full], Tongue::English),
-            "Not saved: the disk is full. Your text is here. | Try again | and 1 more reason"
+            "Not saved: the disk is full. Your text is here. | Try again | 1 more reason"
         );
         assert_eq!(
             said(&[Reason::Private, full], Tongue::Russian),
-            "Не сохранено: на диске нет места. Ваш текст здесь. | Ещё раз | и ещё 1 причина"
+            "Не сохранено: на диске нет места. Ваш текст здесь. | Ещё раз | Ещё 1 причина"
         );
         assert_eq!(
             said(&[foreign], Tongue::English),
@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(
             said_of(Some("Claude"), &clash, Tongue::Russian),
             "Claude изменил те же строки. Ваш текст не тронут. | Оставить всё моё, Взять всё от \
-             Claude | и ещё 1 причина"
+             Claude | Ещё 1 причина"
         );
         assert_eq!(
             said(&[Reason::ChooseFirst(2)], Tongue::Russian),
@@ -372,7 +372,7 @@ mod tests {
         );
         assert_eq!(
             said(&[Reason::LeftUnsaved], Tongue::Russian),
-            "Ещё не сохранено. | Сохранить, Выбросить | "
+            "Не сохранено. | Сохранить, Выбросить | "
         );
         assert_eq!(told(&over, None).unwrap().place, Some((1, 2)));
         assert!(told(&over, None).unwrap().waits && !told(&joined, None).unwrap().waits);

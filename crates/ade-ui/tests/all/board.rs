@@ -39,7 +39,7 @@ fn walk_to(cx: &mut VisualTestContext, id: gpui_kit::ElementId) {
 fn a_going_run_says_who_is_where_and_who_waits(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     show(&shell, going(None), cx);
-    assert!(says(cx, "Buy a ticket, 1 of 4 lanes passed"));
+    assert!(says(cx, "Buy a ticket, 1\u{a0}of\u{a0}4\u{a0}lanes passed"));
     assert!(says(cx, "1 runs, 1 waits"));
     let lane = |cx: &mut VisualTestContext, at| label(cx, ids::board_lane(at)).unwrap();
     assert_eq!(lane(cx, 0), "Web page: Passed in 5 s");
@@ -155,7 +155,7 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     before.begun = "2026-12-21 09:00".to_owned();
     show(&shell, over(None), cx);
     tell(&shell, vec![before, over(None)], cx);
-    assert!(says(cx, "Buy a ticket, 3 of 4 lanes passed"));
+    assert!(says(cx, "Buy a ticket, 3\u{a0}of\u{a0}4\u{a0}lanes passed"));
     assert_eq!(
         label(cx, ids::BOARD_CONCLUSION).as_deref(),
         Some("Took 1 min 6 s."),
@@ -184,7 +184,7 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     let entry = bounds(cx, ids::board_earlier_entry("20261221-0900-sign-in-000000"));
     assert!(row.bottom() <= entry.unwrap().bottom(), "the ring is whole");
     click(cx, ids::board_earlier("20261221-0900-sign-in-000000"));
-    assert!(says(cx, "Sign in, 3 of 4 lanes passed"));
+    assert!(says(cx, "Sign in, 3\u{a0}of\u{a0}4\u{a0}lanes passed"));
 }
 
 #[gpui_kit::test]
@@ -236,7 +236,10 @@ fn the_session_is_one_step_away_and_so_is_the_board(cx: &mut TestAppContext) {
     tell(&shell, vec![going(Some(running.id))], cx);
     press(cx, "cmd-shift-d");
     assert_eq!(view(&shell, cx), CenterView::Board);
-    assert!(says(cx, "Buy a ticket, 1 of 4 lanes passed"), "its own run");
+    assert!(
+        says(cx, "Buy a ticket, 1\u{a0}of\u{a0}4\u{a0}lanes passed"),
+        "its own run"
+    );
     click(cx, ids::BOARD_BACK);
     assert_eq!(view(&shell, cx), CenterView::Session);
     tell(&shell, vec![over(Some(running.id))], cx);
@@ -263,13 +266,19 @@ fn a_run_an_agent_starts_is_a_line_in_the_chat_that_keeps_up(cx: &mut TestAppCon
     open_session(&shell, cx, running.id);
     tell(&shell, vec![going(Some(running.id))], cx);
     let name = label(cx, row.clone()).unwrap();
-    assert_eq!(name, "Device board, Buy a ticket, 1 of 4 lanes passed");
+    assert_eq!(
+        name,
+        "Device board, Buy a ticket, 1\u{a0}of\u{a0}4\u{a0}lanes passed"
+    );
     tell(&shell, vec![over(Some(running.id))], cx);
     let name = label(cx, row.clone()).unwrap();
-    assert!(name.ends_with("3 of 4 lanes passed"), "{name}");
+    assert!(
+        name.ends_with("3\u{a0}of\u{a0}4\u{a0}lanes passed"),
+        "{name}"
+    );
     click(cx, row);
     assert_eq!(view(&shell, cx), CenterView::Board);
-    assert!(says(cx, "Buy a ticket, 3 of 4 lanes passed"));
+    assert!(says(cx, "Buy a ticket, 3\u{a0}of\u{a0}4\u{a0}lanes passed"));
 }
 
 #[gpui_kit::test]
@@ -293,7 +302,10 @@ fn a_board_that_changes_is_never_stale(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     let kept = cx.update(|window, _| registered_paths(window));
-    assert!(says(cx, "2 of 4 lanes passed"), "without a full redraw");
+    assert!(
+        says(cx, "2\u{a0}of\u{a0}4\u{a0}lanes passed"),
+        "without a full redraw"
+    );
     frame(cx);
     let drawn = cx.update(|window, _| registered_paths(window));
     assert_eq!(kept, drawn, "a full redraw shows the same");

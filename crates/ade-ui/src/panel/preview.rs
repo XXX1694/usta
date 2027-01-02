@@ -244,12 +244,13 @@ fn services(panel: &Panel, session: &TaskSession, cx: &Context<Panel>) -> AnyEle
     let strip = (surfaces.is_some() || for_all.is_some()).then(|| {
         h_flex()
             .flex_none()
-            .h(size::SUBBAR)
+            .flex_wrap()
+            .min_h(size::SUBBAR)
             .px(space::S5)
+            .gap_x(space::S4)
             .bg(cx.theme().background)
             .children(surfaces)
-            .child(div().flex_1())
-            .children(for_all)
+            .children(for_all.map(|button| h_flex().flex_1().justify_end().child(button)))
     });
     v_flex()
         .size_full()

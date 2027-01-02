@@ -4,12 +4,12 @@ use ade_core::ProjectId;
 use ade_project::LogSource;
 use ade_words as say;
 use gpui_kit::component::input::InputState;
-use gpui_kit::component::v_flex;
+use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Entity, Window};
 
 use crate::dialogs::{self, Filling};
-use crate::folio::blank;
+use crate::folio::{Blank, above, blank};
 use crate::ids;
 use crate::page;
 use crate::sources::Sources;
@@ -33,18 +33,28 @@ pub(crate) fn ask(
     let name = known.map(|known| known.name.as_str());
     let name = field(name, say::servers::name_of_a_log(), window, cx);
     let command = known.map(|known| known.command.as_str());
-    let command = field(command, EXAMPLE, window, cx);
+    let command = field(command, say::servers::command_of_a_log(), window, cx);
     let (first, shown) = (name.clone(), (name.clone(), command.clone()));
     let body = move |cx: &App| {
+        let quiet = cx.theme().muted_foreground;
+        let labelled = |label: &'static str, field: Blank| {
+            v_flex()
+                .w_full()
+                .child(above(label, quiet))
+                .child(field.named(label))
+        };
         v_flex()
             .w_full()
+            .pt(space::S2)
             .gap(space::S4)
-            .child(blank(ids::LOG_NAME, &shown.0).named(say::servers::name()))
-            .child(
-                blank(ids::LOG_COMMAND, &shown.1)
-                    .named(say::servers::command())
-                    .code(),
-            )
+            .child(labelled(
+                say::servers::name(),
+                blank(ids::LOG_NAME, &shown.0),
+            ))
+            .child(labelled(
+                say::servers::command(),
+                blank(ids::LOG_COMMAND, &shown.1).code(),
+            ))
             .child(page::hint(say::servers::it_runs_in_a_terminal(), cx))
     };
     let written = move |cx: &App| {
@@ -65,5 +75,3 @@ pub(crate) fn ask(
         }
     });
 }
-
-const EXAMPLE: &str = "ssh web journalctl -fu shop";

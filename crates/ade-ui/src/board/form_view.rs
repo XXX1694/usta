@@ -177,7 +177,7 @@ impl StartForm {
                     )
                     .child(page::hint(note, cx).pt(space::S1))
                     .children((asked == Some(name)).then(|| {
-                        let asks = SharedString::from(say::board::fill_in(name));
+                        let asks = SharedString::from(say::board::fill_in(capital(name)));
                         let hint = page::hint(asks.clone(), cx).pt(space::S1);
                         hint.test_text(asks)
                     }));

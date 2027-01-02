@@ -1,5 +1,5 @@
 use ade_words as say;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonRounded};
 use gpui_kit::component::menu::PopupMenuItem;
 use gpui_kit::component::{ActiveTheme, Sizable as _, h_flex};
 use gpui_kit::prelude::*;
@@ -15,6 +15,7 @@ use crate::words::Words as _;
 use crate::{fill, ids};
 
 const HIDDEN: &str = "strip-more";
+const HIDDEN_DOES: &str = "strip-more-does";
 
 impl Strip {
     pub(super) fn more(&self, hidden: &[Hidden], cx: &Context<Self>) -> Option<AnyElement> {
@@ -39,6 +40,7 @@ impl Strip {
         let more = Button::new(ids::STRIP_MORE)
             .xsmall()
             .h(measure::PILL)
+            .rounded(ButtonRounded::Size(measure::PILL.px() / 2.))
             .label(figure)
             .word(cx.theme().muted_foreground, cx)
             .accessibility_label(SharedString::from(told));
@@ -59,7 +61,10 @@ impl Strip {
                         .child(own(id, HIDDEN))
                         .child(div().flex_1().min_w_0().truncate().child(name.clone()))
                         .children(state_mark(id, sign, true, cx))
-                        .children((!sign.needs_me()).then(|| signal::sign(agent, sign, false, cx)))
+                        .children(
+                            (!sign.needs_me())
+                                .then(|| signal::flag((id, agent), sign, false, HIDDEN_DOES)),
+                        )
                         .test_support()
                 });
                 menu.item(row.accessibility_label(spoken(session, line)).on_click(

@@ -38,9 +38,12 @@ fn said(note: &Note, place: Option<String>, cx: &App) -> AnyElement {
         .child(
             h_flex()
                 .w_full()
-                .gap(space::S2)
+                .flex_wrap()
+                .gap_x(space::S2)
                 .child(
                     div()
+                        .flex_none()
+                        .max_w_full()
                         .type_body()
                         .font_medium()
                         .truncate()
@@ -49,7 +52,8 @@ fn said(note: &Note, place: Option<String>, cx: &App) -> AnyElement {
                 .children(is_outside.then(|| quiet(say::pr::outside(), cx).flex_none()))
                 .children(place.map(|place| {
                     let named = mono(place.clone(), cx).text_color(theme.muted_foreground);
-                    named.ml_auto().min_w_0().truncate().test_text(place)
+                    let cut = named.ml_auto().min_w_0().max_w_full().truncate();
+                    cut.text_ellipsis_start().test_text(place)
                 })),
         )
         .child(

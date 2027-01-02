@@ -85,15 +85,21 @@ with = ["n: count", "when"]
 en = { one = "It may be lost {when}. Cancel leaves the disk time.", other = "They may be lost {when}. Cancel leaves the disk time." }
 ru = { one = "Всё это может потеряться, {when}. «Отмена» даст диску время.", few = "Всё это может потеряться, {when}. «Отмена» даст диску время.", many = "Всё это может потеряться, {when}. «Отмена» даст диску время." }
 
+[talk_is_saved]
+en = "Its conversation and changes are saved. Open Usta again to go on."
+ru = "Разговор и правки сохранены. Чтобы продолжить, откройте Usta снова."
+
 [talks_are_saved]
-with = ["n: count"]
-en = { one = "Its conversation and changes are saved. Open Usta again to go on.", other = "Their conversations and changes are saved. Open Usta again to go on." }
-ru = { one = "Разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова.", few = "Разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова.", many = "Разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова." }
+en = "Their conversations and changes are saved. Open Usta again to go on."
+ru = "Разговоры и правки сохранены. Чтобы продолжить, откройте Usta снова."
+
+[talk_cannot_be_saved]
+en = "Its conversation cannot be saved now, the changes stay."
+ru = "Разговор сейчас не сохранить, правки останутся."
 
 [talks_cannot_be_saved]
-with = ["n: count"]
-en = { one = "Its conversation cannot be saved now, the changes stay.", other = "Their conversations cannot be saved now, the changes stay." }
-ru = { one = "Разговоры сейчас не сохранить, правки останутся.", few = "Разговоры сейчас не сохранить, правки останутся.", many = "Разговоры сейчас не сохранить, правки останутся." }
+en = "Their conversations cannot be saved now, the changes stay."
+ru = "Разговоры сейчас не сохранить, правки останутся."
 
 [more_terminals_stop]
 with = ["n: count"]

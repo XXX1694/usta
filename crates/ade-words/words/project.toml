@@ -342,10 +342,6 @@ ru = "Удалит свободные влитые копии и спросит 
 en = "Refresh"
 ru = "Обновить"
 
-[limit]
-en = "Limit"
-ru = "Ограничение"
-
 [cannot_be_a_skill_name]
 with = ["name"]
 en = "{name} cannot be a skill name: use lowercase letters, digits and dashes."

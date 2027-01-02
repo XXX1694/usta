@@ -231,6 +231,7 @@ impl Row {
     fn head(&self, cx: &App) -> Div {
         let shown = &self.shown;
         let id = shown.id;
+        let sign = Some(shown.sign).filter(|sign| *sign != Sign::NeedsYou);
         let place = shown.place.as_ref();
         let place = place.map(|(name, stack)| project_named(name.clone(), stack.as_deref(), cx));
         h_flex()
@@ -239,7 +240,7 @@ impl Row {
             .gap(space::S2)
             .child(own(id, PLACE))
             .child(place.unwrap_or_else(|| div().flex_1()))
-            .child(flag((id, shown.agent), shown.sign, false, PLACE))
+            .children(sign.map(|sign| flag((id, shown.agent), sign, false, PLACE)))
             .child(self.state(cx))
     }
 
@@ -290,6 +291,7 @@ impl Row {
         let said = words((id, name), text, (is_asked, bright), cx)
             .id(ids::session_words(PLACE, id))
             .tooltip(told);
+        let age = (!is_asked).then(|| clock(shown.age.clone(), cx));
         let foot = h_flex()
             .w_full()
             .h(home::FOOT)
@@ -298,12 +300,7 @@ impl Row {
             .child(div().flex_1())
             .children(shown.work.as_ref().map(|drawn| self.work(drawn)))
             .children(steps.map(|steps| self.steps(steps, cx)))
-            .child(last_place(
-                cockpit,
-                (id, PLACE),
-                shown.hand.acts,
-                Some(clock(shown.age.clone(), cx)),
-            ))
+            .child(last_place(cockpit, (id, PLACE), shown.hand.acts, age))
             .children(way);
         let over = v_flex()
             .w_full()

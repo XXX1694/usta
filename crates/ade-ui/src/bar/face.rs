@@ -2,7 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::menu::{ContextMenuExt as _, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, Hsla, Pixels, Role, SharedString, TestSupportExt, Window, div,
@@ -12,6 +12,7 @@ use super::Bar;
 use super::cell::{Cell, Run, Sign, What, is_a_figure};
 use super::fit::{Side, Wide};
 use super::rooms::Drawn;
+use crate::cockpit::CenterView;
 use crate::figures::figures;
 use crate::focus::Keyboard as _;
 use crate::look::ActiveLook as _;
@@ -181,8 +182,18 @@ impl Bar {
         if drawn.is_leaving {
             return frame.into_any_element();
         }
+        let is_new = what == What::Version && self.facts.offered.is_some();
         let tip = SharedString::from(drawn.cell.tip.join("\n"));
         let keys = self.key_of(what);
+        let is_in_settings = self.cockpit.read(cx).view() == CenterView::Settings;
+        let leads_there = match what {
+            What::Settings | What::Plan => true,
+            What::Version => !is_new,
+            _ => false,
+        };
+        let is_open = self.open == Some(what)
+            || (is_in_settings && leads_there)
+            || window.has_active_dialog(cx);
         let frame = frame
             .id(id)
             .role(Role::Button)
@@ -196,17 +207,19 @@ impl Bar {
                 cx.stop_propagation();
                 bar.walk.stand(what);
                 bar.acts(what, window, cx);
+                cx.notify();
             }))
-            .tooltip(move |window, cx| {
-                let tip = Tooltip::new(tip.clone());
-                match &keys {
-                    Some(keys) => tip.action(&**keys, None),
-                    None => tip,
-                }
-                .build(window, cx)
+            .when(!is_open, |frame| {
+                frame.tooltip(move |window, cx| {
+                    let tip = Tooltip::new(tip.clone());
+                    match &keys {
+                        Some(keys) => tip.action(&**keys, None),
+                        None => tip,
+                    }
+                    .build(window, cx)
+                })
             })
             .test_support();
-        let is_new = what == What::Version && self.facts.offered.is_some();
         let cockpit = self.cockpit.clone();
         self.walk
             .stop(what, frame)

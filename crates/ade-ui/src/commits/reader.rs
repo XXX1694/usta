@@ -284,7 +284,7 @@ fn hunks(file: &FileDiff, cx: &App) -> Div {
     let lines = || file.hunks.iter().flat_map(|hunk| &hunk.lines);
     let gutter = gutter(lines().flat_map(|line| [line.old_line, line.new_line]));
     let numbering = Numbering::of(lines().map(|line| line.new_line));
-    let mut body = sunk(cx).children(story(file).map(|told| quiet_line(told, space::S3, cx)));
+    let mut body = sunk(cx).children(story(file).map(|told| quiet_line(told, space::S5, cx)));
     let mut left = layout::REVIEW_LINES;
     let mut shown_to = None;
     for hunk in &file.hunks {

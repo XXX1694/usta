@@ -106,7 +106,7 @@ Walk the list below from top to bottom and end with [multi-surface-journeys](mul
 - [project-search](project-search.md): Finds a word in every file, shows every place before it changes, and takes the whole replacement back with one undo.
 - [language-servers](language-servers.md): Errors, definitions, uses, new names and fixes from the language servers that stand on this Mac.
 - [vim-keys](vim-keys.md): The editor understands Vim: commands, insert, visual, motions, objects, counts, registers, the dot, search and the commands after a colon.
-- [merge-conflicts](merge-conflicts.md): A merge that stopped: mine, theirs, both, by hand, giving it up.
+- [merge-conflicts](merge-conflicts.md): A merge that stopped: mine, theirs, both, by hand, aborting it.
 - [agent-in-the-code](agent-in-the-code.md): Following the agent, joining edits in one file, both texts when they meet, lines into the message.
 
 ## The project

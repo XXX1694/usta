@@ -4,13 +4,13 @@ ru = "Линия работы"
 
 [requests]
 with = ["n: count"]
-en = { one = "{n} request", other = "{n} requests" }
-ru = { one = "{n} просьба", few = "{n} просьбы", many = "{n} просьб" }
+en = { one = "{n} message", other = "{n} messages" }
+ru = { one = "{n} сообщение", few = "{n} сообщения", many = "{n} сообщений" }
 
 [request_of]
 with = ["at", "all"]
-en = "Request {at} of {all}"
-ru = "Просьба {at} из {all}"
+en = "Message {at} of {all}"
+ru = "Сообщение {at} из {all}"
 
 [step_of]
 with = ["at", "all"]
@@ -46,24 +46,24 @@ ru = "Ещё {n} позже"
 
 [edits_of_this]
 with = ["at"]
-en = "Edits of this request, {at}"
-ru = "Правки этой просьбы, {at}"
+en = "Edits, {at}"
+ru = "Правки, {at}"
 
 [to_the_present]
-en = "Back to now"
-ru = "К нынешним"
+en = "All changes"
+ru = "Ко всем правкам"
 
 [no_file_changed]
 en = "No file changed"
 ru = "Файлы не менялись"
 
 [previous_request]
-en = "Previous request"
-ru = "Предыдущая просьба"
+en = "Previous message"
+ru = "Предыдущее сообщение"
 
 [next_request]
-en = "Next request"
-ru = "Следующая просьба"
+en = "Next message"
+ru = "Следующее сообщение"
 
 [requests_also]
 en = "message prompt line of work up down jump"

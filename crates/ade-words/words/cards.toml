@@ -24,11 +24,11 @@ ru = "Отказать"
 
 [switch_to_auto]
 en = "Stop asking (Auto)"
-ru = "Авто без вопросов"
+ru = "Не спрашивать (Авто)"
 
 [claude_decides_from_here]
 en = "Claude decides from here on. Anything dangerous still asks."
-ru = "Дальше Claude решает сам. Опасное всё равно спросит."
+ru = "Дальше Claude решает сам. Об опасном всё равно спросит."
 
 [allow_always]
 en = "Allow always"
@@ -181,7 +181,7 @@ ru = { one = "⋯ здесь скрыт {n} знак ⋯", few = "⋯ здесь
 [not_shown]
 with = ["n: count"]
 en = { one = "{n} character is not shown here. Read the whole request in the terminal before you allow it.", other = "{n} characters are not shown here. Read the whole request in the terminal before you allow it." }
-ru = { one = "Здесь не видно {n} знака. Прочтите просьбу в терминале целиком, прежде чем разрешать.", few = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать.", many = "Здесь не видно {n} знаков. Прочтите просьбу в терминале целиком, прежде чем разрешать." }
+ru = { one = "Здесь не видно {n} знака. Прочтите запрос в терминале целиком, прежде чем разрешать.", few = "Здесь не видно {n} знаков. Прочтите запрос в терминале целиком, прежде чем разрешать.", many = "Здесь не видно {n} знаков. Прочтите запрос в терминале целиком, прежде чем разрешать." }
 
 [outside_the_sandbox]
 en = "Runs outside the sandbox"
@@ -201,7 +201,7 @@ ru = "Файл станет пустым"
 
 [no_text_of_the_plan]
 en = "The request did not include the text of the plan"
-ru = "Текста плана в просьбе нет"
+ru = "Текста плана в запросе нет"
 
 [replaces_the_file]
 en = "Replaces the existing file"
@@ -233,30 +233,30 @@ ru = "{does} во всех проектах"
 
 [accepts_every_edit]
 en = "accepts every edit without asking"
-ru = "правки принимаются без вопроса"
+ru = "правки будут приниматься без вопроса"
 
 [allows_everything]
 en = "allows everything without asking"
-ru = "всё разрешено без вопроса"
+ru = "всё будет разрешено без вопроса"
 
 [refuses_the_rest]
 en = "refuses whatever is not allowed yet, without asking"
-ru = "всё, что ещё не разрешено, получает отказ без вопроса"
+ru = "всё, что ещё не разрешено, будет получать отказ без вопроса"
 
 [allows]
 with = ["uses"]
 en = "allows {uses} without asking"
-ru = "без вопроса разрешены {uses}"
+ru = "без вопроса будут разрешены {uses}"
 
 [refuses]
 with = ["uses"]
 en = "refuses {uses}"
-ru = "отказ получают {uses}"
+ru = "отказ будут получать {uses}"
 
 [asks_each_time]
 with = ["uses"]
 en = "asks each time about {uses}"
-ru = "каждый раз спрашивает про {uses}"
+ru = "каждый раз будет вопрос про {uses}"
 
 [every_use_of]
 with = ["tool"]
@@ -332,7 +332,7 @@ ru = "меняет настройку разрешений, которую Usta 
 [takes_back_the_rule]
 with = ["uses"]
 en = "takes back the rule for {uses}"
-ru = "отменяется правило про {uses}"
+ru = "отменится правило про {uses}"
 
 [works_in]
 with = ["folders"]
@@ -347,12 +347,12 @@ ru = "агент больше не сможет работать в {folders}"
 [switches_to_the_mode]
 with = ["mode"]
 en = "switches to the {mode} mode"
-ru = "включается режим {mode}"
+ru = "включится режим {mode}"
 
 [replaces_the_rules]
 with = ["rules"]
 en = "replaces the earlier rules: {rules}"
-ru = "прежние правила заменяются: {rules}"
+ru = "прежние правила заменятся: {rules}"
 
 [a_use_for]
 with = ["tool", "what"]

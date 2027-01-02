@@ -14,13 +14,15 @@ use crate::motion::Edge;
 use crate::pill::{Says, pill};
 use crate::signal::{Sign, changed};
 use crate::tokens::{Type, home, space};
-use crate::widgets::{mono, section_label};
+use crate::widgets::{dot, mono, section_label};
 use crate::{fill, ids, session_sign};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(super) struct Branch {
     pub(super) session: SessionId,
+    pub(super) rank: usize,
     pub(super) name: SharedString,
+    pub(super) base: Option<SharedString>,
     pub(super) changed: Option<SharedString>,
     pub(super) section: HomeKey,
     pub(super) sign: Sign,
@@ -48,6 +50,12 @@ pub(super) struct Trunk {
 }
 
 impl Trunk {
+    fn base_of_all(&self) -> Option<SharedString> {
+        let base = self.all.first()?.base.clone()?;
+        let has_it = |branch: &Branch| branch.base.as_ref() == Some(&base);
+        self.all.iter().all(has_it).then_some(base)
+    }
+
     pub(super) fn leaves(&self) -> Option<Edge> {
         let edges = self.all.iter().map(|branch| Some(branch.goes?.edge));
         let edges = edges.collect::<Option<Vec<Edge>>>()?;
@@ -60,6 +68,7 @@ impl Trunk {
 pub(super) struct Branches {
     pub(super) trunks: Vec<Trunk>,
     pub(super) more: usize,
+    pub(super) more_wait: bool,
 }
 
 fn folded(id: ElementId, edge: Option<Edge>, gap: Pixels, body: Div) -> AnyElement {
@@ -78,8 +87,8 @@ impl Branches {
     }
 
     pub(super) fn of(entries: &[Entry], cockpit: &Cockpit) -> Self {
-        let (mut trunks, mut shown, mut more): (Vec<Trunk>, usize, usize) = (Vec::new(), 0, 0);
-        for entry in entries {
+        let mut trunks: Vec<Trunk> = Vec::new();
+        for (rank, entry) in entries.iter().enumerate() {
             let session = &entry.session;
             let git = cockpit.git_of(session);
             let base = git.and_then(|git| git.base.clone());
@@ -91,39 +100,48 @@ impl Branches {
             if is_the_base || cockpit.branch_is_in_its_base(session) {
                 continue;
             }
-            if shown == home::BRANCHES_AT_ONCE {
-                more += 1;
-                continue;
-            }
-            shown += 1;
             let project = cockpit.state().project_of(session);
             let project = project.map(|project| SharedString::from(project.name.clone()));
             let told = changed(session.diff).filter(|_| entry.has_its_change);
             let branch = Branch {
                 session: session.id,
+                rank,
                 name: name.into(),
+                base: base.map(SharedString::from),
                 changed: told.map(SharedString::from),
                 section: entry.section,
                 sign: entry.line.sign,
                 goes: None,
             };
-            let base = base.map(SharedString::from);
             match trunks.iter_mut().find(|trunk| trunk.project == project) {
-                Some(trunk) => {
-                    trunk.base = trunk
-                        .base
-                        .take()
-                        .filter(|known| Some(known) == base.as_ref());
-                    trunk.all.push(branch);
-                }
+                Some(trunk) => trunk.all.push(branch),
                 None => trunks.push(Trunk {
                     project,
-                    base,
+                    base: None,
                     all: vec![branch],
                 }),
             }
         }
-        Self { trunks, more }
+        Self {
+            trunks,
+            ..Self::default()
+        }
+    }
+
+    pub(super) fn at_once(mut self, stands: impl Fn(SessionId) -> bool) -> Self {
+        let all = self.trunks.iter().flat_map(|trunk| &trunk.all);
+        let mut all: Vec<&Branch> = all.collect();
+        all.sort_by_key(|branch| (!stands(branch.session), branch.rank));
+        let over = all.split_off(all.len().min(home::BRANCHES_AT_ONCE));
+        let waits = |branch: &&Branch| branch.section == HomeKey::NeedsYou;
+        (self.more, self.more_wait) = (over.len(), over.iter().any(waits));
+        let over: Vec<SessionId> = over.iter().map(|branch| branch.session).collect();
+        for trunk in &mut self.trunks {
+            trunk.all.retain(|branch| !over.contains(&branch.session));
+            trunk.base = trunk.base_of_all();
+        }
+        self.trunks.retain(|trunk| !trunk.all.is_empty());
+        self
     }
 
     fn drawn_lines(trunk: &Trunk, cx: &App) -> impl IntoElement + use<> {
@@ -266,12 +284,14 @@ impl Branches {
         let trunks = trunks.map(|trunk| self.trunk(trunk, is_wide, cx));
         let more = (self.more > 0).then(|| {
             let told = SharedString::from(say::home::more(self.more));
-            div()
+            let told = div().child(told.clone()).test_text(told);
+            h_flex()
+                .gap(space::S2)
                 .pl(home::BRANCH_LANE)
                 .type_meta()
                 .text_color(cx.theme().muted_foreground)
-                .child(told.clone())
-                .test_text(told)
+                .child(told)
+                .children(self.more_wait.then(|| dot(fill::waiting(cx))))
         });
         let section = v_flex()
             .id(ids::HOME_BRANCHES)

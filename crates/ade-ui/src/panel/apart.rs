@@ -15,6 +15,7 @@ use crate::cockpit::PanelTab;
 use crate::column_head;
 use crate::ids;
 use crate::shortcuts::PanelApart;
+use crate::tokens::island::{self, Place};
 use crate::tokens::{Type, space};
 
 pub(crate) struct Left {
@@ -56,11 +57,15 @@ impl Panel {
     }
 
     pub(super) fn room_for_tabs(&self, window: &Window, cx: &App) -> Pixels {
+        let wide = window.viewport_size().width;
         let (before, buttons) = match self.cockpit.read(cx).panel_is_apart() {
             true => (column_head::lights_room(window), 2.),
-            false => (space::S5, 1.),
+            false => {
+                let island = island::around(Place::Right, wide, false).across();
+                (island + space::S5, 1.)
+            }
         };
-        self.width(window, cx) - before - space::S8 * buttons - space::S3 * 2.
+        self.width(window, cx) - before - space::S8 * buttons - space::S3
     }
 
     pub(super) fn whose_it_is(&self, session: &TaskSession, cx: &App) -> Option<Div> {

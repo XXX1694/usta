@@ -113,6 +113,12 @@ pub(super) struct Tried {
     leads_to_copies: Option<ProjectId>,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum NoDiff {
+    FolderGone(u8),
+    Unread,
+}
+
 impl Cockpit {
     pub fn asks_to_try(
         &mut self,
@@ -204,13 +210,23 @@ impl Cockpit {
         group: &Arc<VariantGroup>,
         (one, other): (u8, u8),
         cx: &Context<Self>,
-    ) -> Task<Option<Vec<FileDiff>>> {
-        let folders = [one, other].map(|no| self.folder_of_variant(group, no));
-        let [Some(one), Some(other)] = folders else {
-            return Task::ready(None);
+    ) -> Task<Result<Vec<FileDiff>, NoDiff>> {
+        let folders = [one, other].map(|no| self.folder_of_variant(group, no).ok_or(no));
+        let folders = match folders {
+            [Ok(first), Ok(second)] => [(one, first), (other, second)],
+            [Err(no), _] | [_, Err(no)] => return Task::ready(Err(NoDiff::FolderGone(no))),
         };
         let base = group.base.clone();
-        cx.background_spawn(async move { ade_git::between(&one, &other, &base).ok() })
+        cx.background_spawn(async move {
+            if let Some((no, _)) = folders.iter().find(|(_, folder)| !folder.is_dir()) {
+                return Err(NoDiff::FolderGone(*no));
+            }
+            let [(_, first), (_, second)] = folders;
+            ade_git::between(&first, &second, &base).map_err(|error| {
+                tracing::warn!(kind = %error.in_short(), "the difference of two variants was not read");
+                NoDiff::Unread
+            })
+        })
     }
 
     pub fn goes_on_again(&self, variant: &Variant) -> bool {

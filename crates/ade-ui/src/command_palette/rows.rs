@@ -233,6 +233,8 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
     let session = shown.and_then(|id| cockpit.state().session(id));
     let commands = shortcuts::commands_for(session.map(|it| &**it)).into_iter();
     let commands = commands.filter(|command| has_a_file || !command.needs_a_file());
+    let is_linked = shown.is_some_and(|id| cockpit.is_on_the_phone(id));
+    let commands = commands.filter(|command| is_linked || !command.needs_a_linked_phone());
     let commands = steps.chain(commands.map(|command| command_row(command, None)));
     let commands = commands.chain(rows_of_here(cockpit, cx));
     [

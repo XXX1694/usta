@@ -4,8 +4,13 @@ ru = "Найти, когда сломалось"
 
 [about_runs]
 with = ["check", "n: count"]
-en = { one = "Check {check}, about one run", other = "Check {check}, about {n} runs" }
-ru = { one = "Проверка {check}, около {n} прогона", few = "Проверка {check}, около {n} прогонов", many = "Проверка {check}, около {n} прогонов" }
+en = { one = "{check}, about one run", other = "{check}, about {n} runs" }
+ru = { one = "{check}, около {n} прогона", few = "{check}, около {n} прогонов", many = "{check}, около {n} прогонов" }
+
+[own_check]
+with = ["name"]
+en = "Check “{name}”"
+ru = "Проверка «{name}»"
 
 [last_run_took]
 with = ["time"]
@@ -130,7 +135,7 @@ ru = "В копии не проходит везде, где удалось пр
 
 [nobody_broke_it]
 en = "Either it failed before this chat, or it does not work in a separate copy."
-ru = "Или она падала ещё до этого чата, или не работает в отдельной копии."
+ru = "Или она не проходила ещё до этого чата, или не работает в отдельной копии."
 
 [no_green_place]
 en = "Usta found no place where it passes."
@@ -158,7 +163,7 @@ ru = "На тех же файлах в этом чате она проходил
 
 [not_the_files]
 en = "The files alone do not explain the failure."
-ru = "Одними файлами падение не объяснить."
+ru = "Одними файлами это не объяснить."
 
 [nothing_checked]
 en = "No place could be checked"

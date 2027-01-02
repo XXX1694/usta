@@ -123,14 +123,14 @@ fn rows() -> Vec<Row> {
             PrSign::NeedsYou,
             Some(PrStep::SeeWhatFailed),
             "PR 42: test failed",
-            "PR 42: упала проверка test",
+            "PR 42: не прошла проверка test",
         ),
         (
             pr(&[("test", Outcome::Failed), ("lint", Outcome::Failed)]),
             PrSign::NeedsYou,
             Some(PrStep::SeeWhatFailed),
             "PR 42: 2 checks failed",
-            "PR 42: упали 2 проверки",
+            "PR 42: не прошли 2\u{a0}проверки",
         ),
         (
             pr(&[("test", Outcome::NotRun)]),

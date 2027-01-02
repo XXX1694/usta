@@ -2,6 +2,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use ade_core::{AgentStatus, BusEvent};
+use ade_ui::cockpit::PanelTab;
 use ade_ui::ids;
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
@@ -94,6 +95,24 @@ fn a_bar_at_rest_asks_for_no_frame(cx: &mut TestAppContext) {
         }
     });
     assert_eq!(drawn, 0);
+}
+
+#[gpui_kit::test]
+fn beside_the_editor_the_bar_speaks_of_the_session_whose_files_are_open(cx: &mut TestAppContext) {
+    let mut desk = desk(cx);
+    desk.cx.executor().allow_parking();
+    for tab in [PanelTab::Files, PanelTab::Changes, PanelTab::Chat] {
+        desk.cockpit.update(desk.cx, |cockpit, cx| {
+            cockpit.show_code(cx);
+            cockpit.show_panel(tab, cx);
+        });
+        desk.rests();
+        assert_eq!(
+            desk.says(ids::BAR_BRANCH),
+            format!("{BRANCH} ↑1"),
+            "{tab:?}"
+        );
+    }
 }
 
 #[gpui_kit::test]

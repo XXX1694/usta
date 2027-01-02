@@ -346,14 +346,14 @@ impl Render for Shell {
                 cx,
             )
         });
-        let side = match shown == CenterView::Home {
-            true => Side::Bottom,
-            false => Side::Top,
-        };
         let chats = in_session && !maximized && !reads && !is_shut;
         let is_islands = shown == CenterView::Settings && !reads && !is_shut;
         let is_bare =
             chats || is_islands || is_at_home && home::lies_on_the_window(self.cockpit.read(cx));
+        let side = match shown == CenterView::Home {
+            true => (!(is_at_home && is_bare)).then_some(Side::Bottom),
+            false => Some(Side::Top),
+        };
         let backdrop =
             (!zones.is_empty()).then(|| field::field(zones, Pixels::ZERO, live, window, cx));
         let page = self.cockpit.read(cx).page_focus().clone();
@@ -375,7 +375,7 @@ impl Render for Shell {
                     .children(landing),
             )
             .children(Slides::leaves(&moving, lies.right.across(), cx))
-            .children(toasts::layer(side, cx));
+            .children(side.and_then(|side| toasts::layer(side, cx)));
         v_flex()
             .relative()
             .size_full()

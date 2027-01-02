@@ -92,11 +92,15 @@ fn what_stays(why: Why, work: &Work<'_>) -> String {
 }
 
 fn saved(work: &Work<'_>) -> Option<String> {
-    match work.agents() {
-        0 => None,
-        many if work.is_kept && work.unsaved == 0 => Some(say::quit::talks_are_saved(many)),
-        many => Some(say::quit::talks_cannot_be_saved(many)),
-    }
+    let is_saved = work.is_kept && work.unsaved == 0;
+    let said = match (work.agents(), is_saved) {
+        (0, _) => return None,
+        (1, true) => say::quit::talk_is_saved(),
+        (_, true) => say::quit::talks_are_saved(),
+        (1, false) => say::quit::talk_cannot_be_saved(),
+        (_, false) => say::quit::talks_cannot_be_saved(),
+    };
+    Some(said.to_owned())
 }
 
 fn others(work: &Work<'_>) -> Option<String> {

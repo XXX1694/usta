@@ -1,7 +1,7 @@
 use std::rc::Rc;
 use std::sync::Arc;
 
-use ade_core::{Outcome, QueueReason, QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch};
+use ade_core::{Outcome, QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
@@ -13,6 +13,7 @@ use super::super::keys::{Acts, Keys, Spot};
 use super::super::leaf::{Columns, Leaf};
 use super::super::line::part_frame;
 use super::super::queue::Over;
+use super::said::told;
 use super::scale::{Part, Scale};
 use super::top::clock;
 use super::{name_wide, opened, under_the_pointer};
@@ -44,51 +45,23 @@ pub(in crate::home) struct Rung {
     pub(super) has_a_commit: bool,
     pub(in crate::home) is_open: bool,
     pub(in crate::home) joint: Joint,
-    name_wide: Pixels,
-}
-
-fn first_words(said: &str) -> String {
-    let first = said.split_once(". ").map_or(said, |(first, _)| first);
-    first.trim_end_matches('.').to_owned()
-}
-
-fn shortly(outcome: Outcome) -> &'static str {
-    match outcome {
-        Outcome::Proven => say::night::proven(),
-        Outcome::NotProven => say::night::not_proven(),
-        Outcome::Failed => say::night::failed(),
-        Outcome::Stopped => say::night::stopped(),
-        Outcome::Skipped => say::night::skipped(),
-        Outcome::WaitsForYou => say::night::waits(),
-    }
-}
-
-fn told(over: &Over, task: &QueuedTask, leaf: Leaf) -> String {
-    let is_a_check = matches!(task.reason, Some(QueueReason::Checks(_)));
-    if let Some(file) = &over.secret {
-        return say::night::holds(file);
-    }
-    match over.outcome {
-        outcome if !leaf.annotated() => shortly(outcome).to_owned(),
-        Outcome::Skipped => say::night::skipped().to_owned(),
-        Outcome::Failed if is_a_check => say::signal::tests_failed().to_owned(),
-        _ => first_words(&over.result),
-    }
+    pub(super) name_wide: Pixels,
+    pub(super) said_wide: Pixels,
 }
 
 impl Rung {
     pub(super) fn of(
         (task, runs): (&Arc<QueuedTask>, &[Stretch]),
         scale: &Rc<Scale>,
-        columns: Columns,
+        (columns, said_wide): (Columns, Pixels),
         is_open: bool,
-        cockpit: &Cockpit,
+        (cockpit, window, cx): (&Cockpit, &Window, &App),
     ) -> Self {
         let leaf = columns.leaf;
         let (stands, said) = match task.step {
             step if step.is_over() => {
                 let over = Over::of(task, cockpit);
-                let said = told(&over, task, leaf);
+                let said = told(&over, task, (leaf, said_wide), window, cx);
                 (Stands::Over(Box::new(over)), said)
             }
             QueueStep::Asked if leaf.annotated() => {
@@ -113,6 +86,7 @@ impl Rung {
             leaf,
             joint: Joint::Middle,
             name_wide: name_wide(columns.text),
+            said_wide,
             has_a_commit: task
                 .session_id
                 .and_then(|id| cockpit.line_of(id))
@@ -135,7 +109,7 @@ impl Rung {
         says_nothing_new && !over.is_grave() && !self.is_open
     }
 
-    fn row(&self) -> Pixels {
+    pub(super) fn row(&self) -> Pixels {
         match self.leaf {
             Leaf::Annotated => night::ROW.px(),
             Leaf::Plain => night::ROW_NARROW.px(),
@@ -198,14 +172,10 @@ impl Rung {
                 })
                 .child(way)
         });
-        let width = match self.leaf {
-            Leaf::Annotated => night::SAID,
-            Leaf::Plain => night::SAID_SHORTLY,
-        };
         div()
             .relative()
             .flex_none()
-            .w(width)
+            .w(self.said_wide)
             .h_full()
             .child(said)
             .children(way)
@@ -270,7 +240,7 @@ impl Rung {
                         .children(Self::moment(glance, cx))
                         .child(lines.pr(space::S2)),
                 )
-                .child(div().flex_none().w(night::SAID)),
+                .child(div().flex_none().w(self.said_wide)),
             Leaf::Plain => row.pl(space::S1).child(lines),
         })
     }

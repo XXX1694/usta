@@ -373,7 +373,9 @@ pub(super) fn items(
                 true => these.len(),
                 false => home::ROWS_AT_ONCE,
             };
-            let over: Vec<Item> = over.map(|over| Item::Over(over, key)).collect();
+            let lane = lay.columns(Lane::of(key), window).text;
+            let over = over.map(|over| Item::Over(over.within(lane, window, cx), key));
+            let over: Vec<Item> = over.collect();
             items.push(Item::Heading(key, these.len() + over.len()));
             items.extend(over);
             items.extend(these.into_iter().take(shown).map(row));
