@@ -252,14 +252,18 @@ pub(super) fn worktrees_tab(
     let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
     let tidy = (!known.slots.is_empty()).then(|| page::tools(leaf, tidying(project, cx)));
+    let above_the_list = match tidy {
+        Some(_) => space::S2,
+        None => paper::SECTION - measure::ROW,
+    };
     frame
         .children(tidy)
         .children(problem)
-        .child(page::section(leaf, say::project::worktrees(), rows, cx))
+        .child(leaf.row(page::listed(rows)).pt(above_the_list))
         .children(taken_out(&known.taken_out, leaf, cx))
         .children(along)
         .children(own_base)
-        .child(page::section(leaf, say::project::limit(), [limit], cx))
+        .child(leaf.row(page::listed([limit])).pt(paper::SECTION))
         .test_support()
         .into_any_element()
 }
