@@ -4,10 +4,10 @@ Mine on the left, theirs on the right, the result below. Every place is answered
 
 ## Sub-features
 
-- `merge-open`: opens the files in conflict one after another.
+- `merge-open`: opens the files in conflict one after another. Its button reads `Go to the conflict` while the open file is not one of the merge, and `Next file` from a file that is settled.
 - `merge-answer`: `Mine`, `Theirs`, `Both`, or written by hand.
 - `merge-whole`: a deleted or a binary file is settled as a whole.
-- `merge-give-up`: gives the merge up, every file goes back.
+- `merge-give-up`: `Abort the merge` asks first, then every file goes back.
 - `merge-ask`: asks Claude to settle it.
 - `merge-names`: when the other side is the server, the sides are called `On this Mac` and `On GitHub`; two branches of this Mac stay `Mine` and `Theirs`.
 - `merge-drops`: before a side is taken one quiet line says what it drops: how many lines and which, for the open place (`merge-drops`, `merge-place/mine`) and for `Take all`.
@@ -34,6 +34,6 @@ Steps:
 
 ## Gotchas
 
-- It is neither finished nor given up while an agent works in the folder.
+- It is neither finished nor aborted while an agent works in the folder.
 - A file that still holds conflict marks is never told as settled.
 - The first place is shown again when the room of the text changes its height (the bar of the merge or a reason is drawn after it, the window grows or shrinks), as long as nobody scrolled, moved the cursor or changed the text: its buttons stay in sight also in a file that was open when the merge began.

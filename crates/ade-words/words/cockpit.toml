@@ -250,8 +250,8 @@ en = "{other} is merged in as {commit}."
 ru = "Слияние с {other} завершено, {commit}."
 
 [merge_given_up]
-en = "The merge was given up"
-ru = "Слияние отменено"
+en = "The merge was aborted"
+ru = "Слияние прервано"
 
 [earlier_states_stay]
 en = ".git/usta stays in the project"

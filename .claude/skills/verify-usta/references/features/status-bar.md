@@ -1,6 +1,6 @@
 # Status bar
 
-One line of 24 points at the bottom says where the person is and how the machine is: branch, edits, checks, pull request, context, services, queue, who works, version. What the strip says, who needs the person and the limits, the bar does not say again. Every cell is a button.
+One line of 24 points at the bottom says where the person is and how the machine is: branch, edits, checks, pull request, context, services, queue, who works, version. What the strip says, who needs the person and the limits, the bar does not say again. Every cell is a button. Beside the editor it speaks of the session whose files are open, whatever the side panel shows.
 
 ## Sub-features
 

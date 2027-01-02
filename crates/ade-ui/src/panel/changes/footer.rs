@@ -1,15 +1,14 @@
-use ade_core::forge::PrState;
 use ade_core::{AgentStatus, DiffStat, SessionId, TaskSession, time};
 use ade_words as say;
-use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable as _, Hsla, Pixels, Role, SharedString,
-    TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Focusable as _, Hsla, Pixels, SharedString, TestSupportExt,
+    Window, div,
 };
 
+use super::above::{over, told_of_the_issue, under};
 use super::aside::set_aside;
 use super::enter::needed;
 use super::message::{message, offers_the_request};
@@ -22,12 +21,11 @@ use super::taking::brings_it_in;
 use super::unsaved::before_it_goes;
 use crate::closed::Part;
 use crate::cockpit::GitView;
-use crate::focus::Keyboard as _;
 use crate::forge::{PrLine, sign as sign_of};
 use crate::panel::Panel;
 use crate::surface::Foot as _;
 use crate::tokens::{Type, press, size, space};
-use crate::widgets::{inline_icon, plain};
+use crate::widgets::plain;
 use crate::words::Words as _;
 use crate::{figures, fill, ids};
 
@@ -168,47 +166,6 @@ fn told(foot: &Foot, pr: &PrLine, is_marked: bool, cx: &App) -> Div {
         )
 }
 
-fn over(foot: &Foot, session: SessionId, cx: &Context<Panel>) -> Option<impl IntoElement + use<>> {
-    let line = foot.over.clone()?;
-    let row = h_flex()
-        .id(ids::CHANGES_PR_OVER)
-        .pt(space::S3)
-        .gap(space::S1)
-        .text_color(cx.theme().muted_foreground)
-        .cursor_pointer()
-        .role(Role::Button)
-        .aria_label(SharedString::from(line.clone()))
-        .keyboard_stop(cx)
-        .on_click(cx.listener(move |this, _, _, cx| this.turn_the_sheet(session, true, cx)))
-        .child(quiet(line, cx).min_w_0().truncate())
-        .child(inline_icon(IconName::ChevronRight).flex_none());
-    Some(row.test_support())
-}
-
-fn told_of_the_issue(panel: &Panel, session: SessionId, cx: &App) -> Option<String> {
-    let cockpit = panel.cockpit.read(cx);
-    let link = cockpit.issue_of(session)?;
-    let seen = cockpit.pr_of(session)?.seen.as_ref()?;
-    let is_merged = seen.state == PrState::Merged;
-    match (link.closed_at, cockpit.issue_is_still_open(session)) {
-        (Some(_), _) if is_merged => Some(say::issue::is_closed(link.id.number)),
-        (None, true) if is_merged => Some(say::issue::is_still_open(link.id.number)),
-        _ => None,
-    }
-}
-
-fn under(
-    foot: &Foot,
-    (refused, issue): (Option<String>, Option<String>),
-    cx: &App,
-) -> Option<impl IntoElement + use<>> {
-    let missing = foot.pr.as_ref().and_then(|pr| pr.under.clone());
-    let line = SharedString::from(refused.or(missing).or(issue)?);
-    let said = line.clone();
-    let line = quiet(line, cx).id(ids::CHANGES_PR_UNDER).aria_label(said);
-    Some(line.pt(space::S3).test_support())
-}
-
 fn named(message: String) -> Div {
     div()
         .flex_1()
@@ -315,7 +272,11 @@ fn first_row(
     Some(clip.child(row.opacity(edge.words)))
 }
 
-fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
+fn buttons(
+    steps: &Steps<'_>,
+    (foot, beneath): (&Foot, Pixels),
+    cx: &Context<Panel>,
+) -> Option<Div> {
     let edge = steps.panel.review.presses.leaves(cx);
     let natural = space::S3 + size::ROW_XL + space::S5;
     let press = steps.next(foot, cx);
@@ -345,7 +306,9 @@ fn buttons(steps: &Steps<'_>, foot: &Foot, cx: &Context<Panel>) -> Option<Div> {
         .children(press)
         .child(lane);
     let room = div().relative().flex_none().w_full().overflow_hidden();
-    (edge.opened > 0.0).then(|| room.h(natural * edge.opened).child(body))
+    let height = (natural * edge.opened).max(beneath);
+    let body = (edge.opened > 0.0).then_some(body);
+    (height > Pixels::ZERO).then(|| room.h(height).children(body))
 }
 
 pub(super) fn footer(
@@ -361,12 +324,27 @@ pub(super) fn footer(
     let needs = foot.needs.as_ref().map(|needs| needed(needs, cx));
     let row = first_row(steps, (foot, road), cx);
     let request = offers_the_request(panel, session.id, steps.view, cx);
-    let buttons = buttons(steps, foot, cx);
     let taking = brings_it_in(panel, session.id, cx);
     let stopping = may_be_stopped(panel, session.id, cx);
     let waits = waits_for_the_server(panel, session.id, steps.view, cx);
+    let aside = set_aside(session.id, steps.view, cx);
+    let unsaved = before_it_goes(panel, session.id, foot, cx);
+    let holds_the_field =
+        !steps.view.files.is_empty() && panel.message_on_its_way(session.id, cx).is_none();
+    let ends_in_a_line = row.is_some()
+        && !holds_the_field
+        && aside.is_none()
+        && unsaved.is_none()
+        && taking.is_none()
+        && stopping.is_none()
+        && waits.is_none();
     let has_words = over.is_some() || under.is_some() || row.is_some() || needs.is_some();
-    let is_there = has_words || buttons.is_some() || taking.is_some() || stopping.is_some();
+    let presses = panel.review.presses.leaves(cx).opened > 0.0;
+    let is_there = has_words || presses || taking.is_some() || stopping.is_some();
+    let beneath = match ends_in_a_line {
+        true => Pixels::ZERO,
+        false => space::S5,
+    };
     is_there.then(|| {
         frame(cx)
             .children(over)
@@ -374,11 +352,11 @@ pub(super) fn footer(
             .children(needs)
             .children(row)
             .children(request)
-            .children(set_aside(session.id, steps.view, cx))
-            .children(before_it_goes(panel, session.id, foot, cx))
+            .children(aside)
+            .children(unsaved)
             .children(taking)
             .children(stopping)
             .children(waits)
-            .children(buttons)
+            .children(buttons(steps, (foot, beneath), cx))
     })
 }

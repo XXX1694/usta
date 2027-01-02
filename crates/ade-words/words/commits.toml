@@ -161,12 +161,12 @@ ru = "в {folder}"
 [to_push]
 with = ["n"]
 en = "{n} to push"
-ru = "{n} отправить"
+ru = "отправить: {n}"
 
 [to_pull]
 with = ["n"]
 en = "{n} to pull"
-ru = "{n} забрать"
+ru = "забрать: {n}"
 
 [files_not_shown]
 with = ["n: count"]

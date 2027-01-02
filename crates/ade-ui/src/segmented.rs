@@ -125,14 +125,14 @@ pub fn segmented_within(
     (window, cx): (&Window, &App),
 ) -> Div {
     let mut segments: Vec<Segment> = segments.into_iter().collect();
-    let fits = |segments: &[Segment], pad: Pixels| {
+    let words = |segments: &[Segment]| {
         let words = segments.iter().map(|segment| segment.width(window, cx));
-        let air = air_between(segments.len(), pad);
-        words.fold(air, |sum, word| sum + word) <= room
+        words.fold(Pixels::ZERO, |sum, word| sum + word.ceil())
     };
-    let pad = match fits(&segments, usual_pad()) {
-        true => usual_pad(),
-        false => space::S1,
+    let mut pad = space::S1;
+    let fits = |segments: &[Segment], pad: Pixels| {
+        let air = air_between(segments.len(), pad) + pad + space::S1;
+        words(segments) + air <= room
     };
     if !fits(&segments, pad) {
         segments.iter_mut().for_each(|segment| segment.count = None);
@@ -156,9 +156,19 @@ pub fn segmented_within(
             }
         }
     }
+    if away.is_empty() {
+        pad = widest_pad(words(&segments), segments.len(), room);
+    }
     let more = (!away.is_empty()).then(|| put_away(away, pick.clone(), pad, cx));
     let row = track(id, segments, selected, Spread::Content(pad), pick, cx).flex_none();
     h_flex().flex_none().child(row).children(more)
+}
+
+fn widest_pad(words: Pixels, count: usize, room: Pixels) -> Pixels {
+    let gaps = space::S1 * count as f32;
+    let sides = (count * 2).saturating_sub(1).max(1) as f32;
+    let spare = (room - words - gaps) / sides;
+    spare.floor().max(space::S1).min(usual_pad())
 }
 
 fn shown_of(widths: &[Pixels], selected: usize, room: Pixels, pad: Pixels) -> Vec<bool> {
@@ -323,6 +333,14 @@ mod tests {
     fn shown(selected: usize, room: f32) -> Vec<bool> {
         let widths = [px(40.), px(60.), px(50.), px(30.)];
         shown_of(&widths, selected, px(room), px(4.))
+    }
+
+    #[test]
+    fn the_air_of_the_tabs_leaves_their_own_gap_before_the_button() {
+        let pad = |room| widest_pad(px(282.), 6, px(room));
+        assert_eq!(pad(460.), usual_pad());
+        assert_eq!(pad(402.), px(8.));
+        assert_eq!(pad(300.), space::S1);
     }
 
     #[test]

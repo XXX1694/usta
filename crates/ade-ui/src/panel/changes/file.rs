@@ -198,7 +198,7 @@ fn hunks(
     let story = story(file).filter(|_| picture.is_none());
     let mut body = sunk(cx)
         .children(picture)
-        .children(story.map(|story| quiet_line(story, space::S3, cx)));
+        .children(story.map(|story| quiet_line(story, space::S5, cx)));
     for (index, hunk) in file.hunks.iter().enumerate() {
         if left == 0 {
             hidden += hunk.lines.len();

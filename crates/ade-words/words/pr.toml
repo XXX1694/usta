@@ -536,7 +536,7 @@ ru = "Новый PR"
 
 [its_name]
 en = "Name of the PR"
-ru = "Имя PR"
+ru = "Название PR"
 
 [its_words]
 en = "What it changes and why"

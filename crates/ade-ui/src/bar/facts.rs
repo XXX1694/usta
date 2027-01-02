@@ -1,7 +1,7 @@
 mod chat;
 mod machine;
 
-use ade_core::time;
+use ade_core::{SessionId, time};
 use gpui_kit::{App, Entity};
 
 pub use self::chat::{Branch, Chat, Checks, Context, Fares, Port, Pr, Server};
@@ -12,6 +12,14 @@ pub use crate::evidence::Checked;
 use crate::panel::ServicesView;
 use crate::release::{self, Offered};
 use crate::tokens::strip;
+
+fn session_of_the_line(cockpit: &Cockpit) -> Option<SessionId> {
+    let is_in_the_editor = cockpit.view() == CenterView::Code;
+    let edited = cockpit.selected_session().filter(|_| is_in_the_editor);
+    cockpit
+        .shown_session()
+        .or_else(|| edited.map(|session| session.id))
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Spot {
