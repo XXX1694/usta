@@ -13,7 +13,7 @@ use gpui_kit::{AnyElement, App, Div, Role, SharedString, Stateful, TestSupportEx
 
 use super::answers::{Answers, decide, explained, wrapping};
 use super::body::{body, count, hands_the_keyboard_on, noted_card};
-use super::field::written;
+use super::field::{on_its_last_line, written};
 use super::rest::not_yet;
 use super::stated::{consequence, on_a_server, stated, why_fetched};
 use super::worded::{always, is_about_edits, is_remembered, note, rules, sentence};
@@ -266,7 +266,7 @@ pub(crate) fn face(
         let field = written(reason, &held.reason, say::cards::instead(), sent, cx)
             .track_focus(&held.field)
             .on_action(move |_: &Escape, window, cx| window.focus(&card_focus, cx))
-            .children(send)
+            .children(send.map(on_its_last_line))
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
