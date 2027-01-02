@@ -4,13 +4,13 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, IntoElement, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{Anchor, App, IntoElement, Role, SharedString, TestSupportExt, Window, div};
 
 use super::line::Line;
 use super::switch;
 use crate::ids;
 use crate::page::Aside;
-use crate::tokens::{Type, space, width};
+use crate::tokens::{Type, size, space, width};
 use crate::words::Words as _;
 
 fn gives_back(guard: LidGuard) -> &'static str {
@@ -27,7 +27,8 @@ pub fn what_the_lid_does() -> String {
     say::settings::lid_closed_does(all.join(", "))
 }
 
-fn all_of_it(cx: &App) -> impl IntoElement + use<> {
+fn all_of_it(window: &Window, cx: &App) -> impl IntoElement + use<> {
+    let room = window.viewport_size().height - size::AROUND_TOLD.px();
     let told = [
         SharedString::from(what_the_lid_does()),
         say::settings::lid_closed_told().into(),
@@ -38,10 +39,12 @@ fn all_of_it(cx: &App) -> impl IntoElement + use<> {
         .role(Role::Group)
         .aria_label(SharedString::from(spoken))
         .w(width::POPOVER)
+        .max_h(room.max(size::ASKED_LEAST.px()))
+        .overflow_y_scroll()
         .gap(space::S3)
         .type_meta()
         .text_color(cx.theme().foreground)
-        .children(told.map(|part| div().child(part)))
+        .children(told.map(|part| div().flex_none().child(part)))
         .test_support()
 }
 
@@ -53,7 +56,7 @@ fn more(cx: &App) -> Popover {
         .anchor(Anchor::TopRight)
         .offset(space::S2)
         .trigger(button)
-        .content(|_, _, cx| all_of_it(cx))
+        .content(|_, window, cx| all_of_it(window, cx))
 }
 
 pub(super) fn row(chosen: &Prefs, cx: &App) -> Line {

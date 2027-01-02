@@ -103,7 +103,7 @@ pub mod size {
     pub const PLAN: Size = at(400.);
     pub const ASKED_LEAST: Size = at(96.);
     pub const AROUND_ASKED: Size = at(286.);
-    pub const AROUND_REPORT: Size = at(380.);
+    pub const AROUND_TOLD: Size = at(380.);
     pub const LOGO: Size = at(28.);
     pub const TILE: Size = at(40.);
     pub const THUMB: Size = at(16.);

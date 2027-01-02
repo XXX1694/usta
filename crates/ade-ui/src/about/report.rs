@@ -227,7 +227,7 @@ impl Report {
     }
 
     fn block(&self, window: &Window, cx: &Context<Self>) -> Div {
-        let room = window.viewport_size().height - size::AROUND_REPORT.px();
+        let room = window.viewport_size().height - size::AROUND_TOLD.px();
         let tall = room.max(size::ASKED_LEAST.px()).min(size::ASKED.px());
         let inset = |body: AnyElement| {
             div()
