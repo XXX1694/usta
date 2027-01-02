@@ -59,6 +59,10 @@ with = ["n: count"]
 en = { one = "{n} more task starts from the queue.", other = "{n} more tasks start from the queue." }
 ru = { one = "Из очереди начнётся ещё {n} задача.", few = "Из очереди начнутся ещё {n} задачи.", many = "Из очереди начнётся ещё {n} задач." }
 
+[stopping_pauses_the_queue]
+en = "Stopping pauses the queue."
+ru = "Остановка поставит очередь на паузу."
+
 [the_queue_goes_on]
 en = "The window closes, and the queue starts them when their time comes."
 ru = "Окно закроется, а очередь начнёт их в своё время."

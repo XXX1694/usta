@@ -175,7 +175,8 @@ impl Staying {
         };
         let has_somebody = self.working + self.asking + self.others > 0;
         let more = (has_somebody && self.queued > 0).then(|| say::leaving::and_more(self.queued));
-        let note = [Some(note.to_owned()), more].into_iter().flatten();
+        let holds = (self.queued > 0).then(|| say::leaving::stopping_pauses_the_queue().to_owned());
+        let note = [Some(note.to_owned()), more, holds].into_iter().flatten();
         Some((title, note.collect::<Vec<_>>().join(" "), answer))
     }
 }
