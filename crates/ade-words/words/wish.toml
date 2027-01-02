@@ -87,7 +87,7 @@ ru = "Файл с тем же именем будет заменён."
 [commits_a_secret]
 with = ["file"]
 en = "{file} may hold passwords or keys, and this would put it into a commit."
-ru = "В {file} могут быть пароли или ключи, команда положит его в коммит."
+ru = "В {file} могут быть пароли или ключи, а команда положит его в коммит."
 
 [loses_work]
 en = "Work that is not saved in them is lost."

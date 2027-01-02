@@ -173,6 +173,7 @@ fn cells_leave_in_the_order_of_their_weight() {
     assert_eq!(
         what_goes(&busy()),
         [
+            What::Agents,
             What::Branch,
             What::Port,
             What::Plan,
@@ -244,6 +245,26 @@ fn nothing_is_wider_than_the_window_at_any_width() {
             assert!(takes(&placed(facts, room)) <= px(room + 0.01), "at {room}");
         }
     }
+}
+
+#[test]
+fn sessions_are_called_sessions_only_where_that_costs_nobody_a_letter() {
+    let mut seen = [0, 0];
+    for room in 880..2400 {
+        let placed = at(room as f32);
+        let agents = placed.iter().find(|it| it.cell.what == What::Agents);
+        let is_at_length = agents.is_some_and(|it| it.cell.shown().contains("сессии"));
+        seen[usize::from(is_at_length)] += 1;
+        if is_at_length {
+            let branch = placed.iter().find(|it| it.cell.what == What::Branch);
+            let branch = branch.unwrap();
+            assert_eq!(branch.cell.shown(), "feature/uneven-splits ↑1 ↓2");
+            let whole = wide(&branch.cell).whole.min(BRANCH.end.px());
+            assert_eq!(branch.width, whole, "at {room}");
+            assert!(takes(&placed) <= px(room as f32 + 0.01), "at {room}");
+        }
+    }
+    assert!(seen.iter().all(|times| *times > 0), "{seen:?}");
 }
 
 #[test]

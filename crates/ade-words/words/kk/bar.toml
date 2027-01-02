@@ -1,5 +1,6 @@
 status = "Күйі"
 working = "{n} жұмыста"
+sessions_work = "{n} сессия жұмыста"
 one_works = "{name}: жұмыста"
 one_waits = "{name}: сізді күтеді"
 and_more = "және тағы {n}"

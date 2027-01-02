@@ -20,7 +20,7 @@ use crate::emblem::emblem;
 use crate::shortcuts::Dictate;
 use crate::status::model_told;
 use crate::theme::layout;
-use crate::tokens::{Type, press, size, space, width};
+use crate::tokens::{DIM_ALPHA, Type, press, size, space, width};
 use crate::words::Words as _;
 use crate::{ids, page, voice};
 
@@ -164,7 +164,10 @@ pub(super) fn composer(
     } else {
         send
     };
-    let edge = edge_of(is_lit, goal_mode, folded, cx);
+    let edge = match stands == Stands::Under && !is_lit && view.is_cut_anywhere() {
+        true => theme.input.opacity(DIM_ALPHA),
+        false => edge_of(is_lit, goal_mode, folded, cx),
+    };
     let lit = (is_lit || (goal_mode && !folded)).then_some(edge);
     let frame = match stands {
         Stands::Alone => on_an_island(),

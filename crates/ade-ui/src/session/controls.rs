@@ -68,35 +68,27 @@ impl Controls<'_> {
             .dropdown_menu_with_anchor(Anchor::BottomLeft, move |menu, window, cx| {
                 let attach = view.clone();
                 let clear = view.clone();
+                let quiet = cx.theme().muted_foreground;
                 let mention = PopupMenuItem::element(|window, cx| {
-                    let ink = cx.theme().muted_foreground;
                     let keys = first_keys(&AddFiles, window).unwrap_or_default();
-                    menu_line(
-                        IconName::Paperclip,
-                        say::session::add_files_dots(),
-                        keys,
-                        ink,
-                        cx,
-                    )
+                    words_of_a_line(say::session::add_files_dots(), keys, cx)
                 });
-                let clearing = PopupMenuItem::element(|_, cx| {
-                    let ink = cx.theme().danger;
-                    menu_line(CLEAR.icon, CLEAR.label(), CLEAR.text, ink, cx).text_color(ink)
-                });
+                let mention = mention.icon(row_icon(IconName::Paperclip).text_color(quiet));
+                let clearing = command_item(CLEAR, cx.theme().danger);
                 let aims = view.clone();
-                let goal = command_item(Pick::Goal.command());
+                let goal = command_item(Pick::Goal.command(), quiet);
                 let menu = menu.item(mention.on_click(move |_, window, cx| {
                     attach.update(cx, |view, cx| view.attach(window, cx));
                 }));
                 let written = view.read(cx).composer.read(cx).value().to_string();
                 let cockpit = view.read(cx).cockpit.clone();
-                let menu = saved::menu_of(menu, written, &cockpit, window, cx);
+                let menu = saved::menu_of(menu, written, Some(quiet), &cockpit, window, cx);
                 let menu = menu.separator().item(goal.on_click(move |_, window, cx| {
                     aims.update(cx, |view, cx| view.enter_goal_mode(window, cx));
                 }));
                 let asks = view.clone();
                 let menu = match Part::SideTalk.is_open() {
-                    true => menu.item(command_item(Pick::Beside.command()).on_click(
+                    true => menu.item(command_item(Pick::Beside.command(), quiet).on_click(
                         move |_, window, cx| {
                             asks.update(cx, |view, cx| view.opens_the_side_sheet(window, cx));
                         },
@@ -107,7 +99,7 @@ impl Controls<'_> {
                     .into_iter()
                     .fold(menu, |menu, command| {
                         let view = view.clone();
-                        menu.item(command_item(command).on_click(move |_, _, cx| {
+                        menu.item(command_item(command, quiet).on_click(move |_, _, cx| {
                             view.update(cx, |view, cx| {
                                 view.run_command(command.text, cx);
                             });
@@ -140,27 +132,27 @@ pub(super) fn model_menu(
     }
 }
 
-fn command_item(command: Command) -> PopupMenuItem {
-    PopupMenuItem::element(move |_, cx| command_row(command, cx))
+fn command_item(command: Command, ink: Hsla) -> PopupMenuItem {
+    let is_final = command.text == CLEAR.text;
+    let item = PopupMenuItem::element(move |_, cx| {
+        words_of_a_line(command.label(), command.text, cx)
+            .when(is_final, |line| line.text_color(ink))
+    });
+    item.icon(row_icon(command.icon).text_color(ink))
 }
 
 pub fn command_row(command: Command, cx: &App) -> Div {
     let ink = cx.theme().muted_foreground;
-    menu_line(command.icon, command.label(), command.text, ink, cx)
+    let words = words_of_a_line(command.label(), command.text, cx);
+    let sign = row_icon(command.icon).text_color(ink);
+    h_flex().w_full().gap(space::S2).child(sign).child(words)
 }
 
-fn menu_line(
-    icon: IconName,
-    label: &'static str,
-    typed: impl Into<SharedString>,
-    ink: Hsla,
-    cx: &App,
-) -> Div {
+fn words_of_a_line(label: &'static str, typed: impl Into<SharedString>, cx: &App) -> Div {
     let theme = cx.theme();
     h_flex()
-        .w_full()
-        .gap(space::S2)
-        .child(row_icon(icon).text_color(ink))
+        .flex_1()
+        .min_w_0()
         .child(div().flex_1().min_w_0().truncate().child(label))
         .child(
             div()

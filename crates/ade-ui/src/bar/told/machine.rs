@@ -23,6 +23,7 @@ fn names(agents: &Agents) -> Vec<String> {
 pub(super) fn agents(agents: &Agents) -> Option<Cell> {
     let (working, waiting) = (agents.working.len(), agents.waiting.len());
     let works = (working > 0).then(|| Run::quiet(say::bar::working(working)));
+    let sessions = (working > 0).then(|| Run::quiet(say::bar::sessions_work(working)));
     let waits = (waiting > 0).then(|| {
         let waits = Run::bright(say::window::need_you(waiting));
         match agents.waits_out_of_sight {
@@ -31,9 +32,14 @@ pub(super) fn agents(agents: &Agents) -> Option<Cell> {
         }
     });
     let both: Vec<Run> = works.into_iter().chain(waits.clone()).collect();
-    let told: Vec<&str> = both.iter().map(|run| run.text.as_str()).collect();
+    let at_length: Vec<Run> = sessions.into_iter().chain(waits.clone()).collect();
+    let told: Vec<&str> = at_length.iter().map(|run| run.text.as_str()).collect();
     let spoken = told.join(", ");
     let cell = (!both.is_empty()).then(|| Cell::new(What::Agents, both, spoken))?;
+    let cell = match working > 0 {
+        true => cell.at_length(at_length),
+        false => cell,
+    };
     let cell = match waits.filter(|_| working > 0) {
         Some(waits) => cell.shorter(Turn::WhoWorks, vec![waits]),
         None => cell,

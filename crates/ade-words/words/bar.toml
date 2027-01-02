@@ -7,6 +7,11 @@ with = ["n: count"]
 en = { one = "{n} working", other = "{n} working" }
 ru = { one = "{n} работает", few = "{n} работают", many = "{n} работают" }
 
+[sessions_work]
+with = ["n: count"]
+en = { one = "{n} session working", other = "{n} sessions working" }
+ru = { one = "{n} сессия работает", few = "{n} сессии работают", many = "{n} сессий работают" }
+
 [one_works]
 with = ["name"]
 en = "{name}: working"
