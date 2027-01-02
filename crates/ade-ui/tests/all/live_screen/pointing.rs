@@ -5,6 +5,7 @@ use ade_devices::live::{Area, Phase};
 use ade_devices::{Node, Sketch, Spot};
 use ade_ui::glass::Pointed;
 use ade_ui::ids;
+use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Modifiers, ScrollDelta, ScrollEvent, TestAppContext, TouchPhase, point, px, size};
 
@@ -23,11 +24,17 @@ const PAY: Area = Area {
     height: 0.1,
 };
 
+const ADDRESS: &str = "Where the courier brings it";
+
 fn sketch() -> Sketch {
     with_a_field(None)
 }
 
 fn with_a_field(top: Option<f32>) -> Sketch {
+    with_a_field_called("Password", top)
+}
+
+fn with_a_field_called(called: &'static str, top: Option<f32>) -> Sketch {
     let node = |role: &str, name: &str| Node {
         name: name.to_owned(),
         reference: name.to_owned(),
@@ -37,14 +44,14 @@ fn with_a_field(top: Option<f32>) -> Sketch {
         children: vec![
             node("heading", "Cart"),
             node("button", "Pay"),
-            node("textbox", "Password"),
+            node("textbox", called),
         ],
         ..Node::new("screen")
     };
     Sketch::of(&tree, |node| match node.name.as_str() {
         "Cart" => Some(Spot::from(TITLE)),
         "Pay" => Some(Spot::from(PAY)),
-        "Password" => top.map(|top| Spot::from(Area { top, ..TITLE })),
+        name if name == called => top.map(|top| Spot::from(Area { top, ..TITLE })),
         _ => None,
     })
 }
@@ -185,27 +192,58 @@ fn a_chip_begins_where_its_element_begins(cx: &mut TestAppContext) {
 
 #[gpui_kit::test]
 fn a_name_is_whole_beside_a_small_phone_and_its_kind_gives_way(cx: &mut TestAppContext) {
-    let (mut set, _) = pointing_with(cx, |_| with_a_field(Some(0.3)));
-    let window = size(px(400.), px(320.));
+    let (mut set, _) = pointing_with(cx, |_| with_a_field_called(ADDRESS, Some(0.3)));
+    let window = size(px(250.), px(320.));
     set.cx.simulate_resize(window);
     set.draw();
     set.hovers(0.3, 0.32);
-    assert_eq!(set.framed().as_deref(), Some("Password"));
+    assert_eq!(set.framed().as_deref(), Some(ADDRESS));
     set.draw();
     let picture = set.picture();
-    let (label, name) = set.cx.update(|window, _| {
+    let (label, name, kind) = set.cx.update(|window, _| {
         let of = |id: &'static str| window.find(id).bounds();
-        (of(ids::POINTED_LABEL), of(ids::POINTED_NAME))
+        (
+            of(ids::POINTED_LABEL),
+            of(ids::POINTED_NAME),
+            of(ids::POINTED_KIND),
+        )
     });
-    assert!(label.left() >= picture.left(), "{label:?} {picture:?}");
+    assert!(label.left() >= px(0.), "{label:?} leaves the panel");
     assert!(label.right() <= window.width, "{label:?} leaves the panel");
     assert!(
         label.right() > picture.right(),
         "the phone is too wide here"
     );
-    let letters = "Password".len() as f32;
+    let letters = ADDRESS.len() as f32;
     assert!(name.size.width > px(letters * 6.), "{name:?} is cut");
     assert!(name.right() <= label.right(), "{name:?} {label:?}");
+    assert!(kind.right() <= label.right(), "{kind:?} {label:?}");
+}
+
+#[gpui_kit::test]
+fn that_a_value_is_covered_is_said_whole_beside_any_phone(cx: &mut TestAppContext) {
+    let (mut set, _) = pointing_with(cx, |_| with_a_field(Some(0.3)));
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        let mut whole = None;
+        for width in [900., 400., 320.] {
+            set.cx.simulate_resize(size(px(width), px(320.)));
+            set.draw();
+            set.hovers(0.3, 0.12);
+            set.hovers(0.3, 0.32);
+            assert_eq!(set.framed().as_deref(), Some("Password"));
+            set.draw();
+            let (label, kind) = set.cx.update(|window, _| {
+                let of = |id: &'static str| window.find(id).bounds();
+                (of(ids::POINTED_LABEL), of(ids::POINTED_KIND))
+            });
+            let whole = *whole.get_or_insert(kind.size.width);
+            assert_eq!(kind.size.width, whole, "{tongue:?} at {width}");
+            assert!(kind.right() <= label.right(), "{kind:?} {label:?}");
+            let is_inside = label.left() >= px(0.) && label.right() <= px(width);
+            assert!(is_inside, "{label:?} leaves the panel at {width}");
+        }
+    }
 }
 
 #[gpui_kit::test]

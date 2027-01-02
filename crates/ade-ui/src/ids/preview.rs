@@ -16,6 +16,7 @@ pub const PREVIEW_NO_PICTURE: &str = "preview-no-picture";
 pub const PREVIEW_POINT: &str = "preview-point";
 pub const POINTED_LABEL: &str = "pointed-label";
 pub const POINTED_NAME: &str = "pointed-name";
+pub const POINTED_KIND: &str = "pointed-kind";
 pub fn pointing(key: &str) -> ElementId {
     scoped("pointing", key.to_owned())
 }
