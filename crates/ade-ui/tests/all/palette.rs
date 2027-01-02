@@ -379,3 +379,13 @@ fn a_step_belongs_to_the_session_it_was_offered_for(cx: &mut TestAppContext) {
         assert!(cockpit.is_running(other, cx) && cockpit.is_running(desk.session, cx));
     });
 }
+
+#[gpui_kit::test]
+fn a_session_that_waits_wears_its_dot_in_the_palette(cx: &mut TestAppContext) {
+    let mut desk = crate::strip::desk(2, cx);
+    let (works, asks) = (desk.sessions[0].clone(), desk.sessions[1].clone());
+    desk.tells(&asks, AgentStatus::NeedsYou);
+    desk.click(ids::STRIP_SEARCH);
+    assert!(desk.sees(ids::flag("palette-waits", asks.id)));
+    assert!(!desk.sees(ids::flag("palette-waits", works.id)));
+}

@@ -6,7 +6,10 @@ use ade_core::{AgentKind, Excerpt, TaskSession};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Action, App, Div, Empty, HighlightStyle, SharedString, StyledText, Window, div};
+use gpui_kit::{
+    Action, AnyElement, App, Div, Empty, HighlightStyle, Pixels, SharedString, StyledText, Window,
+    div,
+};
 
 use super::found::{FileFace, LineFace};
 use super::found_face::nothing_line;
@@ -19,6 +22,7 @@ use crate::tokens::{Type, face, size, space, width};
 use crate::widgets::row_icon;
 
 const PLACE: &str = "palette";
+const WAITS: &str = "palette-waits";
 
 #[derive(Clone)]
 pub(super) enum Face {
@@ -124,15 +128,21 @@ fn told_by(line: &Line, window: &Window, cx: &App) -> Div {
         }))
 }
 
+fn waits(session: &TaskSession, line: &Line) -> Option<AnyElement> {
+    let sign = line.sign;
+    sign.needs_me()
+        .then(|| signal::mark(session, sign, false, WAITS))
+}
+
 fn has_room_beside(
-    label: &SharedString,
+    (label, marked): (&SharedString, Pixels),
     project: &SharedString,
     window: &Window,
     cx: &App,
 ) -> bool {
     let name = Script::words(face::BODY.px()).reaches(label, window, cx);
     let project = Script::words(face::META.px()).reaches(project, window, cx);
-    let taken = size::ICON + space::S3 * 3. + name + project + width::LANE_TOLD;
+    let taken = size::ICON + space::S3 * 3. + name + marked + project + width::LANE_TOLD;
     taken <= width::FOUND.px()
 }
 
@@ -165,7 +175,13 @@ impl Face {
                     .children(
                         project
                             .clone()
-                            .filter(|project| has_room_beside(label, project, window, cx))
+                            .filter(|project| {
+                                let marked = match line.sign.needs_me() {
+                                    true => size::ICON + space::S2,
+                                    false => Pixels::ZERO,
+                                };
+                                has_room_beside((label, marked), project, window, cx)
+                            })
                             .map(aside),
                     )
                     .child(told_by(line, window, cx)),
@@ -252,6 +268,21 @@ impl Face {
             Face::Spoken { title, .. } => title,
             _ => label,
         };
+        let waits = match self {
+            Face::Session { session, line, .. } => waits(session, line),
+            _ => None,
+        };
+        let name = div()
+            .min_w_0()
+            .truncate()
+            .type_body()
+            .when(matches!(self, Face::Quiet | Face::More), |label| {
+                label.text_color(quiet)
+            })
+            .map(|name| match letters.is_empty() {
+                true => name.child(label.clone()),
+                false => name.child(bold(label, letters.iter().cloned())),
+            });
         let line = h_flex()
             .flex_1()
             .min_w_0()
@@ -259,18 +290,12 @@ impl Face {
             .gap(space::S3)
             .children(has_a_mark.then_some(mark))
             .child(
-                div()
+                h_flex()
                     .flex_1()
                     .min_w_0()
-                    .truncate()
-                    .type_body()
-                    .when(matches!(self, Face::Quiet | Face::More), |label| {
-                        label.text_color(quiet)
-                    })
-                    .map(|name| match letters.is_empty() {
-                        true => name.child(label.clone()),
-                        false => name.child(bold(label, letters.iter().cloned())),
-                    }),
+                    .gap(space::S2)
+                    .child(name)
+                    .children(waits),
             )
             .child(end.flex_none().type_meta());
         match self {
