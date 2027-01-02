@@ -3,6 +3,7 @@ use std::collections::HashSet;
 use ade_core::team::Member;
 use ade_core::{EventId, Picture, Standing};
 
+use super::cut::{bare, cut};
 use super::words::{is_said, urgent_lines};
 use crate::tokens::{score, size, space, team};
 
@@ -21,6 +22,7 @@ pub(super) enum Row<'a> {
     Member {
         member: &'a Member,
         depth: usize,
+        is_bare: bool,
     },
     Done {
         under: Key,
@@ -29,7 +31,6 @@ pub(super) enum Row<'a> {
     },
     More {
         count: usize,
-        asks: usize,
     },
 }
 
@@ -95,7 +96,12 @@ fn in_order(picture: &Picture) -> Vec<(&Member, usize)> {
 }
 
 fn height_of(row: &Row<'_>, picture: &Picture, width: f32) -> f32 {
-    let Row::Member { member, depth } = row else {
+    let Row::Member {
+        member,
+        depth,
+        is_bare: false,
+    } = row
+    else {
         return team::ROW.points();
     };
     let lines = urgent_lines(member, picture, width - text_left(*depth));
@@ -131,59 +137,21 @@ fn folded<'a>(
             None => found.push(Row::Member {
                 member,
                 depth: *depth,
+                is_bare: false,
             }),
         }
     }
     found
 }
 
-fn is_of(row: &Row<'_>, standing: Standing) -> bool {
-    matches!(row, Row::Member { member, .. } if member.standing() == standing)
-}
-
-fn cut(rows: &mut Vec<Row<'_>>, room: f32, height: impl Fn(&Row<'_>) -> f32) {
-    let stays = |at: usize, row: &Row<'_>| at == 0 || is_of(row, Standing::Failed);
-    let room = room - team::ROW.points();
-    let held = rows.iter().enumerate().filter(|(at, row)| stays(*at, row));
-    let mut taken: f32 = held.map(|(_, row)| height(row)).sum();
-    let asking: Vec<usize> = rows
-        .iter()
-        .enumerate()
-        .filter(|(at, row)| !stays(*at, row) && is_of(row, Standing::AsksYou))
-        .filter(|(_, row)| {
-            let fits = taken + height(row) <= room;
-            taken += if fits { height(row) } else { 0.0 };
-            fits
-        })
-        .map(|(at, _)| at)
-        .collect();
-    let mut open = true;
-    let (kept, hidden): (Vec<_>, Vec<_>) = rows.drain(..).enumerate().partition(|(at, row)| {
-        if stays(*at, row) || asking.contains(at) {
-            return true;
-        }
-        taken += height(row);
-        open &= taken <= room && !is_of(row, Standing::AsksYou);
-        open
-    });
-    rows.extend(kept.into_iter().map(|(_, row)| row));
-    let count = hidden.iter().map(|(_, row)| match row {
-        Row::Done { count, .. } => *count,
-        _ => 1,
-    });
-    let asks = hidden
-        .iter()
-        .filter(|(_, row)| is_of(row, Standing::AsksYou));
-    let (count, asks): (usize, usize) = (count.sum(), asks.count());
-    if count > 0 {
-        rows.push(Row::More { count, asks });
-    }
-}
-
 fn everybody(picture: &Picture) -> Vec<Row<'_>> {
     let members = in_order(picture).into_iter();
     members
-        .map(|(member, depth)| Row::Member { member, depth })
+        .map(|(member, depth)| Row::Member {
+            member,
+            depth,
+            is_bare: false,
+        })
         .collect()
 }
 
@@ -210,7 +178,10 @@ impl<'a> Plan<'a> {
             rows = folded(&in_order(picture), picture, kept_open);
         }
         if sum(&rows) > free && !kept_open.contains(&Place::More) {
-            cut(&mut rows, free, height);
+            bare(&mut rows, free, height);
+        }
+        if sum(&rows) > free && !kept_open.contains(&Place::More) {
+            cut(&mut rows, free, kept_open, height);
         }
         Self {
             rows,
@@ -254,6 +225,7 @@ impl<'a> Plan<'a> {
 mod tests {
     use ade_core::{BusEvent, Scene, Teams};
 
+    use super::super::cut::is_of;
     use super::*;
 
     const WIDTH: f32 = 416.0;
@@ -333,17 +305,26 @@ mod tests {
     }
 
     #[test]
-    fn who_failed_is_never_folded_into_the_rest() {
+    fn who_failed_or_waits_for_the_person_is_never_folded_into_the_rest() {
         let long = picture(Scene::TeamLong);
-        let failed = |rows: &[Row<'_>]| {
-            let failed = rows.iter().filter(|row| is_of(row, Standing::Failed));
-            failed.count()
+        let who = |rows: &[Row<'_>], standing| {
+            let such = rows.iter().filter(|row| is_of(row, standing));
+            such.count()
         };
         let all = Plan::of(&long, room(2_000.0), &HashSet::new());
         let low = Plan::of(&long, room(120.0), &HashSet::new());
-        assert!(failed(&all.rows) > 0);
-        assert!(matches!(low.rows.last(), Some(Row::More { asks: 1.., .. })));
-        assert_eq!(failed(&low.rows), failed(&all.rows));
+        for standing in [Standing::Failed, Standing::AsksYou] {
+            assert!(who(&all.rows, standing) > 0);
+            assert_eq!(who(&low.rows, standing), who(&all.rows, standing));
+        }
+        assert!(matches!(low.rows.last(), Some(Row::More { .. })));
+        assert!(
+            low.rows.iter().all(|row| !is_of(row, Standing::Done)),
+            "who is done goes first"
+        );
+        let is_bare = |row: &Row<'_>| matches!(row, Row::Member { is_bare: true, .. });
+        assert!(low.rows.iter().any(is_bare), "the words of the request go");
+        assert!(!all.rows.iter().any(is_bare));
         assert_eq!(counted(&low), counted(&all), "nobody is lost");
     }
 
