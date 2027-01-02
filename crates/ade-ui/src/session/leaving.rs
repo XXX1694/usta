@@ -20,8 +20,6 @@ use crate::surface::Card as _;
 use crate::tokens::{Type, motion, sheet, space};
 use crate::widgets::mono;
 
-const MORE: &str = "…";
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Fate {
     Folds,
@@ -43,22 +41,9 @@ pub(super) fn answer_shown(passed: Duration) -> f32 {
     (since.as_secs_f32() / motion::ENDING_COMES.as_secs_f32()).min(1.0)
 }
 
-fn first_line(command: &str, whole: &str) -> String {
+fn first_line(command: &str) -> String {
     let line = command.trim().lines().next().unwrap_or_default();
-    let line = revealed(line).into_owned();
-    match whole.trim().lines().nth(1) {
-        Some(_) => format!("{line} {MORE}"),
-        None => line,
-    }
-}
-
-fn whole_command<'a>(event: &'a TraceEvent, command: &'a str) -> &'a str {
-    match &event.payload {
-        TracePayload::Permission {
-            asked: Some(asked), ..
-        } => asked.shown(),
-        _ => command,
-    }
+    revealed(line).into_owned()
 }
 
 pub(super) fn told_aloud(card: EventId, words: String, row: AnyElement) -> AnyElement {
@@ -196,8 +181,7 @@ impl SessionView {
     ) -> Option<AnyElement> {
         let (at, until) = (now(cx), leaving.stands_until());
         let event = self.event_of(leaving.card, cx)?;
-        let command = allowed_command(event)?;
-        let command = first_line(command, whole_command(event, command));
+        let command = first_line(allowed_command(event)?);
         let (icon, word) = self.decision_on(leaving.card, cx)?;
         let spoken = command.clone();
         let said = h_flex()
@@ -321,17 +305,5 @@ impl SessionView {
             .pt(space::S6)
             .child(self.sheet().row(None, card));
         Some(room.into_any_element())
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_command_of_several_lines_says_that_it_goes_on() {
-        assert_eq!(first_line("npm test", "npm test\n"), "npm test");
-        let whole = "npm install\nnpm run typecheck";
-        assert_eq!(first_line("npm install", whole), "npm install …");
     }
 }
