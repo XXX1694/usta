@@ -71,11 +71,15 @@ fn the_words_behind_more_scroll_in_a_small_window(cx: &mut TestAppContext) {
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_MORE, cx));
     frame(cx);
     let tall = bounds(cx, ids::SETTINGS_LID_TOLD).expect("the words behind More");
+    let goes_on = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_LID_GOES_ON).is_some();
+    assert!(!goes_on(cx), "all of it is in sight");
     cx.simulate_resize(size(px(880.), px(500.)));
     frame(cx);
     let short = bounds(cx, ids::SETTINGS_LID_TOLD).expect("they stay open");
     assert!(short.size.height < tall.size.height, "{short:?} {tall:?}");
     assert!(short.size.height < px(250.), "{short:?}");
+    frame(cx);
+    assert!(goes_on(cx), "a line says that the words go on");
 }
 
 #[gpui_kit::test]

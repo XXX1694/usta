@@ -4,10 +4,13 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Anchor, App, IntoElement, Role, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    Anchor, App, IntoElement, Role, ScrollHandle, SharedString, TestSupportExt, Window, div,
+};
 
 use super::line::Line;
 use super::switch;
+use crate::commits::cut_below;
 use crate::ids;
 use crate::page::Aside;
 use crate::tokens::{Type, size, space, width};
@@ -27,25 +30,35 @@ pub fn what_the_lid_does() -> String {
     say::settings::lid_closed_does(all.join(", "))
 }
 
-fn all_of_it(window: &Window, cx: &App) -> impl IntoElement + use<> {
-    let room = window.viewport_size().height - size::AROUND_TOLD.px();
+fn all_of_it(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
+    let scroll =
+        window.use_keyed_state(ids::SETTINGS_LID_GOES_ON, cx, |_, _| ScrollHandle::new());
+    let scroll = scroll.read(cx).clone();
+    let room = window.viewport_size().height - size::AROUND_LID.px();
+    let goes_on = -scroll.offset().y < scroll.max_offset().y - space::S1;
     let told = [
         SharedString::from(what_the_lid_does()),
         say::settings::lid_closed_told().into(),
     ];
     let spoken = format!("{} {}", told[0], told[1]);
-    v_flex()
+    let words = v_flex()
         .id(ids::SETTINGS_LID_TOLD)
         .role(Role::Group)
         .aria_label(SharedString::from(spoken))
         .w(width::POPOVER)
         .max_h(room.max(size::ASKED_LEAST.px()))
         .overflow_y_scroll()
+        .track_scroll(&scroll)
         .gap(space::S3)
         .type_meta()
         .text_color(cx.theme().foreground)
         .children(told.map(|part| div().flex_none().child(part)))
-        .test_support()
+        .test_support();
+    let cut = cut_below(cx).id(ids::SETTINGS_LID_GOES_ON).test_support();
+    div()
+        .relative()
+        .child(words)
+        .when(goes_on, |told| told.child(cut))
 }
 
 fn more(cx: &App) -> Popover {
