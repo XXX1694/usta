@@ -7,7 +7,6 @@
 - The line under the name of a chat counts messages: "4 messages".
 - The edits of one request lead back to `All changes`.
 - The search for what broke the tests calls them tests, as the line above it does.
-- An allowed command of several lines says that it goes on.
 - A helper that waits shows its command on a line of its own when both do not fit in one.
 - The page of an agent says the step it is at once.
 
