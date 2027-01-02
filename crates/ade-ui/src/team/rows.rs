@@ -29,7 +29,11 @@ pub(super) fn fold_words(row: &Row<'_>) -> String {
     match row {
         Row::Member { .. } => String::new(),
         Row::Done { count, .. } => say::team::so_many_done(*count),
-        Row::More { count } => say::team::so_many_more(*count),
+        Row::More { count, asks: 0 } => say::team::so_many_more(*count),
+        Row::More { count, asks } => {
+            let (more, asking) = (say::team::so_many_more(*count), say::team::need_you(*asks));
+            say::team::more_and(more, asking)
+        }
     }
 }
 

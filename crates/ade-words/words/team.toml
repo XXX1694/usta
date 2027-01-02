@@ -149,6 +149,11 @@ with = ["n: count"]
 en = { one = "{n} more", other = "{n} more" }
 ru = { one = "ещё {n}", few = "ещё {n}", many = "ещё {n}" }
 
+[more_and]
+with = ["more", "asking"]
+en = "{more}, {asking}"
+ru = "{more}, {asking}"
+
 [answered]
 en = "answered"
 ru = "ответ дан"
