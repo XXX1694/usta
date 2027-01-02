@@ -4,6 +4,7 @@ use std::time::Duration;
 
 use ade_devices::live::Place;
 use ade_mcp::{Caller, Deed, Look, News};
+use ade_words::{Tongue, here};
 
 use super::marks::{Mark, Tone};
 use super::pace::Next;
@@ -45,6 +46,20 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
         play.after(time::LEAVES).is_empty(),
         "and leaves after a while"
     );
+}
+
+#[test]
+fn a_cursor_speaks_the_tongue_of_the_window() {
+    let _here = here(Tongue::Russian);
+    let mut play = Play::new(false);
+    let act = play.act(None, Deed::Tap, Some(area(0.5, 0.3)), "Tap Settings");
+    let doing = play.after(MS * 16).remove(0);
+    let said = ("Нажимает на Settings".to_owned(), Tone::Plain);
+    assert_eq!(doing.whole, said.0);
+    assert_eq!(doing.said, Some(said));
+    play.after(time::FAR);
+    play.hear(News::Landed { act });
+    assert_eq!(play.after(MS).remove(0).whole, "Нажал на Settings");
 }
 
 #[test]

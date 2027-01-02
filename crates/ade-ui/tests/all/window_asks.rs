@@ -257,6 +257,20 @@ fn escape_leaves_the_field_and_tab_goes_on_to_the_buttons(cx: &mut TestAppContex
 }
 
 #[gpui_kit::test]
+fn tab_leaves_the_field_forwards_and_writes_nothing(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
+    write(cx, "use pnpm");
+    press(cx, "tab");
+    write(cx, "nothing more");
+    press(cx, "enter");
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
+    );
+}
+
+#[gpui_kit::test]
 fn the_next_waiting_session_opens_with_the_keyboard_on_its_request(cx: &mut TestAppContext) {
     let bus = EventBus::new(64);
     let mut replies = bus.subscribe();
