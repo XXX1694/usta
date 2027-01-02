@@ -214,7 +214,14 @@ impl Judging {
         v_flex()
             .items_start()
             .gap(space::S1)
-            .child(h_flex().flex_wrap().gap(space::S2).child(right).child(fix))
+            .child(
+                h_flex()
+                    .flex_wrap()
+                    .ml(-press::PAD)
+                    .gap(space::S2)
+                    .child(right.ml(press::PAD))
+                    .child(fix),
+            )
             .children(every)
     }
 
@@ -230,33 +237,30 @@ impl Judging {
             true => [judged.run.scenario.as_str(), &told(&judged.pair)].join(BETWEEN),
             false => told(&judged.pair),
         };
-        let head = h_flex()
-            .min_w_0()
-            .flex_wrap()
-            .justify_between()
-            .gap(space::S1)
-            .child(
-                div()
-                    .flex_shrink_0()
-                    .max_w_full()
-                    .child(self.devices(comparison, judged, cx)),
-            )
-            .children(larger.map(|larger| h_flex().flex_1().justify_end().child(larger)));
+        let larger = larger.map(|larger| div().flex_none().mt(-press::NEARER).child(larger));
         v_flex()
             .min_w_0()
             .gap(space::S3)
-            .child(head)
+            .child(self.devices(comparison, judged, cx))
             .child(
                 v_flex()
                     .id(ids::LOOK_WORDS)
                     .min_w_0()
                     .gap(space::S1)
                     .child(
-                        div()
-                            .type_body()
-                            .font_medium()
-                            .line_clamp(3)
-                            .child(SharedString::from(step)),
+                        h_flex()
+                            .items_start()
+                            .gap(space::S2)
+                            .child(
+                                div()
+                                    .flex_1()
+                                    .min_w_0()
+                                    .type_body()
+                                    .font_medium()
+                                    .line_clamp(3)
+                                    .child(SharedString::from(step)),
+                            )
+                            .children(larger),
                     )
                     .child(
                         div()
