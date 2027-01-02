@@ -19,7 +19,7 @@ use crate::dialogs::{Question, Weight, ask_out_of_the_blue};
 use crate::ids;
 use crate::page::Aside;
 use crate::toasts::{self, Toast};
-use crate::tokens::{Type, size, space, width};
+use crate::tokens::{Type, press, size, space, width};
 use crate::week::{self, AnswerTold, Told};
 use crate::words::Words as _;
 
@@ -177,8 +177,9 @@ fn row(id: ElementId, name: &SharedString, told: &SharedString, cx: &App) -> Sta
         .child(told)
 }
 
-fn foot() -> Div {
-    h_flex().w_full().justify_end().gap(space::S2)
+fn foot(words: impl IntoIterator<Item = Button>) -> Div {
+    let words = h_flex().gap(space::S2).children(words);
+    h_flex().w_full().justify_end().child(words.mr(-press::PAD))
 }
 
 fn counts(chosen: &Prefs, forgets: Option<Button>, cx: &App) -> Line {
@@ -228,7 +229,7 @@ fn opened(told: &Told, cx: &App) -> Line {
         .aria_label(told.opened.clone())
         .py(space::S2)
         .child(table::of(told, cx))
-        .child(foot().pt(space::S2).child(copy));
+        .child(foot([copy]).pt(space::S2));
     Line::told(
         format!("{}\n{}", told.opened_sought, say::week::copy_the_numbers()),
         drawn,
@@ -300,6 +301,7 @@ fn answered(told: &Told, kept: &Entity<Kept>, cockpit: &Entity<Cockpit>, cx: &Ap
         let id = ids::answer_of(answer.at);
         let forget = forgets_one(answer, kept, cockpit, cx);
         let forget = h_flex().flex_none().h(size::BODY_LINE).child(forget);
+        let forget = forget.mr(-press::PAD);
         row(id, &answer.day, &answer.words, cx)
             .child(forget)
             .test_support()
@@ -316,7 +318,7 @@ fn answered(told: &Told, kept: &Entity<Kept>, cockpit: &Entity<Cockpit>, cx: &Ap
         .id(ids::SETTINGS_ANSWERS)
         .aria_label(told.answered.clone())
         .children(rows)
-        .child(foot().child(forget).child(copy));
+        .child(foot([forget, copy]));
     let written = [
         told.answered_sought.as_ref(),
         say::settings::forget(),
