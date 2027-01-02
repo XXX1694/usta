@@ -1,3 +1,4 @@
+mod adding;
 mod moving;
 
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{Fault, Goes, Mend, Stranger, about_concern, about_place, ask_to_trust};
 use crate::toasts::{self, Toast};
 
+pub(crate) use adding::adds;
 pub(crate) use moving::find_again;
 pub use moving::move_to;
 
