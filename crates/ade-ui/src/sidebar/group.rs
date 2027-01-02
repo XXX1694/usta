@@ -124,8 +124,21 @@ impl Sidebar {
         under_air(row)
     }
 
-    fn points_at_a_project(&mut self, project: ProjectId, cx: &mut Context<Self>) {
-        if self.pointed_project.replace(project) != Some(project) {
+    fn points_at_a_project(
+        &mut self,
+        project: ProjectId,
+        is_over: bool,
+        cx: &mut Context<Self>,
+    ) {
+        let (over, pointed) = match is_over {
+            true => (Some(project), Some(project)),
+            false => {
+                let over = self.over_project.filter(|over| *over != project);
+                (over, self.pointed_project)
+            }
+        };
+        if (self.over_project, self.pointed_project) != (over, pointed) {
+            (self.over_project, self.pointed_project) = (over, pointed);
             cx.notify();
         }
     }
@@ -164,9 +177,9 @@ impl Sidebar {
         let selected = plate.is_selected();
         let sidebar = cx.entity();
         let pointed = move |is_over: bool, cx: &mut App| {
-            if is_over {
-                sidebar.update(cx, |sidebar, cx| sidebar.points_at_a_project(id, cx));
-            }
+            sidebar.update(cx, |sidebar, cx| {
+                sidebar.points_at_a_project(id, is_over, cx);
+            });
         };
         let row = chrome_row(ids::sidebar_project(id), selected, pointed, window, cx);
         let here = self.walk.is_here(spot);
@@ -178,6 +191,7 @@ impl Sidebar {
         };
         let earlier = (holds.live && holds.open && !holds.all && holds.earlier > 0)
             .then(|| self.way_to_earlier(id, holds.earlier, here, cx));
+        let takes_room = near || self.over_project == Some(id);
         let ink = match selected {
             true => cx.theme().foreground,
             false => cx.theme().muted_foreground,
@@ -217,6 +231,9 @@ impl Sidebar {
             .child(
                 h_flex()
                     .flex_none()
+                    .when(!takes_room, |acts| {
+                        acts.absolute().right(space::ICON_EDGE)
+                    })
                     .when(!near, |acts| {
                         acts.invisible()
                             .group_hover(ROW_GROUP, |acts| acts.visible())

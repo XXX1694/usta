@@ -35,6 +35,7 @@ use crate::closed;
 use crate::fill;
 use crate::look::Look;
 use crate::prefs;
+use crate::surface::Foot as _;
 use crate::terminals::Seat;
 use crate::theme::layout;
 use crate::widgets::quiet;
@@ -359,6 +360,7 @@ impl Render for TerminalView {
             .track_focus(&self.focus)
             .size_full()
             .bg(fill::inset(cx))
+            .when(!self.has_ended(), |view| view.at_the_foot())
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::paste))

@@ -193,7 +193,13 @@ fn cells_leave_in_the_order_of_their_weight() {
 fn what_fell_stays_and_a_broken_pr_loses_only_its_words() {
     let facts = broken();
     let gone = what_goes(&facts);
-    assert!(!gone.contains(&What::Checks));
+    for room in 400..2400 {
+        let now = said(&placed(&facts, room as f32));
+        assert!(
+            now.iter().any(|(what, _)| *what == What::Checks),
+            "at {room}"
+        );
+    }
     assert_eq!(gone.last(), Some(&What::Pr));
     let narrow = said(&placed(&facts, 400.));
     let narrow: Vec<(What, &str)> = narrow.iter().map(|(what, said)| (*what, &**said)).collect();

@@ -227,7 +227,8 @@ fn usta_leaves_every_project_on_one_press_and_takes_nothing_else_along(cx: &mut 
         "nobody puts them back"
     );
     cx.update(|window, _| {
-        assert_eq!(window.find(ids::SETTINGS_LEAVE).disabled(), Some(true));
+        assert!(window.try_find(ids::SETTINGS_LEAVE).is_none());
+        assert!(window.try_find(ids::SETTINGS_NO_LINES).is_some());
     });
 }
 

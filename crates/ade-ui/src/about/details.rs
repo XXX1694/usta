@@ -153,8 +153,8 @@ impl Facts {
 
     fn counted(&self) -> String {
         let kinds = self.sessions.chunk_by(|one, next| one == next);
-        let kinds = kinds.map(|same| format!("{} {}", same.len(), same[0].to_lowercase()));
-        let apart = (self.in_worktrees > 0).then(|| format!("{} in worktrees", self.in_worktrees));
+        let kinds = kinds.map(|same| format!("{}: {}", same[0].to_lowercase(), same.len()));
+        let apart = (self.in_worktrees > 0).then(|| format!("in worktrees: {}", self.in_worktrees));
         let kinds: Vec<String> = kinds.chain(apart).collect();
         match kinds.is_empty() {
             true => "none".to_owned(),
@@ -207,7 +207,7 @@ mod tests {
                 ),
                 (
                     "sessions",
-                    "Projects: 3, 2 connected · Open sessions: 2 idle, 1 working, 1 in worktrees"
+                    "Projects: 3, 2 connected · Open sessions: idle: 2, working: 1, in worktrees: 1"
                 ),
                 ("troubles", "Trouble: Plan limit used up (rate_limit)"),
             ]

@@ -168,8 +168,8 @@ en = "Restart"
 ru = "Перезапустить"
 
 [shell]
-en = "Shell"
-ru = "Оболочка"
+en = "Terminal"
+ru = "Терминал"
 
 [copy_address]
 en = "Copy address"

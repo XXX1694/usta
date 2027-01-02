@@ -46,8 +46,8 @@ en = "Leave it working"
 ru = "Оставить работать"
 
 [stop_all]
-en = "Stop all and quit"
-ru = "Остановить всех и выйти"
+en = "Stop and quit"
+ru = "Остановить и выйти"
 
 [tasks_wait]
 with = ["n: count"]
@@ -65,4 +65,4 @@ ru = "Окно закроется, а очередь начнёт их в сво
 
 [leave_the_queue]
 en = "Leave the queue going"
-ru = "Оставить очередь"
+ru = "Оставить очередь работать"

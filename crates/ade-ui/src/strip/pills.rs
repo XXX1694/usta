@@ -5,9 +5,8 @@ use ade_core::{SessionId, TaskSession, time};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::base::TestTextExt as _;
-use gpui_kit::component::button::Button;
-use gpui_kit::component::menu::{ContextMenuExt as _, DropdownMenu as _, PopupMenuItem};
-use gpui_kit::component::{ActiveTheme, Icon, Sizable as _, StyledExt as _, h_flex};
+use gpui_kit::component::menu::ContextMenuExt as _;
+use gpui_kit::component::{ActiveTheme, Icon, StyledExt as _, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, ClickEvent, Context, KeyDownEvent, Pixels, Role, SharedString, TestSupportExt,
@@ -19,20 +18,17 @@ use super::doors::{divider, frame};
 use super::lay::{Lay, Sizes, Wish};
 use crate::cockpit::{CenterView, Cockpit};
 use crate::focus::Keyboard as _;
-use crate::names::Script;
+use crate::names::{CUT, Script, short_title};
 use crate::sidebar::{CarriedSession, Placed};
 use crate::signal::{self, Sign, Told, own, spoken};
 use crate::surface::{Plates, chrome_row};
 use crate::theme::layout;
 use crate::tokens::{Type, face, size, strip as measure};
 use crate::widgets::dot;
-use crate::words::Words as _;
 use crate::{fill, ids, session_menu};
 
 const PLACE: &str = "strip";
-const HIDDEN: &str = "strip-more";
-
-type Hidden = (Arc<TaskSession>, Rc<signal::Line>);
+pub(super) type Hidden = (Arc<TaskSession>, Rc<signal::Line>);
 
 #[derive(Clone)]
 pub(super) struct Pill {
@@ -60,7 +56,7 @@ impl Placed for Pill {
     }
 }
 
-fn state_mark(id: SessionId, sign: Sign, in_more: bool, cx: &App) -> Option<AnyElement> {
+pub(super) fn state_mark(id: SessionId, sign: Sign, in_more: bool, cx: &App) -> Option<AnyElement> {
     let theme = cx.theme();
     let slot = || h_flex().flex_none().w(measure::MARK).justify_center();
     match sign {
@@ -95,6 +91,7 @@ fn sizes() -> Sizes {
         more: measure::MORE.px(),
         name_least: measure::NAME_LEAST.px(),
         name_most: measure::NAME_MOST.px(),
+        name_whole: measure::NAME_WHOLE.px(),
     }
 }
 
@@ -118,6 +115,24 @@ fn listed(view: &Cockpit) -> Vec<Arc<TaskSession>> {
         }
     }
     listed
+}
+
+fn grown(
+    session: &TaskSession,
+    short: &[SharedString],
+    at: usize,
+    (wish, given): (&Wish, Pixels),
+    reaches: &impl Fn(&str) -> Pixels,
+) -> Option<SharedString> {
+    if given <= wish.name {
+        return None;
+    }
+    let title = session.shown_title();
+    let is_given = session.given_title.is_some();
+    let name = SharedString::from(short_title(title, is_given, |name| reaches(name) <= given));
+    let mut others = short.iter().enumerate().filter(|(other, _)| *other != at);
+    let is_alike = name != title && others.any(|(_, other)| *other == name);
+    (!is_alike && reaches(&name) <= given).then_some(name)
 }
 
 impl Strip {
@@ -149,20 +164,35 @@ impl Strip {
             .names
             .of(asked.collect(), script, sizes.name_most, window, cx);
         let names: Vec<SharedString> = names.to_vec();
-        let wish = |(line, name): (&Rc<signal::Line>, &SharedString)| Wish {
-            is_marked: line.sign.needs_me(),
-            name: script.reaches(name, window, cx).ceil(),
+        let reaches = |text: &str| script.reaches(text, window, cx).ceil();
+        let asked = lines.iter().zip(names.iter()).zip(&sessions);
+        let wish = |((line, name), session): ((&Rc<signal::Line>, &SharedString), &Arc<TaskSession>)| {
+            let whole = match name.ends_with(CUT) {
+                true => session.shown_title(),
+                false => name,
+            };
+            Wish {
+                is_marked: line.sign.needs_me(),
+                name: reaches(name),
+                whole: reaches(whole),
+            }
         };
-        let wishes: Vec<Wish> = lines.iter().zip(names.iter()).map(wish).collect();
+        let wishes: Vec<Wish> = asked.map(wish).collect();
         let lay = Lay::of(room, sizes, &wishes, chosen);
         let pills = lay.shown.iter().map(|at| {
-            let room = lay.names[*at];
-            let named = room.map(|room| sizes.before_a_name + room);
+            let named = lay.names[*at].map(|given| {
+                let grown = grown(&sessions[*at], &names, *at, (&wishes[*at], given), &reaches);
+                match grown {
+                    Some(name) => (reaches(&name), name),
+                    None => (given, names[*at].clone()),
+                }
+            });
+            let wide = named.as_ref().map(|(wide, _)| sizes.before_a_name + *wide);
             Pill {
                 session: Arc::clone(&sessions[*at]),
                 line: Rc::clone(&lines[*at]),
-                name: room.map(|_| names[*at].clone()),
-                width: sizes.bare_of(wishes[*at].is_marked) + named.unwrap_or_default(),
+                name: named.map(|(_, name)| name),
+                width: sizes.bare_of(wishes[*at].is_marked) + wide.unwrap_or_default(),
             }
         });
         let pills: Vec<Pill> = pills.collect();
@@ -250,73 +280,6 @@ impl Strip {
             .context_menu(menu)
             .occlude(true)
             .into_any_element()
-    }
-
-    pub(super) fn more(&self, hidden: &[Hidden], cx: &Context<Self>) -> Option<AnyElement> {
-        if hidden.is_empty() {
-            return None;
-        }
-        let waiting = hidden.iter().filter(|(_, line)| line.sign.needs_me());
-        let waiting = waiting.count();
-        let told = match waiting {
-            0 => say::home::more(hidden.len()),
-            waiting => {
-                let (more, need) = (
-                    say::home::more(hidden.len()),
-                    say::window::need_you(waiting),
-                );
-                format!("{more}, {need}")
-            }
-        };
-        let cockpit = self.cockpit.clone();
-        let rows: Vec<Hidden> = hidden.to_vec();
-        let figure = SharedString::from(format!("+{}", hidden.len()));
-        let more = Button::new(ids::STRIP_MORE)
-            .xsmall()
-            .label(figure)
-            .word(cx.theme().muted_foreground, cx)
-            .accessibility_label(SharedString::from(told))
-            .dropdown_menu(move |menu, _, _| {
-                let menu = menu.scrollable(true).max_h(measure::MORE_TALL);
-                rows.iter().fold(menu, |menu, (session, line)| {
-                    let (id, cockpit) = (session.id, cockpit.clone());
-                    let (agent, sign) = (session.agent, line.sign);
-                    let name = SharedString::from(session.shown_title().to_owned());
-                    let row = PopupMenuItem::element(move |_, cx| {
-                        h_flex()
-                            .id(ids::pill_in_more(id))
-                            .w(measure::MORE_WIDE)
-                            .gap(measure::PILL_GAP)
-                            .child(own(id, HIDDEN))
-                            .child(div().flex_1().min_w_0().truncate().child(name.clone()))
-                            .children(state_mark(id, sign, true, cx))
-                            .children(
-                                (!sign.needs_me()).then(|| signal::sign(agent, sign, false, cx)),
-                            )
-                            .test_support()
-                    });
-                    menu.item(row.accessibility_label(spoken(session, line)).on_click(
-                        move |_, _, cx| {
-                            cockpit.update(cx, |cockpit, cx| cockpit.reach_session(id, cx));
-                        },
-                    ))
-                })
-            });
-        let waits = (waiting > 0).then(|| {
-            div()
-                .id(ids::STRIP_MORE_WAITS)
-                .flex_none()
-                .child(dot(fill::waiting(cx)))
-                .test_support()
-        });
-        let place = h_flex()
-            .flex_none()
-            .w(measure::MORE)
-            .justify_center()
-            .overflow_hidden()
-            .children(waits)
-            .child(more);
-        Some(place.into_any_element())
     }
 
     pub(super) fn pills(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {

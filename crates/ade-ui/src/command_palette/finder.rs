@@ -124,6 +124,10 @@ impl Finder {
         self.is_ranking || self.in_text.is_behind() || self.named.is_behind()
     }
 
+    pub(super) fn has_a_file(&self) -> bool {
+        self.in_front.is_some()
+    }
+
     pub(super) fn is_at_rest(&self) -> bool {
         self.asked == Asked::default() && !self.given.is_there()
     }

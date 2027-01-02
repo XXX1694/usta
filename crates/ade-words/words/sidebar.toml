@@ -77,8 +77,8 @@ en = "Claude Code settings cannot be read"
 ru = "Настройки Claude Code не читаются"
 
 [settings_are_a_link]
-en = "Claude settings are a link"
-ru = "Настройки Claude лежат по ссылке"
+en = "Claude settings: a symbolic link"
+ru = "Настройки Claude: символическая ссылка"
 
 [settings_are_read_only]
 en = "Claude settings are read-only"

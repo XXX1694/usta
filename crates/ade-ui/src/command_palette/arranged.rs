@@ -162,7 +162,10 @@ pub(super) fn arranged(
         shortened(*kind, rows, open)
     });
     Arranged {
-        sections: [section(Kind::Best, best.iter().cloned().collect())]
+        sections: [Section {
+            title: say::commands::best_match(),
+            ..section(Kind::Best, best.iter().cloned().collect())
+        }]
             .into_iter()
             .chain(rest)
             .collect(),

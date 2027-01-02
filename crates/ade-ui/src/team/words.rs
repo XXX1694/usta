@@ -126,7 +126,7 @@ pub(super) fn cost(count: u64) -> String {
 }
 
 pub(super) fn price(dollars: f64) -> String {
-    say::team::price(format!("{dollars:.2}"))
+    say::team::price(figures::money(dollars))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]

@@ -102,6 +102,11 @@ pub fn setting_name(title: &str) -> ElementId {
 
 pub const SETTINGS_SCROLL: &str = "settings-scroll";
 pub const SETTINGS_LEAVE: &str = "settings-leave";
+pub const SETTINGS_NO_LINES: &str = "settings-no-lines";
+pub const SETTINGS_LID_MORE: &str = "settings-lid-more";
+pub const SETTINGS_LID_POPOVER: &str = "settings-lid-popover";
+pub const SETTINGS_LID_TOLD: &str = "settings-lid-told";
+pub const SETTINGS_RESET_SEARCH: &str = "settings-reset-search";
 pub const SETTINGS_INSTALL_AGAIN: &str = "settings-install-again";
 pub const SETTINGS_TRUSTED: &str = "settings-trusted";
 pub const SETTINGS_TRUSTED_LIST: &str = "settings-trusted-list";

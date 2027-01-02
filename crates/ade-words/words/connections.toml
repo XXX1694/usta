@@ -251,10 +251,6 @@ ru = "от организации"
 en = "a connector of claude.ai"
 ru = "коннектор claude.ai"
 
-[of_usta_itself]
-en = "Usta’s own"
-ru = "свой сервер Usta"
-
 [only_carries_our_name]
 en = "Not Usta’s own server, although it carries the name"
 ru = "Это не сервер самой Usta, хотя и назван так же"

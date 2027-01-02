@@ -1,6 +1,7 @@
 next_that_needs_you = "Сізді күтетін келесі сессия"
 checks_failed = "Тексеруден өтпеді"
-shell = "Shell"
+shell = "Терминал"
+claude_last_conversation = "Claude Code, соңғы әңгіме"
 picture_didnt_arrive = "Сурет келмеді"
 save_it_then_drop = "Сақтап алып, файлды сүйреп салыңыз"
 in_project_folder_on = "Жоба қалтасында. Қақтығыс болса, ештеңе өзгермейді."

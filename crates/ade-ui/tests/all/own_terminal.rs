@@ -82,14 +82,14 @@ fn the_terminal_tab_holds_a_shell_and_not_the_chats_agent(cx: &mut TestAppContex
     assert!(!shows(ids::terminal_tab(agent.value()), cx));
 
     picks_the_terminal(cx);
-    assert_eq!(laid_out(&desk, id, cx), ["Shell"]);
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal"]);
     let (shell, is_agent) = in_front(&desk, id, cx).unwrap();
     assert!(!is_agent);
     assert!(shows(ids::terminal_tab(shell.value()), cx));
     assert!(!shows(ids::terminal_tab(agent.value()), cx));
 
     picks_the_terminal(cx);
-    assert_eq!(laid_out(&desk, id, cx), ["Shell"], "one is enough");
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal"], "one is enough");
 
     desk.cockpit.update(cx, |cockpit, cx| {
         let terminals = cockpit.terminals().clone();
@@ -129,7 +129,7 @@ fn a_new_session_never_begins_beside_an_empty_terminal(cx: &mut TestAppContext) 
     cx.simulate_keystrokes("ctrl-`");
     frame(cx);
     assert_eq!(place(&desk, cx), (true, PanelTab::Terminal, false));
-    assert_eq!(laid_out(&desk, second, cx), ["Shell"]);
+    assert_eq!(laid_out(&desk, second, cx), ["Terminal"]);
 }
 
 #[gpui_kit::test]
@@ -140,7 +140,7 @@ fn the_key_of_the_terminal_opens_a_shell_to_type_in(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("ctrl-`");
     frame(cx);
     assert_eq!(place(&desk, cx), (true, PanelTab::Terminal, false));
-    assert_eq!(laid_out(&desk, id, cx), ["Shell"]);
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal"]);
     let types_there = cx.update(|window, cx| desk.cockpit.read(cx).types_in_a_terminal(window, cx));
     assert!(types_there);
 }
@@ -181,17 +181,17 @@ fn a_person_who_takes_a_shell_sends_the_agents_screen_away(cx: &mut TestAppConte
                 .update(cx, |cockpit, cx| cockpit.show_agent_terminal(window, cx));
         });
         frame(cx);
-        assert_eq!(laid_out(&desk, id, cx), ["Claude Code", "Shell"]);
+        assert_eq!(laid_out(&desk, id, cx), ["Claude Code", "Terminal"]);
     };
     calls(cx);
     cx.update(|window, cx| window.click(ids::terminal_tab(shell.0.value()), cx));
     frame(cx);
-    assert_eq!(laid_out(&desk, id, cx), ["Shell"]);
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal"]);
     assert_eq!(in_front(&desk, id, cx), Some(shell));
 
     calls(cx);
     picks_the_terminal(cx);
-    assert_eq!(laid_out(&desk, id, cx), ["Shell"]);
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal"]);
 
     calls(cx);
     let known = desk.session(id, cx);
@@ -204,7 +204,7 @@ fn a_person_who_takes_a_shell_sends_the_agents_screen_away(cx: &mut TestAppConte
         });
     });
     frame(cx);
-    assert_eq!(laid_out(&desk, id, cx), ["Shell", "Shell 2"]);
+    assert_eq!(laid_out(&desk, id, cx), ["Terminal", "Terminal 2"]);
 }
 
 #[gpui_kit::test]

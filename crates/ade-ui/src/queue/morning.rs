@@ -135,12 +135,8 @@ fn dollars(cost: &Cost) -> Option<f64> {
     cost.dollars.filter(|dollars| *dollars >= LEAST_TOLD)
 }
 
-pub(crate) fn written(dollars: f64) -> String {
-    format!("{dollars:.2}").replace('.', say::units::decimal_point())
-}
-
 pub fn spent(cost: &Cost) -> (Option<String>, Option<String>) {
-    let dollars = dollars(cost).map(|dollars| say::queue::about_dollars(written(dollars)));
+    let dollars = dollars(cost).map(|dollars| say::queue::about_dollars(figures::money(dollars)));
     let lasted = (cost.seconds > 0).then(|| figures::left(cost.seconds));
     (lasted, dollars)
 }
@@ -149,7 +145,7 @@ pub fn spent_meanwhile(lasted: String, queued: &Queued) -> String {
     let mornings = queued.unseen().filter_map(|task| queued.morning(task.id));
     let spent: f64 = mornings.filter_map(|morning| dollars(&morning.cost)).sum();
     match spent >= LEAST_TOLD {
-        true => say::queue::away_and_spent(lasted, written(spent)),
+        true => say::queue::away_and_spent(lasted, figures::money(spent)),
         false => lasted,
     }
 }

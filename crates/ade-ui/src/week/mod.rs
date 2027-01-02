@@ -12,7 +12,7 @@ use crate::pen::Pen;
 use crate::prefs;
 
 pub(crate) use card::{card, takes_the_keys};
-pub(crate) use told::{AnswerTold, Told, what_is_counted};
+pub(crate) use told::{AnswerTold, PartTold, Told, WeekTold, what_is_counted};
 
 pub(crate) fn kept(ask: WeekAsk, pen: Option<Pen>, cx: &App) -> Task<bool> {
     cx.background_spawn(async move {

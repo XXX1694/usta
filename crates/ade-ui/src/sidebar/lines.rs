@@ -285,7 +285,7 @@ impl Sidebar {
     }
 
     pub(super) fn name_them(&mut self, lines: &mut [Line], window: &Window, cx: &App) {
-        let width = row::room_for_a_name(strip::POPOVER);
+        let width = row::room_for_a_name(strip::POPOVER.px());
         let mut rows: Vec<&mut Row> = lines
             .iter_mut()
             .filter_map(|line| match line {

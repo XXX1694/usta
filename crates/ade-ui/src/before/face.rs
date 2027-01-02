@@ -232,13 +232,16 @@ impl Judging {
         };
         let head = h_flex()
             .min_w_0()
+            .flex_wrap()
+            .justify_between()
+            .gap(space::S1)
             .child(
                 div()
-                    .flex_1()
-                    .min_w_0()
+                    .flex_shrink_0()
+                    .max_w_full()
                     .child(self.devices(comparison, judged, cx)),
             )
-            .children(larger);
+            .children(larger.map(|larger| h_flex().flex_1().justify_end().child(larger)));
         v_flex()
             .min_w_0()
             .gap(space::S3)

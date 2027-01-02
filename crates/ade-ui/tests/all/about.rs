@@ -93,7 +93,7 @@ fn the_details_name_versions_and_states_and_nothing_of_the_person(cx: &mut TestA
         "macOS",
         "Claude Code",
         "Projects: 1",
-        "1 needs you",
+        "needs you: 1",
         "Trouble: Stopped, reason unknown",
     ] {
         assert!(told.contains(state), "{state} not in {told}");

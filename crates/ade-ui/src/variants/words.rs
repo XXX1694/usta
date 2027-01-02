@@ -7,7 +7,6 @@ use chrono::{DateTime, Datelike as _, Local, TimeDelta, Utc};
 
 use crate::cockpit::{Cockpit, none_worked};
 use crate::format::disk;
-use crate::queue::morning::written;
 use crate::signal::{Around, Line, Sign, line};
 use crate::trouble::comes_at;
 
@@ -21,7 +20,7 @@ pub fn lasted(time: TimeDelta) -> String {
 }
 
 pub fn dollars(dollars: f64) -> String {
-    say::queue::about_dollars(written(dollars))
+    say::queue::about_dollars(figures::money(dollars))
 }
 
 fn all(group: &VariantGroup) -> usize {

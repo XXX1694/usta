@@ -22,16 +22,7 @@ pub(super) fn usta(
     cx: &mut App,
 ) -> Isle {
     let history = history::row(cockpit, window, cx);
-    let quiet = cx.theme().muted_foreground;
-    let target = cockpit.clone();
-    let report = Button::new(ids::SETTINGS_VERSION)
-        .label(say::settings::report_a_problem())
-        .word(quiet, cx)
-        .on_click(move |_, window, cx| about::open(&target, window, cx));
-    let version = h_flex()
-        .gap(space::S3)
-        .child(report)
-        .child(div().child(SharedString::from(about::version(cx))));
+    let version = div().child(SharedString::from(about::version(cx)));
     let newer = release::setting(cockpit, cx);
     let looks = h_flex().gap(space::S2).children(newer).child(switch(
         ids::SETTINGS_RELEASES,
@@ -85,5 +76,21 @@ pub(super) fn usta(
             cx,
         )
     }));
+    rows.push(report(cockpit, cx));
     Isle::of(Chapter::Usta, rows)
+}
+
+fn report(cockpit: &Entity<Cockpit>, cx: &App) -> Line {
+    let target = cockpit.clone();
+    let report = Button::new(ids::SETTINGS_VERSION)
+        .label(say::settings::report())
+        .word(cx.theme().foreground, cx)
+        .mr(-press::PAD)
+        .on_click(move |_, window, cx| about::open(&target, window, cx));
+    Line::setting(
+        say::settings::problem_or_idea,
+        Aside::default(),
+        report,
+        cx,
+    )
 }

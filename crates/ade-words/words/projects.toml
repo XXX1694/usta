@@ -23,8 +23,8 @@ en = "Its sessions and their history leave Usta. The copy from before the last u
 ru = "Его сессии и их история уйдут из Usta. Копия перед последним обновлением хранит их не дольше 30 дней, старые копии удалятся сразу."
 
 [it_is_here]
-en = "It is here"
-ru = "Он здесь"
+en = "Project is here"
+ru = "Проект здесь"
 
 [it_is_same]
 en = "It is the same"

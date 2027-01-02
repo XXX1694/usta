@@ -69,9 +69,12 @@ fn the_chapter_names_every_part_that_is_counted_before_anything_is_counted(
     assert!(kept.store.opened_by_week().unwrap().is_empty());
     assert_eq!(PARTS.len(), Opened::ALL.len());
     let told = said_under(cx, "Count what I open");
-    let named = format!(": {}.", PARTS.join(", "));
-    assert!(told.contains(&named), "{told}");
-    assert!(told.ends_with("The numbers stay on this Mac, Usta sends them nowhere"));
+    let named = format!(": {}", PARTS.join(", "));
+    assert!(told.ends_with(&named), "{told}");
+    assert!(
+        told.starts_with("The numbers never leave this Mac."),
+        "{told}"
+    );
     assert!(!told.to_lowercase().contains("night queue"), "{told}");
     let counts = cx.update(|_, cx| prefs::current(cx).counts_what_opens);
     assert!(
@@ -90,8 +93,9 @@ fn the_chapter_says_how_many_answers_are_kept_and_when_the_card_stays_away(
     cx.executor().allow_parking();
     at_the_chapter(&shell, cx);
     let told = said_under(cx, "Ask once a week what was in the way");
-    let limit = format!("The last {KEPT_ANSWERS} answers stay on this Mac");
+    let limit = format!("The last {KEPT_ANSWERS} answers are kept");
     assert!(told.contains(&limit), "{told}");
+    assert!(told.starts_with("Answers never leave this Mac."), "{told}");
     assert!(told.contains("older ones leave by themselves"), "{told}");
     assert!(told.contains("works or waits for you"), "{told}");
 }

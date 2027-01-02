@@ -227,13 +227,15 @@ impl Report {
     }
 
     fn block(&self, window: &Window, cx: &Context<Self>) -> Div {
+        let room = window.viewport_size().height - size::AROUND_REPORT.px();
+        let tall = room.max(size::ASKED_LEAST.px()).min(size::ASKED.px());
         let inset = |body: AnyElement| {
             div()
                 .id(ids::REPORT_TOLD)
                 .role(Role::Group)
                 .aria_label(self.whole().unwrap_or_default())
                 .w_full()
-                .max_h(size::ASKED)
+                .max_h(tall)
                 .overflow_y_scroll()
                 .track_scroll(&self.scroll)
                 .rounded(radius::MD)
@@ -309,14 +311,16 @@ impl Report {
             .child(leaves)
     }
 
-    fn after(&self, cx: &Context<Self>) -> AnyElement {
-        let Some(went) = self.went else {
-            let told = match self.is_too_long() {
-                true => say::about::too_long_to_fill_in(),
-                false => say::about::sends_nothing(),
-            };
-            return page::hint(told, cx).into_any_element();
+    fn before(&self, cx: &Context<Self>) -> Option<Div> {
+        let told = match self.is_too_long() {
+            true => say::about::too_long_to_fill_in(),
+            false => say::about::sends_nothing(),
         };
+        self.went.is_none().then(|| page::hint(told, cx))
+    }
+
+    fn after(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let went = self.went?;
         let told = v_flex()
             .id(ids::REPORT_COPIED)
             .role(Role::Status)
@@ -324,7 +328,7 @@ impl Report {
             .child(page::hint(went.told(), cx))
             .child(page::hint(say::about::open_it_yourself(ISSUES), cx))
             .test_support();
-        entering(told, ids::REPORT_COPIED.into(), cx)
+        Some(entering(told, ids::REPORT_COPIED.into(), cx))
     }
 }
 
@@ -355,8 +359,9 @@ impl Render for Report {
             .child(self.kinds(cx))
             .child(words)
             .child(self.block(window, cx))
+            .children(self.before(cx))
             .child(self.acts(cx))
-            .child(self.after(cx))
+            .children(self.after(cx))
             .test_support()
     }
 }

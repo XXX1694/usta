@@ -8,7 +8,7 @@ const ENDS_A_NAME: [&str; 3] = [":", " — ", " ("];
 const LINKS: [&str; 15] = [
     "for", "on", "in", "with", "when", "to", "of", "для", "на", "в", "при", "с", "по", "из", "у",
 ];
-const CUT: char = '…';
+pub const CUT: char = '…';
 
 fn is_long_enough(left: &str) -> bool {
     left.chars().count() >= LEAST_LEFT

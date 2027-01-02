@@ -1,4 +1,5 @@
 use ade_core::{AgentKind, AgentStatus, RowKind, Toil};
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -326,7 +327,7 @@ pub fn rows(cx: &App) -> AnyElement {
                     "No terminal open",
                     Some(
                         Button::new(gallery_id("empty", "start"))
-                            .label("Open shell")
+                            .label(say::panel::open_shell())
                             .offered(theme.foreground, cx)
                             .into_any_element(),
                     ),

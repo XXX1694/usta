@@ -216,6 +216,14 @@ impl Aside {
     }
 }
 
+fn whole(regret: &SharedString, told: Option<&SharedString>) -> SharedString {
+    let Some(told) = told else {
+        return regret.clone();
+    };
+    let stop = if regret.ends_with('.') { "" } else { "." };
+    format!("{regret}{stop} {told}").into()
+}
+
 pub fn setting(
     title: fn() -> &'static str,
     aside: Aside,
@@ -228,12 +236,13 @@ pub fn setting(
         Some(_) => space::S2,
         None => space::S1,
     };
+    let spoken = regret.as_ref().map(|regret| whole(regret, told.as_ref()));
     let name = v_flex()
         .id(ids::setting_name(named))
         .flex_1()
         .min_w_0()
         .child(div().type_body().child(title()))
-        .when_some(regret.clone(), |name, regret| name.aria_description(regret))
+        .when_some(spoken, |name, spoken| name.aria_description(spoken))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
             name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
