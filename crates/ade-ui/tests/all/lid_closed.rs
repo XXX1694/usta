@@ -49,7 +49,9 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
         ),
         "{told}"
     );
-    assert!(told.ends_with("not in a bag."), "{told}");
+    assert!(
+        told.contains("the agents rest. Leave the closed Mac on a hard surface, not in a bag.")
+    );
     cx.update(|window, cx| window.press("escape", cx));
     frame(cx);
 
