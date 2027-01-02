@@ -5,7 +5,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 ## Sub-features
 
 - `line-signs`: a dot was answered, a ring was edited and not checked, a green disc passed, a red cut fell, a notch below is a commit. What was undone is dim.
-- `line-count`: the line says what it is before any pointer: the quiet line under the name of the chat ends with how many requests it holds, `7 requests`. A head too narrow for it lets the count go whole, with its dot, before it cuts the place, and never shows a part of it. A chat nobody asked anything counts nothing; two chats side by side and a chat beside Code have another head.
+- `line-count`: the line says what it is before any pointer: the quiet line under the name of the chat ends with how many messages of yours it holds, `7 messages`. A head too narrow for it lets the count go whole, with its dot, before it cuts the place, and never shows a part of it. A chat nobody asked anything counts nothing; two chats side by side and a chat beside Code have another head.
 - `line-state`: the last sign says the same as the word of the session in the list of projects and on Home. While the proof of a turn is being made (up to 3 s) both say that it is at work; a question that changed nothing is answered, whatever the turn before it came to. A chat that asks in words and rests waits for you on the line too.
 - `line-turn`: the request at work ends in a turquoise line that grows by the steps of the plan, or by every step that is done.
 - `line-hint`: the pointer brings the words of the request, its hour, its check and its files.
@@ -15,7 +15,7 @@ Every request of a chat is a dot on one line under its head, and the shape of th
 - `line-long`: a long talk closes up, and its oldest requests fold into three dots.
 - `line-home`: a row of Home draws the last ten requests of its session with the same signs.
 - `line-morning`: what the queue did in the night is drawn with the same signs.
-- `line-edits`: going to a request also shows the edits of that request in `Changes`, and `To the present` or `Esc` brings the edits of now back.
+- `line-edits`: going to a request also shows the edits of that request in `Changes`, and `All changes` or `Esc` brings the edits of now back.
 - `line-broke`: the search for what broke a check walks over the line.
 - `line-absent`: where there is no line the row of the steps of the plan stays.
 
@@ -34,7 +34,7 @@ Preconditions:
 
 Steps:
 
-- **Look.** The line `id:line-of-work` lies on the rule under the head, and the line under the name `id:session-name` ends with `4 requests`.
+- **Look.** The line `id:line-of-work` lies on the rule under the head, and the line under the name `id:session-name` ends with `4 messages`.
 - **Ask.** `move id:line-of-work`, `wait 900`. The hint `id:line-of-work-told` stands under the line.
 - **Go.** `click id:line-of-work`. The chat stands at the request, and `id:jump-to-latest` is there.
 - **Walk.** `key cmd-alt-up`, then `key cmd-alt-down`. The chat goes one request back and one on.

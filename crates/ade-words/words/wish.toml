@@ -58,7 +58,7 @@ ru = "Это сразу могут увидеть люди."
 
 [changes_the_phone]
 en = "This changes your phone. Nothing else on it is touched."
-ru = "Это изменит ваш телефон. Остальное на нём не тронут."
+ru = "Это изменит ваш телефон. Остальное на нём останется как было."
 
 [shows_the_phone]
 en = "The film shows everything on the screen, messages that come in too."
