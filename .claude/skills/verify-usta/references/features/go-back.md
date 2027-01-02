@@ -12,7 +12,7 @@ Every message leads back to the files as they were before it. A list shows first
 
 ## How to get to it (user POV)
 
-- The sign beside the hour of a message, or `Go back to <hour>…` in the palette (type `undo`).
+- The sign beside the hour of a message, or `Go back to <hour>…` in the palette (type `undo`), where the messages have a section of their own, `Go back`.
 
 ## Driving it with the driver
 

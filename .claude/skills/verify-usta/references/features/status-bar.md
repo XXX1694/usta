@@ -33,5 +33,6 @@ Steps:
 
 ## Gotchas
 
+- On Home the bar leaves out who works and the queue: the lanes say both.
 - In a narrow window the least important cells leave first. A missing cell is not a missing fact.
 - `id:bar-pr` and `id:bar-services` exist only while there is a pull request or a compose file.
