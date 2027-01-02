@@ -118,7 +118,7 @@ impl ServicesView {
                     .type_meta()
                     .text_color(quiet)
                     .children(warns.then(say::servers::claude_will_ask_here))
-                    .child(div().truncate().child(told.clone()).test_text(told)),
+                    .child(div().child(told.clone()).test_text(told)),
             )
             .child(button)
             .test_support();
