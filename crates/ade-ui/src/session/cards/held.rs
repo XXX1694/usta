@@ -38,6 +38,7 @@ pub(crate) struct Held {
     pub says: bool,
     pub said_since: Option<Instant>,
     pub measured: Rc<Cell<Measured>>,
+    pub has_passed: Rc<Cell<bool>>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -68,6 +69,7 @@ impl Held {
             says: false,
             said_since: None,
             measured: Rc::default(),
+            has_passed: Rc::default(),
         }
     }
 

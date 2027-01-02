@@ -6,9 +6,16 @@ use super::super::island::Part;
 use super::Held;
 
 impl Held {
+    pub(super) fn is_seen(&self) -> bool {
+        self.measured.get().card > px(0.)
+    }
+
     pub(crate) fn takes_keys(&self) -> bool {
-        let is_unseen = self.measured.get().card <= px(0.);
-        self.notes.is_some() || (!self.whole && (self.is_cut() || is_unseen))
+        self.notes.is_some() || (!self.whole && (self.is_cut() || !self.is_seen()))
+    }
+
+    pub(super) fn is_read(&self, window: &Window) -> bool {
+        self.takes_keys() || self.reading.focus.is_focused(window)
     }
 
     pub(crate) fn first_stop(&self) -> &FocusHandle {

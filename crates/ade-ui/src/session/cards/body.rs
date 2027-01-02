@@ -117,11 +117,14 @@ pub(super) fn noted_card(held: &Held) -> impl IntoElement + use<> {
 }
 
 pub(super) fn hands_the_keyboard_on(held: &Held) -> impl IntoElement + use<> {
+    let is_seen = held.is_seen();
     let passes = !held.takes_keys();
-    let (from, to) = (held.reading.focus.clone(), held.allow.clone());
+    let has_passed = held.has_passed.clone();
+    let (from, to) = (held.reading.focus.clone(), held.first_stop().clone());
     canvas(
         move |_, window, cx| {
-            if passes && from.is_focused(window) {
+            let is_the_first_look = is_seen && !has_passed.replace(true);
+            if is_the_first_look && passes && from.is_focused(window) {
                 window.defer(cx, move |window, cx| window.focus(&to, cx));
             }
         },
@@ -164,7 +167,7 @@ pub(super) fn body(
     tool: &str,
     asked: Option<&Asked>,
     detail: &str,
-    held: &Held,
+    (held, takes_keys): (&Held, bool),
     (open, sent): (Button, bool),
     cx: &App,
 ) -> Div {
@@ -244,7 +247,7 @@ pub(super) fn body(
                 .child(
                     reader(
                         ids::permission_body(id),
-                        (&held.reading, held.takes_keys()),
+                        (&held.reading, takes_keys),
                         room,
                         ground,
                         content,

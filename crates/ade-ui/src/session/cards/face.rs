@@ -53,6 +53,7 @@ pub(crate) struct Face<'a> {
     pub in_auto: bool,
     pub is_a_guest: bool,
     pub held: &'a Held,
+    pub takes_keys: bool,
     pub sent: bool,
     pub is_shown_elsewhere: bool,
     pub ready: f32,
@@ -230,6 +231,7 @@ pub(crate) fn face(
         in_auto,
         is_a_guest,
         held,
+        takes_keys,
         sent,
         is_shown_elsewhere,
         ready,
@@ -349,7 +351,15 @@ pub(crate) fn face(
                     .children(terminal),
             )
         })
-        .child(body(id, tool, asked, detail, held, (open, sent), cx))
+        .child(body(
+            id,
+            tool,
+            asked,
+            detail,
+            (held, takes_keys),
+            (open, sent),
+            cx,
+        ))
         .when(in_terminal, |card| {
             card.child(moved(
                 ids::permission_action(id, "moved"),

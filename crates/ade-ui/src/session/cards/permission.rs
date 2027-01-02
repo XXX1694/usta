@@ -276,6 +276,7 @@ pub(in super::super) fn permission(
         in_auto,
         is_a_guest,
         held,
+        takes_keys: held.is_read(window),
         sent,
         is_shown_elsewhere: event.is_shown_elsewhere(),
         ready: view.ready_share(id, cx),
