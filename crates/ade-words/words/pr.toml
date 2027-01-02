@@ -518,7 +518,7 @@ ru = "Удалить ветку"
 
 [starting_again]
 en = "Starting again"
-ru = "Запускаю ещё раз"
+ru = "Повторный запуск…"
 
 [new_there]
 with = ["server"]
@@ -560,7 +560,7 @@ ru = "Открыть всё равно"
 
 [opening]
 en = "Opening"
-ru = "Открываю"
+ru = "Открытие…"
 
 [log_of]
 with = ["check"]
@@ -585,8 +585,8 @@ en = "The branch was not sent, so there is no PR yet. Push it first."
 ru = "Ветка не отправлена, поэтому PR ещё нет. Сначала отправьте её."
 
 [let_claude_fix]
-en = "Fix until they pass…"
-ru = "Чинить, пока не пройдут…"
+en = "Let Claude fix, up to 3 times…"
+ru = "Пусть Claude чинит, до 3 раз…"
 
 [claude_fixes_asks]
 with = ["pr"]

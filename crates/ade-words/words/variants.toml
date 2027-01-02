@@ -119,7 +119,7 @@ ru = "Освободить…"
 
 [prepares]
 en = "Getting the worktrees ready"
-ru = "Готовит рабочие копии"
+ru = "Подготовка рабочих копий…"
 
 [of_one]
 with = ["no", "what"]
@@ -139,12 +139,12 @@ ru = { one = "{n} вариант, готово {done}", few = "{n} вариан�
 [checks_one]
 with = ["no", "all"]
 en = "Checking variant {no} of {all}"
-ru = "Проверяет вариант {no} из {all}"
+ru = "Проверка варианта {no} из {all}…"
 
 [snaps_one]
 with = ["no", "all"]
 en = "Taking a picture of variant {no} of {all}"
-ru = "Снимает вариант {no} из {all}"
+ru = "Съёмка варианта {no} из {all}…"
 
 [waits_for_the_plan]
 with = ["at"]
@@ -254,11 +254,11 @@ ru = "После всех"
 
 [being_checked]
 en = "Checking"
-ru = "Проверяет"
+ru = "Проверка…"
 
 [being_snapped]
 en = "Taking the picture"
-ru = "Снимает"
+ru = "Съёмка…"
 
 [not_checked]
 en = "Not checked"
@@ -470,8 +470,8 @@ en = "Remove the folder of variant {no}?"
 ru = "Убрать папку варианта {no}?"
 
 [remove_note]
-en = "Its changes can be brought back for 30 days. Files that cannot be kept are moved out beside it."
-ru = "Правки можно вернуть 30 дней. Файлы, которые не сохранить, окажутся рядом."
+en = "Its changes can be brought back for 30 days. Files that cannot be kept are moved out beside the folder."
+ru = "Правки можно вернуть 30 дней. Файлы, которые не сохранить, будут перенесены и лягут рядом с папкой."
 
 [keep]
 en = "Keep"

@@ -72,7 +72,7 @@ impl Render for Edits {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let quiet = cx.theme().muted_foreground;
         let told = |words: &'static str| div().type_body().text_color(quiet).child(words);
-        let most = (window.viewport_size().height - layout::BACK_AROUND_THE_LIST.px())
+        let most = (window.viewport_size().height - layout::BROKE_AROUND_THE_LIST.px())
             .min(layout::EDITS_HEIGHT.px());
         let body = match &self.files {
             None => div().into_any_element(),

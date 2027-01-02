@@ -2,11 +2,11 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, BusEvent, BusQueue, BusRecv, Checkpoint, CheckpointNews, EventBus, EventId,
-    GoBack, Moment, Project, TaskSession, TraceEvent, TraceKind, TracePayload,
+    GoBack, Moment, Project, TaskSession, TextSize, TraceEvent, TraceKind, TracePayload,
 };
 use ade_git::Checkpoints;
 use ade_ui::cockpit::{BackStands, NoPoint};
-use ade_ui::{Shell, command_palette, ids};
+use ade_ui::{Shell, command_palette, ids, text_size};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 
@@ -367,6 +367,35 @@ fn the_answers_stand_in_the_smallest_window(cx: &mut TestAppContext) {
     let restored = bounds(ids::back_group("change"), cx);
     assert!(deleted.top() < list.bottom(), "{deleted:?} {list:?}");
     assert!(deleted.bottom() <= restored.top(), "it is told first");
+}
+
+#[gpui_kit::test]
+fn what_is_written_over_is_in_sight_beside_what_stays(cx: &mut TestAppContext) {
+    let (desk, cx) = desk(cx);
+    desk.repo.write(".gitignore", ".env\n");
+    desk.repo.write(".env", "KEY=1\n");
+    desk.repo.write("page.rs", "written since\n");
+    cx.update(|_, cx| text_size::follow(TextSize::nearest(130), cx));
+    cx.simulate_resize(size(px(880.), px(684.)));
+    frame(cx);
+    asks_to_go_back(&desk, cx);
+    pass(UNTIL_IT_STANDS, cx);
+    let bounds = |id: ElementId, cx: &mut VisualTestContext| {
+        cx.update(|window, _| window.try_find(id).unwrap().bounds())
+    };
+    let list = bounds(ids::BACK_LIST.into(), cx);
+    let over = bounds(ids::back_group("change"), cx);
+    assert!(over.bottom() <= list.bottom(), "{over:?} {list:?}");
+    let stays = bounds(ids::back_group("stay"), cx);
+    assert!(stays.size.height < over.size.height, "it is one line");
+    assert!(!sees(ids::BACK_STAYS, cx));
+    click(ids::back_more("stay"), cx);
+    frame(cx);
+    assert!(
+        sees(ids::back_file("stay", ".env"), cx),
+        "a press unfolds it"
+    );
+    cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }
 
 #[gpui_kit::test]

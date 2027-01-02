@@ -317,7 +317,7 @@ ru = { one = "{n} строка, ключи вырезаны", few = "{n} стр�
 
 [reading]
 en = "Reading the services…"
-ru = "Читаю службы…"
+ru = "Чтение служб…"
 
 [your_shell_did_not_answer]
 en = "Your shell did not answer, so nothing was started."

@@ -500,7 +500,7 @@ ru = "Посчитать ещё раз"
 
 [counting_tokens]
 en = "Counting…"
-ru = "Считает…"
+ru = "Подсчёт…"
 
 [counting_starts_servers]
 en = "Counting starts this project’s MCP servers, as a session does."

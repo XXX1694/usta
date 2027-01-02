@@ -4,18 +4,20 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, SharedString, TestSupportExt, div};
+use gpui_kit::{Context, Pixels, SharedString, TestSupportExt, div};
 
 use super::Back;
+use super::whole::Parts;
 use crate::format::split_path;
 use crate::ids;
-use crate::tokens::{Type, press, space};
+use crate::tokens::{Type, press, size, space};
 use crate::widgets::diff_stat;
 use crate::words::Words as _;
 
 const SHOWN: usize = 6;
 const SHOWN_OF_THE_SAFE: usize = 3;
 const SHOWN_THAT_STAY: usize = 2;
+const NAMED_THAT_STAY: usize = 3;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
@@ -33,7 +35,7 @@ pub(super) struct Row {
 }
 
 impl Group {
-    pub(super) const SCROLLED: [Self; 4] = [Self::Mine, Self::Go, Self::ComeAgain, Self::Change];
+    pub(super) const SCROLLED: [Self; 4] = [Self::Mine, Self::Go, Self::Change, Self::ComeAgain];
 
     fn name(self) -> &'static str {
         match self {
@@ -98,6 +100,48 @@ impl Group {
     }
 }
 
+pub(super) fn height(kind: Group, seen: &Foreseen, is_whole: bool) -> Option<Pixels> {
+    let count = kind.rows(seen).len();
+    let shown = if is_whole {
+        count
+    } else {
+        count.min(kind.shown())
+    };
+    let row = size::BODY_LINE.px() + space::S1;
+    let rows = (0..shown).fold(Pixels::ZERO, |all, _| all + row);
+    let more = match count > shown {
+        true => size::ROW.px() + space::S1,
+        false => Pixels::ZERO,
+    };
+    (count > 0).then(|| size::META_LINE.px() + rows + more)
+}
+
+pub(super) fn named_in_a_line(seen: &Foreseen, cx: &Context<Back>) -> impl IntoElement + use<> {
+    let rows = Group::Stay.rows(seen);
+    let title = Group::Stay.title(rows.len(), "");
+    let names = rows.iter().map(|row| split_path(&row.path).1);
+    let mut names = names.take(NAMED_THAT_STAY).collect::<Vec<_>>().join(", ");
+    if rows.len() > NAMED_THAT_STAY {
+        names.push('…');
+    }
+    let spoken = format!("{title}. {names}");
+    h_flex()
+        .id(ids::back_group(Group::Stay.name()))
+        .aria_label(title.clone())
+        .w_full()
+        .h(size::BODY_LINE)
+        .gap(space::S2)
+        .child(div().flex_none().type_note().child(title))
+        .child(
+            Button::new(ids::back_more(Group::Stay.name()))
+                .label(names)
+                .accessibility_label(spoken)
+                .word(cx.theme().muted_foreground, cx)
+                .on_click(cx.listener(|this, _, _, cx| this.unfolds(Group::Stay, cx))),
+        )
+        .test_support()
+}
+
 fn reason(why: Stays) -> &'static str {
     match why {
         Stays::TooLarge => say::back::too_large(),
@@ -112,6 +156,7 @@ pub(super) fn group(
     seen: &Foreseen,
     at: &str,
     is_whole: bool,
+    parts: &Parts,
     cx: &Context<Back>,
 ) -> Option<impl IntoElement + use<>> {
     let rows = kind.rows(seen);
@@ -126,7 +171,9 @@ pub(super) fn group(
     };
     let shown = if is_whole { count } else { kind.shown() };
     let rows = rows.into_iter().take(shown);
-    let rows = rows.map(|row| file_row(kind, row, seen, cx));
+    let mut rows = rows.map(|row| file_row(kind, row, seen, cx));
+    let first = rows.next();
+    let rows = rows.map(|row| parts.part(row)).collect::<Vec<_>>();
     let more = (count > shown).then(|| {
         Button::new(ids::back_more(kind.name()))
             .label(say::back::more(count - shown))
@@ -140,9 +187,17 @@ pub(super) fn group(
         .aria_label(title.clone())
         .w_full()
         .gap(space::S1)
-        .child(div().type_note().text_color(ink).child(title))
+        .child(
+            parts.part(
+                v_flex()
+                    .w_full()
+                    .gap(space::S1)
+                    .child(div().type_note().text_color(ink).child(title))
+                    .children(first),
+            ),
+        )
         .children(rows)
-        .children(more.map(|more| h_flex().child(more)))
+        .children(more.map(|more| parts.part(h_flex().child(more))))
         .test_support();
     Some(group)
 }
