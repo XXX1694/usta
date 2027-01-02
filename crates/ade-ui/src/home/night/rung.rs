@@ -13,11 +13,11 @@ use super::super::keys::{Acts, Keys, Spot};
 use super::super::leaf::{Columns, Leaf};
 use super::super::line::part_frame;
 use super::super::queue::Over;
-use super::name_wide;
-use super::opened;
 use super::scale::{Part, Scale};
 use super::top::clock;
+use super::{name_wide, opened, under_the_pointer};
 use crate::cockpit::Cockpit;
+use crate::glance::Glance;
 use crate::surface::Joint;
 use crate::tokens::{Type, night, press, size, space};
 use crate::widgets::ROW_GROUP;
@@ -237,7 +237,7 @@ impl Rung {
         })
     }
 
-    fn told(&self, cx: &App) -> Option<Div> {
+    fn told(&self, glance: Glance, cx: &App) -> Option<Div> {
         let lines = self.details().into_iter().map(|(line, is_bright)| {
             let ink = match is_bright {
                 true => cx.theme().foreground,
@@ -267,6 +267,7 @@ impl Rung {
                         .min_w_0()
                         .h_full()
                         .children(self.ground(cx))
+                        .children(Self::moment(glance, cx))
                         .child(lines.pr(space::S2)),
                 )
                 .child(div().flex_none().w(night::SAID)),
@@ -316,6 +317,7 @@ impl Rung {
         let pressed = Rc::clone(&press);
         let acts = keys.acts(spot, window, cx);
         let way = self.way(cockpit, keys.is_here(spot, cx), cx);
+        let (glance, _) = under_the_pointer(window, cx);
         let name = h_flex()
             .min_w_0()
             .h_full()
@@ -343,7 +345,7 @@ impl Rung {
             .h(self.row())
             .gap(space::S4)
             .child(name)
-            .child(self.scale(cx))
+            .child(self.scale(glance, cx))
             .child(self.end(acts, way, cx));
         let row = v_flex().id(ids::queue_over(self.id)).size_full();
         let is_over = matches!(self.stands, Stands::Over(_));
@@ -358,7 +360,7 @@ impl Rung {
             .cursor_pointer()
             .when(is_over, |row| row.aria_expanded(self.is_open))
             .child(line)
-            .children(self.told(cx))
+            .children(self.told(glance, cx))
             .test_support()
             .map(|row| keys.stop(spot, row, cx));
         let frame = ids::queue_over_line(self.id);

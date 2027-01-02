@@ -28,6 +28,11 @@ impl Set<'_> {
         (bounds.top(), bounds.bottom())
     }
 
+    fn left_of(&mut self, id: impl Into<ElementId>) -> Pixels {
+        let bounds = self.cx.update(|window, _| window.find(id).bounds());
+        bounds.left()
+    }
+
     fn on_the_ruler(&mut self, share: f32) -> Point<Pixels> {
         self.cx.update(|window, _| {
             let track = window.find(ids::TEAM_FILM_TRACK).bounds();
@@ -214,4 +219,27 @@ fn a_question_is_answered_under_the_score(cx: &mut TestAppContext) {
     assert!(top > last, "it covers nobody");
     assert!(top - last < UNDER_THE_LAST, "{:?} apart", top - last);
     assert!(bottom <= px(WIDE.1));
+}
+
+#[gpui_kit::test]
+fn the_pointer_over_the_rows_tells_the_time_that_stands_under_it(cx: &mut TestAppContext) {
+    let mut set = score(Scene::Team, WIDE, cx);
+    assert!(!set.sees(ids::TEAM_MOMENT));
+    let first_member = ids::team_member(Some(set.key(0)));
+    let row = set.span(first_member);
+    let over = |set: &mut Set<'_>, share: f32| {
+        let at = point(set.on_the_ruler(share).x, (row.0 + row.1) / 2.);
+        set.cx.simulate_mouse_move(at, None, Modifiers::none());
+        set.rest();
+    };
+    over(&mut set, 0.3);
+    assert!(set.sees(ids::TEAM_MOMENT));
+    assert!(!set.replays(), "looking turns nothing back");
+    let first = set.left_of(ids::TEAM_MOMENT);
+    over(&mut set, 0.6);
+    assert!(set.left_of(ids::TEAM_MOMENT) > first, "it follows");
+    let beside = point(px(4.), (row.0 + row.1) / 2.);
+    set.cx.simulate_mouse_move(beside, None, Modifiers::none());
+    set.rest();
+    assert!(!set.sees(ids::TEAM_MOMENT));
 }

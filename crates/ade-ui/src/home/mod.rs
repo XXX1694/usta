@@ -349,7 +349,7 @@ fn home(
         };
         div().w_full().pb(island::GAP).child(top.test_support())
     });
-    let above = night.into_iter().chain(meanwhile);
+    let above = night::sheet(night, window, cx).into_iter().chain(meanwhile);
     let body = v_flex()
         .w_full()
         .children(top)

@@ -90,6 +90,8 @@ impl TeamView {
             .overflow_y_scroll()
             .track_scroll(&self.rows)
             .child(list);
+        let (_, hand) = around.pointed.clone();
+        let rows = hand.follows(rows);
         let below = self.rows.max_offset().y.abs() - self.rows.offset().y.abs();
         let goes_on = below > px(1.);
         let foot = v_flex()

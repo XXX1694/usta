@@ -2,6 +2,7 @@ use std::rc::Rc;
 
 use ade_words as say;
 use chrono::{DateTime, Local, Utc};
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -10,13 +11,15 @@ use gpui_kit::{
 
 use super::super::away::Away;
 use super::super::leaf::{Columns, Leaf};
-use super::name_wide;
 use super::scale::Scale;
+use super::{name_wide, under_the_pointer};
 use crate::cockpit::{Cockpit, HomeKey};
 use crate::names::Script;
 use crate::queue::morning::When;
 use crate::tokens::{Type, face, night, size, space};
 use crate::{fill, ids};
+
+type Spread = (Pixels, Pixels);
 
 #[derive(Clone)]
 pub(in crate::home) struct Top {
@@ -49,7 +52,13 @@ impl Top {
         night::OVER_THE_NIGHT + size::META_LINE + night::UNDER_THE_HOURS
     }
 
-    fn limit(&self, width: Pixels, ends: [&str; 2], window: &Window, cx: &App) -> Option<Div> {
+    fn limit(
+        &self,
+        width: Pixels,
+        ends: [&str; 2],
+        window: &Window,
+        cx: &App,
+    ) -> Option<(Div, Spread)> {
         let (from, to) = self.scale.longest_limit()?;
         let told = say::night::limit_until(clock(to));
         let reaches = |text: &str| Script::words(face::NOTE.px()).reaches(text, window, cx);
@@ -59,25 +68,64 @@ impl Top {
         let before = width - reaches(ends[1]) - space::S3;
         let fits = begins >= after && begins + needs <= before;
         let told = SharedString::from(told);
-        fits.then(|| div().absolute().left(relative(share)).child(told))
+        let limit = || div().absolute().left(relative(share)).child(told);
+        fits.then(|| (limit(), (begins, begins + needs)))
     }
 
-    fn hours(&self, width: Pixels, window: &Window, cx: &App) -> Div {
+    fn hours(&self, width: Pixels, window: &mut Window, cx: &mut App) -> Div {
+        let (glance, hand) = under_the_pointer(window, cx);
+        let width = hand.wide().unwrap_or(width);
         let begins = clock(self.scale.from);
         let ends = match self.scale.ends_now {
             true => say::night::now().to_owned(),
             false => clock(self.scale.to),
         };
+        let reaches = |text: &str| {
+            let words = Script::words(face::NOTE.px()).tabular();
+            words.reaches(text, window, cx)
+        };
+        let moment = clock(self.scale.at(glance.at));
+        let needs = reaches(&moment);
+        let last = (width - needs).max(Pixels::ZERO);
+        let left = (width * glance.at - needs / 2.).clamp(Pixels::ZERO, last);
+        let told = (left.as_f32(), (left + needs).as_f32());
+        let stays = |(from, to): Spread| glance.leaves(told, (from.as_f32(), to.as_f32()));
+        let begun = (Pixels::ZERO, reaches(&begins));
+        let ended = (width - reaches(&ends), width);
         let limit = self.limit(width, [&begins, &ends], window, cx);
+        let limit = limit.map(|(limit, spread)| limit.opacity(stays(spread)));
+        let moment = glance.is_seen().then(|| {
+            let moment = SharedString::from(moment);
+            div()
+                .id(ids::HOME_NIGHT_MOMENT)
+                .absolute()
+                .left(left)
+                .tabular()
+                .text_color(cx.theme().muted_foreground)
+                .opacity(glance.words())
+                .child(moment.clone())
+                .test_text(moment)
+        });
+        let track = div()
+            .id(ids::HOME_NIGHT_HOURS)
+            .absolute()
+            .inset_0()
+            .child(hand.track());
         h_flex()
             .relative()
             .h(size::META_LINE)
             .justify_between()
             .type_note()
             .text_color(fill::idle(cx))
-            .child(SharedString::from(begins))
+            .child(track.test_support())
+            .child(
+                div()
+                    .opacity(stays(begun))
+                    .child(SharedString::from(begins)),
+            )
             .children(limit)
-            .child(SharedString::from(ends))
+            .child(div().opacity(stays(ended)).child(SharedString::from(ends)))
+            .children(moment)
     }
 
     fn spent(
@@ -103,8 +151,8 @@ impl Top {
         cockpit: &Entity<Cockpit>,
         away: &Away,
         columns: Columns,
-        window: &Window,
-        cx: &App,
+        window: &mut Window,
+        cx: &mut App,
     ) -> AnyElement {
         let hours = self.hours(scale_width(columns), window, cx);
         let line = || h_flex().flex_none().h(size::META_LINE);

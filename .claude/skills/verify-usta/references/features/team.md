@@ -7,7 +7,7 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 - `team-tab`: a tab that comes with the first helpers.
 - `team-member`: a click opens the task, steps, report and files of one agent. Its report and the reason it fell stand once, not again under `Messages`. One that failed says there why it fell and what comes next; when nobody leads it any more, `Ask to start again` writes a request for the main agent into the message box and sends nothing.
 - `team-answer`: answers a request of a helper beside the list.
-- `team-score`: the whole window as bars over time.
+- `team-score`: the whole window as bars over time. The pointer over the bars shows its moment on the ruler and turns nothing back.
 - `team-past`: pulling the line back shows how the work went.
 - `team-messages`: what the agents wrote to each other.
 - `team-shared-file`: names a file that two of them changed.

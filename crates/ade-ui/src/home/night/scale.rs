@@ -61,6 +61,11 @@ impl Scale {
         (passed / whole).clamp(0., 1.)
     }
 
+    pub(super) fn at(&self, share: f32) -> DateTime<Utc> {
+        let passed = (self.to - self.from).num_seconds() as f32 * share.clamp(0., 1.);
+        self.from + TimeDelta::seconds(passed as i64)
+    }
+
     pub(super) fn part(&self, from: DateTime<Utc>, to: DateTime<Utc>) -> Part {
         Part {
             from: self.share(from),
@@ -105,6 +110,7 @@ mod tests {
         assert_eq!((scale.from, scale.to), (at(0), at(100)));
         assert_eq!(scale.share(at(50)), 0.5);
         assert_eq!(scale.share(at(300)), 1.);
+        assert_eq!((scale.at(0.5), scale.at(7.)), (at(50), at(100)));
         assert_eq!(scale.limits, [(at(20), at(60))], "one wait, told once");
         assert_eq!(scale.longest_limit(), Some((at(20), at(60))));
         assert_eq!(scale.part(at(10), at(20)), Part { from: 0.1, to: 0.2 });

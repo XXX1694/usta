@@ -46,7 +46,7 @@ impl Hover {
     }
 }
 
-fn hovering(
+pub(crate) fn hovering(
     id: &ElementId,
     window: &mut Window,
     cx: &mut App,

@@ -48,6 +48,7 @@ mod folio;
 mod forge;
 mod format;
 pub mod gallery;
+mod glance;
 pub mod glass;
 pub mod hearing;
 mod hints;

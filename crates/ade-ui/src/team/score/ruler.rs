@@ -24,6 +24,16 @@ fn away_from(line: f32, at: f32, lanes: Lanes) -> f32 {
     ((away - team::CLOCK_ROOM.points()) / team::FADES).clamp(0.0, 1.0)
 }
 
+fn beside_the_line(line: f32, at: f32, lanes: Lanes) -> f32 {
+    let apart = (team::CLOCK_ROOM.points() + team::FADES) / lanes.wide();
+    let has_room_after = line + apart <= 1.0;
+    match (at - line).abs() >= apart {
+        true => at,
+        false if at > line && has_room_after => line + apart,
+        false => line - apart,
+    }
+}
+
 fn hour(x: f32, told: String) -> Div {
     h_flex()
         .absolute()
@@ -39,17 +49,34 @@ fn hour(x: f32, told: String) -> Div {
 impl TeamView {
     fn hours(around: &Around<'_>, cx: &App) -> Vec<AnyElement> {
         let lanes = around.lanes;
+        let (pointed, _) = around.pointed;
+        let moment_at = beside_the_line(around.line, pointed.at, lanes);
+        let beside = |at: f32| {
+            let stands = away_from(moment_at, at, lanes);
+            1.0 - (pointed.shown * 2.0).min(1.0) * (1.0 - stands)
+        };
         let ticks = around.scale.ticks(lanes.wide()).into_iter();
         let ticks = ticks.map(|(at, length)| {
             hour(lanes.at(at), words::tick(length))
                 .text_color(fill::idle(cx))
-                .opacity(away_from(around.line, at, lanes))
+                .opacity(away_from(around.line, at, lanes) * beside(at))
                 .into_any_element()
         });
-        let passed = around.scale.at(around.line) - around.picture.began;
-        let now = hour(lanes.at(around.line), words::span(passed));
+        let told = |at: f32, stands: f32| {
+            let passed = around.scale.at(at) - around.picture.began;
+            hour(lanes.at(stands), words::span(passed))
+        };
+        let now = told(around.line, around.line);
         let now = now.text_color(cx.theme().foreground).into_any_element();
-        ticks.chain([now]).collect()
+        let moment = pointed.is_seen().then(|| {
+            told(pointed.at, moment_at)
+                .id(ids::TEAM_MOMENT)
+                .text_color(cx.theme().muted_foreground)
+                .opacity(pointed.words())
+                .test_support()
+                .into_any_element()
+        });
+        ticks.chain([now]).chain(moment).collect()
     }
 
     fn handle(around: &Around<'_>, cx: &App) -> Vec<AnyElement> {
@@ -92,7 +119,7 @@ impl TeamView {
                 .inset_0(),
             );
         let told = words::since(around.picture, around.scale.at(around.line));
-        div()
+        let ruler = div()
             .id(ids::TEAM_FILM_TRACK)
             .relative()
             .flex_none()
@@ -116,9 +143,9 @@ impl TeamView {
             .when(!self.is_held, |ruler| {
                 ruler
                     .tooltip(|window, cx| Tooltip::new(say::team::pull_it_back()).build(window, cx))
-            })
-            .test_support()
-            .into_any_element()
+            });
+        let (_, hand) = around.pointed.clone();
+        hand.follows(ruler).test_support().into_any_element()
     }
 
     pub(super) fn hand(&self, cx: &Context<Self>) -> Option<AnyElement> {
@@ -146,5 +173,24 @@ impl TeamView {
                 cx.listener(move |this, up, _, cx| lets_go(this, up, cx)),
             );
         self.is_held.then(|| hand.into_any_element())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const LANES: Lanes = Lanes {
+        left: 100.0,
+        right: 1100.0,
+    };
+
+    #[test]
+    fn the_time_under_the_pointer_never_lies_on_the_time_of_the_line() {
+        let apart = (team::CLOCK_ROOM.points() + team::FADES) / LANES.wide();
+        assert_eq!(beside_the_line(1.0, 0.4, LANES), 0.4);
+        assert_eq!(beside_the_line(1.0, 0.99, LANES), 1.0 - apart);
+        assert_eq!(beside_the_line(0.5, 0.49, LANES), 0.5 - apart);
+        assert_eq!(beside_the_line(0.5, 0.52, LANES), 0.5 + apart);
     }
 }
