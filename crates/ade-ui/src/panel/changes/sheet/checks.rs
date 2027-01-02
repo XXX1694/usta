@@ -130,7 +130,6 @@ fn runs_again(panel: &Panel, session: SessionId, cx: &Context<Panel>) -> Button 
     Button::new(ids::PR_RUN_AGAIN)
         .label(say::pr::run_again())
         .word(ink, cx)
-        .ml(-press::PAD)
         .idle(cx, rests)
         .on_click(cx.listener(move |this, _, _, cx| {
             let runs = |cockpit: &mut Cockpit, cx: &mut Context<Cockpit>| {
@@ -256,8 +255,10 @@ fn row(
     let again = is_open && is_first;
     let again = again.then(|| {
         h_flex()
+            .flex_wrap()
             .pt(space::S1)
-            .gap(space::S3)
+            .gap_x(space::S3)
+            .ml(-press::PAD)
             .child(runs_again(panel, session, cx))
             .children(lets_claude_fix(panel, session, pr, cx))
     });

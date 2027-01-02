@@ -643,7 +643,7 @@ ru = "Закончено, проверки прошли."
 
 [putting_together]
 en = "Putting it together…"
-ru = "Собирает итог…"
+ru = "Подведение итога…"
 
 [about_dollars]
 with = ["dollars"]

@@ -176,7 +176,7 @@ ru = "Пробел листает страницы, потом напечата�
 
 [working_dots]
 en = "Working…"
-ru = "Работает…"
+ru = "Выполняется…"
 
 [type_password_of_this]
 en = "Type the password of this Mac, it is not shown as you type"
@@ -1375,7 +1375,7 @@ ru = "На iPhone выключен Режим разработчика"
 
 [turn_developer_mode_on]
 en = "On the iPhone: Settings, Privacy & Security, Developer Mode. It restarts once."
-ru = "Настройки iPhone, Конфиденциальность, Режим разработчика. Телефон перезагрузится один раз."
+ru = "Настройки iPhone, Конфиденциальность и безопасность, Режим разработчика. Телефон перезагрузится один раз."
 
 [scenarios_not_read]
 en = "Usta cannot read the scenarios"

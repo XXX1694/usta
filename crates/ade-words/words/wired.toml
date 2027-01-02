@@ -140,7 +140,7 @@ ru = "Падения"
 
 [crashes_are_read]
 en = "Reading the crashes…"
-ru = "Читаю падения…"
+ru = "Чтение падений…"
 
 [no_crashes]
 en = "No crashes of this app on the iPhone"

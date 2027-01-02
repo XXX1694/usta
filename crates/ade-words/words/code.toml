@@ -567,7 +567,7 @@ ru = "Не показывать"
 
 [reads_the_project]
 en = "Reading the project…"
-ru = "Читает проект…"
+ru = "Чтение проекта…"
 
 [no_definition]
 en = "No definition found"
@@ -832,7 +832,7 @@ ru = "Всё моё"
 
 [all_theirs]
 en = "All theirs"
-ru = "Взять всё чужое"
+ru = "Всё чужое"
 
 [all_from_this_mac]
 en = "All from this Mac"

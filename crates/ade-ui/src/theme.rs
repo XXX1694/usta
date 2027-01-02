@@ -81,7 +81,9 @@ pub mod layout {
     pub const EDITS_WIDTH: Size = at(760.);
     pub const EDITS_HEIGHT: Size = at(520.);
     pub const BACK_LIST_HEIGHT: Size = at(400.);
-    pub const BACK_AROUND_THE_LIST: Size = at(260.);
+    pub const BROKE_AROUND_THE_LIST: Size = at(260.);
+    pub const BACK_AIR: Pixels = px(140.);
+    pub const BACK_WORDS: Size = at(120.);
     pub const BACK_STAYS_HEIGHT: Size = at(96.);
     pub const PALETTE_WIDTH: Size = at(640.);
     pub const PALETTE_HEIGHT: Size = at(420.);

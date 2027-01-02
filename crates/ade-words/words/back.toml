@@ -58,9 +58,13 @@ with = ["n"]
 en = "{n} more"
 ru = "Ещё {n}"
 
+[more_below]
+en = "More files below"
+ru = "Ниже ещё файлы"
+
 [too_large]
 en = "too large"
-ru = "большой"
+ru = "слишком большой"
 
 [ignored]
 en = "ignored by git"
@@ -113,12 +117,12 @@ en = "Go back, keep mine"
 ru = "Вернуть, кроме моих"
 
 [with_mine]
-en = "Go back with mine too"
-ru = "Вернуть всё"
+en = "Go back, undo mine too"
+ru = "Вернуть всё, убрав мои правки"
 
 [mine_alone]
-en = "Go back with mine too"
-ru = "Вернуть и мои"
+en = "Undo my edits"
+ru = "Убрать мои правки"
 
 [with_mine_hint]
 en = "Your text is kept. Undo brings it back."

@@ -30,7 +30,7 @@ ru = "Проверить ещё раз"
 
 [checking]
 en = "Checking…"
-ru = "Проверяет…"
+ru = "Проверка…"
 
 [not_checked]
 en = "not checked"

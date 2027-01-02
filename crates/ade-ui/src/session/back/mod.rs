@@ -1,7 +1,9 @@
 mod after;
 mod groups;
+mod list;
 mod row;
 mod sign;
+mod whole;
 
 pub(super) use row::row;
 pub(super) use sign::{explained, sign};
@@ -16,18 +18,17 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Task,
+    AnyElement, App, Context, Div, Entity, FocusHandle, ScrollHandle, SharedString, Task,
     TestSupportExt, Window, div,
 };
 
-use self::groups::{Group, group};
+use self::groups::Group;
 use crate::cockpit::{Cockpit, hour};
-use crate::commits::cut_below;
 use crate::folio::parted;
 use crate::ids;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, size, space, waits};
+use crate::tokens::{Type, press, radius, space, waits};
 use crate::words::Words as _;
 
 const MOST_OF_A_NOTE: usize = 60;
@@ -320,36 +321,6 @@ impl Back {
         parted(answers, Some(cancel(say::back::cancel())))
     }
 
-    fn listed(
-        &self,
-        groups: impl Iterator<Item = impl IntoElement>,
-        around: Pixels,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Div {
-        let room = window.viewport_size().height - around;
-        let most = room
-            .min(layout::BACK_LIST_HEIGHT.px())
-            .max(size::ROW_XL.px());
-        let below = self.scroll.max_offset().y + self.scroll.offset().y;
-        let is_cut = (below > Pixels::ZERO).then(|| cut_below(cx));
-        div()
-            .relative()
-            .w_full()
-            .child(
-                v_flex()
-                    .id(ids::BACK_LIST)
-                    .w_full()
-                    .max_h(most)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .gap(space::S4)
-                    .children(groups)
-                    .test_support(),
-            )
-            .children(is_cut)
-    }
-
     fn body(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let quiet = |words: SharedString| {
             div()
@@ -367,21 +338,7 @@ impl Back {
             Sight::Seen(seen) if seen.is_nothing() => return None,
             Sight::Seen(seen) => seen,
         };
-        let at = hour(self.point.taken_at);
-        let drawn = |kind: Group| group(kind, seen, &at, self.unfolded.contains(&kind), cx);
-        let groups = Group::SCROLLED.into_iter().filter_map(drawn);
-        let stays = drawn(Group::Stay).map(|stays| {
-            div()
-                .id(ids::BACK_STAYS)
-                .w_full()
-                .max_h(layout::BACK_STAYS_HEIGHT)
-                .overflow_y_scroll()
-                .child(stays)
-        });
-        let around = match seen.stay.is_empty() {
-            true => layout::BACK_AROUND_THE_LIST.px(),
-            false => layout::BACK_AROUND_THE_LIST + layout::BACK_STAYS_HEIGHT.px(),
-        };
+        let (list, stays) = self.files(seen, window, cx);
         let news = self.changed_at.map(|_| {
             div()
                 .id(ids::BACK_CHANGED)
@@ -393,7 +350,7 @@ impl Back {
             .w_full()
             .gap(space::S4)
             .children(news)
-            .child(self.listed(groups, around, window, cx))
+            .child(list)
             .children(stays)
             .child(self.told(seen, cx));
         Some(body.into_any_element())

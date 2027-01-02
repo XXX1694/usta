@@ -236,7 +236,7 @@ ru = "Готовится"
 
 [puts_settings_back]
 en = "Puts the settings back"
-ru = "Возвращает настройки"
+ru = "Возврат настроек…"
 
 [did_not_begin]
 en = "Did not begin"
