@@ -174,7 +174,7 @@ fn a_reader_of_the_screen_hears_everybody() {
 }
 
 #[test]
-fn the_narrowest_line_keeps_who_waits_and_who_failed() {
+fn the_narrowest_line_counts_who_waits_who_works_and_who_failed() {
     use Standing::*;
     let _here = here(Tongue::Russian);
     let crew = crew(&[
@@ -183,13 +183,18 @@ fn the_narrowest_line_keeps_who_waits_and_who_failed() {
         ("Тестер", Failed),
     ]);
     assert_eq!(
-        whole_of(&crew, Form::Asking),
-        "Сборщик 2 | ждёт вас | 1 не справился"
+        whole_of(&crew, Form::Least),
+        "Сборщик 2 | ждёт вас. 1 работает | 1 не справился",
+        "the name of the one that failed goes first"
     );
     assert_eq!(
-        whole_of(&crew, Form::Unnamed),
-        "1 агент | ждёт вас | 1 не справился"
+        whole_of(&crew, Form::Counted),
+        "1 ждёт вас, 1 работает | 1 не справился"
     );
+    for form in Form::FROM_THE_WIDEST {
+        let told = whole_of(&crew, form);
+        assert!(told.contains("работает"), "{form:?}: {told}");
+    }
 }
 
 fn whole_of(crew: &[Named], form: Form) -> String {

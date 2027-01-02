@@ -91,6 +91,23 @@ fn leaves_whole(part: Div) -> Div {
         )
 }
 
+fn arrow_of(toggle: &Toggle) -> AnyElement {
+    let (open, ringed) = (toggle.open, toggle.ringed);
+    div()
+        .flex_none()
+        .when(!open && !ringed, |arrow| {
+            arrow
+                .invisible()
+                .group_hover(ROW_GROUP, |arrow| arrow.visible())
+        })
+        .child(inline_icon(if open {
+            IconName::ChevronDown
+        } else {
+            IconName::ChevronRight
+        }))
+        .into_any_element()
+}
+
 pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyElement {
     let theme = cx.theme();
     let (quiet, bright, ring) = (theme.muted_foreground, theme.foreground, theme.ring);
@@ -105,7 +122,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         tint,
         label,
         parts,
-        extra,
+        mut extra,
         said,
         toggle,
         yields,
@@ -124,6 +141,11 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         })
         .into_any_element();
     let (beside, inline) = sheet.placed(sign);
+    let arrow = toggle.as_ref().map(arrow_of);
+    let (after, arrow) = match parts.len() {
+        0 | 1 => (Vec::new(), arrow),
+        _ => (extra.take().into_iter().chain(arrow).collect(), None),
+    };
     let rest = match parts.len() {
         0 | 1 => (!label.text.is_empty()).then(|| {
             quiet_part(label.text.clone())
@@ -132,7 +154,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
                 })
                 .into_any_element()
         }),
-        _ => Some(line_parts::drawn(key, parts, label.text.clone())),
+        _ => Some(line_parts::drawn(key, parts, label.text.clone(), after)),
     };
     let body = h_flex()
         .id(id)
@@ -178,11 +200,6 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
                 open,
                 ringed,
             } = toggle;
-            let arrow = inline_icon(if open {
-                IconName::ChevronDown
-            } else {
-                IconName::ChevronRight
-            });
             sheet.row(
                 beside,
                 body.cursor_pointer()
@@ -192,16 +209,7 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
                     .hover(move |style| style.bg(hover))
                     .when(ringed, |row| row.shadow(inner_ring(ring)))
                     .on_click(cx.listener(move |this, _, _, cx| this.toggle(key, ix, cx)))
-                    .child(
-                        div()
-                            .flex_none()
-                            .when(!open && !ringed, |arrow| {
-                                arrow
-                                    .invisible()
-                                    .group_hover(ROW_GROUP, |arrow| arrow.visible())
-                            })
-                            .child(arrow),
-                    )
+                    .children(arrow)
                     .test_support(),
             )
         }
