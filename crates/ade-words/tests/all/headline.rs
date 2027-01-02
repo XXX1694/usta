@@ -9,7 +9,7 @@ fn in_russian(say: fn(usize) -> String) -> [String; 9] {
 #[test]
 fn every_count_in_the_sentence_of_home_has_its_form() {
     assert_eq!(
-        in_russian(|n| home::need_you(n)),
+        in_russian(home::need_you),
         [
             "Ноль сессий ждут вас.",
             "Одна сессия ждёт вас.",
@@ -23,7 +23,7 @@ fn every_count_in_the_sentence_of_home_has_its_form() {
         ]
     );
     assert_eq!(
-        in_russian(|n| home::are_ready(n)),
+        in_russian(home::are_ready),
         [
             "Готово ноль.",
             "Готова одна.",
@@ -37,7 +37,7 @@ fn every_count_in_the_sentence_of_home_has_its_form() {
         ]
     );
     assert_eq!(
-        in_russian(|n| home::are_not_sent(n)),
+        in_russian(home::are_not_sent),
         [
             "Не отправлено ноль.",
             "Не отправлена одна.",
@@ -51,7 +51,7 @@ fn every_count_in_the_sentence_of_home_has_its_form() {
         ]
     );
     assert_eq!(
-        in_russian(|n| home::away_ready(n)),
+        in_russian(home::away_ready),
         [
             "ноль готово",
             "одна готова",
@@ -65,7 +65,7 @@ fn every_count_in_the_sentence_of_home_has_its_form() {
         ]
     );
     assert_eq!(
-        in_russian(|n| home::away_failed(n)),
+        in_russian(home::away_failed),
         [
             "ноль не вышло",
             "одна не вышла",
@@ -94,9 +94,9 @@ fn what_works_and_what_is_in_the_queue_takes_any_count() {
         "25",
     ];
     let works = counts.map(|count| format!("{count} в работе."));
-    assert_eq!(in_russian(|n| home::at_work(n)), works);
+    assert_eq!(in_russian(home::at_work), works);
     let queued = counts.map(|count| format!("{count} в очереди."));
-    assert_eq!(in_russian(|n| queue::so_many_in_the_queue(n)), queued);
+    assert_eq!(in_russian(queue::so_many_in_the_queue), queued);
 }
 
 #[test]
