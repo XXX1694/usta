@@ -44,7 +44,7 @@ pub(super) fn end(cockpit: &Entity<Cockpit>, id: SessionId, window: &mut Window,
         return;
     };
     match ask_to_end(view.ending(id, cx)) {
-        Some(note) => ask_and_end(cockpit, &session, note, After::Stays, window, cx),
+        Some(work) => ask_and_end(cockpit, &session, Some(work), After::Stays, window, cx),
         None => After::Stays.ends(cockpit, id, cx),
     }
 }
@@ -77,7 +77,7 @@ pub(crate) fn end_and_put_away(
         return;
     };
     match ask_to_end(view.ending(id, cx)) {
-        Some(note) => ask_and_end(cockpit, &session, note, After::IsPutAway, window, cx),
+        Some(work) => ask_and_end(cockpit, &session, Some(work), After::IsPutAway, window, cx),
         None => After::IsPutAway.ends(cockpit, id, cx),
     }
 }
@@ -99,20 +99,24 @@ pub(crate) fn end_after_a_question(
     let Some(session) = view.known_session(id) else {
         return;
     };
-    let note = ask_to_end(view.ending(id, cx));
-    let note = note.unwrap_or_else(|| what_stays(view, id).to_owned());
-    ask_and_end(cockpit, &session, note, After::Stays, window, cx);
+    let work = ask_to_end(view.ending(id, cx));
+    ask_and_end(cockpit, &session, work, After::Stays, window, cx);
 }
 
 fn ask_and_end(
     cockpit: &Entity<Cockpit>,
     session: &TaskSession,
-    note: String,
+    work: Option<String>,
     after: After,
     window: &mut Window,
     cx: &mut App,
 ) {
     let id = session.id;
+    let stays = what_stays(cockpit.read(cx), id);
+    let note = match work {
+        Some(work) => format!("{work} {stays}"),
+        None => stays.to_owned(),
+    };
     let question = Question {
         title: say::session_menu::end_title(session.shown_title()).into(),
         note: note.into(),
