@@ -1,6 +1,7 @@
 mod bars;
 pub(crate) mod picture;
 mod rung;
+mod said;
 mod scale;
 mod top;
 mod work;
@@ -8,6 +9,7 @@ mod work;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use ade_core::timeline::file_name;
 use ade_core::{QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch, time};
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
@@ -19,11 +21,13 @@ use super::sections::{Fold, Item, Unfolded};
 use crate::cockpit::{Absence, Cockpit};
 use crate::glance::{Glance, Hand, glance};
 use crate::ids;
+use crate::queue::morning;
 use crate::surface::Joint;
 use crate::tokens::{home, night};
 use scale::{Scale, end};
 
 pub(super) use rung::Rung;
+pub(super) use said::{beside_a_button, holds};
 pub(super) use top::Top;
 
 const LEAST: usize = 2;
@@ -75,7 +79,7 @@ pub(super) fn opened(window: &mut Window, cx: &mut App) -> Entity<Option<QueueTa
     window.use_keyed_state(ids::HOME_NIGHT_OPENED, cx, |_, _| None)
 }
 
-fn under_the_pointer(window: &mut Window, cx: &mut App) -> (Glance, Hand) {
+pub(super) fn under_the_pointer(window: &mut Window, cx: &mut App) -> (Glance, Hand) {
     glance(&ids::HOME_NIGHT_GLANCE.into(), window, cx)
 }
 
@@ -122,12 +126,25 @@ impl Ladder {
         let sessions = sessions.filter_map(|(task, _)| task.session_id).collect();
         let open = *opened(window, cx).read(cx);
         let view = cockpit.read(cx);
+        let queued = view.state().queue();
+        let over = tasks.iter().filter(|(task, _)| task.step.is_over());
+        let files = over.filter_map(|(task, _)| {
+            let morning = queued.morning(task.id).map(|morning| &**morning);
+            morning::secret(morning).map(file_name)
+        });
+        let said = said::wide(files, columns, window, cx);
         let rungs = tasks.iter().map(|(task, runs)| {
             let is_open = open == Some(task.id);
-            Rung::of((task, runs), &scale, columns, is_open, view)
+            Rung::of(
+                (task, runs),
+                &scale,
+                (columns, said),
+                is_open,
+                (view, window, cx),
+            )
         });
         let rungs = rungs.collect();
-        let top = Top::of(scale, away.when(), columns.leaf);
+        let top = Top::of(scale, away.when(), (columns.leaf, said));
         Some(Self {
             rungs,
             top,

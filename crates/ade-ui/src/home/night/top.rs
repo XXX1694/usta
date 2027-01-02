@@ -26,26 +26,32 @@ pub(in crate::home) struct Top {
     scale: Rc<Scale>,
     title: &'static str,
     leaf: Leaf,
+    said: Pixels,
 }
 
 pub(super) fn clock(at: DateTime<Utc>) -> String {
     at.with_timezone(&Local).format("%H:%M").to_string()
 }
 
-fn scale_width(columns: Columns) -> Pixels {
+fn scale_width(columns: Columns, said: Pixels) -> Pixels {
     match columns.leaf {
-        Leaf::Annotated => columns.text - name_wide(columns.text) - night::SAID - space::S4 * 2.,
+        Leaf::Annotated => columns.text - name_wide(columns.text) - said - space::S4 * 2.,
         Leaf::Plain => night::SCALE_NARROW.px(),
     }
 }
 
 impl Top {
-    pub(super) fn of(scale: Rc<Scale>, when: When, leaf: Leaf) -> Self {
+    pub(super) fn of(scale: Rc<Scale>, when: When, (leaf, said): (Leaf, Pixels)) -> Self {
         let title = match when {
             When::Overnight => say::night::night(),
             When::Away | When::Lately => say::home::while_away(),
         };
-        Self { scale, title, leaf }
+        Self {
+            scale,
+            title,
+            leaf,
+            said,
+        }
     }
 
     pub(in crate::home) fn height() -> Pixels {
@@ -138,9 +144,9 @@ impl Top {
     ) -> Option<SharedString> {
         let script = Script::words(face::NOTE.px());
         let reaches = |text: &str| script.reaches(text, window, cx);
-        let beside = night::SCALE_NARROW + night::SAID_SHORTLY;
+        let beside = night::SCALE_NARROW.px() + self.said;
         let gaps = space::S4 * 2. + space::S2;
-        let room = columns.text - beside.px() - gaps - reaches(self.title);
+        let room = columns.text - beside - gaps - reaches(self.title);
         let ways = away.spans(cockpit.read(cx))?.into_iter();
         let mut ways = ways.filter(|way| reaches(way) <= room);
         ways.next().map(SharedString::from)
@@ -154,7 +160,7 @@ impl Top {
         window: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let hours = self.hours(scale_width(columns), window, cx);
+        let hours = self.hours(scale_width(columns, self.said), window, cx);
         let line = || h_flex().flex_none().h(size::META_LINE);
         let title = line().pl(space::S1).child(self.title);
         let ends = |width: Pixels| line().w(width).justify_end();
@@ -163,11 +169,7 @@ impl Top {
             Leaf::Annotated => body
                 .child(title.w(name_wide(columns.text)))
                 .child(hours.flex_1())
-                .child(ends(night::SAID.px()).children(away.beside_the_title(
-                    cockpit,
-                    &|_| true,
-                    cx,
-                ))),
+                .child(ends(self.said).children(away.beside_the_title(cockpit, &|_| true, cx))),
             Leaf::Plain => {
                 let spent = self.spent(away, cockpit, columns, window, cx);
                 body.child(
@@ -179,7 +181,7 @@ impl Top {
                         .children(spent.map(|spent| div().tabular().child(spent))),
                 )
                 .child(hours.flex_none().w(night::SCALE_NARROW))
-                .child(ends(night::SAID_SHORTLY.px()).children(away.marks(cockpit, cx)))
+                .child(ends(self.said).children(away.marks(cockpit, cx)))
             }
         };
         div()

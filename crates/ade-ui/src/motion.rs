@@ -125,6 +125,10 @@ impl Reveal {
         self.open || self.edge.opened > 0.0
     }
 
+    pub fn opened(&self) -> f32 {
+        self.edge.opened
+    }
+
     fn inked(&self, body: impl IntoElement) -> AnyElement {
         if self.edge.words >= 1.0 {
             return body.into_any_element();

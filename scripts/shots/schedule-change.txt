@@ -1,4 +1,6 @@
-# only 1440x900-en
+# only 1440x900-en 880x640-ru
 # scene queue
+scroll id:home-scroll 0 -2000 pixel
+wait 700
 click id:routine-00000000-0000-0000-0000-0000000002e4
 wait 1200
