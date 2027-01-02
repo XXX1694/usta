@@ -18,10 +18,6 @@ use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
-const SETUP_EXAMPLE: &str = "npm install";
-const DEV_EXAMPLE: &str = "npm run dev";
-const PREVIEW_EXAMPLE: &str = "http://localhost:3000";
-
 pub(super) struct RunFields {
     setup: Entity<InputState>,
     dev: Entity<InputState>,
@@ -32,9 +28,9 @@ pub(super) struct RunFields {
 impl RunFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            setup: field(|| SETUP_EXAMPLE, window, cx),
-            dev: field(|| DEV_EXAMPLE, window, cx),
-            preview: field(|| PREVIEW_EXAMPLE, window, cx),
+            setup: field(say::project::setup_example, window, cx),
+            dev: field(say::project::dev_example, window, cx),
+            preview: field(say::project::preview_example, window, cx),
             filled: None,
         }
     }

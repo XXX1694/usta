@@ -10,7 +10,7 @@ ru = "До вашего первого сообщения Claude читает о
 [yours_are]
 with = ["yours"]
 en = "{yours} of them yours."
-ru = "из них ваших {yours}."
+ru = "из них ваших {yours}."
 
 [known_after_the_first]
 en = "How much Claude reads at the start is known after the first session"

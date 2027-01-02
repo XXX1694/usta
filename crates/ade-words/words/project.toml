@@ -170,14 +170,6 @@ ru = "Агенты"
 en = "Skills"
 ru = "Навыки"
 
-[agent]
-en = "Agent"
-ru = "Агент"
-
-[skill]
-en = "Skill"
-ru = "Навык"
-
 [remove_agent]
 en = "Delete agent"
 ru = "Удалить агента"
@@ -193,10 +185,6 @@ ru = "Добавить из библиотеки"
 [all_of_it_is]
 en = "All of it is here"
 ru = "Всё уже здесь"
-
-[new]
-en = "New"
-ru = "Новый"
 
 [edit]
 en = "Edit"
@@ -524,3 +512,15 @@ ru = "Запускаются, когда агент закончит"
 with = ["file"]
 en = "Usta made {file} for itself, and git does not see it."
 ru = "Usta создала для себя {file}, git его не видит."
+
+[setup_example]
+en = "e.g. npm install"
+ru = "например, npm install"
+
+[dev_example]
+en = "e.g. npm run dev"
+ru = "например, npm run dev"
+
+[preview_example]
+en = "e.g. http://localhost:3000"
+ru = "например, http://localhost:3000"

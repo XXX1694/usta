@@ -72,7 +72,7 @@ pub fn kit_add(kind: KitKind) -> &'static str {
 }
 
 pub fn check_name(name: &str) -> ElementId {
-    scoped("check-name", name.to_owned())
+    scoped("check-title", name.to_owned())
 }
 
 pub fn kit_row(kind: &'static str, name: &str) -> ElementId {
