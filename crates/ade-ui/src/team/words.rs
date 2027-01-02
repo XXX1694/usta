@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use ade_core::deeds::SHELL_TOOL;
 use ade_core::team::{Answer, Member, What};
-use ade_core::{Cause, Party, Picture, RowLabel, Standing, Trouble, Wish, Word, WordKind};
+use ade_core::{Cause, EventId, Party, Picture, RowLabel, Standing, Trouble, Wish, Word, WordKind};
 use ade_words::{self as say, figures};
 use chrono::{DateTime, TimeDelta, Utc};
 
@@ -68,6 +68,12 @@ pub(super) fn report(member: &Member) -> Option<String> {
     let report = member.report().map(|(_, text)| text);
     let told = report.or(member.said()).map(first_words);
     told.filter(|told| !told.is_empty())
+}
+
+pub(super) fn step_now(member: &Member) -> Option<EventId> {
+    let says_a_step = member.standing() == Standing::Works && !member.is_one_of_several();
+    member.doing().filter(|_| says_a_step)?;
+    member.latest().map(|entry| entry.id)
 }
 
 fn does(member: &Member, cast: &Cast) -> String {
@@ -317,7 +323,12 @@ fn lines(text: &str, width: f32) -> usize {
 pub(super) fn urgent_lines(member: &Member, picture: &Picture, width: f32) -> usize {
     let told = urgent(member, picture, Some(SHELL_TOOL));
     told.map_or(0, |told| {
-        lines(&told.whole(), width).clamp(1, told.most_lines())
+        let in_one_row = lines(&told.whole(), width);
+        let rows = match &told.command {
+            Some(command) if in_one_row > 1 => lines(&told.told, width) + lines(command, width),
+            _ => in_one_row,
+        };
+        rows.clamp(1, told.most_lines())
     })
 }
 

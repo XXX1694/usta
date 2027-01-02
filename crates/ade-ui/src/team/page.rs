@@ -259,7 +259,9 @@ impl TeamView {
                     .child(SharedString::from(asked)),
             )
         });
-        let taken = team.steps_of(key, eye.at);
+        let told_above = words::step_now(member);
+        let mut taken = team.steps_of(key, eye.at);
+        taken.retain(|entry| Some(entry.id) != told_above);
         let hidden = taken.len().saturating_sub(MOST_STEPS);
         let steps: Vec<AnyElement> = taken[hidden..]
             .iter()
