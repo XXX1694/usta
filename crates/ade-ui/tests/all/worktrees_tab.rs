@@ -5,8 +5,11 @@ use gpui_kit::{TestAppContext, VisualTestContext};
 
 use crate::support::repo::{commit_all, write};
 use crate::support::settings::click;
+use crate::support::wakeups::pass;
 use crate::support::yard::{branch_of, desk};
 use crate::support::{frame, open, wait_until};
+
+const FOLDS: usize = 40;
 
 #[gpui_kit::test]
 fn the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused(cx: &mut TestAppContext) {
@@ -70,7 +73,18 @@ fn the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused(cx: &mut 
     cx.update(|window, _| {
         assert!(window.find(ids::worktree(1)).visible());
         assert!(window.find(ids::fault(ids::WORKTREE)).visible());
+        assert!(window.try_find(ids::worktree_told(1)).is_none());
     });
+    click(ids::worktree_opens(1), cx);
+    pass(FOLDS, cx);
+    cx.update(|window, _| {
+        for act in [ids::worktree_session(1), ids::worktree_folder(1)] {
+            assert!(window.find(act).visible(), "the row opens in its place");
+        }
+    });
+    click(ids::worktree_opens(1), cx);
+    pass(FOLDS, cx);
+    cx.update(|window, _| assert!(window.try_find(ids::worktree_told(1)).is_none()));
 
     click(ids::WORKTREES_TIDY, cx);
     wait_until(cx, "the list to be read again", |cx| {

@@ -11,6 +11,7 @@ use super::bases::bases;
 use super::left_behind::taken_out;
 use super::limits::picked;
 use super::lost::{Lies, lost_variant};
+use super::unfolded::whole;
 use crate::choice::{Hang, Options, choice};
 use crate::cockpit::{LeftBehind, ProjectSetup, SlotRow, Worktrees};
 use crate::dialogs::{Question, Weight, ask};
@@ -20,7 +21,7 @@ use crate::format::disk;
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
 use crate::session::along::named;
-use crate::tokens::{Type, leaf as paper, space, width};
+use crate::tokens::{Type, leaf as paper, size, space, width};
 use crate::words::Words as _;
 
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
@@ -45,7 +46,7 @@ fn state_of(row: &SlotRow) -> String {
 }
 
 fn slot_row(
-    view: &ProjectView,
+    (view, window): (&ProjectView, &Window),
     project: ProjectId,
     base: Option<&str>,
     row: &SlotRow,
@@ -77,6 +78,7 @@ fn slot_row(
         .branch
         .clone()
         .unwrap_or_else(|| say::project::no_branch().to_owned());
+    let spoken = [&*branch, &*holder].join(", ");
     let words = v_flex()
         .flex_1()
         .min_w_0()
@@ -91,9 +93,14 @@ fn slot_row(
     let lies = lost_variant(cockpit, row.slot.holder.as_deref());
     let state = lies.as_ref().map_or_else(|| state_of(row), Lies::told);
     let mergeable = mergeable && lies.is_none();
-    page::entry(ids::worktree(index))
+    let place = (project, index);
+    let told = view.told_of_the_copy(place, row, window, cx);
+    let head = h_flex()
+        .w_full()
+        .min_h(size::ROW_XL)
+        .py(space::S1)
         .gap(space::S4)
-        .child(words)
+        .child(view.opens_the_copy(place, (spoken, words), cx))
         .child(page::hint(state, cx).min_w_0().truncate())
         .children(lies.and_then(|lies| lies.answers(&view.cockpit, cx)))
         .when(mergeable, |line| {
@@ -125,7 +132,8 @@ fn slot_row(
                 .flex_none()
                 .w(width::FIGURE)
                 .text_right(),
-        )
+        );
+    whole(row, head, told)
 }
 
 fn limit_row(
@@ -209,7 +217,7 @@ fn tidying(project: ProjectId, cx: &Context<ProjectView>) -> impl IntoElement {
 }
 
 pub(super) fn worktrees_tab(
-    view: &ProjectView,
+    (view, window): (&ProjectView, &Window),
     project: ProjectId,
     setup: &ProjectSetup,
     leaf: Leaf,
@@ -237,7 +245,7 @@ pub(super) fn worktrees_tab(
     let rows = known
         .slots
         .iter()
-        .map(|row| slot_row(view, project, base, row, cx))
+        .map(|row| slot_row((view, window), project, base, row, cx))
         .chain(none);
     let along = files_that_go_along(project, &known, cx);
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
