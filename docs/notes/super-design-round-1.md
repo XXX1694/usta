@@ -14,7 +14,7 @@
 - On a morning after a night with a failed step the sentence of Home counts that step and the capsule of the lane does not. The capsule now has no number on such a morning. The strip still counts the sessions that wait and not the steps of the night, as before.
 - All good tasks of a night used to fold away in a low window and leave the hours over nothing. A night folds only while one of its tasks stays in sight.
 - The drawing of the night from before the line of work, and its empty lane for signs, are gone.
-- The folder of a demo scene lies in the temporary folder of macOS, which deletes single files after three days and left a `.git` without its objects; `stage/table.rs` took that for a whole project for ever. It now asks git whether the folder holds together, and lays it aside first and moves it into place.
+- The folder of a demo scene lies in the temporary folder of macOS, which deletes single files after three days and left a `.git` without its objects; `stage/table.rs` took that for a whole project for ever. It now asks git whether the folder holds together, and lays it aside first and moves it into place. The folder has an author of its own, so the scene also stands on a Mac where git knows nobody.
 
 ## Design
 

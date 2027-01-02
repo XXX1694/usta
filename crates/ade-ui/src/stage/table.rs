@@ -156,6 +156,8 @@ impl Table {
         let git = find_program("git", &[]).ok_or(io::ErrorKind::NotFound)?;
         let hand = Hand { git, folder };
         hand.does(&["init", "--quiet", "--initial-branch=main"])?;
+        hand.does(&["config", "user.name", "Usta"])?;
+        hand.does(&["config", "user.email", "usta@example.invalid"])?;
         for (name, text) in OTHERS {
             hand.writes(name, text)?;
         }
