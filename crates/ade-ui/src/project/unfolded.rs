@@ -160,6 +160,7 @@ impl ProjectView {
         let body = h_flex()
             .id(id)
             .w_full()
+            .pt(space::S1)
             .pb(space::S3)
             .gap(space::S4)
             .child(lines(cockpit, row, cx))
