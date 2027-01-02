@@ -391,6 +391,6 @@ fn many_servers_are_counted_and_two_are_named() {
         "Used Memory 2 times"
     );
     assert_eq!(used(&["figma: whoami"]), "Used Memory and Figma");
-    assert_eq!(used(&["jira: search"]), "Used 3 services");
-    assert_eq!(used(&["Skill"]), "Used 3 services and 1 tool");
+    assert_eq!(used(&["jira: search"]), "Used 3 servers");
+    assert_eq!(used(&["Skill"]), "Used 3 servers and 1 tool");
 }

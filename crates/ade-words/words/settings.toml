@@ -579,7 +579,7 @@ ru = "Работать с закрытой крышкой"
 
 [lid_closed_line]
 en = "In a bag: may stay awake"
-ru = "Не в сумке: может не уснуть"
+ru = "В сумке может не уснуть"
 
 [lid_closed_more]
 en = "More"
@@ -587,7 +587,7 @@ ru = "Подробнее"
 
 [lid_closed_does]
 en = "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute it leaves the lid to macOS again: {back}."
-ru = "Пока агент работает, Usta просит macOS не засыпать от закрытой крышки. Не позже минуты крышка снова на усмотрении macOS: {back}."
+ru = "Пока агент работает, Usta просит macOS не засыпать от закрытой крышки. Не позже чем через минуту крышку снова решает macOS: {back}."
 with = ["back"]
 
 [lid_back_with_a_display]

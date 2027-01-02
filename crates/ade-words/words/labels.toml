@@ -83,8 +83,8 @@ ru = "{one} и {other}"
 
 [services]
 with = ["n: count"]
-en = { one = "{n} service", other = "{n} services" }
-ru = { one = "{n} сервис", few = "{n} сервиса", many = "{n} сервисов" }
+en = { one = "{n} server", other = "{n} servers" }
+ru = { one = "{n} сервер", few = "{n} сервера", many = "{n} серверов" }
 
 [used]
 with = ["what"]
