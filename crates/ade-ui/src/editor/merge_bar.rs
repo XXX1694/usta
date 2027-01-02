@@ -21,6 +21,7 @@ pub(super) struct Shown<'a> {
     pub(super) has_an_agent_at_work: bool,
     pub(super) is_at_an_open_file: bool,
     pub(super) has_unsaved: bool,
+    pub(super) asks: String,
 }
 
 pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement + use<> {
@@ -31,6 +32,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
         has_an_agent_at_work,
         is_at_an_open_file,
         has_unsaved,
+        ref asks,
     } = *shown;
     let rests = is_busy || has_an_agent_at_work;
     let is_whole = merging.is_whole();
@@ -47,7 +49,7 @@ pub(super) fn bar(shown: &Shown<'_>, cx: &Context<CodePage>) -> impl IntoElement
             page.asks_to_give_up_the_merge(session, window, cx);
         }));
     let asks = Button::new(ids::MERGE_ASK)
-        .label(say::next::ask_to_resolve())
+        .label(asks.clone())
         .control(cx)
         .on_click(cx.listener(move |page, _, window, cx| {
             page.gives_the_merge_to_the_agent(session, window, cx);

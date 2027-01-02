@@ -17,7 +17,7 @@ One window of glass: a strip of capsules on top and two islands under it, a midd
 
 - `cmd-j` for the panel, or its doors `id:strip-panel` and `id:session-panel-toggle`. On Home the same key and door turn the overview.
 - `cmd-b` or `id:strip-projects` for the list of projects.
-- The button at the end of the tabs of the panel, or `Open the panel in a window` in the palette. Where the names of the tabs need all the room, as in Kazakh at 880 wide, the button gives way and the palette stays.
+- The button at the end of the tabs of the panel, or `Open the panel in a window` in the palette. The button always stands there. Tabs that have no room, as in Kazakh at 880 wide, go into `…` before it (`id:panel-tabs-more`), and the chosen tab is never one of them.
 - Drag the edge of a column, a double click puts it back.
 
 ## Driving it with the driver

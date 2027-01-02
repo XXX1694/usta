@@ -9,6 +9,7 @@ pub enum Note {
     Reading,
     Empty,
     NoAccess,
+    NotThere,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -36,13 +37,14 @@ pub enum Folder {
     Reading,
     Read(Arc<[Entry]>),
     Shut,
+    Gone,
 }
 
 impl Folder {
     fn count(&self) -> usize {
         match self {
             Self::Read(entries) => entries.len(),
-            Self::Reading | Self::Shut => 1,
+            Self::Reading | Self::Shut | Self::Gone => 1,
         }
     }
 }
@@ -145,7 +147,7 @@ impl Model {
                     let open = entries.iter().filter(|entry| self.is_open_here(entry));
                     folders.extend(open.map(|entry| entry.path.to_path_buf()));
                 }
-                Some(Folder::Reading | Folder::Shut) => {}
+                Some(Folder::Reading | Folder::Shut | Folder::Gone) => {}
             }
         }
         wanted
@@ -188,6 +190,10 @@ impl Model {
             Some(Folder::Read(entries)) => entries,
             Some(Folder::Shut) => {
                 rows.push(plain(folder, depth, Kind::Note(Note::NoAccess)));
+                return;
+            }
+            Some(Folder::Gone) => {
+                rows.push(plain(folder, depth, Kind::Note(Note::NotThere)));
                 return;
             }
             Some(Folder::Reading) | None => {

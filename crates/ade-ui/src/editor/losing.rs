@@ -3,16 +3,18 @@ use std::collections::HashMap;
 use ade_core::asked::revealed;
 use ade_words as say;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, h_flex};
+use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Div, ElementId, SharedString, TestSupportExt, div};
 
-use crate::tokens::{Type, space, width};
+use crate::tokens::{Type, space};
 use crate::{fill, ids};
 
 const NAMED: usize = 3;
 const LISTED: usize = 12;
 const LONGEST: usize = 80;
+const SEEN_ANYWAY: usize = 24;
+const KEPT_BEFORE: usize = 10;
 const BETWEEN: &str = " · ";
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -69,10 +71,31 @@ impl Loss {
         lines.join("\n")
     }
 
-    fn named(&self) -> String {
+    fn named(&self, beside: &Self) -> String {
         let named = &self.lines[..self.lines.len().min(NAMED)];
-        named.join(BETWEEN)
+        let cut = named
+            .iter()
+            .map(|line| where_it_differs(line, &beside.lines));
+        cut.collect::<Vec<_>>().join(BETWEEN)
     }
+}
+
+fn where_it_differs(line: &str, beside: &[String]) -> String {
+    let shared = |other: &String| {
+        let pairs = line.chars().zip(other.chars());
+        pairs.take_while(|(one, two)| one == two).count()
+    };
+    let shared = beside.iter().map(shared).max().unwrap_or_default();
+    if shared < SEEN_ANYWAY {
+        return line.to_owned();
+    }
+    let letters: Vec<char> = line.chars().collect();
+    let mut from = shared - KEPT_BEFORE;
+    while from > 0 && letters[from - 1].is_alphanumeric() {
+        from -= 1;
+    }
+    let end: String = letters[from..].iter().collect();
+    format!("…{end}")
 }
 
 impl Losses {
@@ -95,26 +118,31 @@ pub(super) fn both_ways(
     losses: &[Loss; 2],
     cx: &App,
 ) -> Option<Div> {
-    let cell = |side: &str, name: &str, loss: &Loss| {
-        let told = loses(ids::merge_drops(place, side), name, loss, cx)?;
-        let cell = div().flex_1().min_w(width::NOTE).child(told);
-        Some(cell)
+    let cell = |side: &str, name: &str, [loss, beside]: [&Loss; 2]| {
+        let told = loses(ids::merge_drops(place, side), name, [loss, beside], cx)?;
+        Some(div().w_full().min_w_0().child(told))
     };
+    let [of_mine, of_theirs] = losses;
     let cells = [
-        cell("mine", mine, &losses[0]),
-        cell("theirs", theirs, &losses[1]),
+        cell("mine", mine, [of_mine, of_theirs]),
+        cell("theirs", theirs, [of_theirs, of_mine]),
     ];
-    let row = h_flex().w_full().flex_wrap().gap_x(space::S4);
+    let rows = v_flex().w_full().min_w_0();
     let is_said = cells.iter().any(Option::is_some);
-    is_said.then(|| row.children(cells.into_iter().flatten()))
+    is_said.then(|| rows.children(cells.into_iter().flatten()))
 }
 
-pub(super) fn loses(id: ElementId, side: &str, loss: &Loss, cx: &App) -> Option<AnyElement> {
+pub(super) fn loses(
+    id: ElementId,
+    side: &str,
+    [loss, beside]: [&Loss; 2],
+    cx: &App,
+) -> Option<AnyElement> {
     if loss.count == 0 {
         return None;
     }
     let told = SharedString::from(say::code::drops(side, loss.count));
-    let (named, listed) = (loss.named(), SharedString::from(loss.listed()));
+    let (named, listed) = (loss.named(beside), SharedString::from(loss.listed()));
     let theme = cx.theme();
     let line = h_flex()
         .id(id)
@@ -164,6 +192,15 @@ mod tests {
     }
 
     #[test]
+    fn a_long_line_is_named_from_where_the_other_side_parts_with_it() {
+        let two = "return `${(price.cents / 100).toFixed(2)} €`;";
+        let none = "return `${(price.cents / 100).toFixed(0)} €`;";
+        let [here] = [Losses::of([(two, none)].into_iter()).all];
+        assert_eq!(here[0].named(&here[1]), "…toFixed(0)} €`;");
+        assert_eq!(here[1].named(&here[0]), "…toFixed(2)} €`;");
+    }
+
+    #[test]
     fn a_sign_nobody_sees_is_named_in_what_is_lost() {
         let loss = Loss::between("price\u{202e}1500\n", "");
         assert_eq!(told(&loss), (1, vec!["price⟨U+202E⟩1500"]));
@@ -177,7 +214,7 @@ mod tests {
         let losses = Losses::of(places.into_iter());
         let [kept, dropped] = &losses.all;
         assert_eq!((kept.count, dropped.count), (0, 40));
-        assert_eq!(dropped.named(), "line 0 · line 1 · line 2");
+        assert_eq!(dropped.named(kept), "line 0 · line 1 · line 2");
         assert_eq!(dropped.listed().lines().count(), LISTED + 1);
         assert!(dropped.listed().ends_with("28 more lines"));
     }

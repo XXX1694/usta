@@ -62,6 +62,7 @@ use gpui_kit::{
 pub(crate) use self::file::{hidden_lines, story};
 pub(crate) use self::head::{file_place, sunk};
 pub(crate) use self::lines::side_of;
+pub(crate) use self::pr::asks_to_resolve;
 
 use self::answers::{Act, Answers};
 use self::columns::Columns;

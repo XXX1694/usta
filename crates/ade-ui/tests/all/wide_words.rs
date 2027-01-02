@@ -10,6 +10,7 @@ use crate::support::pointer::bounds;
 use crate::support::{cockpit, frame, open_on};
 
 const AIR_OF_A_TAB: Pixels = px(10.);
+const MOST_TABS: usize = 7;
 const WINDOWS: [(f32, f32); 3] = [(880., 640.), (1_000., 700.), (1_440., 900.)];
 
 fn in_every_window(
@@ -54,12 +55,52 @@ fn tab_of(cx: &mut VisualTestContext, id: &'static str, at: usize) -> Bounds<Pix
     cx.update(|window, _| window.within(id).find(at).bounds())
 }
 
+fn the_tabs_leave_the_way_apart_its_place(
+    chosen: usize,
+    told: &str,
+    edge: Pixels,
+    cx: &mut VisualTestContext,
+) {
+    let apart = there(cx, ids::PANEL_APART, told);
+    assert!(apart.right() <= edge, "{told}: the way apart {apart:?}");
+    let shown: Vec<(usize, Bounds<Pixels>)> = cx.update(|window, _| {
+        let tabs = window.within(ids::PANEL_TABS);
+        (0..MOST_TABS)
+            .filter_map(|at| tabs.try_find(at).map(|tab| (at, tab.bounds())))
+            .collect()
+    });
+    assert!(
+        shown.iter().any(|(at, _)| *at == chosen),
+        "{told}: the chosen tab is put away, {shown:?}"
+    );
+    for (at, tab) in &shown {
+        assert!(
+            tab.right() <= apart.left(),
+            "{told}: tab {at} {tab:?} {apart:?}"
+        );
+    }
+    if let Some(more) = bounds(cx, ids::PANEL_TABS_MORE) {
+        let last = shown.iter().map(|(_, tab)| tab.right());
+        assert!(
+            last.fold(Pixels::ZERO, Pixels::max) <= more.left(),
+            "{told}: {more:?}"
+        );
+        assert!(more.right() <= apart.left(), "{told}: {more:?} {apart:?}");
+    }
+}
+
+#[gpui_kit::test]
+fn the_tab_of_the_team_is_never_put_away_while_it_is_open(cx: &mut TestAppContext) {
+    in_every_window((Scene::Team, PanelTab::Team), cx, |told, edge, cx| {
+        the_tabs_leave_the_way_apart_its_place(3, told, edge, cx);
+    });
+}
+
 #[gpui_kit::test]
 fn the_tabs_and_the_buttons_of_the_changes_stay_in_the_window(cx: &mut TestAppContext) {
     let changes = (Scene::Road, PanelTab::Changes);
     in_every_window(changes, cx, |told, edge, cx| {
-        let last = tab_of(cx, ids::PANEL_TABS, 3);
-        assert!(last.right() <= edge, "{told}: the last tab {last:?}");
+        the_tabs_leave_the_way_apart_its_place(0, told, edge, cx);
         let commit = there(cx, ids::CHANGES_COMMIT, told);
         assert!(commit.right() <= edge, "{told}: commit {commit:?}");
         if let Some(more) = bounds(cx, ids::CHANGES_MORE) {

@@ -133,6 +133,7 @@ impl Files {
             Note::Reading => say::code::reading_dots(),
             Note::Empty => say::code::empty(),
             Note::NoAccess => say::code::no_access_to_the_folder(),
+            Note::NotThere => say::code::the_folder_is_not_there(),
         };
         line(depth, cx)
             .pl(space::S3 + token::STEP * depth as f32 + token::CHEVRON.px() + space::S1)

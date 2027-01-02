@@ -17,6 +17,7 @@ use crate::editor::reasons::{Act, Reason};
 use crate::editor::sides::Names;
 use crate::editor::three;
 use crate::fault::{Mend, resolve_the_merge};
+use crate::panel::changes::asks_to_resolve;
 use crate::theme::layout;
 use crate::toasts::{self, Toast};
 
@@ -135,6 +136,7 @@ impl CodePage {
             has_an_agent_at_work: self.someone_works_in(here.session, cx),
             is_at_an_open_file: here.left(document.path()).is_some(),
             has_unsaved: !cockpit.unsaved_in(here.session).is_empty(),
+            asks: asks_to_resolve(cockpit.state().session(here.session).map(|known| &**known)),
         };
         Some(bar(&shown, cx).into_any_element())
     }

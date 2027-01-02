@@ -136,12 +136,16 @@ fn tab(page: &Entity<CodePage>, at: usize, name: Name, cx: &App) -> Option<Tab> 
                     .context_menu(move |menu, _, _| menu.item(past_versions(&asked))),
             )
             .when(is_front, |tab| {
+                let spare = match is_edited || is_disputed {
+                    true => Pixels::ZERO,
+                    false => size::ICON + space::S1,
+                };
                 tab.child(
                     div()
                         .absolute()
                         .bottom_0()
-                        .left(space::S2)
-                        .right(space::S2)
+                        .left_0()
+                        .right(spare)
                         .h(layout::HAIRLINE)
                         .bg(bright),
                 )
@@ -232,13 +236,15 @@ pub(crate) fn tabs(
         .child(Tabs::new(ids::CODE_TABS).flex().h_full().children(row))
         .children(more)
         .child(div().flex_1())
-        .child(
-            Button::new(ids::CODE_TO_CHAT)
-                .label(say::code::chat())
-                .control(cx)
-                .tooltip_with_action(say::code::chat(), &ToggleCode, None)
-                .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleCode), cx)),
-        )
+        .children((!cockpit.read(cx).panel_has_the_chat()).then(|| to_the_chat(cx)))
+}
+
+fn to_the_chat(cx: &App) -> Button {
+    Button::new(ids::CODE_TO_CHAT)
+        .label(say::code::chat())
+        .control(cx)
+        .tooltip_with_action(say::code::chat(), &ToggleCode, None)
+        .on_click(|_, window, cx| window.dispatch_action(Box::new(ToggleCode), cx))
 }
 
 fn more_tabs(

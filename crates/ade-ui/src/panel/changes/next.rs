@@ -181,6 +181,16 @@ impl Foot {
         self
     }
 
+    pub(super) fn without_what_stands_there(mut self, runs_again: bool) -> Self {
+        let runs_again = runs_again || self.next == Some(Next::Pr(PrStep::RunAgain));
+        self.others.retain(|other| match other {
+            Other::Pr(PrOther::OpenPage) => false,
+            Other::Pr(PrOther::RunAgain) => !runs_again,
+            _ => true,
+        });
+        self
+    }
+
     pub(super) fn on_the_sheet(self, gives: Option<PrStep>) -> Self {
         let sees = [PrStep::SeeWhatFailed, PrStep::SeeComments].map(Next::Pr);
         match (self.next, gives) {

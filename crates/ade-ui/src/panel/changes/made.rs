@@ -117,6 +117,7 @@ pub(super) fn made(
         figures: Some(sum(&view.made, session, cx)),
     };
     let left = commits(view).saturating_sub(view.made.len());
+    let has_more = left > 0 && !view.made.is_empty();
     let evidence = cockpit.evidence_of(session);
     let proven = evidence.zip(cockpit.proven_from(session, view));
     let after_it = proven.as_ref().map_or(0, |(_, from)| *from);
@@ -133,7 +134,7 @@ pub(super) fn made(
         .children(proven.map(|(evidence, _)| proof(evidence, cx)))
         .child(
             rows(under_it)
-                .children((left > 0).then(|| quiet(say::home::more(left), cx).pt(space::S1))),
+                .children(has_more.then(|| quiet(say::home::more(left), cx).pt(space::S1))),
         );
     let body = v_flex()
         .id(ids::CHANGES_MADE)

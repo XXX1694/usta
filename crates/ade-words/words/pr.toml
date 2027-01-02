@@ -60,7 +60,7 @@ ru = "В коде чинить нечего"
 [waits_for_review]
 with = ["pr"]
 en = "{pr}, waits for review"
-ru = "{pr}, ждёт просмотра"
+ru = "{pr}, ждёт ревью"
 
 [one_asks_for_changes]
 with = ["pr", "who"]
@@ -376,7 +376,7 @@ ru = "Лог не прочитался"
 [give_to]
 with = ["agent"]
 en = "Ask {agent} to fix"
-ru = "Поручить {agent}"
+ru = "Поручить {agent} починить"
 
 [give_comments]
 with = ["agent", "n: count"]
@@ -388,8 +388,8 @@ en = "In the message box"
 ru = "В поле сообщения"
 
 [outside]
-en = "outside"
-ru = "со стороны"
+en = "outside contributor"
+ru = "не участник проекта"
 
 [hidden_text_removed]
 en = "Hidden text was removed"
@@ -575,8 +575,8 @@ en = "The branch was not sent, so there is no PR yet. Push it first."
 ru = "Ветка не отправлена, поэтому PR ещё нет. Сначала отправьте её."
 
 [let_claude_fix]
-en = "Let Claude fix it…"
-ru = "Пусть Claude чинит…"
+en = "Fix until they pass…"
+ru = "Чинить, пока не пройдут…"
 
 [claude_fixes_asks]
 with = ["pr"]
@@ -584,8 +584,8 @@ en = "Let Claude fix the checks of {pr}?"
 ru = "Пусть Claude чинит проверки {pr}?"
 
 [claude_fixes_how]
-en = "A failed check goes to Claude with its log, up to 3 times. After green checks the count starts anew. It uses your plan limit. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
-ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. После зелёных проверок счёт начинается заново. Расходует лимит подписки. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
+en = "A failed check goes to Claude with its log, up to 3 times. After green checks the count starts anew.\n\nIt uses your plan limit. Comments are never sent. Other programs may write in the log too, so Claude asks before anything that cannot be undone and before it runs what it has downloaded."
+ru = "Упавшая проверка уходит Claude вместе с логом, до 3 раз. После зелёных проверок счёт начинается заново.\n\nРасходует лимит подписки. Замечания не отправляются никогда. В лог могут писать и посторонние программы, поэтому перед необратимым и перед запуском скачанного Claude спросит."
 
 [claude_fixes_yes]
 en = "Let Claude fix them"

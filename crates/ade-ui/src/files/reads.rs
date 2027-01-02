@@ -1,9 +1,10 @@
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use ade_files::Watch;
 use ade_files::tree::read_folder;
+use ade_files::{FileError, Watch};
 use gpui_kit::{AppContext as _, Context};
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -15,8 +16,13 @@ const SIGN_STANDS: Duration = Duration::from_millis(3_100);
 fn read(root: &Path, folder: &Path) -> Folder {
     match read_folder(root, folder) {
         Ok(entries) => Folder::Read(entries.into()),
+        Err(FileError::Read(error)) if is_missing(&error) => Folder::Gone,
         Err(_) => Folder::Shut,
     }
+}
+
+fn is_missing(error: &std::io::Error) -> bool {
+    matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory)
 }
 
 impl Files {

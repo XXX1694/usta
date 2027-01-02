@@ -87,7 +87,7 @@ fn name(road: &Road, place: usize, cx: &App) -> Div {
         .type_caption()
         .text_color(ink)
         .whitespace_nowrap()
-        .child(road.stops[place].name(road.kind));
+        .child(road.stops[place].name(road.kind, road.is_over()));
     match place {
         0 => told.left_0(),
         _ if place == last => told.right_0(),

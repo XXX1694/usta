@@ -15,7 +15,7 @@ use super::enter::needed;
 use super::message::{message, offers_the_request};
 use super::next::Foot;
 use super::road::Road;
-use super::sheet::tells_it_all;
+use super::sheet::{offers_to_run_again, tells_it_all};
 use super::steps::Steps;
 use super::stopping::may_be_stopped;
 use super::taking::brings_it_in;
@@ -240,10 +240,13 @@ impl Panel {
             self.may_not_merge(session.id, cx),
         );
         let foot = foot.through(way_in.filter(|_| Part::Links.is_open()), view);
-        match self.sheet_of(session.id, view, cx) {
-            Some(_) => foot.on_the_sheet(self.what_can_be_given(session, cx)),
-            None => foot,
-        }
+        let Some(sheet) = self.sheet_of(session.id, view, cx) else {
+            return foot;
+        };
+        let pr = sheet.seen.as_ref();
+        let runs = pr.is_some_and(|pr| offers_to_run_again(self, session.id, pr, cx));
+        foot.on_the_sheet(self.what_can_be_given(session, cx))
+            .without_what_stands_there(runs)
     }
 }
 

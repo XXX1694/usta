@@ -312,9 +312,8 @@ impl Render for Panel {
                 }
             })
             .collect();
-        let (room, has_a_way_apart) = self.room_beside_the_way_apart(&segments, window, cx);
         let head = segmented_within(
-            room,
+            self.room_for_tabs(window, cx),
             ids::PANEL_TABS,
             segments,
             selected,
@@ -333,7 +332,7 @@ impl Render for Panel {
         } else {
             h_flex().pl(space::S5).pr(space::S3)
         };
-        let way = (has_a_way_apart && !view.panel_is_whole()).then(|| self.way_apart(cx));
+        let way = (!view.panel_is_whole()).then(|| self.way_apart(cx));
         let back = view
             .team_is_whole()
             .then(|| self.team.read(cx).way_back(cx));

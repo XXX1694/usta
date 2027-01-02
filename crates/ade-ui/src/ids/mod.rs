@@ -122,6 +122,7 @@ pub const GOAL_BACK: &str = "goal-back";
 pub const GOAL_STOP: &str = "goal-stop";
 pub const GOAL_STATUS: &str = "goal-status";
 pub const PANEL_TABS: &str = "panel-tabs";
+pub const PANEL_TABS_MORE: &str = "panel-tabs-more";
 pub const PANEL_BODY: &str = "panel-body";
 pub const CHANGES_SCROLL: &str = "changes-scroll";
 pub const CHANGES_COMMIT: &str = "changes-commit";
