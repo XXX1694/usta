@@ -58,6 +58,13 @@ impl PrStep {
     }
 }
 
+pub(crate) fn asks_to_resolve(session: Option<&TaskSession>) -> String {
+    match session.filter(|session| session.agent != AgentKind::Shell) {
+        Some(session) => say::code::give_the_merge(called(session)),
+        None => say::next::ask_to_resolve().to_owned(),
+    }
+}
+
 pub(super) fn called(session: &TaskSession) -> &str {
     match session.agent {
         AgentKind::Acp => name_of(session),

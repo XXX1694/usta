@@ -19,7 +19,7 @@ Files open in tabs beside the chat. The editor saves without spoiling the form o
 
 ## How to get to it (user POV)
 
-- `cmd-e` goes to the code and back. A click on a file in the tree, on a path in the chat, or `Edit here` in Changes.
+- `cmd-e` goes to the code and back; the `Chat` button at the end of the file tabs (`id:code-to-chat`) stands only where the panel offers no `Chat` tab. A click on a file in the tree, on a path in the chat, or `Edit here` in Changes.
 - The keys stand in `docs/KEYS.md` under `In the code`.
 
 ## Driving it with the driver

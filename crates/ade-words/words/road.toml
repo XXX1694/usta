@@ -18,6 +18,10 @@ ru = "MR"
 en = "Merged"
 ru = "Влит"
 
+[merge]
+en = "Merge"
+ru = "Слияние"
+
 [stands]
 with = ["at", "all", "name"]
 en = "Step {at} of {all}: {name}"

@@ -108,7 +108,7 @@ fn the_road_leads_from_the_edits_to_the_merge() {
         (edited(view(0)), None, Some(Stop::Commit)),
         (view(1), None, Some(Stop::Push)),
         (sent(view(1)), None, Some(Stop::Pr)),
-        (sent(view(1)), open(), Some(Stop::Merged)),
+        (sent(view(1)), open(), Some(Stop::Pr)),
         (
             sent(view(1)),
             Some(followed(PrState::Merged, "passed")),
@@ -163,4 +163,5 @@ fn the_road_says_where_one_stands() {
     assert_eq!(over.spoken(), "Merged");
     let waits = over.before_its_end();
     assert_eq!(waits.stop(), Some(Stop::Merged), "until the button says it");
+    assert_eq!(waits.spoken(), "Step 4 of 4: Merge", "not merged yet");
 }

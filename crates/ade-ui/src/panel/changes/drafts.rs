@@ -154,10 +154,10 @@ impl Panel {
             return;
         }
         self.review.named_in = tongue;
-        let shown = proposed.as_ref().map_or_else(
-            || say::panel::commit_message().to_owned(),
-            |proposed| proposed.subject.clone(),
-        );
+        let shown = match proposed {
+            Some(_) => "",
+            None => say::panel::commit_message(),
+        };
         self.review.proposed = proposed;
         self.review.message.update(cx, |message, cx| {
             message.set_placeholder(shown, window, cx);

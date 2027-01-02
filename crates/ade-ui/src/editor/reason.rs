@@ -97,19 +97,18 @@ pub(super) fn reason(
         .children(waits)
         .child(
             div()
-                .flex_1()
                 .min_w_0()
                 .type_meta()
                 .text_color(cx.theme().foreground)
                 .child(told.words),
-        );
+        )
+        .children(more);
     let answers = h_flex()
         .min_w_0()
         .flex_wrap()
         .gap(space::S2)
         .children(pager)
-        .children(acts)
-        .children(more);
+        .children(acts);
     let row = h_flex()
         .w_full()
         .min_h(size::ROW)

@@ -25,6 +25,10 @@ impl Cockpit {
         self.frame.chat_is_aside && self.may_have_the_chat_aside()
     }
 
+    pub(crate) fn panel_has_the_chat(&self) -> bool {
+        self.may_have_the_chat_aside() && self.fit().panel
+    }
+
     pub fn shows_the_chat_aside(&self) -> bool {
         self.has_the_chat_aside() && self.fit().panel
     }

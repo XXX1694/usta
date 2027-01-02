@@ -38,7 +38,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - The caption of the floor is a choice of two words, «Files · Commits»; the chosen one is bright. A row is 24, a step 12, no guide lines. A changed file has the letter of git at its end, a folder the number of changed files in it, an ignored one stands at half ink. An agent at a file shows the sign of what he does, reads or edits, while he does it and 3 s after.
 - In the tree one types to filter, there is no field to click. Escape brings the tree back as it was, a second one gives the keyboard back.
 - At the right end of the path: «Reading the project…» or «2 errors», nothing else.
-- Lines above the text: «Hints run the code of this project: gopls. Start · Not here», «gopls stopped 3 times. Start again · Copy its journal», «No gopls on this Mac: no hints, no errors. Copy the command · Don't show». Usta installs nothing.
+- Lines above the text: «Hints run the code of this project: gopls. Start · Not here», «gopls stopped 3 times. Start again · Copy its journal», «No gopls on this Mac: there will be no hints and no code checks. Copy the command · Don't show». Usta installs nothing.
 - The line stands between the questions and the first section of Home, `ROW_LG`, all of it in `ink.quiet`, with a sign in the lane and a chevron after the words. It opens in place: files with their places, then Warn both, Open both, Hide. At most two lines, the rest under "3 more". No amber: nobody waits for an answer.
 - The same file in other places is never on Home, only the sign `UsersRound` in the head of a file, with its words in the tooltip.
 - The menu of a message has "Continue separately" and, in a repository, "Separately, in a worktree of its own". Neither is a sign in the margin: two signs there are enough.
@@ -79,7 +79,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - A folded line with sessions keeps its arrow and a number; an unfolded one shows its arrow under the pointer, as before.
 - Escape on Settings: in a field it leaves the field, then it leaves the page.
 - The message of a commit is a field that grows from one line to twelve. Enter commits, Shift+Enter begins a new line, Down goes to the files from the end of the text.
-- "Add the request" is a quiet word under the field, there only while the message has one line.
+- "Add what I asked" is a quiet word under the field, there only while the message has one line.
 - The chip of a pointed element begins where the element begins. It stays inside the picture when it fits there and goes past the edge of a small phone when it does not; it never leaves the panel, and the kind is cut before the name.
 - A hole in a dimmed picture is four masked fills of the whole picture (`pointing/face.rs`), never one quad with uneven borders: the shader picks the border by the quarter of the quad.
 - `folio::lines` keeps the air of a field outside of its text, so a text that scrolls shows whole lines only. The form of a rule comes to rest on a whole line after the wheel.

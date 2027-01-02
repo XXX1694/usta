@@ -122,9 +122,9 @@ en = "Open in…"
 ru = "Открыть в…"
 
 [more_reasons]
-with = ["n"]
-en = "{n} more"
-ru = "ещё {n}"
+with = ["n: count"]
+en = { one = "and {n} more reason", other = "and {n} more reasons" }
+ru = { one = "и ещё {n} причина", few = "и ещё {n} причины", many = "и ещё {n} причин" }
 
 [he_joined]
 with = ["n: count", "who"]
@@ -275,7 +275,7 @@ ru = "Моё"
 
 [keep_this]
 en = "Keep this"
-ru = "Готово так"
+ru = "Оставить это"
 
 [from]
 with = ["who"]
@@ -538,8 +538,8 @@ ru = "{server} упал 3 раза."
 
 [no_server]
 with = ["server"]
-en = "No {server} on this Mac: no hints, no errors."
-ru = "На Mac нет {server}: без подсказок и ошибок."
+en = "No {server} on this Mac: there will be no hints and no code checks."
+ru = "На Mac нет {server}: подсказок и проверки кода не будет."
 
 [start_server]
 en = "Turn on"
@@ -690,7 +690,7 @@ ru = { one = "Удалить {places} в {n} файле", few = "Удалить 
 
 [give_to_the_chat]
 en = "Add to chat"
-ru = "Дать в чат"
+ru = "Добавить в чат"
 
 [only_the_path]
 en = "Only the path of a private file"
@@ -811,7 +811,7 @@ ru = "Решено файлов: {done} из {all}"
 
 [theirs]
 en = "Theirs"
-ru = "Их"
+ru = "Чужое"
 
 [on_this_mac]
 en = "On this Mac"
@@ -832,7 +832,7 @@ ru = "Всё моё"
 
 [all_theirs]
 en = "All theirs"
-ru = "Всё их"
+ru = "Взять всё чужое"
 
 [all_from_this_mac]
 en = "All from this Mac"
@@ -938,8 +938,17 @@ ru = "Оставить мой"
 
 [take_their_file]
 en = "Take theirs"
-ru = "Взять их файл"
+ru = "Взять чужой файл"
 
 [delete_the_file]
 en = "Delete"
 ru = "Удалить"
+
+[the_folder_is_not_there]
+en = "The folder is not there"
+ru = "Папки нет на месте"
+
+[give_the_merge]
+with = ["agent"]
+en = "Ask {agent} to resolve"
+ru = "Поручить {agent} решить"

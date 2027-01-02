@@ -157,7 +157,7 @@ fn lets_claude_fix(
                     title: say::pr::claude_fixes_asks(&name).into(),
                     note: say::pr::claude_fixes_how().into(),
                     answer: say::pr::claude_fixes_yes(),
-                    weight: Weight::Bright,
+                    weight: Weight::Usual,
                 };
                 let (cockpit, id) = (this.cockpit.clone(), id.clone());
                 ask(question, window, cx, move |_, cx| {
@@ -167,6 +167,21 @@ fn lets_claude_fix(
             }))
     };
     cockpit.may_let_claude_mend(session, pr).then(button)
+}
+
+pub(in crate::panel::changes) fn offers_to_run_again(
+    panel: &Panel,
+    session: SessionId,
+    pr: &Pr,
+    cx: &App,
+) -> bool {
+    let first = pr.failed().next();
+    first.is_some_and(|check| {
+        let turned = &panel.review.sheet.turned;
+        let is_folded = turned.contains(&(session, key_of(check)));
+        let cockpit = panel.cockpit.read(cx);
+        !is_folded && check.job.is_some_and(|job| cockpit.log_of(job).is_some())
+    })
 }
 
 fn row(
