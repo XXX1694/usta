@@ -5,14 +5,18 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, Div, Entity, FontWeight, Pixels, Role, SharedString, TestSupportExt,
+    Window, div, px,
+};
 
 use super::desk::Place;
 use super::page::BoardPage;
 use super::tip::tip;
 use super::words::{beside_the_failure, for_the_agent, headline, queue, queue_note, seconds};
 use crate::cockpit::Cockpit;
-use crate::tokens::{Type, leaf, press, size, space};
+use crate::team::measure::width_of;
+use crate::tokens::{Type, face, kit, leaf, press, size, space};
 use crate::widgets::{Idle as _, inline_icon};
 use crate::words::Words as _;
 use crate::{fill, ids};
@@ -107,12 +111,24 @@ fn actions(
         .collect()
 }
 
+fn stands_in_a_line(run: &RunState, wide: Pixels, window: &Window, cx: &App) -> bool {
+    let long = |word: &str, tall: Pixels, weight| px(width_of(word, tall, weight, window, cx));
+    let button =
+        |word: &str| long(word, face::BODY.px(), FontWeight::SEMIBOLD) + press::PAD.px() * 2.;
+    let icon = kit::ICON_BUTTON.to_pixels(window.rem_size());
+    let acts = button(say::board::add_to_message()) + button(say::board::new_run()) + icon;
+    let title = long(&headline(run), face::DISPLAY.px(), FontWeight::SEMIBOLD);
+    title + space::S4 + acts + space::S2 * 2. <= wide
+}
+
 pub(super) fn opening(
     page: &BoardPage,
     run: &RunState,
-    roomy: bool,
+    wide: Pixels,
+    window: &Window,
     cx: &Context<BoardPage>,
 ) -> Div {
+    let roomy = wide + space::S8 * 2. >= leaf::ANNOTATED;
     let quiet = cx.theme().muted_foreground;
     let line = || div().type_body().text_color(quiet);
     let under = if run.is == RunIs::Going {
@@ -166,7 +182,7 @@ pub(super) fn opening(
         .child(SharedString::from(headline(run)))
         .test_support();
     let words = v_flex().flex_1().min_w_0().child(title).children(under);
-    let beside = roomy || run.is == RunIs::Going;
+    let beside = run.is == RunIs::Going || (roomy && stands_in_a_line(run, wide, window, cx));
     let mut actions = actions(page, run, beside, cx);
     let row = h_flex().flex_none().gap(space::S2);
     if beside {

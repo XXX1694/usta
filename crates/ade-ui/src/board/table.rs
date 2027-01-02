@@ -158,7 +158,7 @@ fn detail(
                 .text_color(quiet)
                 .children(told.into_iter().map(SharedString::from)),
         )
-        .child(sideways(page, &format!("detail-{step}"), grid, cells, cx))
+        .child(sideways(page, &format!("detail-{step}"), grid, cells))
         .test_support()
         .into_any_element()
 }
@@ -249,7 +249,7 @@ pub(super) fn rows(
                         )
                         .child(said),
                 )
-                .child(sideways(page, &step.to_string(), grid, cells, cx));
+                .child(sideways(page, &step.to_string(), grid, cells));
             let near = page.walk.is_here(step) && page.walk.is_focused(window);
             let row = row.when(near, |row| row.child(page.walk.sight_in(&page.scroll)));
             v_flex()
