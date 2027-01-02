@@ -83,11 +83,13 @@ impl Shares<'_> {
         self.left -= self.sizes.before_a_name + name;
     }
 
-    fn names_as_far_as_it_goes(&mut self, at: usize) {
+    fn names_as_far_as_it_goes(&mut self, at: usize) -> bool {
         let whole = self.sizes.named(&self.wishes[at]);
-        if whole <= self.left || self.left >= self.sizes.least_named() {
+        let has_room = whole <= self.left || self.left >= self.sizes.least_named();
+        if has_room {
             self.gives(at, whole.min(self.left));
         }
+        has_room
     }
 
     fn grows(&mut self, at: usize) {
@@ -142,8 +144,8 @@ impl Lay {
 
     fn named(mut shares: Shares, open: Option<usize>) -> Self {
         let (sizes, wishes) = (shares.sizes, shares.wishes);
+        let goes_on = open.is_none_or(|open| shares.names_as_far_as_it_goes(open));
         if let Some(open) = open {
-            shares.names_as_far_as_it_goes(open);
             shares.grows(open);
         }
         let others = (0..wishes.len()).filter(|at| Some(*at) != open);
@@ -156,10 +158,9 @@ impl Lay {
         if least(&waiting) + least(&resting) <= shares.left {
             shares.shares_out(&waiting, least(&resting));
             shares.shares_out(&resting, Pixels::ZERO);
-        } else {
-            for at in waiting.iter().chain(&resting) {
-                shares.names_as_far_as_it_goes(*at);
-            }
+        } else if goes_on {
+            let mut in_order = waiting.iter().chain(&resting);
+            in_order.all(|at| shares.names_as_far_as_it_goes(*at));
         }
         for at in waiting.iter().chain(&resting) {
             shares.grows(*at);
@@ -346,7 +347,7 @@ mod tests {
     }
 
     #[test]
-    fn who_waits_is_named_before_the_others_and_a_short_name_takes_what_is_left() {
+    fn who_waits_is_named_before_the_others_and_nobody_over_its_head() {
         let wish = |is_marked, name: f32| Wish {
             is_marked,
             name: px(name),
@@ -362,7 +363,8 @@ mod tests {
         let lay = |room: f32| Lay::of(px(bare + room), SIZES, &four, Some(3), &|_, given| given);
         assert_eq!(widths(&lay(86. + 106.)), [0., 0., 100., 80.]);
         assert_eq!(widths(&lay(86. + 60.)), [0., 0., 54., 80.]);
-        assert_eq!(widths(&lay(86. + 40.)), [0., 30., 0., 80.]);
+        let nobody_over_its_head = [0., 0., 0., 80.];
+        assert_eq!(widths(&lay(86. + 40.)), nobody_over_its_head);
         let all = widths(&lay(86. + 36. + 106. + 60.));
         assert_eq!(all, [54., 30., 100., 80.], "the one that waits stays whole");
     }

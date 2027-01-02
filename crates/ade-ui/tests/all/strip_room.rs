@@ -89,6 +89,37 @@ fn no_room_stays_empty_while_a_pill_has_no_name(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn of_many_pills_nobody_is_named_over_the_head_of_another(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    let harbor = project("harbor_app");
+    let titles = TITLES.iter().chain(&TITLES[..6]).enumerate();
+    let sessions: Vec<TaskSession> = titles
+        .map(|(at, title)| match at {
+            0 | 1 => session(&harbor, title, AgentStatus::NeedsYou),
+            _ => session(&harbor, &format!("{title} {at}"), AgentStatus::Working),
+        })
+        .collect();
+    let told = sessions.iter().cloned();
+    let told = told.map(|one| BusEvent::Session(Arc::new(one)));
+    let harbor = BusEvent::Project(Arc::new(harbor));
+    feed(&shell, cx, [harbor].into_iter().chain(told).collect());
+    for width in (880..=2400).step_by(40) {
+        cx.simulate_resize(size(px(width as f32), px(900.)));
+        pass(UNTIL_IT_STANDS, cx);
+        let in_order: Vec<bool> = cx.update(|window, _| {
+            let shown = gpui_kit::base::test_support::texts(window);
+            let pills = sessions.iter().map(|one| ids::pill(one.id));
+            let pills = pills.filter(|pill| window.try_find(pill.clone()).is_some());
+            let is_named = pills.map(|pill| shown.iter().any(|text| text.path().contains(&pill)));
+            is_named.collect()
+        });
+        let first_bare = in_order.iter().position(|is_named| !is_named);
+        let after = first_bare.map_or(&[][..], |at| &in_order[at..]);
+        assert!(!after.contains(&true), "at {width}: {in_order:?}");
+    }
+}
+
+#[gpui_kit::test]
 fn an_ended_session_that_is_open_has_its_pill(cx: &mut TestAppContext) {
     let mut desk = desk(2, cx);
     let ended = desk.sessions[1].clone();
