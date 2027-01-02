@@ -7,10 +7,18 @@ use ade_devices::live::{Area, Place};
 use tokio::sync::broadcast;
 
 use super::words;
+use crate::catalog;
 
 const KEPT_NEWS: usize = 256;
 const KEPT_CALLS: usize = 256;
 const CUT_SHORT: &str = "It was cut short.";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Look {
+    Screen,
+    Console,
+    Picture,
+}
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Deed {
@@ -18,9 +26,35 @@ pub enum Deed {
     Type,
     Key,
     Swipe { ends: Option<(Place, Place)> },
-    Look,
+    Look(Look),
     Open,
     Check { passed: bool },
+}
+
+impl Look {
+    pub(super) fn words(self) -> &'static str {
+        match self {
+            Look::Screen => "Read the screen",
+            Look::Console => "Read the console",
+            Look::Picture => "Take a screenshot",
+        }
+    }
+}
+
+impl Deed {
+    pub fn tool(&self) -> Option<&'static str> {
+        Some(match self {
+            Deed::Tap => catalog::DEVICE_TAP,
+            Deed::Type => catalog::DEVICE_TYPE,
+            Deed::Key => catalog::DEVICE_KEY,
+            Deed::Swipe { .. } => catalog::DEVICE_SWIPE,
+            Deed::Look(Look::Screen) => catalog::GET_TREE,
+            Deed::Look(Look::Console) => catalog::WEB_CONSOLE,
+            Deed::Look(Look::Picture) => catalog::DEVICE_SCREENSHOT,
+            Deed::Open => catalog::OPEN_APP,
+            Deed::Check { .. } => return None,
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -32,7 +66,7 @@ pub struct Act {
     pub deed: Deed,
     pub area: Option<Area>,
     pub words: String,
-    pub done: String,
+    pub named: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -174,7 +208,7 @@ impl Acts {
             proven,
             deed: draft.deed,
             area: draft.area,
-            done: words::done(&draft.words),
+            named: words::named(&draft.words),
             words: draft.words,
         })));
     }

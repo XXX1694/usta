@@ -3,7 +3,7 @@ use serde::de::Error as _;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::{Map, Value};
 
-use crate::deeds::{self, Tense};
+use crate::deeds::{self, Named, Tense};
 use crate::letter;
 use crate::session::PermissionMode;
 use crate::toil::Toil;
@@ -12,7 +12,6 @@ use crate::wish::Wish;
 const IS: &str = "is";
 const DEED: &str = "deed";
 const TOOL: &str = "tool";
-const NAMED: &str = "named";
 const RUNS: &str = "runs";
 const WANTS: &str = "wants";
 const WISH: &str = "wish";
@@ -21,7 +20,7 @@ const CUT: char = '…';
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Fact {
     Told(Told),
-    Deed { tool: String, named: Option<String> },
+    Deed { tool: String, named: Option<Named> },
     Runs(Wish),
     Wants(Wish),
 }
@@ -42,7 +41,7 @@ impl Fact {
                 say::facts::in_another_mode(now, wanted)
             }
             Fact::Told(told) => told.say(),
-            Fact::Deed { tool, named } => deeds::say(tool, Tense::Running, named.as_deref()),
+            Fact::Deed { tool, named } => deeds::say_named(tool, Tense::Running, named.as_ref()),
             Fact::Runs(wish) => wish.doing(),
             Fact::Wants(wish) => wish.wants(),
         }
@@ -85,6 +84,7 @@ impl Fact {
         let told = Told::recalled(text).map(Self::of_old);
         told.or_else(|| {
             let (tool, named) = deeds::recalled(text)?;
+            let named = named.map(Named::from);
             Some(Self::Deed { tool, named })
         })
     }
@@ -112,7 +112,7 @@ impl Fact {
             }
             Fact::Runs(_) | Fact::Wants(_) => tells(&self.in_english()),
             Fact::Deed { tool, named } => {
-                let say = |tense| deeds::say(tool, tense, named.as_deref());
+                let say = |tense| deeds::say_named(tool, tense, named.as_ref());
                 let said = |tense| said_in(Tongue::English, || say(tense));
                 [Tense::Running, Tense::Done, Tense::Asked]
                     .into_iter()
@@ -161,8 +161,8 @@ impl Fact {
             Fact::Deed { tool, named } => {
                 put(IS, DEED.to_owned());
                 put(TOOL, tool.clone());
-                if let Some(named) = named {
-                    put(NAMED, named.clone());
+                for (name, value) in named.iter().flat_map(Named::parts) {
+                    put(name, value);
                 }
             }
             Fact::Runs(wish) => {
@@ -184,7 +184,7 @@ impl Fact {
         match key.as_str() {
             DEED => Some(Fact::Deed {
                 tool: part(TOOL)?,
-                named: part(NAMED),
+                named: Named::of(part),
             }),
             RUNS => wish().map(Fact::Runs),
             WANTS => wish().map(Fact::Wants),
@@ -335,7 +335,7 @@ mod tests {
     fn a_fact_is_kept_as_its_key_and_its_parts() {
         let deed = Fact::Deed {
             tool: "device_tap".to_owned(),
-            named: Some("Sign in".to_owned()),
+            named: Some(Named::from("Sign in").on("on", "Pixel 9 Pro")),
         };
         let runs = Fact::Runs(wish::of("npm run build"));
         let wants = Fact::Wants(wish::of("sudo rm -rf x; ./y"));

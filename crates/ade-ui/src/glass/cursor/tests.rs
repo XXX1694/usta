@@ -3,7 +3,7 @@ mod play;
 use std::time::Duration;
 
 use ade_devices::live::Place;
-use ade_mcp::{Caller, Deed, News};
+use ade_mcp::{Caller, Deed, Look, News};
 
 use super::marks::{Mark, Tone};
 use super::pace::Next;
@@ -31,7 +31,7 @@ fn a_tap_travels_lights_the_element_and_presses_it() {
     let landed = play.after(Duration::ZERO).remove(0);
     assert_eq!(
         landed.said.map(|(words, _)| words).as_deref(),
-        Some("Did Tap Sign in")
+        Some("Tapped Sign in")
     );
     let frames = |(mark, _): &(Mark, f32)| matches!(mark, Mark::Frame { .. });
     assert!(
@@ -224,7 +224,13 @@ fn a_proof_that_comes_a_moment_later_moves_no_wrong_cursor() {
     assert_eq!(shown.len(), 1);
     assert_eq!(shown[0].by.agent.as_deref(), Some("a1"));
 
-    play.began(None, false, Deed::Look, None, "Read the screen");
+    play.began(
+        None,
+        false,
+        Deed::Look(Look::Screen),
+        None,
+        "Read the screen",
+    );
     let shown = play.after(time::PROOF + MS);
     assert_eq!(shown.len(), 2, "without a proof it is the session's agent");
 }

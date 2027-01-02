@@ -22,6 +22,7 @@ mod common;
 mod crate_lists;
 mod crossing;
 mod deeds;
+mod deeds_told;
 mod demo;
 mod demo_replies;
 mod doing;

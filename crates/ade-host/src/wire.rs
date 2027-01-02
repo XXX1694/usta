@@ -11,8 +11,8 @@ use crate::frame::Frame;
 use crate::lamp::Roll;
 
 pub use said::{
-    Challenge, End, Hello, Leaves, LedgerIs, NotWritten, Outfit, Protocol, Refusal, Seen, Shades,
-    Shown, Size, Spawn, ToolAsk, ToolAsked, Welcome, When,
+    Challenge, End, Hello, Leaves, LedgerIs, NamesAsked, NotWritten, Outfit, Protocol, Refusal,
+    Seen, Shades, Shown, Size, Spawn, ToolAsk, ToolAsked, Welcome, When,
 };
 
 pub const PROTOCOL: Protocol = Protocol { major: 1, minor: 0 };

@@ -1,3 +1,4 @@
+mod called;
 mod names;
 mod table;
 mod whose;
@@ -5,6 +6,7 @@ mod whose;
 use ade_words::{self as say, Tongue, said_in};
 use serde_json::Value;
 
+pub use called::Named;
 pub use names::{
     act_of, app, device, direction, is_an_id, key, looks_like_ours, server, spoken_device,
 };
@@ -104,6 +106,20 @@ pub fn say(tool: &str, tense: Tense, named: Option<&str>) -> String {
     say::deeds::with_a_name(verb, act_of("", tool))
 }
 
+pub fn say_named(tool: &str, tense: Tense, named: Option<&Named>) -> String {
+    match (of(tool), named) {
+        (Some(deed), Some(named)) => deed.say_of(tense, named),
+        _ => say(tool, tense, named.map(|named| named.said.as_str())),
+    }
+}
+
+pub fn counts(said: &str) -> Option<String> {
+    let (passed, failed) = said.split_once(" passed, ")?;
+    let failed = failed.strip_suffix(" failed")?;
+    let counted = |count: &str| count.parse::<usize>().ok();
+    Some(say::deeds::counts(counted(passed)?, counted(failed)?))
+}
+
 #[cfg(test)]
 pub(crate) fn tools() -> Vec<String> {
     let ours = OURS.iter().map(|deed| format!("{SERVER}: {}", deed.tool));
@@ -141,7 +157,7 @@ pub fn retold(tool: &str, said: &str, input: &Value, tense: Tense) -> String {
         .and_then(|deed| deed.named_in(said))
         .map(str::to_owned);
     let named = known.or_else(|| named(tool, input));
-    say(tool, tense, named.as_deref())
+    say_named(tool, tense, named.map(Named::from).as_ref())
 }
 
 fn is_human(detail: &str) -> bool {
@@ -180,7 +196,8 @@ pub fn told_step(action: &str, detail: &str) -> String {
             _ => Some(detail.to_owned()),
         },
         "verify_finish" => {
-            let counts = is_human(detail).then(|| say::deeds::check_with_counts(detail));
+            let told = || counts(detail).unwrap_or_else(|| detail.to_owned());
+            let counts = is_human(detail).then(|| say::deeds::check_with_counts(told()));
             return deed.say(Tense::Done, counts.as_deref());
         }
         "screenshot" => None,

@@ -232,7 +232,7 @@ fn a_deed_keeps_its_name_through_every_tense() {
     let input = serde_json::json!({ "target": "Harbor" });
     let deed = Fact::Deed {
         tool: "usta: open_app".to_owned(),
-        named: Some("Harbor".to_owned()),
+        named: Some("Harbor".into()),
     };
     let row = event(&session, TraceKind::ToolCall, deed);
     let running = row.clone().with_payload(TracePayload::Tool {

@@ -41,7 +41,7 @@ fn a_run_on_the_phone_is_told_with_places_and_a_few_words() {
     assert_eq!(
         said(&told),
         [
-            "Open app.harbor.expenses",
+            "Open Expenses",
             "Read the screen",
             "Type anya@harbor.example",
             "Face ID is offered",

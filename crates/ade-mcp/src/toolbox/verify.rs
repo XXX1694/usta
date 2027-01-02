@@ -4,7 +4,7 @@ use ade_bridge::Asked;
 use serde_json::Value;
 
 use super::acting::pick;
-use super::acts::{Deed, Draft};
+use super::acts::{Deed, Draft, Look};
 use super::bench::Bench;
 use super::board::claim_in;
 use super::handle::{advice, needed, platform, shortened, word};
@@ -127,9 +127,9 @@ pub(super) fn screenshot(bench: &Bench, asked: &Asked, reason: &str) -> Result<R
     let platform = screen.platform;
     let looks = Draft {
         screen: screen.id.clone(),
-        deed: Deed::Look,
+        deed: Deed::Look(Look::Picture),
         area: None,
-        words: "Take a picture".to_owned(),
+        words: Look::Picture.words().to_owned(),
     };
     let taken = {
         let mut device = screen.device();

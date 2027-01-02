@@ -1,8 +1,10 @@
 use std::sync::Arc;
 
 use ade_bridge::{Answering, Asked, Tools};
+use ade_core::deeds::Named;
 use ade_core::timeline::event_label;
 use ade_core::{RowKind, ToolStatus, TracePayload};
+use ade_words::{Tongue, here};
 use serde_json::{Value, json};
 
 use crate::support::{Rig, rig, rig_serving};
@@ -16,11 +18,11 @@ impl Tools for Names {
         Box::pin(async { json!({ "text": "Done." }) })
     }
 
-    fn names(&self, asked: &Asked) -> Option<String> {
+    fn names(&self, asked: &Asked) -> Option<Named> {
         match asked.tool.as_str() {
-            "device_start" => Some("iPhone 17 Pro".to_owned()),
-            "device_steps" => Some("Settings on iPhone 17 Pro".to_owned()),
-            "device_tap" => Some("Wait".to_owned()),
+            "device_start" => Some("iPhone 17 Pro".into()),
+            "device_steps" => Some(Named::from("Settings").on("on", "iPhone 17 Pro")),
+            "device_tap" => Some("Wait".into()),
             _ => None,
         }
     }
@@ -85,6 +87,16 @@ async fn a_device_tool_is_told_with_the_names_the_toolbox_knows() {
         assert_eq!(label(&rig), after);
         assert_eq!(rig.rows().pop().unwrap().summary, after);
     }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_device_of_a_deed_is_said_in_the_tongue_of_the_window() {
+    let mut rig = rig_serving(Arc::new(Names)).await;
+    let input = json!({ "device": PHONE, "steps": [] });
+    let asked = call("mcp__usta__device_steps", "toolu_1", input);
+    rig.told("PreToolUse", asked).await;
+    let _here = here(Tongue::Russian);
+    assert_eq!(label(&rig), "Проходит Настройки на iPhone 17 Pro");
 }
 
 #[tokio::test(flavor = "multi_thread")]

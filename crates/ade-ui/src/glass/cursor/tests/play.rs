@@ -70,7 +70,7 @@ impl Play {
             deed,
             area,
             words: words.to_owned(),
-            done: format!("Did {words}"),
+            named: words.split_once(' ').map(|(_, named)| named.to_owned()),
         })));
         self.next
     }

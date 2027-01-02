@@ -20,7 +20,7 @@ impl TraceEvent {
     pub fn deed_in(&self, tense: Tense) -> Option<String> {
         match &self.fact {
             Some(Fact::Deed { tool, named }) if self.is_what_was_written() => {
-                Some(deeds::say(tool, tense, named.as_deref()))
+                Some(deeds::say_named(tool, tense, named.as_ref()))
             }
             _ => None,
         }

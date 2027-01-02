@@ -506,7 +506,7 @@ ru = "вправо"
 [check_with_counts]
 with = ["counts"]
 en = "the check, {counts}"
-ru = "проверку, {counts}"
+ru = "проверку: {counts}"
 
 [with_a_name]
 with = ["verb", "name"]
@@ -517,3 +517,41 @@ ru = "{verb} {name}"
 with = ["verb", "thing"]
 en = "{verb} {thing}"
 ru = "{verb} {thing}"
+
+[on_a_device]
+with = ["what", "device"]
+en = "{what} on {device}"
+ru = "{what} на {device}"
+
+[on_the_web_page]
+with = ["what"]
+en = "{what} on the web page"
+ru = "{what} на веб-странице"
+
+[on_a_simulator]
+with = ["what"]
+en = "{what} on an iOS simulator"
+ru = "{what} на симуляторе iOS"
+
+[on_an_emulator]
+with = ["what"]
+en = "{what} on an Android emulator"
+ru = "{what} на эмуляторе Android"
+
+[into_a_field]
+with = ["field"]
+en = "into {field}"
+ru = "в поле «{field}»"
+
+[a_hidden_password]
+en = "password ••••"
+ru = "пароль ••••"
+
+[counts]
+with = ["passed", "failed"]
+en = "{passed} passed, {failed} failed"
+ru = "прошло\u00A0{passed}, не\u00A0прошло\u00A0{failed}"
+
+[the_web_page]
+en = "the web page"
+ru = "веб-страницу"

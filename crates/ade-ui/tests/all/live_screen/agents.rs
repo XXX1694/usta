@@ -39,7 +39,7 @@ fn tap(id: u64, screen: &str, agent: Option<&str>) -> News {
             height: 0.06,
         }),
         words: format!("Tap {id}"),
-        done: format!("Tapped {id}"),
+        named: Some(id.to_string()),
     }))
 }
 

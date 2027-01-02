@@ -95,7 +95,7 @@ mod tests {
             assert_eq!(drawn(fact.toil()), Toil::of(Some(&said)), "{said}");
         }
         for tool in deeds::tools() {
-            let named = Some("harbor".to_owned());
+            let named = Some("harbor".into());
             let fact = Fact::Deed { tool, named };
             let said = fact.in_english();
             assert_eq!(drawn(fact.toil()), Toil::of(Some(&said)), "{said}");
