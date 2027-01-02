@@ -35,11 +35,13 @@ pub(super) enum Part {
     Acts,
 }
 
+pub(super) type Drawn = Vec<(Part, Bounds<Pixels>)>;
+
 #[derive(Default)]
 pub(super) struct Sight {
     pub(super) wanted: Rc<Cell<Option<Part>>>,
     pub(super) still_grows: Rc<Cell<bool>>,
-    pub(super) drawn: Rc<RefCell<Vec<(Part, Bounds<Pixels>)>>>,
+    pub(super) drawn: Rc<RefCell<Drawn>>,
     pub(super) cut: Rc<Cell<Option<Part>>>,
     held: Option<Part>,
 }
