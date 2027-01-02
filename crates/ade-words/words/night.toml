@@ -46,8 +46,8 @@ ru = "Пропущена"
 
 [holds]
 with = ["file"]
-en = "{file} committed"
-ru = "{file} попал в коммит"
+en = "{file} in a commit"
+ru = "{file} в коммите"
 
 [card_night]
 en = "Night queue"

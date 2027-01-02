@@ -6,6 +6,7 @@ mod source;
 mod agents;
 mod facts;
 mod generator;
+mod headline;
 mod heard;
 mod kazakh;
 mod numbers;

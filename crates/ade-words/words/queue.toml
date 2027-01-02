@@ -538,7 +538,7 @@ ru = "Без проверки"
 
 [to_start]
 en = "Start"
-ru = "Начать"
+ru = "Запуск"
 
 [when_free]
 en = "In turn"
