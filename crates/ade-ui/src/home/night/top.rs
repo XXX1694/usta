@@ -115,7 +115,11 @@ impl Top {
             Leaf::Annotated => body
                 .child(title.w(name_wide(columns.text)))
                 .child(hours.flex_1())
-                .child(ends(night::SAID.px()).children(away.beside_the_title(cockpit, cx))),
+                .child(ends(night::SAID.px()).children(away.beside_the_title(
+                    cockpit,
+                    &|_| true,
+                    cx,
+                ))),
             Leaf::Plain => {
                 let spent = self.spent(away, cockpit, columns, window, cx);
                 body.child(

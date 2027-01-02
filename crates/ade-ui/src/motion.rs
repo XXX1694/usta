@@ -133,13 +133,24 @@ impl Reveal {
     }
 
     pub fn clip(self, body: impl IntoElement, natural: Pixels) -> AnyElement {
+        self.clip_over(|_| None::<Div>, body, natural)
+    }
+
+    pub fn clip_over(
+        self,
+        beneath: impl FnOnce(f32) -> Option<Div>,
+        body: impl IntoElement,
+        natural: Pixels,
+    ) -> AnyElement {
         if self.edge == Edge::WHOLE {
             return body.into_any_element();
         }
         div()
+            .relative()
             .w_full()
             .overflow_hidden()
             .h(natural * self.edge.opened)
+            .children(beneath(self.edge.words))
             .child(self.inked(body))
             .into_any_element()
     }

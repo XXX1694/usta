@@ -26,7 +26,7 @@ pub(super) fn lines(
     window: &Window,
     cx: &App,
 ) -> Vec<NowhereLine> {
-    let signs = home::SIGNS + size::ICON_SM.px() + space::S1;
+    let signs = home::SIGNS.px() + size::ICON_SM.px() + space::S1;
     let room = width + home::AROUND_A_LINE - space::S2 * 2. - signs;
     let words = Script::words(face::BODY.px());
     let all = cockpit.all_sent_nowhere().into_iter();

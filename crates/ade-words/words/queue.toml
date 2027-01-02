@@ -73,15 +73,6 @@ with = ["n: count", "names"]
 en = { one = "{names} and {n} more", other = "{names} and {n} more" }
 ru = { one = "{names} и ещё {n}", few = "{names} и ещё {n}", many = "{names} и ещё {n}" }
 
-[few_finished]
-with = ["n: count", "model", "needed"]
-en = { one = "Too little data for a forecast: {n} finished task on {model}, {needed} are needed.", other = "Too little data for a forecast: {n} finished tasks on {model}, {needed} are needed." }
-ru = { one = "Мало данных для прогноза: на {model} закончена {n} задача, нужно {needed}.", few = "Мало данных для прогноза: на {model} закончено {n} задачи, нужно {needed}.", many = "Мало данных для прогноза: на {model} закончено {n} задач, нужно {needed}." }
-
-[few_seen_of_the_plan]
-en = "Too little data for a forecast: Usta has seen too little of how the plan is used."
-ru = "Мало данных для прогноза: Usta ещё мало видела, как расходуется план."
-
 [not_counted]
 with = ["n: count", "model"]
 en = { one = "{n} task is not counted, too little data on {model}.", other = "{n} tasks are not counted, too little data on {model}." }
@@ -720,7 +711,7 @@ ru = "{when} ничего не закончено."
 [all_are_good]
 with = ["when", "n: count"]
 en = { one = "{when} {n} is done and checked.", other = "{when} all {n} are done and checked." }
-ru = { one = "{when} закончена и проверена {n}.", few = "{when} закончены и проверены все {n}.", many = "{when} закончены и проверены все {n}." }
+ru = { one = "{when} {n} задача готова и проверена.", few = "{when} все {n} задачи готовы и проверены.", many = "{when} все {n} задач готовы и проверены." }
 
 [claude_ran_the_tests]
 en = "Claude ran the tests."

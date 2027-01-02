@@ -217,6 +217,24 @@ fn a_low_window_keeps_the_news_of_the_night_and_folds_the_rest(cx: &mut TestAppC
 }
 
 #[gpui_kit::test]
+fn a_good_night_never_folds_into_hours_over_nothing(cx: &mut TestAppContext) {
+    time::hold(time::now());
+    let mut desk = desk(cx);
+    desk.cx.simulate_resize(sized(px(880.), px(640.)));
+    let mut night = Slept::after(9);
+    let good = (QueueStep::Done, Outcome::Proven);
+    let names = ["First", "Second", "Third"];
+    let ended = names.iter().zip([5, 100, 200]);
+    let ended = ended.map(|(name, at)| night.ended(&desk, name, good, &[(at, at + 60)]));
+    let mut events: Vec<BusEvent> = ended.collect();
+    events.extend(night.tasks());
+    let from = night.began;
+    desk.sleeps_and_returns(from, events);
+    let rows = night.tasks.iter().map(|task| ids::queue_over(task.id));
+    assert!(rows.into_iter().all(|row| desk.sees(row)));
+}
+
+#[gpui_kit::test]
 fn one_task_alone_needs_no_scale(cx: &mut TestAppContext) {
     time::hold(time::now());
     let mut desk = desk(cx);

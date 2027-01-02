@@ -270,7 +270,7 @@ impl Rung {
                         .child(lines.pr(space::S2)),
                 )
                 .child(div().flex_none().w(night::SAID)),
-            Leaf::Plain => row.child(lines),
+            Leaf::Plain => row.pl(space::S1).child(lines),
         })
     }
 

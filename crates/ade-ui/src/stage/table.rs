@@ -1,6 +1,7 @@
 use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
+use std::process;
 use std::sync::{Arc, Mutex, PoisonError};
 
 use ade_core::{BusEvent, Program, Scene, find_program};
@@ -37,6 +38,8 @@ const NOBODY: [&str; 6] = [
     "-c",
     "commit.gpgsign=false",
 ];
+
+const CONNECTED: [&str; 3] = ["fsck", "--connectivity-only", "--no-dangling"];
 
 static LAYS: Mutex<()> = Mutex::new(());
 
@@ -110,10 +113,45 @@ impl Table {
 
     fn lays(&self, scene: Scene) -> io::Result<()> {
         let _alone = LAYS.lock().unwrap_or_else(PoisonError::into_inner);
-        let folder = self.0.join(PROJECT);
-        if folder.join(".git").exists() {
+        if self.is_whole(scene) {
             return Ok(());
         }
+        let aside = Self(self.0.with_extension(process::id().to_string()));
+        aside.is_cleared()?;
+        let laid = aside.laid_whole(scene).and_then(|()| {
+            fs::create_dir_all(&self.0)?;
+            [COPIES, PROJECT].into_iter().try_for_each(|part| {
+                let place = Self(self.0.join(part));
+                place.is_cleared()?;
+                fs::rename(aside.0.join(part), &place.0)
+            })
+        });
+        aside.is_cleared()?;
+        laid
+    }
+
+    fn is_whole(&self, scene: Scene) -> bool {
+        let folder = self.0.join(PROJECT);
+        let is_there = |file: &Path| file.exists();
+        let copied = self.0.join(COPIES).join(COPY).join(PICKER);
+        let parts = matches!(scene, Scene::Parted | Scene::PartedHere);
+        let halfway = folder.join(".git/MERGE_HEAD");
+        let files = [folder.join(".git/index"), folder.join(PICKER), copied];
+        let hand = find_program("git", &[]).map(|git| Hand { git, folder });
+        files.iter().all(|file| is_there(file))
+            && (!parts || is_there(&halfway))
+            && hand.is_some_and(|hand| hand.does(&CONNECTED).is_ok())
+    }
+
+    fn is_cleared(&self) -> io::Result<()> {
+        match fs::remove_dir_all(&self.0) {
+            Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+            _ => Ok(()),
+        }
+    }
+
+    fn laid_whole(&self, scene: Scene) -> io::Result<()> {
+        let folder = self.0.join(PROJECT);
         fs::create_dir_all(&folder)?;
         let git = find_program("git", &[]).ok_or(io::ErrorKind::NotFound)?;
         let hand = Hand { git, folder };
@@ -172,5 +210,24 @@ impl Table {
             cockpit.update(cx, shows);
         })
         .detach();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_folder_that_macos_has_thinned_out_is_laid_anew() {
+        let room = std::env::temp_dir().join(format!("usta-table-{}", process::id()));
+        let table = Table(room.join(Scene::Parted.name()));
+        table.lays(Scene::Parted).unwrap();
+        assert!(table.is_whole(Scene::Parted));
+        let folder = table.0.join(PROJECT);
+        fs::remove_dir_all(folder.join(".git/objects")).unwrap();
+        assert!(!table.is_whole(Scene::Parted), "a .git alone is no project");
+        table.lays(Scene::Parted).unwrap();
+        assert!(table.is_whole(Scene::Parted));
+        fs::remove_dir_all(room).unwrap();
     }
 }

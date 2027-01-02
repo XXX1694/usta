@@ -7,7 +7,7 @@ Tasks that run without the person, two at a time, each in a worktree of its own,
 - `queue-add`: a form takes the words, the project, the agent, the check and the start.
 - `queue-issue`: a link or a number of an issue brings its title, its text and a branch named after it, and the pull request of the task closes it.
 - `queue-list`: several lines pasted into the empty field stand as tasks of their own, with a tick each, and go into the queue together or not at all.
-- `queue-start`: begins when a place is free, after another task or at an hour; `Overnight, at 02:00` stands beside the choice.
+- `queue-start`: begins in turn, after another task or at an hour; `Overnight, at 02:00` stands beside the choice.
 - `queue-two`: runs two at once, the number is chosen in the settings of the queue.
 - `queue-forecast`: the head says how much of the plan the tasks take, whether they may reach the reserve and which rather will not come before it. While there is too little data it says nothing.
 - `queue-reserve`: stops at the part of the plan the person keeps, a fifth by default.

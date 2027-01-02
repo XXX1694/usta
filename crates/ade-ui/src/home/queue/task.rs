@@ -47,6 +47,11 @@ fn with_the_phone(why: String, task: &QueuedTask) -> String {
     }
 }
 
+fn room_for_words(room: Pixels) -> Pixels {
+    let inside = room + home::AROUND_A_LINE - space::S2 * 2.;
+    inside - home::SIGNS.px() - space::S4 - size::ICON.px()
+}
+
 pub(super) fn lines_of(said: &str, room: Pixels, window: &Window, cx: &App) -> usize {
     let words = Script::words(face::META.px()).tabular();
     words.lines(said, room, window, cx).min(home::REASON_LINES)
@@ -82,7 +87,7 @@ impl Line {
         let project: SharedString = project.map(|it| it.name.clone()).unwrap_or_default().into();
         let why = with_the_phone(queue::reason(task, state), task);
         let said = of_its_project(&project, &why);
-        let lines = lines_of(&said, room - home::BESIDE_A_TASK, window, cx);
+        let lines = lines_of(&said, room_for_words(room), window, cx);
         Self {
             id: task.id,
             task: Arc::clone(task),
@@ -204,6 +209,8 @@ impl Line {
     fn number(&self, cx: &App) -> Div {
         div()
             .w_full()
+            .pr(space::S1)
+            .text_right()
             .type_meta()
             .line_height(size::BODY_LINE)
             .tabular()
