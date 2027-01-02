@@ -10,6 +10,7 @@ mod cut;
 mod entrance;
 mod entry;
 mod flow;
+mod fold;
 mod granting;
 mod held;
 mod keys;
@@ -233,7 +234,7 @@ fn home(
     let night_is_told = ladder.is_some();
     let told = (asked.is_some(), &away, night_is_told, !is_empty);
     let items = sections::items(cockpit, others, told, &lay, window, cx);
-    let lifted = |item: &Item| lay.across < 3 && item.tells_the_absence();
+    let lifted = |item: &Item| sections::is_lifted(item, &lay);
     let (meanwhile, items): (Vec<Item>, Vec<Item>) = items.into_iter().partition(lifted);
     let night = ladder.map(|ladder| ladder.items(window, cx));
     let night = night.unwrap_or_default();
@@ -359,7 +360,8 @@ fn home(
         .children(week::card(cockpit, window, cx));
     let (scroll, held, answers) = (keys.scroll(cx), ask.held.clone(), cockpit.clone());
     let root = takes_the_keyboard(cockpit, is_free, window, cx);
-    let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx);
+    let goes_on = page::cut_where_it_goes_on(ids::HOME_GOES_ON, &scroll, island::GAP, cx);
+    let scrolled = page::scrolled(ids::HOME_SCROLL, &scroll, body, cx).child(goes_on);
     let columns = v_flex()
         .flex_1()
         .min_w_0()

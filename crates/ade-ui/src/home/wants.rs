@@ -101,10 +101,7 @@ impl Wants {
         let open = state
             .timeline(entry.session.id)
             .and_then(|timeline| timeline.awaiting_user());
-        let wish = entry.line.text.clone();
-        let asks_in_words = entry.asks_at_rest && open.is_none();
-        let timeline = state.timeline(entry.session.id).filter(|_| asks_in_words);
-        let wish = timeline.and_then(asked_at_the_end).or(wish);
+        let wish = asked_in_words(entry, state).or_else(|| entry.line.text.clone());
         let wish = wish.unwrap_or_else(|| say::signal::wait_for_you().to_owned());
         let asked = open.and_then(|item| match item {
             TimelineItem::Permission(event) | TimelineItem::Question(event) => {
@@ -117,6 +114,12 @@ impl Wants {
         });
         asked.unwrap_or(Self::said(wish))
     }
+}
+
+pub(super) fn asked_in_words(entry: &Entry, state: &CockpitState) -> Option<String> {
+    let timeline = state.timeline(entry.session.id)?;
+    let asks_in_words = entry.asks_at_rest && timeline.awaiting_user().is_none();
+    asks_in_words.then(|| asked_at_the_end(timeline)).flatten()
 }
 
 #[cfg(test)]

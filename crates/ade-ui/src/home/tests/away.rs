@@ -18,7 +18,7 @@ impl Desk<'_> {
             .read_with(self.cx, |shell, _| shell.cockpit().clone())
     }
 
-    fn is_away(&mut self, from: DateTime<Utc>, for_minutes: i64) {
+    pub(super) fn is_away(&mut self, from: DateTime<Utc>, for_minutes: i64) {
         time::hold(from);
         self.cockpit().update(self.cx, |cockpit, cx| {
             cockpit.leaves(cx);
@@ -26,7 +26,7 @@ impl Desk<'_> {
         time::hold(from + TimeDelta::minutes(for_minutes));
     }
 
-    fn comes_back(&mut self) {
+    pub(super) fn comes_back(&mut self) {
         self.cockpit()
             .update(self.cx, |cockpit, cx| cockpit.comes_back(cx));
         self.pass(RESTED);
@@ -245,9 +245,9 @@ fn a_narrow_window_tells_the_absence_above_its_lanes(cx: &mut TestAppContext) {
     let away = ids::home_section("away");
     let lane = ids::home_lane("needs-you");
     let wide = [desk.top_of(lane.clone()), desk.top_of(away.clone())];
-    assert!(
-        wide[0] < wide[1],
-        "a wide window has it under Ready: {wide:?}"
+    assert_eq!(
+        wide[0], wide[1],
+        "with nothing else ready it heads the lane of a wide window"
     );
 
     desk.cx

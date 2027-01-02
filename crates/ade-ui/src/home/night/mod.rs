@@ -16,8 +16,9 @@ use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Entity, Pixels, Window};
 
 use super::away::Away;
+use super::fold::{Fold, Unfolded};
 use super::leaf::Columns;
-use super::sections::{Fold, Item, Unfolded};
+use super::sections::Item;
 use crate::cockpit::{Absence, Cockpit};
 use crate::glance::{Glance, Hand, glance};
 use crate::ids;

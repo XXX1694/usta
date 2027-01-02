@@ -59,6 +59,7 @@ impl Shown {
     pub(super) fn of(
         entry: &Entry,
         (name, place): (&SharedString, Option<&Project>),
+        asks: Option<SharedString>,
         hand: Hand,
         now: DateTime<Utc>,
     ) -> Self {
@@ -73,7 +74,7 @@ impl Shown {
             name: name.clone(),
             place: place.map(|place| (place.name.clone().into(), place.stack.clone())),
             waits: waits.then(|| waits_said(session, now)),
-            text: text_of(entry).map(SharedString::from),
+            text: asks.or_else(|| text_of(entry).map(SharedString::from)),
             spoken: spoken(entry),
             steps: steps_of(entry),
             work: entry.work.clone(),
