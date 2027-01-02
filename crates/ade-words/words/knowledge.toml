@@ -272,8 +272,8 @@ en = "Claude has remembered nothing here yet"
 ru = "Claude здесь ещё ничего не запомнил"
 
 [will_not_find_it]
-en = "Claude will not find it: no line in MEMORY.md"
-ru = "Claude её не найдёт: нет строки в MEMORY.md"
+en = "Claude will not find the note: no line in MEMORY.md"
+ru = "Claude не найдёт заметку: нет строки в MEMORY.md"
 
 [add_the_line]
 en = "Add the line"
@@ -309,8 +309,8 @@ en = "Delete “{name}”?"
 ru = "Удалить «{name}»?"
 
 [goes_to_the_trash]
-en = "It goes to the Trash. Running sessions still remember it."
-ru = "Она уйдёт в Корзину. Работающие сессии её ещё помнят."
+en = "The note goes to the Trash. Running sessions still remember it."
+ru = "Заметка уйдёт в Корзину. Работающие сессии её ещё помнят."
 
 [others_point_to_it]
 with = ["n: count", "names"]

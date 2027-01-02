@@ -197,6 +197,7 @@ impl ServicesView {
                 div()
                     .flex_1()
                     .min_w_0()
+                    .truncate()
                     .font_family(theme.mono_font_family.clone())
                     .type_note()
                     .child(title),

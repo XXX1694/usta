@@ -19,6 +19,7 @@ pub fn service_log_line(number: u64) -> ElementId {
     scoped("service-log-line", number.to_string())
 }
 pub const ADD_A_LOG: &str = "add-a-log";
+pub const LOGS_NONE: &str = "logs-none";
 pub const LOG_NAME: &str = "log-name";
 pub const LOG_COMMAND: &str = "log-command";
 pub const LOG_GROUPS: &str = "log-groups";

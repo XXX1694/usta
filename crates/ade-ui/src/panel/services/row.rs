@@ -134,27 +134,23 @@ impl ServicesView {
                     .test_text(name),
             )
             .child(
-                v_flex()
+                div()
                     .flex_auto()
                     .min_w_0()
-                    .child(
-                        div()
-                            .truncate()
-                            .type_body()
-                            .text_color(quiet)
-                            .child(state.clone())
-                            .test_text(state),
-                    )
-                    .children(seen.map(|seen| {
-                        div()
-                            .w_0()
-                            .min_w_full()
-                            .type_meta()
-                            .text_color(quiet)
-                            .child(seen.clone())
-                            .test_text(seen)
-                    })),
-            );
+                    .truncate()
+                    .type_body()
+                    .text_color(quiet)
+                    .child(state.clone())
+                    .test_text(state),
+            )
+            .children(seen.map(|seen| {
+                div()
+                    .w_full()
+                    .type_meta()
+                    .text_color(quiet)
+                    .child(seen.clone())
+                    .test_text(seen)
+            }));
         let row = pointed_row(
             ids::service(&told::name(service)),
             false,
@@ -189,6 +185,7 @@ impl ServicesView {
                     .justify_end()
                     .children(act),
             )
+            .when(is_open, |row| row.child(self.keeps_in_sight(key)))
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
         let row = match menu::has_one(service) {

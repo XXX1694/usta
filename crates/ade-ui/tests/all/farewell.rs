@@ -126,7 +126,7 @@ fn a_leave_that_changes_no_file_still_says_so(cx: &mut TestAppContext) {
             .map(|toast| toast.message().to_string())
             .collect()
     });
-    assert_eq!(said, ["No project has a line of Usta in its settings"]);
+    assert_eq!(said, ["Nothing of Usta’s is in your projects’ settings"]);
     later(cx);
     assert_eq!(stand.health(known, cx), Some(Health::Missing));
     let left = stand.cockpit.read_with(cx, |it, _| it.projects_to_leave());

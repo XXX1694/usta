@@ -1,3 +1,5 @@
+use std::rc::Rc;
+
 use ade_services::{Seen, Service};
 use ade_words as say;
 use gpui_kit::assets::IconName;
@@ -6,12 +8,12 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Pixels, Role, SharedString, TestSupportExt, Window, div,
-    relative,
+    AnyElement, App, Bounds, Context, Div, Pixels, Role, SharedString, Stateful, TestSupportExt,
+    Window, canvas, div,
 };
 
 use super::{Key, ServicesView, row, told};
-use crate::focus::Keyboard as _;
+use crate::focus::{Keyboard as _, scrolled_to};
 use crate::ids;
 use crate::names::Script;
 use crate::surface::pointed_row;
@@ -80,10 +82,7 @@ impl ServicesView {
         v_flex()
             .id(ids::SERVICES_SCROLL)
             .w_full()
-            .map(|list| match self.log {
-                Some(_) => list.flex_none().max_h(relative(services::LIST_SHARE)),
-                None => list.flex_1().min_h_0(),
-            })
+            .map(|list| self.gives_room(list))
             .track_scroll(&self.scroll)
             .overflow_y_scroll()
             .px(space::S2)
@@ -98,7 +97,26 @@ impl ServicesView {
             .children(self.others(seen, window, cx))
             .children(self.on_servers(column, window, cx))
             .children(self.add_a_log(cx))
+            .test_support()
             .into_any_element()
+    }
+
+    pub(super) fn keeps_in_sight(&self, key: Key) -> impl IntoElement + use<> {
+        let (scroll, known) = (self.scroll.clone(), Rc::clone(&self.in_sight));
+        let shift = move |row: Bounds<Pixels>, window: &mut Window, cx: &mut App| {
+            let now = Some((key, scroll.bounds().size.height));
+            if known.replace(now) != now {
+                scrolled_to(&scroll, row, window, cx);
+            }
+        };
+        canvas(shift, |_, (), _, _| {}).absolute().inset_0()
+    }
+
+    fn gives_room(&self, list: Stateful<Div>) -> Stateful<Div> {
+        match self.log {
+            Some(_) => list.min_h(services::LIST_LEAST),
+            None => list.flex_1().min_h_0(),
+        }
     }
 
     fn stops(&self, cx: &Context<Self>) -> Vec<Key> {
@@ -120,17 +138,15 @@ impl ServicesView {
         let list = v_flex()
             .id(ids::SERVICES_SCROLL)
             .w_full()
-            .map(|list| match self.log {
-                Some(_) => list.flex_none().max_h(relative(services::LIST_SHARE)),
-                None => list.flex_1().min_h_0(),
-            })
+            .map(|list| self.gives_room(list))
             .track_scroll(&self.scroll)
             .overflow_y_scroll()
             .px(space::S2)
             .pb(space::S4)
             .gap(space::S2)
             .child(rows)
-            .children(self.add_a_log(cx));
+            .children(self.add_a_log(cx))
+            .test_support();
         Some(list.into_any_element())
     }
 

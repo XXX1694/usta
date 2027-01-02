@@ -3,16 +3,20 @@ use std::sync::Arc;
 
 use ade_core::strangers::Strangers;
 use ade_core::{
-    AgentStatus, BusEvent, BusQueue, BusRecv, EventBus, Project, ProjectId, Surface, UserReply,
+    AgentStatus, BusEvent, BusQueue, BusRecv, EventBus, Project, ProjectId, Surface, TextSize,
+    UserReply,
 };
 use ade_project::{LogSource, LogSources};
+use ade_services::Condition;
 use ade_ui::cockpit::{Cockpit, PanelTab};
 use ade_ui::sources::{Flowing, Place, Sources};
-use ade_ui::{ServicesView, ids};
+use ade_ui::{ServicesView, ids, text_size};
+use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{AppContext as _, ElementId, Entity, TestAppContext, VisualTestContext, px, size};
 use tempfile::TempDir;
 
+use crate::support::services::{port, service, shown};
 use crate::support::{
     cockpit, feed, frame, open, open_session, session, use_plain_shell, wait_until,
 };
@@ -266,4 +270,50 @@ fn a_list_that_cannot_be_read_is_not_written_over(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(fs::read_to_string(&kept).unwrap(), broken);
+}
+
+#[gpui_kit::test]
+fn the_row_of_a_server_is_whole_over_its_log(cx: &mut TestAppContext) {
+    let says = "for word in amber birch cedar delta ember fjord grove heron iris jade kelp lotus; \
+                do echo \"ERROR $word failed\"; echo '    at charge (pay.js:9)'; done; sleep 60";
+    let (yard, cx) = yard(cx, says, false);
+    let services = ["db", "api", "storage"].map(|name| {
+        let mut service = service(name, Condition::Healthy);
+        service.ports = vec![port(9000, 9000, true)];
+        service
+    });
+    yard.view
+        .update(cx, |view, cx| view.hears(shown(services.to_vec()), cx));
+    frame(cx);
+    assert!(is_there(ids::service("storage"), cx));
+    press(ids::far_log("harbor-web"), cx);
+    press(ids::far_log_act("harbor-web"), cx);
+    wait_until(cx, "the errors to come", |cx| {
+        frame(cx);
+        let page = yard.view.read_with(cx, |view, _| view.page());
+        page.is_some_and(|page| page.groups.len() == 12)
+    });
+    let _here = here(Tongue::Kazakh);
+    for (percent, wide, high) in [(100, 880., 684.), (130, 880., 684.), (130, 1440., 900.)] {
+        cx.update(|window, cx| {
+            text_size::follow(TextSize::nearest(percent), cx);
+            window.refresh();
+        });
+        cx.simulate_resize(size(px(wide), px(high)));
+        frame(cx);
+        frame(cx);
+        cx.update(|window, _| {
+            let list = window.find(ids::SERVICES_SCROLL).bounds();
+            let row = window.find(ids::far_log("harbor-web")).bounds();
+            let log = window.find(ids::SERVICE_LOG).bounds();
+            let told = format!("{percent} %, {wide}x{high}: {row:?} in {list:?}, log {log:?}");
+            assert!(
+                row.top() >= list.top() && row.bottom() <= list.bottom(),
+                "{told}"
+            );
+            assert!(row.size.height >= px(40.), "{told}");
+            assert!(log.size.height >= px(96.), "{told}");
+        });
+    }
+    cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }

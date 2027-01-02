@@ -175,6 +175,7 @@ impl ServicesView {
             .child(sign)
             .child(words)
             .child(word)
+            .when(is_open, |row| row.child(self.keeps_in_sight(key)))
             .when(is_held, |row| row.child(self.walk.sight_in(&self.scroll)));
         let row = self.walk.stop(key, row.test_support());
         Some(row.into_any_element())

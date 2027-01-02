@@ -80,6 +80,11 @@ pub(super) fn logs(
         .label(say::servers::add_a_log())
         .word(cx.theme().foreground, cx)
         .on_click(move |_, window, cx| add::ask(&sources, project, None, window, cx));
-    let rows = page::section(leaf, say::servers::logs_from_servers(), rows, cx);
+    let title = say::servers::logs_from_servers();
+    if rows.is_empty() {
+        let only = page::entry(ids::LOGS_NONE).child(add.ml(-press::PAD));
+        return Some(page::section(leaf, title, [only], cx));
+    }
+    let rows = page::section(leaf, title, rows, cx);
     Some(v_flex().w_full().child(rows).child(page::tools(leaf, add)))
 }

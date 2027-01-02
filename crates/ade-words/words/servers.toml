@@ -45,8 +45,12 @@ en = "Logs from servers"
 ru = "Логи с серверов"
 
 [name_of_a_log]
-en = "harbor-web"
-ru = "harbor-web"
+en = "e.g. harbor-web"
+ru = "например, harbor-web"
+
+[command_of_a_log]
+en = "e.g. ssh web journalctl -fu shop"
+ru = "например, ssh web journalctl -fu shop"
 
 [name]
 en = "Name"
@@ -58,7 +62,7 @@ ru = "Команда"
 
 [it_runs_in_a_terminal]
 en = "It runs in a terminal when you press Start, never by itself."
-ru = "Запускается в терминале по кнопке «Запустить», сам никогда."
+ru = "Запускается только по кнопке «Запустить», в терминале."
 
 [change]
 en = "Change"
