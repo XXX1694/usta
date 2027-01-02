@@ -10,7 +10,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - One or two who wait are told whole: the wish, two lines of the command, Answer. With three and more each takes one row.
 - "At rest" holds what neither works nor is ready: answered, stopped, not started.
 - "Open the chat" stands at the end of the line with the name of who asks. (Since 0.13.0 a session is an island in a lane, see there.)
-- Toasts stand at the bottom on Home, at the top elsewhere.
+- Toasts stand at the bottom on Home, above the command island and centred over the lanes, at the top elsewhere. The welcome of the first run has no island, there they stand at the foot of the window.
 - State 26 of the row (steps are left after a change) has the check of "Ready", not the quiet one.
 
 ## A request, since 0.6.0

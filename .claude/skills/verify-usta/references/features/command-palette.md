@@ -4,7 +4,7 @@ One field finds files, sessions, projects, commands, words said in old conversat
 
 ## Sub-features
 
-- `palette-open`: opens over the window, Enter takes the first row.
+- `palette-open`: opens over the window, Enter takes the first row. A session that waits has its amber dot after its name.
 - `palette-grows`: on Home the palette grows out of the command island (`home-command`) when the pointer calls it, and goes back into it after a click beside it; called by a key it is there at once, and `Escape` takes it away at once. In a session it settles from just above. It is an opaque sheet with a shadow over a dimmed window, and a click on it or beside it reaches nothing beneath.
 - `palette-tell`: once plain words stand in the field, `New session with these words` at the foot, or `cmd-enter`, opens the form of a new session with these words as its task; a task that was left in the form stays, and the words stand after it. Nothing goes to an agent before `Start` there. A palette that goes back into the island hears no key.
 - `palette-commands`: lists every command with its keys.
