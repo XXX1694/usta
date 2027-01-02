@@ -83,7 +83,15 @@ fn every_count_in_the_sentence_of_home_has_its_form() {
 #[test]
 fn what_works_and_what_is_in_the_queue_takes_any_count() {
     let counts = [
-        "Ноль", "Одна", "Две", "Пять", "Десять", "11", "21", "22", "25",
+        "Ноль",
+        "Одна",
+        "Две",
+        "Пять",
+        "Десять",
+        "11",
+        "21",
+        "22",
+        "25",
     ];
     let works = counts.map(|count| format!("{count} в работе."));
     assert_eq!(in_russian(|n| home::at_work(n)), works);
