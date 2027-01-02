@@ -313,3 +313,54 @@ fn a_plan_offers_approval_with_edits_and_keeps_planning(cx: &mut TestAppContext)
         reply(&card, PermissionDecision::AllowAcceptingEdits, None)
     );
 }
+
+#[gpui_kit::test]
+fn the_words_have_a_button_of_their_own_once_they_are_written(cx: &mut TestAppContext) {
+    let (mut card, cx) = shown(cx, "Bash", command());
+    says(cx, card.id);
+    assert!(!is_shown(cx, ids::permission_action(card.id, "send")));
+
+    write(cx, "use pnpm");
+    click(cx, ids::permission_action(card.id, "send"));
+    assert_eq!(
+        next_reply(&mut card.replies),
+        reply(&card, PermissionDecision::Deny, Some("use pnpm"))
+    );
+}
+
+#[gpui_kit::test]
+fn a_request_that_scrolls_takes_the_keyboard_itself(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, Some(EventBus::new(64)));
+    let (_, mut waiting, _, mut events) = world();
+    waiting.agent_status = AgentStatus::NeedsYou;
+    let request =
+        trace(&waiting, TraceKind::Permission, "Bash").with_payload(TracePayload::Permission {
+            request_id: "permission-1".to_owned(),
+            tool: "Bash".to_owned(),
+            detail: "long".to_owned(),
+            asked: Some(command()),
+            decision: None,
+            settled: None,
+        });
+    let card = request.id;
+    events.push(BusEvent::Session(Arc::new(waiting.clone())));
+    events.push(BusEvent::Trace(Arc::new(request)));
+    feed(&shell, cx, events);
+    cx.update(|window, cx| {
+        shortcuts::bind_keys(cx);
+        shortcuts::bind(&shell, window, cx);
+    });
+    frame(cx);
+
+    press(cx, "cmd-shift-a");
+    frame(cx);
+
+    cx.update(|window, _| {
+        for answer in ["allow", "deny"] {
+            let button = window.find(ids::permission_action(card, answer));
+            assert_eq!(button.focused(), Some(false), "{answer}");
+        }
+        let all = window.find(ids::permission_card(card));
+        assert_eq!(all.focused(), Some(true));
+    });
+}

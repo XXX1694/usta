@@ -86,8 +86,8 @@ ru = "Файл с тем же именем будет заменён."
 
 [commits_a_secret]
 with = ["file"]
-en = "{file} looks private, and this would put it into a commit."
-ru = "{file} похож на личный, а команда положит его в коммит."
+en = "{file} may hold passwords or keys, and this would put it into a commit."
+ru = "В {file} могут быть пароли или ключи, команда положит его в коммит."
 
 [loses_work]
 en = "Work that is not saved in them is lost."
@@ -130,12 +130,12 @@ en = "Looking at the git history"
 ru = "Смотрит историю git"
 
 [to_read_secrets]
-en = "read files that may hold passwords"
-ru = "прочитать файлы, где могут быть пароли"
+en = "read private files"
+ru = "прочитать секретные файлы"
 
 [now_read_secrets]
 en = "Reading private files"
-ru = "Читает закрытые файлы"
+ru = "Читает секретные файлы"
 
 [to_run_tests]
 en = "run the tests"
@@ -216,12 +216,12 @@ ru = "Ставит пакет"
 [to_add_packages]
 with = ["n: count"]
 en = { one = "install {n} package", other = "install {n} packages" }
-ru = { one = "поставить пакеты ({n})", few = "поставить пакеты ({n})", many = "поставить пакеты ({n})" }
+ru = { one = "поставить {n} пакет", few = "поставить {n} пакета", many = "поставить {n} пакетов" }
 
 [now_add_packages]
 with = ["n: count"]
 en = { one = "Installing {n} package", other = "Installing {n} packages" }
-ru = { one = "Ставит пакеты ({n})", few = "Ставит пакеты ({n})", many = "Ставит пакеты ({n})" }
+ru = { one = "Ставит {n} пакет", few = "Ставит {n} пакета", many = "Ставит {n} пакетов" }
 
 [to_install_dependencies]
 en = "install the project's packages"

@@ -25,6 +25,7 @@ pub(crate) const TEAM_HAND: &str = "team-hand";
 pub const TEAM_PAGE: &str = "team-page";
 pub const TEAM_BACK: &str = "team-back";
 pub const TEAM_IN_CHAT: &str = "team-in-chat";
+pub const TEAM_KIND: &str = "team-kind";
 pub const TEAM_CHANGES: &str = "team-changes";
 pub const TEAM_WHY: &str = "team-why";
 pub const TEAM_NEXT: &str = "team-next";

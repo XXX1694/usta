@@ -5,7 +5,7 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 ## Sub-features
 
 - `team-tab`: a tab that comes with the first helpers.
-- `team-member`: a click opens the task, steps, report and files of one agent. One that failed says there why it fell and what comes next; when nobody leads it any more, `Ask to start again` writes a request for the main agent into the message box and sends nothing.
+- `team-member`: a click opens the task, steps, report and files of one agent. Its report and the reason it fell stand once, not again under `Messages`. One that failed says there why it fell and what comes next; when nobody leads it any more, `Ask to start again` writes a request for the main agent into the message box and sends nothing.
 - `team-answer`: answers a request of a helper beside the list.
 - `team-score`: the whole window as bars over time.
 - `team-past`: pulling the line back shows how the work went.
@@ -14,7 +14,7 @@ When one agent sends others, a tab shows who called whom, what each does, for ho
 
 ## How to get to it (user POV)
 
-- `cmd-shift-t`, the tab `Team` of the panel, `Show the team` in the chat, `View` > `Team`.
+- `cmd-shift-t`, the tab `Team` of the panel, `Show the team` in the chat (in Russian the tab is `Агенты`: `Команда` is only a command of the terminal), `View` > `Team`.
 
 ## Driving it with the driver
 

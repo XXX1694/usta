@@ -42,7 +42,8 @@ impl TeamView {
             false => face::HEADING,
         };
         let told = headline(around.picture);
-        let whole = std::iter::once(&told.first).chain(&told.rest);
+        let rest = told.rest.iter().map(|(_, told)| told);
+        let whole = std::iter::once(&told.first).chain(rest);
         let whole = whole.cloned().collect::<Vec<_>>().join(", ");
         let first = ended(told.first);
         let bold = gpui_kit::FontWeight::SEMIBOLD;

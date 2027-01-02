@@ -129,11 +129,11 @@ ru = "Терминал"
 
 [team]
 en = "Team"
-ru = "Команда"
+ru = "Агенты"
 
 [team_in_short]
 en = "Team"
-ru = "Команда"
+ru = "Агенты"
 
 [earlier_messages_could_not]
 en = "Earlier messages could not be read"
@@ -205,7 +205,7 @@ ru = "Закоммичено, {commit}, без {file}: файл изменилс
 [committed_without_a_secret]
 with = ["commit", "file"]
 en = "Committed as {commit} without {file}, it looks private"
-ru = "Закоммичено, {commit}, без {file}: он похож на личный"
+ru = "Закоммичено, {commit}, без {file}: он похож на секретный файл"
 
 [committed_without]
 with = ["n: count", "commit"]

@@ -55,6 +55,7 @@ mod proof;
 mod proof_told;
 mod proof_writes;
 mod readmes;
+mod scene_words;
 mod scenes;
 mod serialization;
 mod server_calls;

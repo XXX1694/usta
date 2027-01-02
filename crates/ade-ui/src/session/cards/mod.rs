@@ -1,3 +1,4 @@
+mod answers;
 mod asker;
 mod below;
 mod body;
@@ -18,6 +19,7 @@ mod steps;
 mod trust;
 mod worded;
 
+pub(crate) use answers::Answers;
 pub(super) use below::Towards;
 pub(super) use decision::told_of;
 pub(crate) use face::{Asks, Face, actions, face};

@@ -59,5 +59,5 @@ pub(crate) fn report(
     let page = body.px(space::S4).py(space::S3);
     let canvas = fill::inset(cx);
     let key = ids::subagent_page(subagent.key());
-    Some(reader(key, reading, room, canvas, page, cx).into_any_element())
+    Some(reader(key, (reading, true), room, canvas, page, cx).into_any_element())
 }

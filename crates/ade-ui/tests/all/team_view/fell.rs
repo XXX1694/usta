@@ -10,8 +10,7 @@ use ade_ui::ids;
 use gpui_kit::TestAppContext;
 
 const MAIN_DECIDES: &str = "The main agent decides what to do next.";
-const ASK_THE_MAIN_AGENT: &str =
-    "Nobody will start it again by itself. You can ask the main agent to.";
+const ASK_THE_MAIN_AGENT: &str = "It will not start again by itself.";
 
 fn until_one_fails(set: &mut Set<'_>) -> EventId {
     loop {

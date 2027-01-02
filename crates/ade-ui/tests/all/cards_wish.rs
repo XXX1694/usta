@@ -141,9 +141,9 @@ fn an_ordinary_request_is_read_first_and_a_digit_never_allows_it(cx: &mut TestAp
     let label = desk.label(ids::permission_card(desk.card));
     assert!(!label.contains("undone"), "{label}");
     press(desk.cx, "cmd-shift-a");
-    assert!(!has_focus(
+    assert!(has_focus(
         desk.cx,
-        ids::permission_action(desk.card, "deny")
+        ids::permission_action(desk.card, "allow")
     ));
     let_cards_rest(desk.cx);
     for digit in ["1", "2", "3"] {
@@ -356,8 +356,8 @@ fn the_text_of_others_is_named_and_can_be_trusted(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn a_commit_names_the_private_file_it_would_take(cx: &mut TestAppContext) {
     for (tongue, told) in [
-        (Tongue::English, "web/.env looks private"),
-        (Tongue::Russian, "web/.env похож на личный"),
+        (Tongue::English, "web/.env may hold passwords or keys"),
+        (Tongue::Russian, "В web/.env могут быть пароли или ключи"),
     ] {
         let _here = here(tongue);
         let mut desk = desk(cx, |of| {

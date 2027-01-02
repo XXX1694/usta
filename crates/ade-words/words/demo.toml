@@ -197,3 +197,63 @@ ru = "Перевести счета на новую таблицу"
 [minute_night_swims]
 en = "Count swims in metres everywhere"
 ru = "Считать заплывы в метрах везде"
+
+[line_carrying_on]
+en = "Carrying on with the answer"
+ru = "Продолжает с вашим ответом"
+
+[line_reading_the_message]
+en = "Reading the message"
+ru = "Читает сообщение"
+
+[line_refused]
+en = "Understood, I'll do without it."
+ru = "Понял, обойдусь без этого."
+
+[line_waiting_for_answer]
+en = "Waiting for an answer"
+ru = "Ждёт вашего ответа"
+
+[line_ready_for_review]
+en = "Ready for review"
+ru = "Можно смотреть"
+
+[line_done]
+en = "Done"
+ru = "Готово"
+
+[line_replaying]
+en = "Replaying the stored response"
+ru = "Повторяет сохранённый ответ"
+
+[line_reading_the_sign_in]
+en = "Reading the sign-in screen"
+ru = "Читает экран входа"
+
+[line_walking_through]
+en = "Walking through sign-in on the phone"
+ru = "Проходит вход на телефоне"
+
+[line_share_the_phone]
+en = "Two subagents share the phone"
+ru = "Два помощника на одном телефоне"
+
+[line_three_devices]
+en = "Runs a scenario on three devices"
+ru = "Гоняет сценарий на трёх устройствах"
+
+[line_opening_on_phone]
+en = "Opening Harbor on Pixel 9 Pro"
+ru = "Открывает Harbor на Pixel 9 Pro"
+
+[line_reading_the_phone]
+en = "Reading the screen of Pixel 9 Pro"
+ru = "Читает экран Pixel 9 Pro"
+
+[line_typing_email]
+en = "Typing into Email on Pixel 9 Pro"
+ru = "Вводит адрес в Email на Pixel 9 Pro"
+
+[line_tapping_sign_in]
+en = "Tapping Sign in on Pixel 9 Pro"
+ru = "Нажимает Sign in на Pixel 9 Pro"

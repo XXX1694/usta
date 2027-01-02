@@ -1,8 +1,26 @@
 use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, UserReply};
-use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
+use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window, px};
 
 use super::super::SessionView;
 use super::super::island::Part;
+use super::Held;
+
+impl Held {
+    pub(crate) fn takes_keys(&self) -> bool {
+        let is_unseen = self.measured.get().card <= px(0.);
+        self.notes.is_some() || (!self.whole && (self.is_cut() || is_unseen))
+    }
+
+    pub(crate) fn first_stop(&self) -> &FocusHandle {
+        if self.is_final {
+            &self.deny
+        } else if self.takes_keys() {
+            &self.reading.focus
+        } else {
+            &self.allow
+        }
+    }
+}
 
 fn numbered(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()?.checked_sub(1)
@@ -66,10 +84,7 @@ impl SessionView {
 
     fn first_stop(&self, card: EventId) -> Option<FocusHandle> {
         if let Some(held) = self.cards.get(card) {
-            return Some(match held.is_final {
-                true => held.deny.clone(),
-                false => held.reading.focus.clone(),
-            });
+            return Some(held.first_stop().clone());
         }
         let options = self.cards.options(card)?;
         let chosen = self.choice(card).unwrap_or_default();

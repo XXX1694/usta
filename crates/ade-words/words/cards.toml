@@ -135,7 +135,7 @@ ru = "Перешло в терминал"
 
 [asks_in_auto_too]
 en = "Usta asks about this in Auto too"
-ru = "Об этом Usta спрашивает и в режиме Auto"
+ru = "Об этом Usta спрашивает и в режиме «Авто»"
 
 [skip]
 en = "Skip"
@@ -363,3 +363,7 @@ ru = "{tool} для {what}"
 with = ["rest", "last"]
 en = "{rest} and {last}"
 ru = "{rest} и {last}"
+
+[send]
+en = "Send"
+ru = "Отправить"

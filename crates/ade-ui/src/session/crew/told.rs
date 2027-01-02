@@ -18,19 +18,27 @@ pub(super) enum Form {
     Counts,
     Short,
     Least,
+    Asking,
+    Unnamed,
 }
 
 impl Form {
-    pub(super) const FROM_THE_WIDEST: [Self; 5] = [
+    pub(super) const FROM_THE_WIDEST: [Self; 7] = [
         Self::Whole,
         Self::Names,
         Self::Counts,
         Self::Short,
         Self::Least,
+        Self::Asking,
+        Self::Unnamed,
     ];
 
     fn tells_what_is_over(self) -> bool {
-        !matches!(self, Self::Short | Self::Least)
+        !matches!(self, Self::Short) && !self.is_least()
+    }
+
+    fn is_least(self) -> bool {
+        matches!(self, Self::Least | Self::Asking | Self::Unnamed)
     }
 
     pub(super) fn names_the_workers(self) -> bool {
@@ -146,7 +154,7 @@ impl<'a> Groups<'a> {
         let count = self.failed.len();
         match count {
             0 => None,
-            _ if form == Form::Least => Some(say::team::so_many_failed(count)),
+            _ if form.is_least() => Some(say::team::so_many_failed(count)),
             1..=NAMED_IN_A_CROWD => {
                 let failed = say::crew::failed(crowd(count));
                 Some(say::crew::who_does(listed(&self.failed), failed))
@@ -192,15 +200,21 @@ pub(super) fn head(crew: &[Named], form: Form) -> Head {
     let (asks, works, waits) = (&groups.asks, &groups.works, &groups.waits);
     let (bright, quiet) = if !asks.is_empty() {
         let needs_you = say::crew::needs_you(crowd(asks.len())).to_owned();
-        let rest = joined(groups.at_work(form).into_iter().chain(aside()));
+        let tells_the_rest = !matches!(form, Form::Asking | Form::Unnamed);
+        let at_work = groups.at_work(form).filter(|_| tells_the_rest);
+        let rest = joined(at_work.into_iter().chain(aside()));
         let quiet = match rest.is_empty() {
             true => needs_you,
             false => say::crew::and_then(needs_you, rest),
         };
-        (listed(asks), quiet)
-    } else if form == Form::Least && !works.is_empty() {
+        let bright = match form {
+            Form::Unnamed => say::crew::agents(asks.len()),
+            _ => listed(asks),
+        };
+        (bright, quiet)
+    } else if form.is_least() && !works.is_empty() {
         (say::team::at_work(works.len()), String::new())
-    } else if form == Form::Least && !waits.is_empty() {
+    } else if form.is_least() && !waits.is_empty() {
         (say::team::so_many_wait(waits.len()), String::new())
     } else if !works.is_empty() {
         let at_work = say::crew::at_work(crowd(works.len())).to_owned();

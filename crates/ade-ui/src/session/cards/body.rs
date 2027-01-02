@@ -116,6 +116,21 @@ pub(super) fn noted_card(held: &Held) -> impl IntoElement + use<> {
     noted(held, |measured, height| measured.card = height)
 }
 
+pub(super) fn hands_the_keyboard_on(held: &Held) -> impl IntoElement + use<> {
+    let passes = !held.takes_keys();
+    let (from, to) = (held.reading.focus.clone(), held.allow.clone());
+    canvas(
+        move |_, window, cx| {
+            if passes && from.is_focused(window) {
+                window.defer(cx, move |window, cx| window.focus(&to, cx));
+            }
+        },
+        |_, (), _, _| {},
+    )
+    .absolute()
+    .size_0()
+}
+
 fn cut_line(plan: &TextViewState, seen: Bounds<Pixels>) -> Option<Bounds<Pixels>> {
     let foot = seen.bottom() - answer::OVER_THE_RULE;
     PROBES.into_iter().find_map(|share| {
@@ -229,7 +244,7 @@ pub(super) fn body(
                 .child(
                     reader(
                         ids::permission_body(id),
-                        &held.reading,
+                        (&held.reading, held.takes_keys()),
                         room,
                         ground,
                         content,

@@ -9,11 +9,12 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Role as Aria, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, FontWeight, Role as Aria, SharedString, TestSupportExt, Window,
+    div,
 };
 
 use super::around::Around;
-use super::measure::{as_many_as_fit, at_its_widest, width_of};
+use super::measure::{as_many_as_fit, at_its_widest, fits, width_of};
 use super::plan::{Place, Plan};
 use super::telling::telling;
 use super::who::{Cast, mark};
@@ -109,14 +110,22 @@ impl TeamView {
         let theme = cx.theme();
         let picture = around.picture;
         let told = headline(picture);
-        let spoken = std::iter::once(&told.first).chain(&told.rest);
+        let rest = told.rest.iter().map(|(_, told)| told);
+        let spoken = std::iter::once(&told.first).chain(rest);
         let spoken = spoken.cloned().collect::<Vec<_>>().join(", ");
         let is_out_of_sight = somebody_asks(picture) && !self.is_seen_elsewhere(around);
         let first = at_its_widest(&told.first);
-        let bold = gpui_kit::FontWeight::SEMIBOLD;
+        let bold = FontWeight::SEMIBOLD;
         let first = width_of(&first, face::TITLE.px(), bold, window, cx);
-        let room = around.plan.width - first - team::AROUND_CONTROLS.points();
-        let rest = as_many_as_fit(&told.rest, room, (face::BODY.px(), window, cx));
+        let beside = around.plan.width - first - team::AROUND_CONTROLS.points();
+        let measured = (face::BODY.px(), window, &**cx);
+        let last_to_go = told.rest.iter().min_by_key(|(rank, _)| *rank);
+        let goes_under = last_to_go.is_some_and(|(_, part)| !fits(part, beside, measured));
+        let room = match goes_under {
+            true => around.plan.width - team::AROUND_CONTROLS.points(),
+            false => beside,
+        };
+        let rest = as_many_as_fit(&told.rest, room, measured);
         let hint = self.whole_price(picture, cx);
         let is_apart = self.cockpit.read(cx).panel_is_apart();
         let whole = (!is_apart).then(|| {
@@ -136,6 +145,7 @@ impl TeamView {
             .min_w_0()
             .items_baseline()
             .gap(space::S2)
+            .when(goes_under, |headline| headline.flex_wrap().gap_y_0())
             .child(
                 h_flex()
                     .id(ids::TEAM_COUNT)
@@ -151,6 +161,7 @@ impl TeamView {
                 div()
                     .id(ids::TEAM_BESIDE_THE_FIGURE)
                     .aria_label(rest.clone())
+                    .when(goes_under, |rest| rest.w_full())
                     .min_w_0()
                     .truncate()
                     .type_body()
@@ -283,6 +294,7 @@ impl TeamView {
     pub(super) fn shared_files(
         &self,
         around: &Around<'_>,
+        window: &Window,
         cx: &Context<Self>,
     ) -> Option<AnyElement> {
         let rows: Vec<AnyElement> = around
@@ -291,6 +303,13 @@ impl TeamView {
             .map(|file| {
                 let name = file_name(&file.path).to_owned();
                 let whose = say::team::changed_by(around.cast.together(&file.by));
+                let measured = (face::BODY.px(), window, &**cx);
+                let taken = width_of(&name, measured.0, FontWeight::NORMAL, window, cx)
+                    + f32::from(space::S2 * 4. + space::S1 + team::SLOT.px());
+                let whose = match fits(&whose, around.plan.width - taken, measured) {
+                    true => whose,
+                    false => say::team::changed_by_so_many(file.by.len()),
+                };
                 let path = file.path.clone();
                 let hover = fill::hover(cx);
                 h_flex()
