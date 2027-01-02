@@ -1,19 +1,25 @@
 mod branches;
+mod leaving;
 
-use ade_core::{GateStatus, PlanUsage, time};
+use std::collections::HashSet;
+
+use ade_core::{GateStatus, PlanUsage, SessionId, time};
 use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, Entity, Hsla, Pixels, Role, SharedString, TestSupportExt, div, relative,
+    AnyElement, App, Div, Entity, Hsla, Pixels, Role, SharedString, TestSupportExt, Window, div,
+    relative,
 };
 
 use self::branches::Branches;
+use self::leaving::Leaving;
 use super::Entry;
 use crate::cockpit::Cockpit;
 use crate::look::Material;
+use crate::motion::now;
 use crate::queue::morning::written;
 use crate::tokens::{Type, home, island, space, strip};
 use crate::widgets::section_label;
@@ -211,6 +217,29 @@ impl Overview {
     }
 }
 
-pub(super) fn of(cockpit: &Entity<Cockpit>, entries: &[Entry], cx: &App) -> Overview {
-    Overview::of(entries, cockpit.read(cx))
+pub(super) fn of(
+    cockpit: &Entity<Cockpit>,
+    entries: &[Entry],
+    window: &mut Window,
+    cx: &mut App,
+) -> Overview {
+    let overview = Overview::of(entries, cockpit.read(cx));
+    let (moves, at) = (!cx.reduce_motion(), now(cx));
+    let sessions = entries.iter().map(|entry| &entry.session);
+    let landed = sessions.filter(|session| cockpit.read(cx).branch_is_in_its_base(session));
+    let landed: HashSet<SessionId> = landed.map(|session| session.id).collect();
+    let leaving = window.use_keyed_state(ids::HOME_BRANCHES_LEFT, cx, |_, _| Leaving::default());
+    let (branches, is_moving) = leaving.update(cx, |leaving, _| {
+        let has_landed = |session| landed.contains(&session);
+        leaving.settles(&overview.branches, has_landed, (moves, at));
+        let branches = leaving.among(overview.branches.clone(), at);
+        (branches, leaving.moves())
+    });
+    if is_moving {
+        window.request_animation_frame();
+    }
+    Overview {
+        branches,
+        ..overview
+    }
 }

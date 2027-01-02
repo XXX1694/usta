@@ -39,6 +39,8 @@ pub fn waits_on_home(id: SessionId) -> ElementId {
 
 pub const HOME_OVERVIEW: &str = "home-overview";
 pub const HOME_BRANCHES: &str = "home-branches";
+pub const HOME_BRANCHES_LEFT: &str = "home-branches-left";
+pub const HOME_BRANCHES_LEAVE: &str = "home-branches-leave";
 pub const HOME_CHECKS: &str = "home-checks";
 pub const HOME_SPEND: &str = "home-spend";
 pub const HOME_TOP: &str = "home-top";

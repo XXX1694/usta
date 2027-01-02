@@ -322,6 +322,10 @@ with = ["base"]
 en = "Branches into {base}"
 ru = "Ветки в {base}"
 
+[branch_is_in]
+en = "Merged"
+ru = "Влита"
+
 [checks_run]
 en = "Checks are running"
 ru = "Проверки идут"

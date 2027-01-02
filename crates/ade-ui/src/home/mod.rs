@@ -220,7 +220,7 @@ fn home(
     let ask = Ask::of(cockpit, &waiting, (Pixels::ZERO, &rooms), window, cx);
     let asked = ask.session();
     let aside = lay.overview.or(called).map(|width| {
-        let overview = overview::of(cockpit, &entries, cx);
+        let overview = overview::of(cockpit, &entries, window, cx);
         (overview, width)
     });
     let is_told = |entry: &Entry| {
