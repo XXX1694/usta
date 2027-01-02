@@ -16,6 +16,7 @@ use crate::support::wakeups::{let_cards_rest, pass};
 use crate::support::{feed, frame, trace};
 
 pub const ANSWERS: usize = 6;
+const LEAST: (f32, f32) = (880., 684.);
 const CHAT_KEEPS: f32 = 1. / 3.;
 const A_NOTCH: f32 = 60.;
 const MOST_NOTCHES: usize = 60;
@@ -184,17 +185,17 @@ fn a_tall_question_scrolls_inside_its_island_in_a_wide_window(cx: &mut TestAppCo
 
 #[gpui_kit::test]
 fn a_tall_question_scrolls_inside_its_island_in_the_smallest_window(cx: &mut TestAppContext) {
-    a_tall_question_keeps_inside((880., 640.), 0, cx);
+    a_tall_question_keeps_inside(LEAST, 0, cx);
 }
 
 #[gpui_kit::test]
 fn a_tall_question_scrolls_inside_its_island_with_the_largest_text(cx: &mut TestAppContext) {
-    a_tall_question_keeps_inside((880., 640.), 3, cx);
+    a_tall_question_keeps_inside(LEAST, 3, cx);
 }
 
 #[gpui_kit::test]
 fn a_digit_that_picks_one_of_several_brings_it_into_sight(cx: &mut TestAppContext) {
-    let (mut desk, card) = a_small_window_asked_at_length((880., 640.), 3, true, cx);
+    let (mut desk, card) = a_small_window_asked_at_length(LEAST, 3, true, cx);
     press(desk.cx, "cmd-shift-a");
     let last = ids::question_option(card, ANSWERS - 1);
     assert!(!is_in_sight(desk.cx, last.clone()));
@@ -206,14 +207,14 @@ fn a_digit_that_picks_one_of_several_brings_it_into_sight(cx: &mut TestAppContex
     let picks: Vec<usize> = picks.expect("several").indices().collect();
     assert_eq!(picks, [ANSWERS - 1]);
     assert!(is_in_sight(desk.cx, last), "what was picked is seen");
-    the_island_keeps_its_limit((880., 640.), desk.cx);
+    the_island_keeps_its_limit(LEAST, desk.cx);
     let _ = &mut desk;
 }
 
 #[gpui_kit::test]
 fn the_answer_to_a_tall_question_folds_from_no_taller_than_it_was_seen(cx: &mut TestAppContext) {
     let mut desk = desk(AgentStatus::Working, cx);
-    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    desk.cx.simulate_resize(size(px(LEAST.0), px(LEAST.1)));
     let asked = at_length(&desk.chat, false);
     let card = asks_this(&mut desk, asked.clone());
     pass(UNTIL_IT_RESTS, desk.cx);

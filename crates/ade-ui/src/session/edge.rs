@@ -1,15 +1,15 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
+use std::panic::Location;
 use std::time::Instant;
 
 use ade_core::{EventId, TimelineItem};
 use gpui_kit::base::TextView;
 use gpui_kit::base::text::TextViewState;
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Bounds, Context, Entity, Pixels, Point, Subscription, canvas, fill, point, px,
-    size as area,
+    AnyElement, App, Bounds, ContentMask, Context, Element, ElementId, Entity, GlobalElementId,
+    InspectorElementId, LayoutId, Pixels, Point, Subscription, Window, fill, point, size as area,
 };
 
 use super::SessionView;
@@ -19,7 +19,7 @@ use super::items::{Shape, body_of, first_word};
 use super::paths::linked;
 use super::said::dressed;
 use super::setting::arriving;
-use super::sheet::Sheet;
+use crate::look::{ActiveLook as _, Material};
 use crate::motion::{Edge, now};
 use crate::tokens::{sheet, size, space};
 
@@ -38,6 +38,7 @@ pub(super) struct Texts {
     kept: HashMap<EventId, Kept>,
     turn: u64,
     top: Cell<Top>,
+    rows: RefCell<Vec<(EventId, Pixels)>>,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -64,6 +65,10 @@ impl Top {
                 since: Some(now),
             },
         }
+    }
+
+    fn is_moving(self, now: Instant) -> bool {
+        matches!(self, Top::Cut { since: Some(_), .. }) && self.covered(now) < 1.0
     }
 
     fn covered(self, now: Instant) -> f32 {
@@ -178,8 +183,12 @@ impl SessionView {
         let end = match &item {
             TimelineItem::Text(event) => {
                 let across = self.sheet().text_left(view.size.width) + space::S1;
-                let at = point(view.left() + across, view.top() + sheet::INSIDE);
-                let line = self.line_at(event.id, at, cx)?;
+                let rows = self.texts.rows.borrow();
+                let then = rows.iter().find(|(known, _)| *known == event.id);
+                let moved = then.map_or(Pixels::ZERO, |(_, then)| row.top() - *then);
+                let at = point(view.left() + across, view.top() + sheet::INSIDE - moved);
+                let mut line = self.line_at(event.id, at, cx)?;
+                line.origin.y += moved;
                 (view.top() - line.top() > sheet::AIR_OVER_LETTERS).then(|| line.bottom())?
             }
             TimelineItem::Prompt(event) if opens_a_chapter(body_of(event)) => {
@@ -195,6 +204,19 @@ impl SessionView {
         (end <= row.bottom()).then_some((item.key(), within, end))
     }
 
+    fn remember_the_rows(&self, cx: &App) {
+        let (first, bottom) = (
+            self.list.logical_scroll_top().item_ix,
+            self.list.viewport_bounds().bottom(),
+        );
+        let drawn = (first..self.list.item_count()).map_while(|ix| {
+            let row = self.list.bounds_for_item(ix)?;
+            let (item, _) = self.item_at(ix, cx)?;
+            (row.top() < bottom).then(|| (item.key(), row.top()))
+        });
+        *self.texts.rows.borrow_mut() = drawn.collect();
+    }
+
     fn line_at(&self, id: EventId, at: Point<Pixels>, cx: &App) -> Option<Bounds<Pixels>> {
         let state = self.texts.kept.get(&id)?.state.read(cx);
         let hit = state.source_offset_for_point(at)?;
@@ -203,41 +225,108 @@ impl SessionView {
     }
 }
 
-pub(super) fn clean_start(sheet: Sheet, cx: &Context<SessionView>) -> impl IntoElement + use<> {
-    let entity = cx.entity();
-    canvas(
-        |_, _, _| (),
-        move |bounds, (), window, cx| {
-            let view = entity.read(cx);
-            view.remember_the_top(cx);
-            let cut = view.cut_line(cx);
-            let line = cut.map(|(key, within, _)| (key, within));
-            let (seen, at) = (&view.texts.top, now(cx));
-            seen.set(seen.get().turns(line, at));
-            let Some((_, _, end)) = cut else {
-                return;
-            };
-            let covered = match cx.reduce_motion() {
-                true => 1.0,
-                false => seen.get().covered(at),
-            };
-            if covered < 1.0 {
-                window.request_animation_frame();
-            }
-            let text = sheet.text_left(bounds.size.width);
-            let from = (text - sheet::GAP - sheet::MARGIN).max(px(0.));
-            let reach = text - from + sheet::MEASURE + sheet::EDGE;
-            let origin = point(bounds.left() + from, bounds.top());
-            let extent = area(
-                reach.min(bounds.size.width - from - space::S3),
-                end - bounds.top(),
-            );
-            let ground = cx.theme().background.opacity(covered);
-            window.paint_quad(fill(Bounds::new(origin, extent), ground));
-        },
-    )
-    .absolute()
-    .inset_0()
+pub(super) struct CleanStart {
+    feed: AnyElement,
+    view: Entity<SessionView>,
+}
+
+pub(super) fn clean_start(feed: impl IntoElement, cx: &Context<SessionView>) -> CleanStart {
+    CleanStart {
+        feed: feed.into_any_element(),
+        view: cx.entity(),
+    }
+}
+
+impl CleanStart {
+    fn cut_away(&self, bounds: Bounds<Pixels>, cx: &App) -> (Top, Pixels) {
+        let view = self.view.read(cx);
+        let (cut, at) = (view.cut_line(cx), now(cx));
+        let line = cut.map(|(key, within, _)| (key, within));
+        let top = view.texts.top.get().turns(line, at);
+        let covered = match cx.reduce_motion() {
+            true => 1.0,
+            false => top.covered(at),
+        };
+        let high = cut.map_or(Pixels::ZERO, |(_, _, end)| end - bounds.top());
+        (top, high.max(Pixels::ZERO) * covered)
+    }
+
+    fn covers_what_was_not_known(
+        &self,
+        bounds: Bounds<Pixels>,
+        cut: Pixels,
+        window: &mut Window,
+        cx: &App,
+    ) {
+        let view = self.view.read(cx);
+        view.remember_the_top(cx);
+        view.remember_the_rows(cx);
+        let (top, now_cut) = self.cut_away(bounds, cx);
+        view.texts.top.set(top);
+        if now_cut > cut {
+            let ground = cx.look().glass.solid(Material::Pane);
+            let cover = Bounds::new(bounds.origin, area(bounds.size.width, now_cut));
+            window.paint_quad(fill(cover, ground));
+        }
+        if top.is_moving(now(cx)) || (now_cut - cut).abs() > sheet::INSIDE {
+            window.request_animation_frame();
+        }
+    }
+}
+
+impl Element for CleanStart {
+    type RequestLayoutState = ();
+    type PrepaintState = ();
+
+    fn id(&self) -> Option<ElementId> {
+        None
+    }
+
+    fn source_location(&self) -> Option<&'static Location<'static>> {
+        None
+    }
+
+    fn request_layout(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> (LayoutId, ()) {
+        (self.feed.request_layout(window, cx), ())
+    }
+
+    fn prepaint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        _: Bounds<Pixels>,
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        self.feed.prepaint(window, cx);
+    }
+
+    fn paint(
+        &mut self,
+        _: Option<&GlobalElementId>,
+        _: Option<&InspectorElementId>,
+        bounds: Bounds<Pixels>,
+        (): &mut (),
+        (): &mut (),
+        window: &mut Window,
+        cx: &mut App,
+    ) {
+        let (_, cut) = self.cut_away(bounds, cx);
+        let origin = point(bounds.left(), bounds.top() + cut);
+        let extent = area(bounds.size.width, bounds.size.height - cut);
+        let left = ContentMask {
+            bounds: Bounds::new(origin, extent),
+        };
+        window.with_content_mask(Some(left), |window| self.feed.paint(window, cx));
+        self.covers_what_was_not_known(bounds, cut, window, cx);
+    }
 }
 
 #[cfg(test)]

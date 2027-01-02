@@ -14,6 +14,7 @@ pub(crate) mod cards;
 mod changing;
 mod chapter;
 mod choices;
+mod chosen;
 mod clear;
 mod clock;
 pub(crate) mod composer;
@@ -169,6 +170,7 @@ pub struct SessionView {
     shelf: shelf::Shelf,
     recall: Option<recall::Recall>,
     room: Rc<Cell<Pixels>>,
+    room_of_the_choices: Rc<Cell<Pixels>>,
     feed: Rc<Cell<Pixels>>,
     arrivals: arrivals::Arrivals,
     clock: clock::Clock,
@@ -325,6 +327,7 @@ impl SessionView {
             shelf: shelf::Shelf::default(),
             recall: None,
             room: Rc::new(Cell::new(paper::ANNOTATED.px())),
+            room_of_the_choices: Rc::default(),
             feed: Rc::new(Cell::new(layout::WINDOW_HEIGHT)),
             arrivals: arrivals::Arrivals::default(),
             clock: clock::Clock::default(),

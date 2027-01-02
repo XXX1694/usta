@@ -20,11 +20,11 @@ ru = "Щёлкните по элементу"
 
 [reading_the_screen]
 en = "Reading the screen"
-ru = "Читает экран"
+ru = "Чтение экрана…"
 
 [taking_the_element]
 en = "Taking its picture"
-ru = "Снимает элемент"
+ru = "Съёмка элемента…"
 
 [screen_has_moved]
 en = "The screen has moved, click once more"

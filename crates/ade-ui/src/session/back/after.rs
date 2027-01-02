@@ -2,20 +2,19 @@ use std::sync::Arc;
 
 use ade_core::{GoBack, SessionId, TaskSession, WentBack};
 use ade_words as say;
-use chrono::{DateTime, Utc};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, TestSupportExt, div};
 
-use crate::cockpit::{BackStands, hour};
+use crate::cockpit::BackStands;
 use crate::ids;
 use crate::session::SessionView;
 use crate::session::along::named;
 use crate::session::notice::{Face, face};
 use crate::session::sheet::Sheet;
-use crate::tokens::{Type, size, space};
+use crate::tokens::{Type, press, size, space};
 use crate::trouble::Told;
 use crate::words::Words as _;
 
@@ -37,27 +36,32 @@ impl SessionView {
     ) -> Option<AnyElement> {
         let stands = self.cockpit.read(cx).how_the_return_stands(session.id)?;
         let line = match stands {
-            BackStands::Goes => self.a_line(say::back::goes().to_owned(), None, cx),
+            BackStands::Goes => self.a_line(Some(say::back::goes().to_owned()), None, cx),
             BackStands::Went { went, .. } if !went.failed.is_empty() => {
                 return Some(self.some_failed(session.id, went, sheet, cx));
             }
             BackStands::Went {
-                to,
                 went,
                 was_not_compared,
+                ..
             } => {
                 let left = went.left_mine.len();
                 let beside = match was_not_compared {
                     true => Some(say::back::could_not_compare().to_owned()),
                     false => (left > 0).then(|| say::back::mine_left(left)),
                 };
-                self.went(session.id, *to, beside, cx)
+                self.went(session.id, beside, cx)
             }
         };
         Some(sheet.row(None, line).into_any_element())
     }
 
-    fn a_line(&self, words: String, beside: Option<AnyElement>, cx: &Context<Self>) -> AnyElement {
+    fn a_line(
+        &self,
+        words: Option<String>,
+        beside: Option<AnyElement>,
+        cx: &Context<Self>,
+    ) -> AnyElement {
         h_flex()
             .id(ids::SESSION_WENT_BACK)
             .w_full()
@@ -65,7 +69,7 @@ impl SessionView {
             .gap(space::S2)
             .type_meta()
             .text_color(cx.theme().foreground)
-            .child(div().flex_none().child(words))
+            .children(words.map(|words| div().min_w_0().truncate().child(words)))
             .children(beside)
             .test_support()
             .into_any_element()
@@ -73,7 +77,6 @@ impl SessionView {
 
     fn undo(&self, id: SessionId, cx: &Context<Self>) -> Button {
         Button::new(ids::SESSION_BACK_UNDO)
-            .label(say::back::undo())
             .word(cx.theme().foreground, cx)
             .on_click(cx.listener(move |view, _, _, cx| {
                 view.cockpit
@@ -81,28 +84,13 @@ impl SessionView {
             }))
     }
 
-    fn went(
-        &self,
-        id: SessionId,
-        to: DateTime<Utc>,
-        told: Option<String>,
-        cx: &Context<Self>,
-    ) -> AnyElement {
-        let beside = h_flex()
-            .flex_1()
-            .min_w_0()
-            .gap(space::S2)
-            .child(
-                div()
-                    .flex_1()
-                    .min_w_0()
-                    .truncate()
-                    .text_color(cx.theme().muted_foreground)
-                    .children(told),
-            )
-            .child(self.undo(id, cx));
-        let words = say::back::went(hour(to));
-        self.a_line(words, Some(beside.into_any_element()), cx)
+    fn went(&self, id: SessionId, told: Option<String>, cx: &Context<Self>) -> AnyElement {
+        let undo = self.undo(id, cx);
+        let undo = match told {
+            Some(_) => undo.label(say::back::undo()),
+            None => undo.label(say::back::undo_the_return()).ml(-press::PAD),
+        };
+        self.a_line(told, Some(undo.into_any_element()), cx)
     }
 
     fn some_failed(
@@ -132,7 +120,9 @@ impl SessionView {
             waits: true,
             answers: vec![
                 again.into_any_element(),
-                self.undo(id, cx).into_any_element(),
+                self.undo(id, cx)
+                    .label(say::back::undo())
+                    .into_any_element(),
             ],
             starts_with_a_word: false,
             raw: None,

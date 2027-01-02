@@ -6,7 +6,7 @@ use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 
-use crate::support::agent::{ready, settle, status, write};
+use crate::support::agent::{ready, settle, status, write, written};
 use crate::support::{agent_screen, frame, open, quitting_warns, use_fake_agent, wait_until};
 
 fn drain(cx: &mut VisualTestContext) {
@@ -80,6 +80,25 @@ fn a_queued_message_keeps_its_id_when_the_one_before_it_is_sent(cx: &mut TestApp
     cx.update(|window, _| {
         assert!(window.try_find(ids::queued(id, 0)).is_none());
         assert!(window.try_find(ids::queued(id, 1)).is_some());
+    });
+}
+
+#[gpui_kit::test]
+fn the_way_up_takes_the_last_message_back_out_of_the_queue(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    write(cx, "then add tests", "enter");
+    write(cx, "then push", "enter");
+
+    cx.simulate_keystrokes("up");
+    settle(cx);
+    assert_eq!(written(&shell, cx), "then push");
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::queued(id, 0)).is_some());
+        assert!(window.try_find(ids::queued(id, 1)).is_none());
     });
 }
 

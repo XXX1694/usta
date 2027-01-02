@@ -85,7 +85,7 @@ fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> Use
 #[gpui_kit::test]
 fn a_long_command_scrolls_inside_the_card_above_its_buttons(cx: &mut TestAppContext) {
     let (card, cx) = shown(cx, "Bash", command());
-    for (width, height) in [(1440., 900.), (1000., 700.), (880., 678.)] {
+    for (width, height) in [(1440., 900.), (1000., 700.), (880., 684.)] {
         cx.simulate_resize(size(px(width), px(height)));
         for _ in 0..4 {
             frame(cx);

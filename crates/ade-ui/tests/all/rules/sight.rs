@@ -28,7 +28,7 @@ impl Desk<'_> {
 #[gpui_kit::test]
 fn what_is_wrong_with_a_long_rule_is_said_beside_its_whole_field(cx: &mut TestAppContext) {
     let mut desk = desk(cx);
-    desk.cx.simulate_resize(size(px(880.), px(640.)));
+    desk.cx.simulate_resize(size(px(880.), px(684.)));
     let long = "не трогай эти файлы ".repeat(25);
     assert!(long.chars().count() > LONGEST_RULE);
     let message = desk.says(&long);

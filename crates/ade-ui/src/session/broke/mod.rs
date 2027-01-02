@@ -97,6 +97,7 @@ impl SessionView {
     }
 }
 
+const BETWEEN: &str = " · ";
 fn row() -> Div {
     h_flex().w_full().min_h(size::ROW).gap(space::S2)
 }
@@ -157,7 +158,7 @@ fn goes(
         } => {
             let spent = clock(now(cx).saturating_duration_since(since));
             let count = say::broke::run_of(run, about.max(run));
-            let count = format!("{count}, {spent}");
+            let count = [count, spent].join(BETWEEN);
             (checks(&hunted.survey.states, at), Some(count))
         }
         _ => (say::broke::copies().to_owned(), None),

@@ -13,6 +13,7 @@ use gpui_kit::{
 
 use super::SessionView;
 use super::slash::{self, CLEAR, COMMANDS, Command, Pick};
+use crate::closed::Part;
 use crate::ids;
 use crate::key_caps::first_keys;
 use crate::saved;
@@ -93,6 +94,15 @@ impl Controls<'_> {
                 let menu = menu.separator().item(goal.on_click(move |_, window, cx| {
                     aims.update(cx, |view, cx| view.enter_goal_mode(window, cx));
                 }));
+                let asks = view.clone();
+                let menu = match Part::SideTalk.is_open() {
+                    true => menu.item(command_item(Pick::Beside.command()).on_click(
+                        move |_, window, cx| {
+                            asks.update(cx, |view, cx| view.opens_the_side_sheet(window, cx));
+                        },
+                    )),
+                    false => menu,
+                };
                 COMMANDS
                     .into_iter()
                     .fold(menu, |menu, command| {

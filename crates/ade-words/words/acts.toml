@@ -8,7 +8,7 @@ ru = "Сохранить и закоммитить"
 
 [committing]
 en = "Committing"
-ru = "Идёт коммит"
+ru = "Коммит…"
 
 [committed]
 en = "Committed"
@@ -24,7 +24,7 @@ ru = "Отправить на GitHub"
 
 [pushing]
 en = "Pushing"
-ru = "Отправляю"
+ru = "Отправка…"
 
 [pushed]
 en = "Pushed"
@@ -40,7 +40,7 @@ ru = "Влить"
 
 [merging]
 en = "Merging"
-ru = "Идёт слияние"
+ru = "Слияние…"
 
 [merged]
 en = "Merged"
@@ -52,7 +52,7 @@ ru = "Забрать"
 
 [getting]
 en = "Getting"
-ru = "Забираю"
+ru = "Получение…"
 
 [got_them]
 en = "Got them"

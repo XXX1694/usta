@@ -12,8 +12,10 @@ use crate::emblem::emblem;
 use crate::fill;
 use crate::ids;
 use crate::theme::layout;
-use crate::tokens::{Type, inner_ring, radius, sheet, space, width};
+use crate::tokens::{Type, inner_ring, radius, sheet, size, space, width};
 use crate::widgets::{ROW_GROUP, inline_icon, mono};
+
+const SHORT_CODE: usize = 16;
 
 pub(super) struct Toggle {
     pub key: EventId,
@@ -27,6 +29,12 @@ pub(super) struct Said {
     pub ink: Hsla,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Yields {
+    Code,
+    Note,
+}
+
 pub(super) struct Line {
     pub id: ElementId,
     pub key: EventId,
@@ -38,6 +46,7 @@ pub(super) struct Line {
     pub extra: Option<AnyElement>,
     pub said: Option<Said>,
     pub toggle: Option<Toggle>,
+    pub yields: Yields,
 }
 
 fn spoken(line: &Line) -> SharedString {
@@ -62,6 +71,24 @@ fn quiet_part(text: String) -> Div {
     div().min_w_0().truncate().child(SharedString::from(text))
 }
 
+fn leaves_whole(part: Div) -> Div {
+    h_flex()
+        .flex_1()
+        .min_w_0()
+        .h(size::META_LINE)
+        .items_start()
+        .flex_wrap()
+        .overflow_hidden()
+        .ml(-space::S2)
+        .child(div().h_full())
+        .child(
+            part.flex_1()
+                .flex_basis(width::LABEL.px())
+                .min_w(width::LABEL)
+                .pl(space::S2),
+        )
+}
+
 pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyElement {
     let theme = cx.theme();
     let (quiet, bright, ring) = (theme.muted_foreground, theme.foreground, theme.ring);
@@ -78,7 +105,12 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         extra,
         said,
         toggle,
+        yields,
     } = line;
+    let code_is_short = label
+        .code
+        .as_ref()
+        .is_some_and(|code| yields == Yields::Note && code.chars().count() <= SHORT_CODE);
     let coded = label.code.is_some();
     let has_a_note = label.note.is_some();
     let ink = tint.unwrap_or(if at_work { theme.ring } else { quiet });
@@ -120,12 +152,14 @@ pub(super) fn line(line: Line, sheet: Sheet, cx: &Context<SessionView>) -> AnyEl
         }))
         .children(extra)
         .children(label.note.map(|note| {
-            quiet_part(note)
+            let note = quiet_part(note)
                 .text_color(fill::idle(cx))
-                .when(coded, |note| {
-                    note.flex_none().max_w(relative(layout::NOTE_SHARE))
-                })
-                .group_hover(ROW_GROUP, move |note| note.text_color(quiet))
+                .group_hover(ROW_GROUP, move |note| note.text_color(quiet));
+            match (code_is_short, coded) {
+                (true, _) => leaves_whole(note),
+                (false, true) => note.flex_none().max_w(relative(layout::NOTE_SHARE)),
+                (false, false) => note,
+            }
         }));
     let row = match toggle {
         None => sheet.row(beside, body.test_support()),

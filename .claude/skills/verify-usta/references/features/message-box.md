@@ -10,12 +10,12 @@ The box under the chat is an island of its own. It takes words, files, commands 
 - `box-force`: `cmd-enter` or the flash beside `Send` sends the message at once, and `Send now` over the queue does it for the first that waits. Claude reads it in the same turn: a running command goes on in the background, an answer half written is cut off. A Claude Code older than 2.1.275, one whose version is not known, and a guest agent are stopped first and hear it next; while such an agent asks something the message waits in the queue. The rest of the queue stays where it is. A card that waits holds both ways.
 - `box-saved`: a text is saved from the plus or from the menu of a message, for every project or for one. Saved requests stand in an empty chat, in the form of the queue and in `cmd-k`; a press puts one into the box beside the draft and sends nothing. Removing one can be taken back, a text that looks like a key is refused.
 - `box-draft`: every session keeps its draft, also after a restart.
-- `box-recall`: `up` brings back earlier messages. While a question stands under the chat `up` in an empty box goes to its answers instead (`card-below`).
+- `box-recall`: `up` in an empty box takes the last message out of the queue and puts it back into the box, with its files; with nothing in the queue it brings back earlier messages. While a question stands under the chat `up` in an empty box goes to its answers instead (`card-below`).
 - `box-change`: a sent message can be changed and sent again.
 - `box-stop`: stops the agent.
 - `box-files`: files and pictures by drop, by `cmd-u` or by `cmd-v`, as tiles.
 - `box-slash`: `/` lists the commands of Claude Code that Usta knows.
-- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions and says on hover what the three are.
+- `box-choices`: one line, `Opus · High · Auto`, opens model, effort and permissions and says on hover what the three are. In a narrow box a word leaves whole: the effort first, then the model, the permissions never; the tooltip then says all three.
 - `box-goal`: work until something is done: `/goal`, with its state, its stop and a way back.
 - `box-clear`: compacts the context or clears the conversation.
 - `box-voice`: ⌘D, F4 or a click on the microphone begins the dictation, the same ends it, and so does Esc. The words stand in the box while the person speaks and are not sent. The first time downloads a language pack with progress and cancel; without a microphone or permission the box stays usable and the reason is shown.
@@ -23,7 +23,7 @@ The box under the chat is an island of its own. It takes words, files, commands 
 ## How to get to it (user POV)
 
 - `cmd-l` puts the keyboard there. A click on a session does it too.
-- The plus holds `Add files…`, the goal, `Ask on the side`, `Compact context`, `Review changes`, `Security review`, `Write CLAUDE.md`, `Clear conversation`.
+- The plus holds `Add files…`, `Start goal`, `Ask on the side`, `Compact context`, `Review changes`, `Security review`, `Write CLAUDE.md`, `Clear conversation`.
 - `Save as a request` stands in the plus while something is written, and in the menu of a sent message.
 - Press ⌘D anywhere in the window, or click the microphone mark next to the plus, and talk; press again to end.
 - `escape` in the box or `cmd-shift-.` anywhere stops the agent.

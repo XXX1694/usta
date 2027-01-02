@@ -123,7 +123,7 @@ pub fn running_head(
             .top_0()
             .left_0()
             .right_0()
-            .h(size::ISLAND_HEAD)
+            .h(size::island_head())
             .rounded_t(radius::PANE)
             .bg(cx.look().glass.solid(Material::Pane))
             .occlude()

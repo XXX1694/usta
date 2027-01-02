@@ -22,7 +22,7 @@ Preconditions:
 
 Steps:
 
-- **Open.** `key cmd-shift-l`. The sheet `id:side-sheet` stands over the box, the keyboard in `id:side-field`.
+- **Open.** `key cmd-shift-l`. The sheet `id:side-sheet` stands over the line that says what the agent does, the keyboard in `id:side-field`.
 - **Ask.** `type what is left?`, `key enter`. In the demo a ready answer comes into `id:side-answers`.
 - **Close.** `key escape`. The keyboard is back in the box.
 

@@ -169,6 +169,11 @@ impl SessionView {
         cx.notify();
     }
 
+    pub(super) fn last_in_the_queue(&self) -> Option<(u64, &str)> {
+        let last = self.queue.pending.get(&self.shown?)?.back()?;
+        Some((last.id, last.text.as_str()))
+    }
+
     pub(super) fn flush_queue(&mut self, cx: &mut Context<Self>) {
         let waiting: Vec<SessionId> = self
             .queue

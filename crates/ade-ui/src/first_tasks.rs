@@ -47,24 +47,23 @@ enum Press {
 }
 
 fn row(at: usize, task: &'static str, press: Press, lights_up: bool, cx: &App) -> Button {
-    let starts = matches!(press, Press::Starts);
+    let leads_on = match press {
+        Press::Starts => IconName::ChevronRight,
+        Press::Adds { .. } => IconName::Plus,
+    };
     let is_told = matches!(press, Press::Adds { is_told: true });
     let line = h_flex()
         .flex_1()
         .min_w_0()
         .gap(space::S3)
         .child(
-            div()
-                .when(!starts, |words| words.flex_1())
+            h_flex()
+                .flex_1()
                 .min_w_0()
-                .text_left()
-                .whitespace_normal()
-                .child(task),
+                .gap(space::S1)
+                .child(div().min_w_0().text_left().whitespace_normal().child(task))
+                .child(inline_icon(leads_on).flex_none().text_color(fill::idle(cx))),
         )
-        .when(starts, |line| {
-            let leads = inline_icon(IconName::ChevronRight).flex_none();
-            line.gap(space::S1).child(leads.text_color(fill::idle(cx)))
-        })
         .children(is_told.then(|| {
             div()
                 .flex_none()

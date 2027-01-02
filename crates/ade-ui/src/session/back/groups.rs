@@ -15,6 +15,7 @@ use crate::words::Words as _;
 
 const SHOWN: usize = 6;
 const SHOWN_OF_THE_SAFE: usize = 3;
+const SHOWN_THAT_STAY: usize = 2;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Group {
@@ -32,13 +33,7 @@ pub(super) struct Row {
 }
 
 impl Group {
-    pub(super) const ALL: [Self; 5] = [
-        Self::Mine,
-        Self::Go,
-        Self::ComeAgain,
-        Self::Change,
-        Self::Stay,
-    ];
+    pub(super) const SCROLLED: [Self; 4] = [Self::Mine, Self::Go, Self::ComeAgain, Self::Change];
 
     fn name(self) -> &'static str {
         match self {
@@ -53,6 +48,7 @@ impl Group {
     fn shown(self) -> usize {
         match self {
             Self::Change => SHOWN_OF_THE_SAFE,
+            Self::Stay => SHOWN_THAT_STAY,
             _ => SHOWN,
         }
     }
@@ -125,7 +121,7 @@ pub(super) fn group(
     }
     let theme = cx.theme();
     let ink = match kind {
-        Group::Mine => theme.foreground,
+        Group::Mine | Group::Stay => theme.foreground,
         _ => theme.muted_foreground,
     };
     let shown = if is_whole { count } else { kind.shown() };

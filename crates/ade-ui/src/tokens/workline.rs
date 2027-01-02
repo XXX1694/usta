@@ -30,7 +30,6 @@ pub const EARLIER: Pixels = px(2.);
 pub const EARLIER_APART: Pixels = px(5.);
 pub const LEAST_GOES: Pixels = px(4.);
 pub const UNDER: Pixels = px(8.);
-pub const UNDER_THE_NAME: Pixels = px(6.);
 pub const TOLD_UNDER: Pixels = px(16.);
 pub const MOVED: Pixels = px(4.);
 pub const TOLD: Size = at(320.);

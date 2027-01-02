@@ -228,7 +228,6 @@ impl SessionView {
     pub(super) fn timeline(
         &self,
         session: &TaskSession,
-        sheet: Sheet,
         window: &Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -244,13 +243,12 @@ impl SessionView {
             })
             .children(keys)
             .child(self.measured_feed())
-            .child(self.rows_that_stand(cx))
+            .child(edge::clean_start(self.rows_that_stand(cx), cx))
             .child(sheet::measured(
                 self.feed.clone(),
                 |at| at.size.height,
                 cx.entity(),
             ))
-            .child(edge::clean_start(sheet, cx))
             .when(is_cut, |feed| feed.child(column_head::edge(cx).top_0()))
             .when(!self.follows_the_end(), |feed| {
                 feed.child(column_head::edge(cx).bottom_0())
@@ -287,7 +285,7 @@ impl SessionView {
                 cx.entity(),
             ))
             .child(self.head(&session, project.as_deref(), window, cx))
-            .child(self.timeline(&session, sheet, window, cx))
+            .child(self.timeline(&session, window, cx))
             .child(self.foot_behind(&session, sheet, cx));
         surface::rimmed_at(Material::Pane, self.seam(cx), chat, cx).into_any_element()
     }

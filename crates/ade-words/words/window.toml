@@ -66,12 +66,12 @@ ru = "Тесты не прошли"
 [check_passed]
 with = ["name"]
 en = "{name} passed"
-ru = "{name} прошла"
+ru = "{name}: прошла"
 
 [check_did_not_pass]
 with = ["name"]
 en = "{name} failed"
-ru = "{name} не прошла"
+ru = "{name}: не прошла"
 
 [not_run]
 en = "not run"
