@@ -31,8 +31,7 @@ pub fn what_the_lid_does() -> String {
 }
 
 fn all_of_it(window: &mut Window, cx: &mut App) -> impl IntoElement + use<> {
-    let scroll =
-        window.use_keyed_state(ids::SETTINGS_LID_GOES_ON, cx, |_, _| ScrollHandle::new());
+    let scroll = window.use_keyed_state(ids::SETTINGS_LID_GOES_ON, cx, |_, _| ScrollHandle::new());
     let scroll = scroll.read(cx).clone();
     let room = window.viewport_size().height - size::AROUND_LID.px();
     let goes_on = -scroll.offset().y < scroll.max_offset().y - space::S1;
