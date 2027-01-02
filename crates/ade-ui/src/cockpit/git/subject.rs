@@ -1,13 +1,11 @@
 mod described;
-
-use std::collections::HashSet;
-use std::path::{Component, Path, PathBuf};
+mod since;
 
 use ade_core::stays_here::{names_a_sign_in, stays_here};
-use ade_core::timeline::target_of;
-use ade_core::{RowKind, SessionId, TaskSession, TimelineItem, TraceEvent, TracePayload, enclosed};
+use ade_core::{SessionId, TaskSession, TraceEvent, TracePayload, enclosed};
 
 use self::described::described;
+use self::since::{Turn, Work, to_commit, turns_since};
 use super::GitView;
 use crate::cockpit::Cockpit;
 use crate::cockpit::state::rests;
@@ -228,7 +226,7 @@ impl Cockpit {
             let request = under_what_was_done(turn.asked);
             return Some(CommitWords { subject, request });
         }
-        let task = turn.task.as_ref()?;
+        let task = turn.task.as_ref().filter(|_| !turn.was_turned)?;
         let is_own = session.given_title.is_none() && turn.asked == session.prompt;
         let title = Some(&session.title).filter(|title| is_own && !title.ends_with(CUT));
         let subject = match title.map(|title| named(title)) {
@@ -260,119 +258,6 @@ impl Cockpit {
 fn left_work(session: &TaskSession, committed: Option<i64>) -> bool {
     let since = |committed| session.updated_at.timestamp() > committed;
     session.is_active() || (session.diff.files > 0 && committed.is_none_or(since))
-}
-
-struct Turn<'a> {
-    asked: &'a str,
-    task: Option<String>,
-    edited: Vec<&'a str>,
-    answered: Option<&'a str>,
-}
-
-fn edited_by(item: &TimelineItem) -> Vec<&str> {
-    match item {
-        TimelineItem::Row(row) => {
-            let edits = row.events_of(RowKind::Edit);
-            edits
-                .map(|edit| target_of(edit).unwrap_or_default())
-                .collect()
-        }
-        TimelineItem::Subagent(subagent) => subagent.items().iter().flat_map(edited_by).collect(),
-        _ => Vec::new(),
-    }
-}
-
-struct Work<'a> {
-    root: &'a Path,
-    opened: &'a Path,
-}
-
-fn plain(path: &Path) -> PathBuf {
-    let mut plain = PathBuf::new();
-    for part in path.components() {
-        match part {
-            Component::CurDir => {}
-            Component::ParentDir => {
-                plain.pop();
-            }
-            other => plain.push(other),
-        }
-    }
-    plain
-}
-
-impl Work<'_> {
-    fn path_in_git(&self, edited: &str) -> Option<PathBuf> {
-        let whole = plain(&self.opened.join(edited));
-        let is_one_folder = self.opened.file_name() == self.root.file_name();
-        let as_opened = || whole.strip_prefix(self.opened).ok();
-        let under_git = whole.strip_prefix(self.root).ok();
-        let inside = under_git.or_else(|| as_opened().filter(|_| is_one_folder));
-        inside.map(Path::to_path_buf)
-    }
-}
-
-fn to_commit<'a>(mut turns: Vec<Turn<'a>>, changed: &[&str], work: &Work<'_>) -> Option<Turn<'a>> {
-    let changed: HashSet<&Path> = changed.iter().map(|file| Path::new(*file)).collect();
-    let is_in_it = |edited: &&str| {
-        let path = work.path_in_git(edited);
-        path.is_some_and(|path| changed.contains(path.as_path()))
-    };
-    let still_there = turns
-        .iter()
-        .position(|turn| turn.edited.iter().any(is_in_it));
-    if let Some(at) = still_there {
-        return Some(turns.swap_remove(at));
-    }
-    let worked = turns.iter().position(|turn| !turn.edited.is_empty());
-    let at = worked.or(turns.len().checked_sub(1))?;
-    let turn = turns.swap_remove(at);
-    Some(Turn {
-        answered: None,
-        ..turn
-    })
-}
-
-fn turns_since(items: &[TimelineItem], committed: Option<i64>) -> Vec<Turn<'_>> {
-    let mut turns = Vec::new();
-    let mut said = None;
-    let mut closed: Option<Option<&str>> = None;
-    let mut files = Vec::new();
-    for item in items.iter().rev() {
-        let prompt = match item {
-            TimelineItem::Prompt(prompt) => prompt,
-            TimelineItem::Text(answer) => {
-                said = said.or(Some(text_of(answer)));
-                continue;
-            }
-            other => {
-                let paths = edited_by(other);
-                if !paths.is_empty() {
-                    closed.get_or_insert(said);
-                    files.extend(paths);
-                }
-                continue;
-            }
-        };
-        if committed.is_some_and(|committed| prompt.started_at.timestamp() <= committed) {
-            break;
-        }
-        said = None;
-        let asked = text_of(prompt);
-        let task = match named(asked) {
-            Named::Task(task) => Some(task),
-            Named::Withheld => None,
-            Named::Nothing => continue,
-        };
-        turns.push(Turn {
-            asked,
-            task,
-            edited: std::mem::take(&mut files),
-            answered: closed.take().flatten(),
-        });
-    }
-    turns.reverse();
-    turns
 }
 
 #[cfg(test)]

@@ -7,6 +7,8 @@ use chrono::DateTime;
 use super::super::described::described;
 use super::super::{Work, to_commit, turns_since};
 
+mod refused;
+
 const CART: [&str; 2] = ["cart.js", "tax.js"];
 const NOTES: [&str; 1] = ["src/notes.txt"];
 const HARBOR: &str = "/work/harbor";
