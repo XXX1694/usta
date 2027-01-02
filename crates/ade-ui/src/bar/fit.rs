@@ -80,6 +80,27 @@ fn gives_way(cells: &mut Vec<Measured>, wide: &impl Fn(&Cell) -> Wide) -> bool {
     true
 }
 
+fn speaks_at_length(cells: &mut [Measured], room: Pixels, wide: &impl Fn(&Cell) -> Wide) {
+    let whole = |cells: &[Measured]| {
+        let cells = cells.iter().map(Measured::whole);
+        cells.fold(EDGE * 2. + MIDDLE, |all, width| all + width)
+    };
+    for at in 0..cells.len() {
+        let Some(runs) = cells[at].cell.at_length.take() else {
+            continue;
+        };
+        let longer = Cell {
+            runs,
+            ..cells[at].cell.clone()
+        };
+        let needs = wide(&longer);
+        if whole(cells) - cells[at].whole() + needs.whole <= room {
+            cells[at].cell = longer;
+            cells[at].wide = needs;
+        }
+    }
+}
+
 pub fn fit(row: Row, room: Pixels, wide: impl Fn(&Cell) -> Wide) -> Vec<Placed> {
     let measured = |side: Side| {
         let wide = &wide;
@@ -97,7 +118,13 @@ pub fn fit(row: Row, room: Pixels, wide: impl Fn(&Cell) -> Wide) -> Vec<Placed> 
             is_shortened(cell, &wide);
         }
     }
-    while taken(&cells) > room && gives_way(&mut cells, &wide) {}
+    let mut is_whole = true;
+    while taken(&cells) > room && gives_way(&mut cells, &wide) {
+        is_whole = false;
+    }
+    if is_whole {
+        speaks_at_length(&mut cells, room, &wide);
+    }
     let left_over = room - taken(&cells);
     let placed = cells.into_iter().map(|cell| Placed {
         width: match cell.cell.what {
