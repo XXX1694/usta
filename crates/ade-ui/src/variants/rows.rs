@@ -3,6 +3,7 @@ use std::sync::Arc;
 use ade_core::{Variant, VariantChecks, VariantGroup};
 use ade_words as say;
 use gpui_kit::base::TestTextExt as _;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, Div, Pixels, Role, SharedString, TestSupportExt, div};
@@ -22,6 +23,7 @@ struct Row {
     id: &'static str,
     name: Option<&'static str>,
     says_itself: bool,
+    hint: Option<fn() -> &'static str>,
     cell: Cell,
 }
 
@@ -30,6 +32,7 @@ fn all(group: &VariantGroup) -> [Row; 8] {
         id,
         name: Some(name),
         says_itself: false,
+        hint: None,
         cell,
     };
     let says_itself = |is_said, row: Row| Row {
@@ -45,6 +48,7 @@ fn all(group: &VariantGroup) -> [Row; 8] {
             id: HEAD,
             name: None,
             says_itself: true,
+            hint: None,
             cell: cells::head,
         },
         says_itself(is_checked, checks),
@@ -52,7 +56,10 @@ fn all(group: &VariantGroup) -> [Row; 8] {
         row("said", say::variants::row_said(), cells::said),
         row("picture", say::variants::row_picture(), cells::picture),
         row("time", say::variants::row_time(), cells::time),
-        row("cost", say::variants::row_cost(), cells::cost),
+        Row {
+            hint: Some(say::usage::estimate),
+            ..row("cost", say::variants::row_cost(), cells::cost)
+        },
         row("asked", say::variants::row_asked(), cells::asked),
     ]
 }
@@ -67,10 +74,14 @@ fn drawn(
     let theme = cx.theme();
     let name = |name: &'static str| {
         div()
+            .id(ids::variant_row_name(row.id))
             .type_meta()
             .text_color(theme.muted_foreground)
-            .child(name)
-            .test_text(name)
+            .child(div().child(name).test_text(name))
+            .when_some(row.hint, |name, hint| {
+                name.tooltip(move |window, cx| Tooltip::new(hint()).build(window, cx))
+            })
+            .test_support()
     };
     let beside = grid.names.map(|width| {
         let beside = div().flex_none().w(width);

@@ -231,8 +231,8 @@ en = "Sign in with a plan…"
 ru = "Войти с подпиской…"
 
 [see_plans]
-en = "See plans"
-ru = "Открыть планы"
+en = "See subscriptions"
+ru = "Посмотреть подписки"
 
 [open_the_file]
 en = "Open the file"

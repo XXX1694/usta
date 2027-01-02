@@ -36,7 +36,7 @@ ru = { one = "Начать {n} вариант", few = "Начать {n} вари
 
 [to_the_queue]
 en = "Add to the queue"
-ru = "В очередь"
+ru = "Добавить в очередь"
 
 [takes_five_hours]
 with = ["share", "used"]
@@ -93,7 +93,7 @@ ru = { one = "{n} изменённый файл в варианты не поп�
 
 [commit_first]
 en = "Commit first"
-ru = "Закоммитить сначала"
+ru = "Сначала закоммитить"
 
 [start_without_them]
 en = "Start without them"
@@ -229,8 +229,8 @@ en = "Time"
 ru = "Время"
 
 [row_cost]
-en = "Cost"
-ru = "Цена"
+en = "At API prices"
+ru = "В ценах API"
 
 [row_asked]
 en = "Asked you"
