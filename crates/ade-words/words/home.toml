@@ -322,9 +322,14 @@ with = ["base"]
 en = "Branches into {base}"
 ru = "Ветки в {base}"
 
-[checks]
-en = "Checks"
-ru = "Проверки"
+[checks_run]
+en = "Checks are running"
+ru = "Проверки идут"
+
+[checks_fell]
+with = ["n: count"]
+en = { one = "Checks failed in {n} session", other = "Checks failed in {n} sessions" }
+ru = { one = "Проверки не прошли в {n} сессии", few = "Проверки не прошли в {n} сессиях", many = "Проверки не прошли в {n} сессиях" }
 
 [checks_told]
 with = ["passed", "all"]

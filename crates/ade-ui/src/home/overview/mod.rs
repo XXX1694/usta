@@ -82,6 +82,15 @@ impl Overview {
         }
     }
 
+    fn say_of_the_checks(&self) -> (String, bool) {
+        let count = |wanted: Check| self.checks.iter().filter(|check| **check == wanted).count();
+        match (count(Check::Failed), count(Check::Runs)) {
+            (0, 0) => (say::home::checks_passed().to_owned(), false),
+            (0, _) => (say::home::checks_run().to_owned(), false),
+            (fell, _) => (say::home::checks_fell(fell), true),
+        }
+    }
+
     fn checks(&self, cx: &App) -> Option<AnyElement> {
         if self.checks.is_empty() {
             return None;
@@ -98,18 +107,11 @@ impl Overview {
             };
             div().flex_1().h_full().rounded_full().bg(ink)
         });
-        let head = h_flex()
-            .w_full()
-            .gap(space::S2)
-            .child(section_label(say::home::checks(), cx))
-            .child(
-                div()
-                    .type_meta()
-                    .tabular()
-                    .text_color(theme.muted_foreground)
-                    .child(told.clone())
-                    .test_text(told.clone()),
-            );
+        let (said, is_loud) = self.say_of_the_checks();
+        let said = SharedString::from(said);
+        let head = section_label(said.clone(), cx)
+            .when(is_loud, |head| head.text_color(theme.foreground))
+            .test_text(said);
         let bars = h_flex()
             .w_full()
             .h(home::CHECK_HIGH)

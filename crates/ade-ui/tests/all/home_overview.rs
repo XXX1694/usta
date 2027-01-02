@@ -70,6 +70,11 @@ fn the_overview_says_what_the_sessions_of_home_stand_at(cx: &mut TestAppContext)
         Some("1 of 2 passed"),
         "a check that fell is no pass"
     );
+    assert_eq!(
+        said_in(cx, ids::HOME_CHECKS),
+        ["Checks failed in 1 session"],
+        "the head says what they came to"
+    );
     for with_a_branch in [&works, &ready] {
         let row = said_in(cx, ids::branch_on_home(with_a_branch.id));
         let name = with_a_branch.branch.clone().unwrap_or_default();
