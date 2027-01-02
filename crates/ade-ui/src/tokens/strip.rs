@@ -20,3 +20,4 @@ pub const POPOVER: Size = at(300.);
 pub const POPOVER_LEAST: Pixels = px(160.);
 pub const MORE: Size = at(56.);
 pub const MORE_TALL: Pixels = px(420.);
+pub const MORE_SHARE: f32 = 0.5;

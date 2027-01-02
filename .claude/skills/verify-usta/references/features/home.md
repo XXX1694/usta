@@ -39,7 +39,7 @@ Steps:
 
 - A digit answers a question and never allows a command. That is meant.
 - An island answers the press itself, on a brighter plate, and lets go when the button is let go, on the island or elsewhere. A button inside an island presses only itself, and a line that opens nothing does not answer.
-- Home has the whole width of the window: at 1440 the overview is 400 and the lanes are 372, 324 and 304.
+- Home has the whole width of the window: at 1440 the overview is 400 and the lanes are 372, 324 and 304. With larger text the overview grows as long as every lane keeps 264. A branch whose name needs the room leaves out its count of lines.
 - A hint, when one is due on Home, is a line at its foot, under the lanes and out of their scroll.
 - What the overview does not say: checks of earlier days and the spend of a week by project. The window holds neither; Settings → Usage reads the spend.
 - A command with `$(…)`, backquotes or `<<` has no `Allow` on Home, it is read in the chat.

@@ -60,5 +60,5 @@ committed_without_a_secret = "Коммит жасалды, {commit}. Ішінд�
 merged_with = "Біріктірілді: {other}, {commit}."
 merge_given_up = "Біріктіру тоқтатылды"
 earlier_states_stay = ".git/usta жобада қалды"
-could_not_delete = "Usta {path} қалтасын қазір жоя алмады. «Алып тастау» кейінірек басыңыз не оны өзіңіз жойыңыз."
+could_not_delete = "Usta {path} қалтасын қазір жоя алмады. Кейінірек «Алып тастау» түймесін басыңыз не оны өзіңіз жойыңыз."
 holds_more = "Usta {path} қалтасын жоймады: ондағы {stranger} Usta қойған нәрсе емес. Оны қарап шығып, қалтаны өзіңіз жойыңыз."

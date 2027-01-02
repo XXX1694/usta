@@ -71,7 +71,7 @@ pub(super) fn small(chosen: &Prefs, window: &mut Window, cx: &mut App) -> Isle {
         say::settings::small_jobs,
         Aside {
             regret: Some(say::settings::small_jobs_what().into()),
-            told: None,
+            told: Some(say::settings::small_jobs_told().into()),
         },
         switch(
             ids::SETTINGS_SMALL,

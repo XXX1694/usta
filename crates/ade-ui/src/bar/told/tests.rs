@@ -152,15 +152,23 @@ fn a_crowd_is_named_up_to_five() {
 }
 
 #[test]
-fn home_counts_the_agents_itself() {
+fn home_counts_the_agents_and_the_queue_itself() {
     let mut facts = agents(2, 1, true);
     for chat in [facts.chat.clone(), None] {
         facts.chat = chat;
         let elsewhere = row(&facts, true);
         assert!(elsewhere.right.iter().any(|cell| cell.what == What::Agents));
     }
+    facts.queue = Some(Queue {
+        tasks: 5,
+        goes: Goes::On,
+        told: String::new(),
+        next: None,
+    });
+    assert!(said(&facts, What::Queue)[0].is_some());
     facts.is_at_home = true;
     assert_eq!(said(&facts, What::Agents), [None, None]);
+    assert_eq!(said(&facts, What::Queue), [None, None], "its lane says it");
 }
 
 fn limits(five_hours: Option<u8>, week: Option<u8>, resets: Option<&str>) -> Facts {
@@ -253,7 +261,7 @@ fn checked(stand: Checked, line: Option<&str>) -> Facts {
 #[test]
 fn checks_are_quiet_until_one_falls() {
     for (stand, told) in [
-        (Checked::Going, ["Checking", "Проверка…"]),
+        (Checked::Going, ["Checking", "Проверка"]),
         (Checked::Passed, ["Checks passed", "Проверки прошли"]),
         (Checked::Unknown, ["Not checked", "Не проверено"]),
         (

@@ -11,6 +11,7 @@ use crate::fill;
 use crate::look::ActiveLook as _;
 use crate::marks::SHELL_ICON;
 use crate::pulse::in_time;
+use crate::tokens::scale::Size;
 use crate::tokens::{Type, mix, motion, share, size, space, width};
 
 pub fn row_icon(icon: impl Into<Icon>) -> Icon {
@@ -179,6 +180,10 @@ pub fn section_label(text: impl Into<SharedString>, cx: &App) -> Div {
         .font_medium()
         .text_color(cx.theme().muted_foreground)
         .child(text.into())
+}
+
+pub fn as_many_as_fit(line: Size) -> Div {
+    h_flex().min_w_0().h(line).flex_wrap().overflow_hidden()
 }
 
 pub fn mono(text: impl Into<SharedString>, cx: &App) -> Div {

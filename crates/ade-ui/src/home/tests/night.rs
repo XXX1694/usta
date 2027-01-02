@@ -169,6 +169,14 @@ fn a_task_of_the_night_unfolds_in_its_place(cx: &mut TestAppContext) {
     let words = desk.words_of(&first);
     assert!(words.contains("$2.80"), "{words}");
     assert!(desk.top_of(next.clone()) > was);
+    let under_the_words = desk.cx.update(|window, _| {
+        let words = window.find(ids::queue_over_told(first.id)).bounds();
+        let words = words.scale(window.scale_factor());
+        let narrow = window.painted_quads().into_iter();
+        let narrow = narrow.filter(|quad| quad.bounds.size.width < words.size.width);
+        narrow.filter(|quad| quad.bounds.intersects(&words)).count()
+    });
+    assert_eq!(under_the_words, 0, "no line of the night crosses the words");
     desk.click(ids::queue_over(first.id));
     desk.pass(RESTED);
     assert_eq!(desk.top_of(next), was);

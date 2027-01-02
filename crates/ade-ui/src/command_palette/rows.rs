@@ -10,11 +10,11 @@ use ade_words as say;
 use gpui_kit::{Action, App, SharedString};
 
 use super::face::Face;
-use super::here::{rows_of_here, server_rows};
+use super::here::{back_rows, project_row, rows_of_here, server_rows};
 use super::rank::{Hit, Sought, ranked};
 use crate::cockpit::{CenterView, Cockpit, HomeKey, SpokenPlace, sidebar_groups};
 use crate::editor::spot::Spot;
-use crate::format::{age, home_path};
+use crate::format::age;
 use crate::shortcuts;
 use crate::signal;
 
@@ -49,6 +49,7 @@ pub enum Kind {
     Files,
     Sessions,
     Commands,
+    Back,
     Projects,
     Servers,
     Decisions,
@@ -184,22 +185,6 @@ pub(super) fn more_row() -> Row {
     found_row(label, Target::More, Face::More)
 }
 
-fn project_row(project: &Project, has_a_namesake: bool) -> Row {
-    let folder = project.root.parent().unwrap_or(Path::new("/"));
-    let also = say::commands::project_also().split(' ');
-    Row {
-        label: SharedString::from(project.name.clone()),
-        keywords: also.map(SharedString::from).collect(),
-        target: Target::Project(project.id),
-        face: Face::Project {
-            stack: project.stack.clone(),
-            folder: has_a_namesake.then(|| home_path(folder).into()),
-        },
-        other_names: Vec::new(),
-        at_rest: AtRest::IfThereIsRoom,
-    }
-}
-
 fn command_row(command: shortcuts::Command, of: Option<SessionId>) -> Row {
     let also = command.keywords().into_iter();
     let names = command.other_names().into_iter();
@@ -257,6 +242,7 @@ pub fn sections(cockpit: &Cockpit, cx: &App) -> Vec<Section> {
             say::commands::commands(),
             commands.map(Rc::new).collect(),
         ),
+        (Kind::Back, say::back::ways_back(), back_rows(cockpit)),
     ]
     .into_iter()
     .filter(|(_, _, rows)| !rows.is_empty())

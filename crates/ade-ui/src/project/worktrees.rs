@@ -22,7 +22,7 @@ use crate::format::disk;
 use crate::ids;
 use crate::page::{self, Aside, Leaf};
 use crate::session::along::named;
-use crate::tokens::{Type, leaf as paper, size, space, width};
+use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::words::Words as _;
 
 const LIMITS: [u8; 4] = [1, 2, 3, 4];
@@ -189,7 +189,7 @@ fn files_that_go_along(
         }));
     let row = page::entry(ids::WORKTREES_ALONG)
         .child(page::hint(told, cx).flex_1().min_w_0())
-        .child(bring.flex_none());
+        .child(bring.flex_none().mr(-press::PAD));
     Some(row)
 }
 

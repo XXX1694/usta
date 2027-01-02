@@ -30,9 +30,22 @@ pub fn within_the_island(cockpit: &Entity<Cockpit>, cx: &App) -> Pixels {
 }
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
+    let inside_the_corners = edge(cx).left(radius::PANE).right(radius::PANE);
+    cut_above(id, scroll, body, inside_the_corners)
+}
+
+pub fn scrolled_on_the_window(
+    id: &'static str,
+    scroll: &ScrollHandle,
+    body: impl IntoElement,
+    cx: &App,
+) -> Div {
+    cut_above(id, scroll, body, edge(cx).left_0().right_0())
+}
+
+fn cut_above(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, edge: Div) -> Div {
     rolled(id, scroll, body).when(scroll.offset().y < Pixels::ZERO, |page| {
-        let inside_the_corners = edge(cx).top_0().left(radius::PANE).right(radius::PANE);
-        page.child(inside_the_corners.id(ids::PAGE_EDGE).test_support())
+        page.child(edge.top_0().id(ids::PAGE_EDGE).test_support())
     })
 }
 

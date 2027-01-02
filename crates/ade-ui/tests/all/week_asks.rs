@@ -7,6 +7,7 @@ use chrono::{DateTime, Local, TimeDelta, TimeZone, Utc};
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
+use crate::settings_islands::words_at_the_right_end_on_one_line;
 use crate::support::ears::{Ears, begins, ends, part};
 use crate::support::kept::{Kept, kept, open};
 use crate::support::settings::{click, typed};
@@ -315,6 +316,7 @@ fn an_answer_is_kept_with_its_date_listed_in_settings_and_copied(cx: &mut TestAp
     wait_until(cx, "the answer on the page", |cx| {
         label(cx, ids::SETTINGS_ANSWERS).as_deref() == Some(text.as_str())
     });
+    assert!(words_at_the_right_end_on_one_line(cx) > 1);
     click(ids::SETTINGS_COPY_ANSWERS, cx);
     assert_eq!(copied(cx), text);
 }

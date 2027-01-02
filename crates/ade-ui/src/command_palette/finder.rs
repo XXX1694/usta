@@ -333,11 +333,12 @@ impl Palette {
             }
             Sign::Line => vec![section(Kind::Best, vec![Rc::new(finder.at_a_line(cx))])],
             Sign::Commands => {
-                let mut rows = only_commands(&from, &self.sought);
-                if rows.is_empty() {
-                    rows.push(Rc::new(nothing_row(&finder.asked.words)));
+                let mut found = only_commands(&from, &self.sought);
+                if found.is_empty() {
+                    let nothing = Rc::new(nothing_row(&finder.asked.words));
+                    found.push(section(Kind::Commands, vec![nothing]));
                 }
-                vec![section(Kind::Commands, rows)]
+                found
             }
             Sign::Everything if finder.asked.is_nothing() => resting(&from),
             Sign::Everything => {

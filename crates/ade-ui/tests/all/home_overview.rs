@@ -1,8 +1,11 @@
 use std::sync::Arc;
 
-use ade_core::{AgentStatus, BusEvent, GateStatus, PlanUsage, Spent, TaskSession};
+use ade_core::{
+    AgentStatus, BusEvent, DiffStat, GateStatus, PlanUsage, SessionTask, Spent, TaskSession,
+    TextSize,
+};
 use ade_ui::look::ActiveLook as _;
-use ade_ui::{Shell, ids};
+use ade_ui::{Shell, ids, prefs};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, point, px, size};
@@ -188,4 +191,71 @@ fn the_request_of_a_waiting_island_is_told_whole_under_the_pointer(cx: &mut Test
     cx.run_until_parked();
     pass(2, cx);
     assert_eq!(told(cx), 2, "and the pointer is told all of it");
+}
+
+fn is_seen(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> bool {
+    let id = id.into();
+    cx.update(|window, _| window.try_find(id).is_some_and(|found| found.visible()))
+}
+
+#[gpui_kit::test]
+fn a_branch_keeps_its_whole_name_and_its_count_of_lines_leaves_first(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let with_a_branch = |name: &str| {
+        let mut works = session(&harbor, name, AgentStatus::Working);
+        works.branch = Some(name.to_owned());
+        works.slot = Some(1);
+        works.diff = DiffStat {
+            files: 2,
+            added: 99,
+            removed: 10,
+        };
+        works
+    };
+    let short = with_a_branch("feature/tax");
+    let long = with_a_branch("feature/rate-limits-of-the-accounts");
+    let (_, cx) = home(&[&short, &long], cx);
+    assert!(is_seen(cx, ids::lines_of("overview", short.id)));
+    assert!(!is_seen(cx, ids::lines_of("overview", long.id)));
+    let of_the_long_one = ids::branch_on_home(long.id);
+    let row = bounds(cx, of_the_long_one.clone()).unwrap();
+    let words = cx.update(|window, _| {
+        let words = texts(window).into_iter();
+        let words = words.filter(|text| text.path().contains(&of_the_long_one));
+        words.map(|text| text.bounds()).collect::<Vec<_>>()
+    });
+    let [name, state] = words[..] else {
+        panic!("a name and a state: {words:?}")
+    };
+    assert!(name.right() <= state.left() && state.right() <= row.right());
+}
+
+#[gpui_kit::test]
+fn the_road_of_steps_leaves_whole_and_the_time_stays_on_the_card(cx: &mut TestAppContext) {
+    let harbor = project("harbor_app");
+    let mut works = session(&harbor, "Uneven splits", AgentStatus::Working);
+    works.tasks = (0..5).map(|at| SessionTask::new(format!("{at}"))).collect();
+    works.slot = Some(1);
+    works.diff = DiffStat {
+        files: 2,
+        added: 9999,
+        removed: 1000,
+    };
+    let (_, cx) = home(&[&works], cx);
+    let road = ids::road_of_steps("home", works.id);
+    assert!(is_seen(cx, road.clone()));
+    cx.update(|_, cx| prefs::change(cx, |prefs| prefs.text_size = TextSize::nearest(130)));
+    cx.simulate_resize(size(px(1000.), px(700.)));
+    pass(SETTLED, cx);
+    assert!(!is_seen(cx, road));
+    let card = bounds(cx, ids::home_card(works.id)).unwrap();
+    let card_id = ids::home_card(works.id);
+    let last = cx.update(|window, _| {
+        let words = texts(window).into_iter();
+        let words = words.filter(|text| text.visible() && text.path().contains(&card_id));
+        words
+            .map(|text| text.bounds().right())
+            .fold(px(0.), |far, at| far.max(at))
+    });
+    assert!(last <= card.right() - px(12.), "{last:?} in {card:?}");
 }

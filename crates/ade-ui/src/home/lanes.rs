@@ -2,6 +2,7 @@ use gpui_kit::{Pixels, Window};
 
 use super::leaf::{Columns, Leaf};
 use crate::cockpit::HomeKey;
+use crate::tokens::scale::scale;
 use crate::tokens::{home, island};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -39,6 +40,15 @@ impl Lane {
     }
 }
 
+pub(super) fn with_the_text(overview: Pixels) -> Pixels {
+    (overview * scale().max(1.)).round()
+}
+
+fn narrowest_share() -> f32 {
+    let all: f32 = island::SHARES.iter().sum();
+    island::SHARES.into_iter().fold(all, f32::min) / all
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Lay {
     pub(super) across: usize,
@@ -60,14 +70,20 @@ impl Lay {
     }
 
     pub(super) fn of(room: Pixels, gap: Pixels) -> Self {
-        let three = island::COLUMN_LEAST * 3. + gap * 2.;
+        let gaps = gap * Lane::ALL.len() as f32;
+        let three = island::COLUMN_LEAST * Lane::ALL.len() as f32 + gaps;
+        let as_drawn = island::COLUMN_LEAST / narrowest_share() + gaps;
         let overview = if room >= island::DRAWN_FROM {
-            Some(island::OVERVIEW)
-        } else if room >= island::OVERVIEW_LEAST + gap + three {
-            Some(island::OVERVIEW_LEAST)
+            Some((island::OVERVIEW, as_drawn))
+        } else if room >= island::OVERVIEW_LEAST + three {
+            Some((island::OVERVIEW_LEAST, three))
         } else {
             None
         };
+        let overview = overview.map(|(usual, lanes)| {
+            let most = (room - lanes).floor().max(usual);
+            with_the_text(usual).min(most)
+        });
         Self::beside(room, gap, overview)
     }
 
@@ -142,6 +158,7 @@ mod tests {
     use gpui_kit::px;
 
     use super::*;
+    use crate::tokens::scale::set_scale;
 
     fn of_a_window(window: f32) -> Lay {
         let window = px(window);
@@ -168,6 +185,24 @@ mod tests {
             assert_eq!(lay.across, 3, "{window}");
             assert_eq!(lay.widths[0], lay.widths[2], "they share the rest");
             assert!(lay.widths[0] >= island::COLUMN_LEAST, "{window}");
+        }
+    }
+
+    #[test]
+    fn the_overview_grows_with_the_text_while_every_lane_keeps_its_least() {
+        for (percent, window, overview) in [
+            (1.3, 1440., 520.),
+            (1.1, 1440., 440.),
+            (1.3, 1184., 352.),
+            (1.3, 1300., 416.),
+            (0.9, 1440., 400.),
+        ] {
+            set_scale(percent);
+            let lay = of_a_window(window);
+            set_scale(1.);
+            assert_eq!(lay.overview, Some(px(overview)), "{percent} at {window}");
+            let least = lay.widths.into_iter().fold(lay.whole, Pixels::min);
+            assert!(least >= island::COLUMN_LEAST, "{percent}: {least:?}");
         }
     }
 

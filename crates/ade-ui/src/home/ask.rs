@@ -34,7 +34,6 @@ pub(super) struct Ask {
     pub(super) held: Entity<Held>,
     asked: Option<(Entry, Wants)>,
     folding: Option<Folding>,
-    stands_still: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -72,7 +71,6 @@ impl Ask {
         let chosen = held.read(cx).chosen;
         let at = now(cx);
         let answered = held.read(cx).just_answered(at);
-        let stands_still = answered.is_some();
         let asked = answered.or_else(|| {
             let is_chosen = |entry: &&Entry| Some(entry.session.id) == chosen;
             let entry = waiting.iter().find(is_chosen).or(waiting.first())?.clone();
@@ -101,16 +99,11 @@ impl Ask {
             held,
             asked,
             folding: folding.filter(|_| moves),
-            stands_still,
         }
     }
 
     pub(super) fn session(&self) -> Option<SessionId> {
         self.asked.as_ref().map(|(entry, _)| entry.session.id)
-    }
-
-    pub(super) fn stands_still(&self) -> bool {
-        self.stands_still
     }
 
     pub(super) fn drawn(

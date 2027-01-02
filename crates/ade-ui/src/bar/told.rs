@@ -4,7 +4,7 @@ mod session;
 
 pub(super) use self::around::told_of;
 use super::cell::{Cell, Row, Run, Sign, What};
-use super::facts::{Facts, Goes};
+use super::facts::{Facts, Goes, Queue};
 use ade_words as say;
 
 fn settings(is_open: bool) -> Cell {
@@ -16,11 +16,15 @@ fn settings(is_open: bool) -> Cell {
     Cell::new(What::Settings, vec![gear], name).tells([name.to_owned()])
 }
 
+fn told_elsewhere_than_at_home(facts: &Facts) -> Option<&Queue> {
+    facts.queue.as_ref().filter(|_| !facts.is_at_home)
+}
+
 fn only_what_is_in_the_way(facts: &Facts) -> Row {
     let of_the_app = facts.in_the_way.iter();
     let of_the_app = of_the_app.filter(|_| facts.has_a_fault_of_the_app());
     let right = [
-        facts.queue.as_ref().map(around::queue),
+        told_elsewhere_than_at_home(facts).map(around::queue),
         around::missed(facts.missed),
     ];
     Row {
@@ -44,7 +48,7 @@ pub fn row(facts: &Facts, is_whole: bool) -> Row {
         .chain(chat);
     let reading = facts.reading.as_ref();
     let port = facts.chat.as_ref().and_then(|chat| chat.port.as_ref());
-    let queue = facts.queue.as_ref();
+    let queue = told_elsewhere_than_at_home(facts);
     let is_told_by_the_queue = queue.is_some_and(|queue| matches!(queue.goes, Goes::Until(_)));
     let right = [
         reading.and_then(around::server),

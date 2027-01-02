@@ -12,7 +12,6 @@ use gpui_kit::{
     div,
 };
 
-use super::ask::Ask;
 use super::stand::{About, Sentences, Stand};
 use super::turn::{turned, words};
 use crate::cockpit::Cockpit;
@@ -52,7 +51,6 @@ fn begun(share: f32) -> f32 {
 pub(super) fn headline(
     stand: &Stand,
     (is_aside, room): (bool, Pixels),
-    asks: &Ask,
     window: &mut Window,
     cx: &mut App,
 ) -> impl IntoElement + use<> {
@@ -65,11 +63,9 @@ pub(super) fn headline(
         is_new = true;
         Spoken(Vec::new())
     });
-    if is_new || !asks.stands_still() {
-        let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= room * lines);
-        let at = (!is_new).then(|| now(cx));
-        spoken.update(cx, |spoken, _| spoken.hears(fresh, at));
-    }
+    let fresh = stand.said(|whole| script.reaches(whole, window, cx) <= room * lines);
+    let at = (!is_new).then(|| now(cx));
+    spoken.update(cx, |spoken, _| spoken.hears(fresh, at));
     let turned = turned(ids::HOME_HEADLINE, &is_aside, window, cx);
     let whole = begun(words(turned, window, cx));
     let (mut sentence, mut inks) = (String::new(), Vec::new());

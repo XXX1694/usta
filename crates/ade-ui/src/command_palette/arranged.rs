@@ -59,7 +59,7 @@ impl Sources<'_> {
             Kind::Files if self.is_recent(row) => 0,
             Kind::Sessions => 1,
             Kind::Projects => 2,
-            Kind::Commands => 3,
+            Kind::Commands | Kind::Back => 3,
             Kind::Servers => 4,
             _ => 5,
         }
@@ -72,6 +72,7 @@ fn title(kind: Kind) -> &'static str {
         Kind::Files => say::commands::files(),
         Kind::Sessions | Kind::Earlier => say::commands::sessions(),
         Kind::Commands => say::commands::commands(),
+        Kind::Back => say::back::ways_back(),
         Kind::Projects => say::commands::projects(),
         Kind::Servers => say::servers::servers(),
         Kind::Decisions => say::knowledge::decisions(),
@@ -92,7 +93,7 @@ fn most(kind: Kind) -> usize {
     match kind {
         Kind::Files => FILES,
         Kind::Sessions => SESSIONS,
-        Kind::Commands => COMMANDS,
+        Kind::Commands | Kind::Back => COMMANDS,
         Kind::Projects | Kind::Servers => PROJECTS,
         _ => usize::MAX,
     }
@@ -116,9 +117,10 @@ fn files_met(files: &[Rc<Row>], sought: &Sought) -> Hits {
     files.iter().map(hit).collect()
 }
 
-const FAST: [Kind; 4] = [
+const FAST: [Kind; 5] = [
     Kind::Sessions,
     Kind::Commands,
+    Kind::Back,
     Kind::Projects,
     Kind::Servers,
 ];
@@ -174,12 +176,22 @@ pub(super) fn arranged(
     }
 }
 
-pub(super) fn only_commands(from: &Sources<'_>, sought: &Sought) -> Vec<Rc<Row>> {
-    let mut hits = from.hits(Kind::Commands, sought);
-    if hits.is_empty() {
-        hits = from.hits(Kind::Commands, &sought.on_the_other_keyboard());
+pub(super) fn only_commands(from: &Sources<'_>, sought: &Sought) -> Vec<Section> {
+    let met = |sought: &Sought| {
+        let of = |kind: Kind| (kind, from.hits(kind, sought));
+        let met = [Kind::Commands, Kind::Back].map(of).into_iter();
+        let met = met.filter(|(_, hits)| !hits.is_empty());
+        let met = met.map(|(kind, hits)| {
+            let rows = hits.into_iter().map(|(_, row)| row);
+            section(kind, rows.collect())
+        });
+        met.collect::<Vec<_>>()
+    };
+    let found = met(sought);
+    match found.is_empty() {
+        true => met(&sought.on_the_other_keyboard()),
+        false => found,
     }
-    hits.into_iter().map(|(_, row)| row).collect()
 }
 
 pub(super) fn resting(from: &Sources<'_>) -> Vec<Section> {

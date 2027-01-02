@@ -258,6 +258,7 @@ impl Report {
                     .into_any_element()
             }
         };
+        let goes_on = page::cut_where_it_goes_on(ids::REPORT_GOES_ON, &self.scroll, space::S2, cx);
         let has_gaps = self.draft.kind == Kind::Problem && !self.draft.gone.is_empty();
         let back = has_gaps.then(|| {
             Button::new(ids::REPORT_PUT_BACK)
@@ -277,7 +278,7 @@ impl Report {
                     .child(page::hint(say::about::goes_with_it(), cx))
                     .children(back),
             )
-            .child(inset(body))
+            .child(div().relative().w_full().child(inset(body)).child(goes_on))
             .child(page::hint(say::about::never_in_it_paths(), cx))
     }
 

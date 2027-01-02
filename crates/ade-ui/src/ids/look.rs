@@ -143,6 +143,10 @@ pub fn lines_of(place: &'static str, id: SessionId) -> ElementId {
     scoped("lines-of", format!("{place}-{id}"))
 }
 
+pub fn road_of_steps(place: &'static str, id: SessionId) -> ElementId {
+    scoped("road-of-steps", format!("{place}-{id}"))
+}
+
 pub fn home_seen(id: SessionId) -> ElementId {
     scoped("home-seen", id.to_string())
 }

@@ -1,7 +1,8 @@
 use ade_ui::cockpit::{CenterView, Chapter};
 use ade_ui::{Shell, ids};
+use gpui_kit::base::test_support::snapshots;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{ElementId, Entity, Role, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, has_focus, press};
 use crate::support::pointer::bounds;
@@ -9,6 +10,8 @@ use crate::support::settings::click;
 use crate::support::wakeups::pass;
 use crate::support::{cockpit, frame, open};
 
+const AROUND_A_WORD: f32 = 9.4;
+const AROUND_AN_ICON: f32 = 6.;
 const LEAST: (f32, f32) = (880., 678.);
 
 fn at_the_settings(
@@ -52,6 +55,37 @@ fn types(cx: &mut VisualTestContext, text: &str) {
 
 fn view(shell: &Entity<Shell>, cx: &mut VisualTestContext) -> CenterView {
     cockpit(shell, cx).read_with(cx, |cockpit, _| cockpit.view())
+}
+
+pub fn words_at_the_right_end_on_one_line(cx: &mut VisualTestContext) -> usize {
+    let line = bounds(cx, ids::SETTINGS_COUNTS_OPENED).unwrap().right();
+    let ends: Vec<(String, f32)> = cx.update(|window, _| {
+        let words = snapshots(window).into_iter();
+        let with_a_plate = [
+            ElementId::from(Chapter::Shortcuts.island()),
+            ids::CONNECTIONS_HEAD.into(),
+        ];
+        let words = words.filter(|word| !word.path().iter().any(|id| with_a_plate.contains(id)));
+        let words = words.filter(|word| word.role() == Some(Role::Button));
+        let ends = words.map(|word| {
+            let name = word.label().unwrap_or_default().to_owned();
+            (name, f32::from(word.bounds().right() - line))
+        });
+        ends.filter(|(_, over)| over.abs() < AROUND_A_WORD * 2.)
+            .collect()
+    });
+    let is_around = |over: f32, pad: f32| (over - pad).abs() < 1.;
+    let stands = |over: f32| is_around(over, AROUND_A_WORD) || is_around(over, AROUND_AN_ICON);
+    let astray: Vec<_> = ends.iter().filter(|(_, over)| !stands(*over)).collect();
+    assert!(astray.is_empty(), "{astray:?}");
+    ends.len()
+}
+
+#[gpui_kit::test]
+fn every_word_to_press_at_the_right_ends_on_the_line_of_the_switches(cx: &mut TestAppContext) {
+    let (_, cx) = at_the_settings(cx, (1440., 900.));
+    let words = words_at_the_right_end_on_one_line(cx);
+    assert!(words > 5, "{words}");
 }
 
 #[gpui_kit::test]

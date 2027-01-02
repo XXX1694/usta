@@ -11,6 +11,7 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext, VisualTestContext, px, size};
 
 use crate::queue_form::{opens_the_form, paused_queue};
+use crate::settings_islands::words_at_the_right_end_on_one_line;
 use crate::support::kept::{Kept, kept, open};
 use crate::support::settings::click;
 use crate::support::tried::Tried;
@@ -272,6 +273,7 @@ fn the_page_shows_the_weeks_and_copies_them_as_plain_text(cx: &mut TestAppContex
             ids::opened_in_week(week.first_day().to_string())
         ));
     }
+    assert!(words_at_the_right_end_on_one_line(cx) > 0);
     click(ids::SETTINGS_COPY_OPENED, cx);
     assert_eq!(copied(cx), text);
 }

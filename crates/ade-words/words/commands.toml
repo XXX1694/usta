@@ -363,7 +363,7 @@ ru = "Команды"
 
 [earlier]
 en = "Earlier"
-ru = "Раньше"
+ru = "Прежние"
 
 [project_also]
 en = "project run checks worktrees"
