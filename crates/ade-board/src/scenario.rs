@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -6,6 +7,7 @@ use ade_devices::Key;
 use crate::aim::{Aim, short};
 
 pub const VERSION: i64 = 1;
+const HIDDEN: &str = "••••";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum Platform {
@@ -134,8 +136,8 @@ impl Step {
             Act::Type {
                 text,
                 into: Some(into),
-            } => format!("Type \"{}\" into {}", short(text), into.words()),
-            Act::Type { text, into: None } => format!("Type \"{}\"", short(text)),
+            } => format!("Type {} into {}", typed(text), into.words()),
+            Act::Type { text, into: None } => format!("Type {}", typed(text)),
             Act::Press(key) => format!("Press {}", key.name()),
             Act::Swipe { way, .. } => format!("Swipe {}", way.word()),
             Act::Wait(time) => format!("Wait {} s", time.as_secs_f32()),
@@ -204,6 +206,22 @@ fn pieces(text: &str) -> Vec<Piece<'_>> {
     found
 }
 
+fn typed(text: &str) -> String {
+    let pieces = pieces(text);
+    if let [Piece::Placeholder(name)] = pieces[..] {
+        return format!("{name} {HIDDEN}");
+    }
+    let shown: String = pieces
+        .into_iter()
+        .map(|piece| match piece {
+            Piece::Text(text) => Cow::Borrowed(text),
+            Piece::Brace => Cow::Borrowed("{"),
+            Piece::Placeholder(name) => Cow::Owned(format!("{name} {HIDDEN}")),
+        })
+        .collect();
+    format!("\"{}\"", short(&shown))
+}
+
 pub fn filled(text: &str, values: &BTreeMap<String, String>) -> Result<String, String> {
     pieces(text)
         .into_iter()
@@ -225,6 +243,17 @@ pub fn escaped(text: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_step_names_what_is_hidden_and_shows_no_braces() {
+        let said = |text: &str| {
+            let text = text.to_owned();
+            Step::from(Act::Type { text, into: None }).words()
+        };
+        assert_eq!(said("{password}"), "Type password ••••");
+        assert_eq!(said("My {code}!"), "Type \"My code ••••!\"");
+        assert_eq!(said("a {{b} c"), "Type \"a {b} c\"");
+    }
 
     #[test]
     fn a_placeholder_takes_its_value_and_a_plain_brace_stays() {

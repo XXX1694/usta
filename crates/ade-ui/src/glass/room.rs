@@ -43,14 +43,32 @@ impl Screen {
     }
 
     pub(super) fn has_room_to_say(&self, state: &str, window: &Window, cx: &App) -> bool {
-        if self.is_narrow() || self.live().hold().is_held() {
+        if self.is_narrow() {
             return false;
         }
         let wide = self.line.wide.get();
-        let taken = self.room_for_the_state(state, window, cx)
-            + space::S3
-            + self.width_of_the_agents(window, cx);
+        let state = self.room_for_the_state(state, window, cx) + space::S3;
+        if self.live().hold().is_held() {
+            let person = self.room_for_the_state(say::glass::you_have_it(), window, cx);
+            let buttons = match self.folds_its_buttons(window, cx) {
+                true => 1,
+                false => self.device_buttons(),
+            };
+            let taken = state + person + self.room_for_the_acts(buttons, window, cx);
+            return wide > Pixels::ZERO && taken + space::S3 <= wide;
+        }
+        let taken = state + self.width_of_the_agents(window, cx);
         wide <= Pixels::ZERO || taken <= wide
+    }
+
+    fn room_for_the_acts(&self, buttons: usize, window: &Window, cx: &App) -> Pixels {
+        let turns = match self.live().hold().is_held() {
+            true => long(say::glass::give_back(), FontWeight::SEMIBOLD, window, cx),
+            false => long(say::glass::take_over(), FontWeight::MEDIUM, window, cx),
+        };
+        let icon = kit::ICON_BUTTON.to_pixels(window.rem_size());
+        let icons = icon * buttons as f32 + space::S1 * buttons.saturating_sub(1) as f32;
+        turns + press::PAD.px() * 2. + icons + space::S3
     }
 
     pub(super) fn names_its_source(&self, window: &Window, cx: &App) -> bool {
@@ -87,15 +105,8 @@ impl Screen {
             let name = say::again(&source.name);
             long(&name, FontWeight::NORMAL, window, cx) + space::S3
         });
-        let turns = match self.live().hold().is_held() {
-            true => long(say::glass::give_back(), FontWeight::SEMIBOLD, window, cx),
-            false => long(say::glass::take_over(), FontWeight::MEDIUM, window, cx),
-        };
-        let icon = kit::ICON_BUTTON.to_pixels(window.rem_size());
-        let icons = icon * count as f32 + space::S1 * (count - 1) as f32;
         let words = state + source.unwrap_or_default() + self.width_of_the_agents(window, cx);
-        let taken = words + turns + press::PAD.px() * 2. + icons + space::S3 * 3.;
-        taken > wide
+        words + self.room_for_the_acts(count, window, cx) + space::S3 * 2. > wide
     }
 
     pub(super) fn names_a_role(&self, name: &str, window: &Window, cx: &App) -> bool {

@@ -60,12 +60,11 @@ impl Screen {
                 ..quiet(say::glass::not_drawn().into())
             },
             State::Live if focused && self.status().source.grip.types => Said {
-                word: if self.has_room_to_say(say::glass::keys_go_here_esc(), window, cx) {
-                    say::glass::keys_go_here_esc()
-                } else {
-                    say::glass::keys()
-                }
-                .into(),
+                word: [say::glass::keys_go_here_esc(), say::glass::keys_go_here()]
+                    .into_iter()
+                    .find(|said| self.has_room_to_say(said, window, cx))
+                    .unwrap_or_else(say::glass::keys)
+                    .into(),
                 note: Some(say::glass::keys_go_here_esc().into()),
                 color: theme.ring,
             },
