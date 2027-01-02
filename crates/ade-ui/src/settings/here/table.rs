@@ -8,7 +8,6 @@ use crate::ids;
 use crate::tokens::scale::Size;
 use crate::tokens::{Type, size, space, width};
 use crate::week::{PartTold, Told, WeekTold};
-use crate::widgets::as_many_as_fit;
 
 const NONE: &str = "·";
 
@@ -34,7 +33,13 @@ fn name() -> Div {
 }
 
 fn as_many_weeks_as_fit(line: Size) -> Div {
-    as_many_as_fit(line).justify_end().gap_x(space::S1)
+    h_flex()
+        .min_w_0()
+        .h(line)
+        .flex_wrap()
+        .justify_end()
+        .overflow_hidden()
+        .gap_x(space::S1)
 }
 
 fn week_head(week: &WeekTold, is_this_one: bool, cx: &App) -> Stateful<Div> {
