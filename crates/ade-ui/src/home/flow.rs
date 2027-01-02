@@ -19,10 +19,11 @@ use super::keys::{Keys, Spot};
 use super::lanes::{Lane, Lay};
 use super::leaf::Columns;
 use super::line::{on_a_sheet, part_frame, with_room};
+use super::night;
 use super::queue;
 use super::rows::Rows;
 use super::sections::{Fold, Item, Place, Unfolded};
-use super::sheeted::{Sheeted, beneath, left_empty, under_what_shrinks, whole};
+use super::sheeted::{Sheeted, beneath, inked_by_row, left_empty, under_what_shrinks, whole};
 use super::shown::{Hand, Shown};
 use super::turn::coming;
 use crate::cockpit::{Cockpit, HomeKey};
@@ -220,10 +221,11 @@ impl Flow<'_> {
         window: &mut Window,
         cx: &mut App,
     ) -> Vec<Part> {
+        let (glance, _) = night::under_the_pointer(window, cx);
         let drawn = self.block(block, travelling, pace, window, cx);
         let mut parts: Vec<Part> = Vec::new();
         for (item, line) in block.lines.iter().zip(drawn) {
-            let (lane, sheet) = (item.lane(), Sheeted::of(item));
+            let (lane, sheet) = (item.lane(), Sheeted::of(item).under(item, glance));
             match parts.iter_mut().find(|part| part.lane == lane) {
                 Some(part) => {
                     part.sheets.push(sheet);
@@ -299,9 +301,11 @@ impl Flow<'_> {
                 }
                 continue;
             }
-            for part in self.parted(&block, travelling, &mut pace, window, cx) {
+            for mut part in self.parted(&block, travelling, &mut pace, window, cx) {
                 let natural = whole(&part.sheets);
                 let reveal = reveal(window, cx);
+                let uncovered = natural * reveal.opened();
+                part.lines = inked_by_row(&mut part.sheets, part.lines, uncovered);
                 let under = |words: f32| beneath(&part.sheets, words, cx);
                 let clip = |body| reveal.clip_over(under, body, natural);
                 let clipped = hanging(clip, part.lines);

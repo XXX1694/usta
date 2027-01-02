@@ -210,7 +210,7 @@ fn a_low_window_keeps_the_news_of_the_night_and_folds_the_rest(cx: &mut TestAppC
     let seen = rows.clone().map(|row| desk.sees(row));
     assert_eq!(seen, [false, true, false, false]);
     let words = desk.words_of(&night.tasks[1]);
-    assert!(words.contains(".env committed"), "{words}");
+    assert!(words.contains(".env in a commit"), "{words}");
     desk.click(ids::home_more("night"));
     desk.pass(RESTED);
     assert_eq!(rows.map(|row| desk.sees(row)), [true; 4]);

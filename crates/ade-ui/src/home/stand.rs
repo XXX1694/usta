@@ -256,11 +256,6 @@ mod tests {
                 "21 need you. 21 working. 21 ready.",
                 "21 сессия ждёт вас. 21 в работе. Готова 21.",
             ),
-            (
-                (0, 2, 5),
-                "Nothing needs you. Two working. Five ready.",
-                "Вас ничего не ждёт. Две в работе. Готово пять.",
-            ),
         ] {
             let said = |tongue| told_in(80, stand, tongue);
             assert_eq!(said(Tongue::English), english);

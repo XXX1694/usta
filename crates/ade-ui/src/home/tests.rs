@@ -15,6 +15,7 @@ mod summary;
 mod takes_over;
 mod travels;
 mod unsent;
+mod waits_once;
 mod watched;
 
 use std::cell::RefCell;
