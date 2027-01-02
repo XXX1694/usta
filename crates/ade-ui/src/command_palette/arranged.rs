@@ -166,9 +166,9 @@ pub(super) fn arranged(
             title: say::commands::best_match(),
             ..section(Kind::Best, best.iter().cloned().collect())
         }]
-            .into_iter()
-            .chain(rest)
-            .collect(),
+        .into_iter()
+        .chain(rest)
+        .collect(),
         sought: meant,
         best: best.clone(),
     }
@@ -321,6 +321,20 @@ mod tests {
         );
         assert_eq!(seen("comm", &[], None)[0], "Best: Commit");
         assert_eq!(seen("сщьь", &[], None)[0], "Best: Commit");
+    }
+
+    #[test]
+    fn the_row_that_leads_stands_under_its_own_heading() {
+        let commands = [section(Kind::Commands, vec![command("Commit")])];
+        let from = Sources {
+            sections: &commands,
+            earlier: &[],
+            files: &[],
+            recent: &[],
+        };
+        let arranged = arranged(&from, &Sought::new("comm"), None, &HashSet::new());
+        assert_eq!(arranged.sections[0].title, "Best match");
+        assert_eq!(arranged.sections[0].rows.len(), 1);
     }
 
     #[test]
