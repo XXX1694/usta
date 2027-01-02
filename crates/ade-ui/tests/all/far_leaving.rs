@@ -2,6 +2,7 @@ use std::cell::Cell;
 use std::process::Command;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use ade_core::{
     AgentStatus, BusEvent, Project, QueueDo, QueueDraft, QueueNews, QueueReason, QueueStep,
@@ -12,13 +13,17 @@ use ade_ui::ids;
 use ade_ui::quit::{self, Holding, Staying, Why};
 use chrono::NaiveTime;
 use gpui_kit::component::WindowExt as _;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{Modifiers, TestAppContext, VisualTestContext};
 
 use crate::far_reopen::{begins_a_turn, ends_its_turn, starts_an_agent};
 use crate::quit_system::{asked, told};
+use crate::support::pointer::bounds;
 use crate::support::settings::click;
 use crate::support::stored::{Stand, stand_at_a_host, the_next_window};
+use crate::support::wakeups::{live_for, nudge};
 use crate::support::{agent_screen, feed, frame, project, session, use_fake_agent, wait_until};
+
+const LONG_AFTER: Duration = Duration::from_secs(2);
 
 pub fn an_agent(stand: &Stand, works: bool, cx: &mut VisualTestContext) -> (SessionId, String) {
     let folder = stand.folder.path().join("agent");
@@ -302,6 +307,29 @@ fn a_task_of_the_queue_nobody_opened_is_not_stopped_without_a_word(cx: &mut Test
     task_waits_for_the_person(&stand, &shop, cx);
     asks_to_quit(&stand, cx);
     assert!(!is_asked(cx));
+}
+
+#[gpui_kit::test]
+fn the_window_rests_when_a_card_leaves_from_under_the_standing_pointer(cx: &mut TestAppContext) {
+    let (stand, cx) = stand_at_a_host(cx);
+    stand.opens(cx);
+    let shop = project("shop");
+    let mut at_work = session(&shop, "Watch the tide", AgentStatus::Working);
+    let stands_there = vec![
+        BusEvent::Project(Arc::new(shop)),
+        BusEvent::Session(Arc::new(at_work.clone())),
+    ];
+    feed(&stand.shell, cx, stands_there);
+    live_for(LONG_AFTER, cx);
+    let stood = bounds(cx, ids::home_card(at_work.id)).expect("the card stands on Home");
+    cx.simulate_mouse_move(stood.center(), None, Modifiers::default());
+    live_for(LONG_AFTER, cx);
+    at_work.agent_status = AgentStatus::NeedsYou;
+    at_work.touch();
+    let waits = vec![BusEvent::Session(Arc::new(at_work))];
+    feed(&stand.shell, cx, waits);
+    live_for(LONG_AFTER, cx);
+    assert_eq!(nudge(cx), 0, "the window still asks for frames");
 }
 
 fn task_waits_for_the_person(stand: &Stand, shop: &Project, cx: &mut VisualTestContext) {

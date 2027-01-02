@@ -5,7 +5,9 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, Entity, SharedString, TestSupportExt, Window, div,
+};
 
 use super::Entry;
 use super::awake::stays_awake;
@@ -261,7 +263,7 @@ impl Flow<'_> {
         });
         let mut pace = Pace::new(self.night_is_told);
         let mut laid = Laid::default();
-        for (block, moved) in blocks {
+        for (at, (block, moved)) in blocks.into_iter().enumerate() {
             let (open, since) = match block.stay {
                 Stay::Stands => {
                     for part in self.parted(&block, travelling, &mut pace, window, cx) {
@@ -303,11 +305,25 @@ impl Flow<'_> {
                 let under = |words: f32| beneath(&part.sheets, words, cx);
                 let clip = |body| reveal.clip_over(under, body, natural);
                 let clipped = hanging(clip, part.lines);
-                laid.of(part.lane).push(clipped);
+                let place = format!("{}-{at}", rooms.entity_id());
+                laid.of(part.lane).push(match open {
+                    true => clipped,
+                    false => gone(place, clipped),
+                });
             }
         }
         laid
     }
+}
+
+fn gone(place: String, body: AnyElement) -> AnyElement {
+    let copy = ElementId::from((ElementId::from(ids::HOME_GONE), place));
+    div()
+        .id(copy)
+        .flex_none()
+        .w_full()
+        .child(body)
+        .into_any_element()
 }
 
 struct Part {

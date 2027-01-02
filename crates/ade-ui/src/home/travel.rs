@@ -229,11 +229,13 @@ impl Flow<'_> {
         };
         going
             .into_iter()
-            .map(|(item, going)| {
+            .enumerate()
+            .map(|(copy, (item, going))| {
                 motion::ask_frame(window, cx);
                 let at = going.at(now);
                 let row = self.drawn(&item, window, cx);
                 div()
+                    .id((ids::HOME_TRAVELLER, copy))
                     .absolute()
                     .left(at.left)
                     .top(at.top)
