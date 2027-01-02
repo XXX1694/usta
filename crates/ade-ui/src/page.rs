@@ -31,7 +31,8 @@ pub fn within_the_island(cockpit: &Entity<Cockpit>, cx: &App) -> Pixels {
 
 pub fn scrolled(id: &'static str, scroll: &ScrollHandle, body: impl IntoElement, cx: &App) -> Div {
     rolled(id, scroll, body).when(scroll.offset().y < Pixels::ZERO, |page| {
-        page.child(edge(cx).top_0())
+        let inside_the_corners = edge(cx).top_0().left(radius::PANE).right(radius::PANE);
+        page.child(inside_the_corners.id(ids::PAGE_EDGE).test_support())
     })
 }
 
