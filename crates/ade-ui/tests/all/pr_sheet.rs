@@ -144,6 +144,20 @@ fn a_heading_of_two_lines_stands_above_the_name(cx: &mut TestAppContext) {
             "{tongue:?}: {heading:?} {name:?}"
         );
     }
+    cx.update(|window, _| {
+        let whole = window.find(ids::PR_FILES).bounds();
+        let numbers = window.find(ids::PR_NUMBERS).bounds();
+        let drawn = texts(window);
+        let files = drawn.iter().find(|text| {
+            text.path().contains(&ids::PR_NUMBERS.into()) && text.text().contains("файл")
+        });
+        let files = files.map(|files| files.bounds());
+        assert!(numbers.right() <= whole.right(), "{numbers:?} {whole:?}");
+        assert!(
+            files.is_none_or(|files| files.right() <= numbers.right()),
+            "{files:?} {numbers:?}"
+        );
+    });
     cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }
 

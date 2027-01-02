@@ -5,7 +5,9 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, KeyDownEvent, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{
+    AnyElement, App, Context, KeyDownEvent, Pixels, Role, SharedString, TestSupportExt, div,
+};
 
 use super::super::footer::quiet;
 use super::head;
@@ -23,6 +25,10 @@ use crate::{fill, ids};
 
 pub(super) fn key_of(check: &Check) -> String {
     format!("{}/{}", check.group, check.name)
+}
+
+fn inset() -> Pixels {
+    size::ICON_SM + space::S2
 }
 
 fn sign(outcome: &Outcome, cx: &App) -> AnyElement {
@@ -262,14 +268,13 @@ fn row(
             .child(runs_again(panel, session, cx))
             .children(lets_claude_fix(panel, session, pr, cx))
     });
-    let inset = size::ICON_SM + space::S2;
     v_flex()
         .w_full()
         .child(line)
         .children(log.map(|log| {
             div()
                 .w_full()
-                .pl(inset)
+                .pl(inset())
                 .pb(space::S2)
                 .child(log)
                 .children(again)
@@ -347,7 +352,7 @@ pub(super) fn checks(
         .children(strip(panel, session, pr, cx))
         .children(before.map(draw).collect::<Vec<_>>())
         .children((count > 0).then(|| passed(panel, session, count, cx)))
-        .children(these.map(draw).collect::<Vec<_>>())
+        .children(these.map(|check| div().w_full().pl(inset()).child(draw(check))))
         .children(after.map(draw).collect::<Vec<_>>());
     Some(list.into_any_element())
 }

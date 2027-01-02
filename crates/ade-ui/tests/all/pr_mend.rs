@@ -100,7 +100,7 @@ fn with_a_host_claude_may_fix_it_after_one_question(cx: &mut TestAppContext) {
     });
     let told = ade_words::pr::claude_fixes_how();
     for words in [
-        "After green checks the count starts anew.",
+        "Once the checks pass, the count starts anew.",
         "It uses your plan limit. Comments are never sent.",
         "Other programs may write in the log too",
     ] {
