@@ -138,14 +138,7 @@ impl<K: Copy + PartialEq> Walk<K> {
 
     pub fn sight_in(&self, scroll: &ScrollHandle) -> impl IntoElement + use<K> {
         let scroll = scroll.clone();
-        self.sight(move |bounds, window, cx| {
-            let by = overshoot(bounds, scroll.bounds());
-            if by != px(0.) {
-                let at = scroll.offset();
-                scroll.set_offset(point(at.x, at.y - by));
-                window.defer(cx, |window, _| window.refresh());
-            }
-        })
+        self.sight(move |bounds, window, cx| scrolled_to(&scroll, bounds, window, cx))
     }
 
     pub fn sight_in_list(
@@ -168,6 +161,15 @@ impl<K: Copy + PartialEq> Walk<K> {
                 }
             });
         })
+    }
+}
+
+pub fn scrolled_to(scroll: &ScrollHandle, row: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
+    let by = overshoot(row, scroll.bounds());
+    if by != px(0.) {
+        let at = scroll.offset();
+        scroll.set_offset(point(at.x, at.y - by));
+        window.defer(cx, |window, _| window.refresh());
     }
 }
 

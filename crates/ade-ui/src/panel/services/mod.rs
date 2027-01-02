@@ -13,9 +13,11 @@ mod row;
 mod told;
 mod trouble;
 
+use std::cell::Cell;
 use std::collections::HashSet;
 use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::PathBuf;
+use std::rc::Rc;
 
 use ade_core::{ProjectId, SessionId};
 use ade_services::{News, Pace, Seen, Service, Watch};
@@ -23,8 +25,8 @@ use ade_words as say;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Context, Entity, EventEmitter, KeyDownEvent, ListState, ScrollHandle, Subscription, Task,
-    Window, div,
+    Context, Entity, EventEmitter, KeyDownEvent, ListState, Pixels, ScrollHandle, Subscription,
+    Task, Window, div,
 };
 use tokio::sync::mpsc::unbounded_channel;
 
@@ -90,6 +92,7 @@ pub struct ServicesView {
     rows: ListState,
     walk: Walk<Key>,
     scroll: ScrollHandle,
+    in_sight: Rc<Cell<Option<(Key, Pixels)>>>,
     _hears: Option<Task<()>>,
     _follows: [Subscription; 4],
 }
@@ -135,6 +138,7 @@ impl ServicesView {
             rows: Self::rows_of_a_log(cx),
             walk: Walk::new(cx),
             scroll: ScrollHandle::new(),
+            in_sight: Rc::default(),
             _hears: None,
             _follows: follows,
         }

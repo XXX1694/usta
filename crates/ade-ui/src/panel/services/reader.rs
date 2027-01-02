@@ -17,7 +17,7 @@ use super::{ServicesView, errors};
 use crate::fill;
 use crate::ids;
 use crate::segmented::{Segment, segmented};
-use crate::tokens::{Type, radius, size, space};
+use crate::tokens::{Type, radius, services, size, space};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
@@ -81,18 +81,17 @@ impl ServicesView {
             .id(ids::SERVICE_LOG)
             .relative()
             .flex_1()
-            .min_h_0()
+            .min_h(services::LOG_LEAST)
             .w_full()
             .when(!is_grouped, |sheet| {
                 sheet.rounded(radius::LG).bg(fill::inset(cx))
             })
             .overflow_hidden()
-            .child(body)
+            .child(v_flex().absolute().inset_0().child(body))
             .children(new_lines(log, cx))
             .test_support();
         let page = v_flex()
             .flex_1()
-            .min_h_0()
             .w_full()
             .px(space::S5)
             .pb(space::S4)
@@ -103,7 +102,6 @@ impl ServicesView {
         Some(
             v_flex()
                 .flex_1()
-                .min_h_0()
                 .w_full()
                 .child(page)
                 .children(self.foot(log, cx))
