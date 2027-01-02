@@ -4,6 +4,7 @@ use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window, px};
 use super::super::SessionView;
 use super::super::island::Part;
 use super::Held;
+use super::tall::Head;
 
 impl Held {
     pub(super) fn is_seen(&self) -> bool {
@@ -83,6 +84,9 @@ impl SessionView {
             }
             if is_in_the_feed {
                 self.list.scroll_to_reveal_item(row);
+                if let Some(held) = self.cards.get(item.key()) {
+                    held.head.set(Head::Sought);
+                }
             }
             window.focus(&first, cx);
             cx.notify();
@@ -133,6 +137,10 @@ impl SessionView {
             .collect();
         for card in answered {
             self.give_back(card, window, cx);
+            if self.stood_on(card) {
+                self.hold_where_it_stands();
+                self.goes_to_the_end();
+            }
             self.last_seen = self.cards.let_go(card);
             self.close_slip(card, cx);
         }

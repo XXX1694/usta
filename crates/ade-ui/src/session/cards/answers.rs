@@ -3,7 +3,7 @@ use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Context, Div, div};
+use gpui_kit::{AnyElement, App, ClickEvent, Context, Div, FocusHandle, div};
 
 use super::super::SessionView;
 use crate::ids;
@@ -27,6 +27,7 @@ pub(super) fn decide(
     widening: Vec<Button>,
     remembered: Option<Button>,
     lasting: Option<AnyElement>,
+    wide: &FocusHandle,
 ) -> Div {
     let words_start_with_the_text = -press::TIGHT;
     let mut told = lasting.map(|lasting| div().w_full().pl(press::TIGHT).child(lasting));
@@ -49,6 +50,7 @@ pub(super) fn decide(
     let wider = (!widening.is_empty() || remembered.is_some()).then(|| {
         part()
             .when(explained, |wider| wider.flex_1().min_w(press::LASTING))
+            .track_focus(wide)
             .children(widening)
             .children(remembered)
     });

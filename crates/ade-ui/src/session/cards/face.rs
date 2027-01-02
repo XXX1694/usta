@@ -303,7 +303,8 @@ pub(crate) fn face(
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
-    let decide = decide(buttons, widening, remembered, lasting).opacity(not_yet(ready));
+    let decide = decide(buttons, widening, remembered, lasting, &held.wider);
+    let decide = decide.opacity(not_yet(ready));
     slip(in_terminal || !sent, cx)
         .child(noted_card(held))
         .child(hands_the_keyboard_on(held))
@@ -371,13 +372,15 @@ pub(crate) fn face(
         .children(field)
 }
 
-fn heading(id: EventId, title: String, path: Option<&str>) -> Stateful<Div> {
+fn heading(id: EventId, title: String, path: Option<&str>) -> impl IntoElement + use<> {
     let path = path.map(|path| SharedString::from(revealed(path).into_owned()));
     let title = title_line(title).flex_1().min_w_0();
     let title = title.id(ids::permission_action(id, "title"));
-    title.when_some(path, |title, path| {
-        title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
-    })
+    title
+        .when_some(path, |title, path| {
+            title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+        })
+        .test_support()
 }
 
 pub(super) fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {

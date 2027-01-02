@@ -95,7 +95,10 @@ fn whole_lines(room: Pixels) -> Pixels {
     space::S2 + size::CODE_LINE * lines
 }
 
-fn noted(held: &Held, note: fn(&mut Measured, Pixels)) -> impl IntoElement + use<> {
+fn noted<N: Fn(&mut Measured, Pixels) + 'static>(
+    held: &Held,
+    note: N,
+) -> impl IntoElement + use<N> {
     let measured = held.measured.clone();
     canvas(
         move |bounds, window, cx| {
@@ -113,7 +116,11 @@ fn noted(held: &Held, note: fn(&mut Measured, Pixels)) -> impl IntoElement + use
 }
 
 pub(super) fn noted_card(held: &Held) -> impl IntoElement + use<> {
-    noted(held, |measured, height| measured.card = height)
+    let room = held.room;
+    noted(held, move |measured, height| {
+        measured.card = height;
+        measured.room = room;
+    })
 }
 
 pub(super) fn hands_the_keyboard_on(held: &Held) -> impl IntoElement + use<> {

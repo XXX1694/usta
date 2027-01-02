@@ -340,6 +340,9 @@ impl SessionView {
         if says == Some(true) {
             let reason = held.reason.clone();
             reason.update(cx, |reason, cx| reason.focus(window, cx));
+            if self.stands_on_who_asks(cx) {
+                self.goes_to_the_end();
+            }
         } else if held.field.contains_focused(window, cx) {
             window.focus(&held.card.clone(), cx);
         }
