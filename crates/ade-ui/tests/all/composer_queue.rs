@@ -1,13 +1,19 @@
+use std::sync::Arc;
 use std::time::Duration;
 
-use ade_core::{AgentStatus, enclosed};
-use ade_ui::ids;
+use ade_core::{
+    AgentStatus, BusEvent, Cause, SessionId, TaskSession, TraceKind, TracePayload, Trouble,
+    enclosed,
+};
+use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::agent::{ready, settle, status, write, written};
-use crate::support::{agent_screen, frame, open, quitting_warns, use_fake_agent, wait_until};
+use crate::support::{
+    agent_screen, cockpit, feed, frame, open, quitting_warns, trace, use_fake_agent, wait_until,
+};
 
 fn drain(cx: &mut VisualTestContext) {
     for _ in 0..15 {
@@ -100,6 +106,61 @@ fn the_way_up_takes_the_last_message_back_out_of_the_queue(cx: &mut TestAppConte
         assert!(window.try_find(ids::queued(id, 0)).is_some());
         assert!(window.try_find(ids::queued(id, 1)).is_none());
     });
+}
+
+fn is_queued(id: SessionId, place: u64, cx: &mut VisualTestContext) -> bool {
+    cx.update(|window, _| window.try_find(ids::queued(id, place)).is_some())
+}
+
+fn was_sent(shell: &Entity<Shell>, id: SessionId, text: &str, cx: &mut VisualTestContext) {
+    let cockpit = cockpit(shell, cx);
+    let session = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(id).unwrap())
+    });
+    let text = TracePayload::Text {
+        text: text.to_owned(),
+    };
+    let prompt = trace(&session, TraceKind::Prompt, "a prompt").with_payload(text);
+    feed(
+        shell,
+        cx,
+        vec![BusEvent::Trace(Arc::new(prompt.finished()))],
+    );
+}
+
+fn is_refused(shell: &Entity<Shell>, id: SessionId, cx: &mut VisualTestContext) {
+    let cockpit = cockpit(shell, cx);
+    let mut now = cockpit.read_with(cx, |cockpit, _| {
+        TaskSession::clone(cockpit.state().session(id).unwrap())
+    });
+    now.agent_status = AgentStatus::NeedsYou;
+    now.trouble = Some(Trouble::new(Cause::Refused));
+    now.touch();
+    now.updated_at += chrono::Duration::milliseconds(5);
+    feed(shell, cx, vec![BusEvent::Session(Arc::new(now))]);
+}
+
+#[gpui_kit::test]
+fn a_refused_message_comes_back_to_be_changed_and_the_queue_stays(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    was_sent(&shell, id, "look at the report", cx);
+    was_sent(&shell, id, "read the whole dump", cx);
+    write(cx, "then push", "enter");
+    is_refused(&shell, id, cx);
+    settle(cx);
+
+    cx.update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));
+    settle(cx);
+    assert_eq!(written(&shell, cx), "read the whole dump");
+    assert!(is_queued(id, 0, cx), "the queue is left alone");
+
+    cx.update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));
+    settle(cx);
+    assert_eq!(written(&shell, cx), "read the whole dump");
 }
 
 #[gpui_kit::test]
