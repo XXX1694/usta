@@ -250,7 +250,7 @@ impl SessionView {
                 cx.entity(),
             ))
             .when(is_cut, |feed| feed.child(column_head::edge(cx).top_0()))
-            .when(!self.follows_the_end(), |feed| {
+            .when(self.goes_on_below(cx), |feed| {
                 feed.child(column_head::edge(cx).bottom_0())
             })
             .test_support()

@@ -340,6 +340,36 @@ fn the_end_is_followed_again_after_an_answer(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn after_a_refusal_nothing_leads_to_a_last_line_that_is_in_sight(cx: &mut TestAppContext) {
+    for window in [(1440., 900.), (880., 684.)] {
+        let mut asked = None;
+        let mut desk = desk(cx, window, Scene::Chat, |of| {
+            let request = asks(of, None, None);
+            asked = Some(request.clone());
+            vec![request]
+        });
+        let denied = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+        let last = note(&desk.session);
+        let id = last.id;
+        desk.tell(vec![denied, last], AgentStatus::Working);
+        for frame in 0..UNTIL_THE_ROW_LEFT {
+            pass(1, desk.cx);
+            let what = format!("{window:?}, frame {frame}");
+            assert!(!desk.shows(ids::JUMP_TO_LATEST), "{what}");
+        }
+        assert!(desk.shows(ids::timeline_event(id)), "{window:?}");
+        let up = ScrollDelta::Pixels(point(px(0.), px(400.)));
+        desk.cx
+            .update(|window, cx| window.scroll(ids::SESSION_TIMELINE, up, cx));
+        pass(FRAMES, desk.cx);
+        assert!(
+            desk.shows(ids::JUMP_TO_LATEST),
+            "{window:?}: read further up"
+        );
+    }
+}
+
+#[gpui_kit::test]
 fn an_answer_with_reduced_motion_does_not_move_the_text(cx: &mut TestAppContext) {
     for window in SIZES {
         let mut asked = None;
@@ -504,6 +534,7 @@ fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppCont
         of_a_subagent(of, &mut asked)
     });
     let answered = with_an_answer(&asked.unwrap(), PermissionDecision::Deny);
+    let denied = ids::permission_card(answered.id);
     desk.tell(vec![answered], AgentStatus::Working);
     pass(4, desk.cx);
     let up = ScrollDelta::Pixels(point(px(0.), px(150.)));
@@ -513,7 +544,13 @@ fn whoever_scrolls_while_the_card_folds_is_not_brought_back(cx: &mut TestAppCont
     let there = desk.top();
     pass(FRAMES, desk.cx);
     assert_eq!(desk.top(), there);
-    assert!(desk.shows(ids::JUMP_TO_LATEST));
+    assert!(desk.shows(denied), "the last line is in sight");
+    assert!(!desk.shows(ids::JUMP_TO_LATEST));
+    let more = (0..40).map(|_| note(&desk.session)).collect();
+    desk.tell(more, AgentStatus::Working);
+    pass(FRAMES, desk.cx);
+    assert_eq!(desk.top(), there, "the reader stays");
+    assert!(desk.shows(ids::JUMP_TO_LATEST), "and there is more below");
 }
 
 #[gpui_kit::test]

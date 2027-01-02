@@ -36,7 +36,7 @@ impl Render for SessionView {
         let folded = block == Some(SendBlock::CardOpen);
         self.leans_in &= folded;
         let is_tall = window.viewport_size().height >= answer::TALL_WINDOW;
-        let reads_on = !self.follows_the_end() && !self.stands_on_who_asks(cx);
+        let reads_on = self.has_more_below(cx);
         let has_a_line = !folded || is_tall || reads_on;
         let foot = self.foot_under(&session, folded, window, cx);
         self.stand_on(foot);
