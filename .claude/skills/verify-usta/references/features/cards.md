@@ -34,7 +34,7 @@ Preconditions:
 
 Steps:
 
-- **Allow.** In `permission`, `wait 1000`, `key tab` to `Allow`, `key enter`. The card folds and the row says `Allowed`.
+- **Allow.** In `permission`, `wait 1000`, `key cmd-shift-a` puts the ring on `Allow`, `wait 800`, `key enter`. The card folds and the row says `Allowed`. `key tab` in the message box goes on to the panel, as the window is read; `key shift-tab` goes back up to the card.
 - **Final.** Open `permission-delete`, `key cmd-shift-a`, `screenshot /tmp/ring.png`: the ring stands on `Deny`. The picture at the end moves the pointer and takes the ring away, so the proof is the order `screenshot`.
 - **Question.** In `question` the question stands under the chat (`id:island-composer`, `id:waiting-card`, its scrolled part `id:island-asked`). `click id:composer`, `key down`, `key down`, `key enter` answers with the second. `key cmd-shift-a` twice brings the keyboard to its answers too (the first press goes to the other session that waits); then `key 2` chooses and sends the second. A digit typed in the box is a letter.
 - **Server.** No scene asks for a call of a server: start with `--gallery` and scroll to the requests, the samples `a server of others` and `a server named like Usta`.
