@@ -1,11 +1,11 @@
 use ade_core::EventId;
 use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::h_flex;
-use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, SharedString, TestSupportExt, div};
 
 use crate::ids;
+use crate::tip;
 use crate::tokens::size;
 
 const BETWEEN: &str = ", ";
@@ -49,7 +49,7 @@ pub(super) fn drawn(key: EventId, parts: Vec<String>, whole: String) -> AnyEleme
         .overflow_hidden()
         .aria_label(whole)
         .children(parts)
-        .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+        .tooltip(tip::shown(told))
         .test_support()
         .into_any_element()
 }

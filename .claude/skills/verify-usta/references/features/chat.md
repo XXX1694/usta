@@ -22,7 +22,7 @@ The chat reads like a page: the message is a chapter, the answer is text, what w
 
 ## How to get to it (user POV)
 
-- Open any session. `id:jump-to-latest` leads to the end.
+- Open any session. `id:jump-to-latest` leads to the end; it is there only while the last line is out of sight.
 - `cmd-f` in the chat; `Copy conversation` and `Save as Markdown…` stand in the menu of a session and in `cmd-k`.
 - `MCP calls of this conversation` in `cmd-k`, or `cmd-f` and then the plug, `id:chat-find-calls`.
 

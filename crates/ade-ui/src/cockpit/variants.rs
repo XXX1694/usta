@@ -116,6 +116,7 @@ pub(super) struct Tried {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum NoDiff {
     FolderGone(u8),
+    NoWorktree(u8),
     Unread,
 }
 
@@ -211,10 +212,15 @@ impl Cockpit {
         (one, other): (u8, u8),
         cx: &Context<Self>,
     ) -> Task<Result<Vec<FileDiff>, NoDiff>> {
-        let folders = [one, other].map(|no| self.folder_of_variant(group, no).ok_or(no));
+        let has_gone = |no| group.variant(no).is_some_and(|own| own.folder.is_gone());
+        let none_of = |no| match has_gone(no) {
+            true => NoDiff::FolderGone(no),
+            false => NoDiff::NoWorktree(no),
+        };
+        let folders = [one, other].map(|no| self.folder_of_variant(group, no).ok_or(none_of(no)));
         let folders = match folders {
             [Ok(first), Ok(second)] => [(one, first), (other, second)],
-            [Err(no), _] | [_, Err(no)] => return Task::ready(Err(NoDiff::FolderGone(no))),
+            [Err(none), _] | [_, Err(none)] => return Task::ready(Err(none)),
         };
         let base = group.base.clone();
         cx.background_spawn(async move {

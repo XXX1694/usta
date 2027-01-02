@@ -109,6 +109,22 @@ impl Bench<'_> {
         left.lines().map(str::to_owned).collect()
     }
 
+    fn leads_to_the_conflict_from_another_file(&mut self) {
+        let other = self.desk.repo.root.join("README.md");
+        self.desk.cockpit.update(self.cx, |cockpit, cx| {
+            cockpit.open_at(other, None, cx);
+        });
+        wait_until(self.cx, "the way to the conflict", |cx| {
+            frame(cx);
+            cx.update(|window, _| window.try_find(ids::MERGE_NEXT_FILE).is_some())
+        });
+        let told = self.cx.update(|window, _| {
+            let next = window.find(ids::MERGE_NEXT_FILE);
+            next.label().map(str::to_owned)
+        });
+        assert_eq!(told.as_deref(), Some("Go to the conflict"));
+    }
+
     pub fn sees(&mut self, id: &'static str) -> bool {
         self.cx.update(|window, _| window.try_find(id).is_some())
     }
@@ -140,11 +156,13 @@ fn a_conflict_is_settled_place_by_place_and_the_merge_is_made(cx: &mut TestAppCo
     bench
         .desk
         .wait_for(bench.cx, "the merge", |view| view.merging.is_some());
+    bench.leads_to_the_conflict_from_another_file();
     bench.desk.cockpit.update(bench.cx, |cockpit, cx| {
         cockpit.open_at(file.clone(), None, cx);
     });
     bench.stands_at(0, 0);
     assert_eq!(bench.text(), joined("three\n", "150, mine\n"));
+    assert!(!bench.sees(ids::MERGE_NEXT_FILE), "the conflict is open");
     for id in [ids::MERGE_BAR, ids::MERGE_THREE, ids::MERGE_OURS_SIDE] {
         assert!(bench.sees(id), "{id}");
     }

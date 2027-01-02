@@ -21,6 +21,10 @@ pub fn permission_reason(id: EventId) -> ElementId {
     scoped("permission-reason", id.to_string())
 }
 
+pub fn said_back(id: EventId) -> ElementId {
+    scoped("said-back", id.to_string())
+}
+
 pub fn allowed_command(id: EventId) -> ElementId {
     scoped("allowed-command", id.to_string())
 }

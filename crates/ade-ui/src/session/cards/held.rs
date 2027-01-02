@@ -10,10 +10,11 @@ use ade_core::{
 };
 use ade_words as say;
 use gpui_kit::base::text::TextViewState;
-use gpui_kit::component::input::{InputEvent, InputState};
+use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::{App, ClickEvent, Context, Entity, FocusHandle, Pixels, Subscription, Window, px};
 
 use super::super::SessionView;
+use super::field::REPLY_LINES;
 use super::notes::{Notes, Sent};
 use super::rest::Rest;
 use super::tall::Head;
@@ -25,7 +26,7 @@ use crate::tongue;
 const ROOM_SHARE: f32 = 0.36;
 
 pub(crate) struct Held {
-    pub reason: Entity<InputState>,
+    pub reason: Entity<TextareaState>,
     pub reading: Reading,
     pub card: FocusHandle,
     pub field: FocusHandle,
@@ -59,7 +60,7 @@ impl Held {
             false => say::cards::deny_and_say,
         };
         Self {
-            reason: tongue::field(hint, window, cx),
+            reason: tongue::growing_field(hint, REPLY_LINES, window, cx),
             reading: Reading::new(cx),
             card: cx.focus_handle(),
             field: cx.focus_handle(),
@@ -325,7 +326,7 @@ impl SessionView {
             decision: PermissionDecision::Deny,
             reason: Some(words),
         };
-        self.reply_if_meant(*card, click, denied, window, cx);
+        self.refuse_as_written(*card, click, denied, window, cx);
     }
 
     fn hold_permission(&mut self, event: &TraceEvent, window: &mut Window, cx: &mut Context<Self>) {
@@ -367,7 +368,7 @@ impl SessionView {
             &held.reason,
             window,
             move |this, _, event: &InputEvent, window, cx| {
-                if matches!(event, InputEvent::PressEnter { .. }) {
+                if matches!(event, InputEvent::PressEnter { shift: false, .. }) {
                     this.refuse_with_words(&own, None, window, cx);
                 }
             },

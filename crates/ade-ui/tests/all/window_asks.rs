@@ -2,22 +2,26 @@ use std::sync::Arc;
 
 use ade_core::{
     AgentStatus, Asked, AskedKind, BusEvent, BusSubscription, EventBus, EventId,
-    PermissionDecision, SessionId, TraceKind, TracePayload, UserReply,
+    PermissionDecision, SessionId, TraceEvent, TraceKind, TracePayload, UserReply,
 };
-use ade_ui::{ids, shortcuts};
+use ade_ui::{Shell, ids, shortcuts};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size};
+use gpui_kit::{
+    Entity, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, point, px, size,
+};
 
 use crate::support::wakeups::{UNTIL_IT_STANDS, let_cards_rest, pass};
 use crate::support::{feed, frame, next_reply, open, open_session, trace, world};
 
-struct Card {
-    id: EventId,
+pub struct Card {
+    pub id: EventId,
     session: SessionId,
-    replies: BusSubscription,
+    pub replies: BusSubscription,
+    pub shell: Entity<Shell>,
+    pub asked: TraceEvent,
 }
 
-fn shown<'a>(
+pub fn shown<'a>(
     cx: &'a mut TestAppContext,
     tool: &str,
     asked: Asked,
@@ -35,7 +39,7 @@ fn shown<'a>(
             decision: None,
             settled: None,
         });
-    let id = request.id;
+    let (id, asked) = (request.id, request.clone());
     events.extend((0..40).map(|turn| {
         let message = trace(&running, TraceKind::Message, &format!("note {turn}"));
         BusEvent::Trace(Arc::new(message))
@@ -48,11 +52,13 @@ fn shown<'a>(
         id,
         session: running.id,
         replies,
+        shell,
+        asked,
     };
     (card, cx)
 }
 
-fn command() -> Asked {
+pub fn command() -> Asked {
     let mut asked = Asked::new(AskedKind::Command, &"echo harmless &&\n".repeat(200));
     asked.always = vec!["allows it without asking in this project".to_owned()];
     asked
@@ -63,17 +69,17 @@ fn click(cx: &mut VisualTestContext, id: gpui_kit::ElementId) {
     frame(cx);
 }
 
-fn press(cx: &mut VisualTestContext, key: &str) {
+pub fn press(cx: &mut VisualTestContext, key: &str) {
     cx.update(|window, cx| window.press(key, cx));
     frame(cx);
 }
 
-fn write(cx: &mut VisualTestContext, text: &str) {
+pub fn write(cx: &mut VisualTestContext, text: &str) {
     cx.update(|window, cx| window.input(text, cx));
     frame(cx);
 }
 
-fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> UserReply {
+pub fn reply(card: &Card, decision: PermissionDecision, reason: Option<&str>) -> UserReply {
     UserReply::Permission {
         session_id: card.session,
         request_id: "permission-1".to_owned(),
@@ -156,7 +162,7 @@ fn is_shown(cx: &mut VisualTestContext, id: gpui_kit::ElementId) -> bool {
     cx.update(|window, _| window.try_find(id).is_some())
 }
 
-fn says(cx: &mut VisualTestContext, card: EventId) {
+pub fn says(cx: &mut VisualTestContext, card: EventId) {
     click(cx, ids::permission_action(card, "says"));
     pass(UNTIL_IT_STANDS, cx);
     let_cards_rest(cx);

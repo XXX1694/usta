@@ -34,6 +34,9 @@ pub(super) fn shown(
         Difference::No(NoDiff::FolderGone(no)) => {
             page.child(quiet(say::variants::folder_of_is_gone(no), cx))
         }
+        Difference::No(NoDiff::NoWorktree(no)) => {
+            page.child(quiet(say::variants::has_no_worktree(no), cx))
+        }
         Difference::No(NoDiff::Unread) => page.child(quiet(say::variants::diff_not_read(), cx)),
         Difference::Is(files) if files.is_empty() => {
             page.child(quiet(say::variants::no_difference(), cx))

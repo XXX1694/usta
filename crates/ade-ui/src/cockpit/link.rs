@@ -1,3 +1,4 @@
+use std::cell::RefCell;
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -10,7 +11,7 @@ use ade_core::{
 use chrono::{DateTime, Utc};
 use gpui_kit::{App, Context};
 
-use super::answers::Sent;
+use super::answers::{SaidBack, Sent};
 use super::questions::OnScreen;
 use super::start::{Link, Started};
 use super::{Change, Cockpit};
@@ -57,6 +58,7 @@ pub(super) struct AgentLinks {
     pub(super) asks: HashMap<SessionId, ModeAsk>,
     pub(super) started: HashMap<SessionId, Started>,
     pub(super) sent: HashMap<SessionId, Sent>,
+    pub(super) said_back: RefCell<SaidBack>,
     pub(super) on_screen: OnScreen,
     stopped: HashMap<SessionId, Instant>,
     given_back: HashSet<SessionId>,

@@ -56,6 +56,7 @@ fn nothing_to_say_leaves_the_gear_and_the_version() {
     let all: Vec<What> = row.cells().map(|cell| cell.what).collect();
     assert_eq!(all, [What::Settings, What::Version]);
     assert_eq!(row.left[0].spoken, "Settings");
+    assert_eq!(row.left[0].tip, ["Settings"]);
     assert_eq!(row.right[0].shown(), "0.7.0");
     assert_eq!(row.right[0].spoken, "Usta 0.7.0");
 }
@@ -292,6 +293,7 @@ fn the_context_is_bright_when_it_fills_up() {
         ["Context 43%", "Контекст 43%"]
     );
     let [calm, _] = said(&of(43), What::Context).map(Option::unwrap);
+    assert_eq!(calm.tip[1], "86k of 200k tokens");
     assert!(!calm.runs[0].is_bright && calm.goes == Some(Turn::Context));
     let [full, _] = said(&of(70), What::Context).map(Option::unwrap);
     assert!(full.runs[0].is_bright && full.goes.is_none());

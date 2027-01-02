@@ -29,11 +29,7 @@ pub(super) fn fold_words(row: &Row<'_>) -> String {
     match row {
         Row::Member { .. } => String::new(),
         Row::Done { count, .. } => say::team::so_many_done(*count),
-        Row::More { count, asks: 0 } => say::team::so_many_more(*count),
-        Row::More { count, asks } => {
-            let (more, asking) = (say::team::so_many_more(*count), say::team::need_you(*asks));
-            say::team::more_and(more, asking)
-        }
+        Row::More { count } => say::team::so_many_more(*count),
     }
 }
 
@@ -101,7 +97,7 @@ impl TeamView {
 
     fn member_row(
         &self,
-        (member, depth): (&Member, usize),
+        (member, depth, is_bare): (&Member, usize, bool),
         around: &Around<'_>,
         window: &Window,
         cx: &Context<Self>,
@@ -115,7 +111,9 @@ impl TeamView {
             true => format!("{name}, {}", say::crew::asks_you()),
             false => format!("{name}, {}", words::spoken(member, around.cast)),
         };
-        let under = self.told_under((member, depth), around, window, cx);
+        let under = (!is_bare)
+            .then(|| self.told_under((member, depth), around, window, cx))
+            .flatten();
         let opened = came.opened;
         self.framed(ids::team_member(key), place, label)
             .when(opened < 1.0, |line| {
@@ -179,9 +177,14 @@ impl TeamView {
         cx: &Context<Self>,
     ) -> AnyElement {
         match (row, fold_words(row)) {
-            (Row::Member { member, depth }, _) => {
-                self.member_row((member, *depth), around, window, cx)
-            }
+            (
+                Row::Member {
+                    member,
+                    depth,
+                    is_bare,
+                },
+                _,
+            ) => self.member_row((member, *depth, *is_bare), around, window, cx),
             (_, words) => self.fold_row(row, words, window, cx),
         }
     }

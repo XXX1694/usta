@@ -329,6 +329,11 @@ with = ["no"]
 en = "The folder of variant {no} is gone"
 ru = "Папки варианта {no} уже нет"
 
+[has_no_worktree]
+with = ["no"]
+en = "Variant {no} has no worktree"
+ru = "У варианта {no} нет рабочей копии"
+
 [diff_not_read]
 en = "The difference could not be read"
 ru = "Разницу прочитать не удалось"
