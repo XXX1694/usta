@@ -76,6 +76,12 @@ impl Cockpit {
         })
     }
 
+    pub(super) fn commits_pretended_by(&self, session: SessionId) -> u32 {
+        let made = self.stand_ins.commits.iter();
+        let made = made.filter(|(known, _)| *known == session).count();
+        u32::try_from(made).unwrap_or(u32::MAX)
+    }
+
     pub(crate) fn has_pretended_a_merge(&self) -> bool {
         self.stand_ins.has_merged
     }

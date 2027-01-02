@@ -49,7 +49,7 @@ pub(crate) fn begin(cx: &mut TestAppContext) -> Set<'_> {
 }
 
 impl Set<'_> {
-    fn commits(&mut self) {
+    pub(crate) fn commits(&mut self) {
         let star = self.star().unwrap();
         self.cockpit.update(self.cx, |cockpit, cx| {
             assert!(cockpit.git_act(star, GitAction::Commit("Too early".to_owned()), cx));
@@ -85,7 +85,7 @@ impl Set<'_> {
         })
     }
 
-    fn status(&mut self) -> AgentStatus {
+    pub(crate) fn status(&mut self) -> AgentStatus {
         let star = self.star().expect("the session has begun");
         self.cockpit.read_with(self.cx, |cockpit, _| {
             cockpit.state().session(star).unwrap().agent_status
@@ -103,7 +103,7 @@ impl Set<'_> {
         panic!("{what} never came");
     }
 
-    fn starts(&mut self) {
+    pub(crate) fn starts(&mut self) {
         press(self.cx, "enter");
         self.until("the session", |set| set.star().is_some());
     }
@@ -113,7 +113,7 @@ impl Set<'_> {
             .read_with(self.cx, |cockpit, _| (cockpit.view(), cockpit.panel_tab()))
     }
 
-    fn answers(&mut self) {
+    pub(crate) fn answers(&mut self) {
         let star = self.star().unwrap();
         let request_id = self.cockpit.read_with(self.cx, |cockpit, _| {
             let card = cockpit.state().timeline(star).unwrap().awaiting_user();

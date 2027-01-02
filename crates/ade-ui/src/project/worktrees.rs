@@ -1,6 +1,7 @@
 use ade_core::ProjectId;
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -93,7 +94,7 @@ fn slot_row(
     let size = row.bytes.map(disk).unwrap_or_default();
     let lies = lost_variant(cockpit, row.slot.holder.as_deref());
     let state = lies.as_ref().map_or_else(|| state_of(row), Lies::told);
-    let mergeable = mergeable && lies.is_none();
+    let mergeable = mergeable && lies.is_none() && !demo::is_here(cx);
     let place = (project, index);
     let told = view.told_of_the_copy(place, row, window, cx);
     let head = h_flex()
@@ -102,7 +103,12 @@ fn slot_row(
         .py(space::S1)
         .gap(space::S4)
         .child(view.opens_the_copy(place, (spoken, words), cx))
-        .child(page::hint(state, cx).min_w_0().truncate())
+        .child(
+            page::hint(state.clone(), cx)
+                .min_w_0()
+                .truncate()
+                .test_text(state),
+        )
         .children(lies.and_then(|lies| lies.answers(&view.cockpit, cx)))
         .when(mergeable, |line| {
             line.child(

@@ -6,9 +6,27 @@ use gpui_kit::{App, Pixels, ScrollHandle, canvas, point};
 
 use crate::demo;
 use crate::focus::scrolled_to;
+use crate::theme::layout;
+
+#[derive(Clone, Copy, Default)]
+struct Lead {
+    end: Option<Pixels>,
+    left_at: Pixels,
+    is_let_go: bool,
+}
+
+impl Lead {
+    fn seen(self, scroll: &ScrollHandle) -> Self {
+        let went = (scroll.offset().y - self.left_at).abs();
+        Self {
+            is_let_go: self.is_let_go || went > layout::HAIRLINE,
+            ..self
+        }
+    }
+}
 
 #[derive(Clone, Default)]
-pub(super) struct Led(Rc<Cell<Option<Pixels>>>);
+pub(super) struct Led(Rc<Cell<Lead>>);
 
 impl Led {
     pub(super) fn to_the_queue(
@@ -17,18 +35,22 @@ impl Led {
         cx: &App,
     ) -> Option<impl IntoElement + use<>> {
         if !demo::tells_of_the_queue(cx) {
-            if self.0.take().is_some() {
+            let lead = self.0.take().seen(scroll);
+            if lead.end.is_some() && !lead.is_let_go {
                 scroll.set_offset(point(Pixels::ZERO, Pixels::ZERO));
             }
             return None;
         }
-        let (ends_at, scroll) = (Rc::clone(&self.0), scroll.clone());
+        let (led, scroll) = (Rc::clone(&self.0), scroll.clone());
         let leads = canvas(
             move |lane, window, cx| {
                 let end = Some((lane.bottom() - scroll.offset().y).round());
-                if ends_at.replace(end) != end {
+                let mut lead = led.get().seen(&scroll);
+                if !lead.is_let_go && lead.end != end {
                     scrolled_to(&scroll, lane, window, cx);
+                    lead.left_at = scroll.offset().y;
                 }
+                led.set(Lead { end, ..lead });
             },
             |_, (), _, _| {},
         );
