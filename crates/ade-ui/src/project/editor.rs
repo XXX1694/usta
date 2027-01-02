@@ -8,14 +8,14 @@ use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
-use super::kit::Mode;
+use super::kit::{AGENT_LIKE, Mode, SKILL_LIKE};
 use super::model::model_choice;
 use super::{ProjectView, written};
 use crate::fill;
 use crate::folio::blank;
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, leaf as paper, press, radius, space};
+use crate::tokens::{Type, leaf as paper, radius, space};
 use crate::voice::{Spoken as _, Spot, Stays, while_it_is};
 use crate::words::Words as _;
 
@@ -40,6 +40,13 @@ impl ProjectView {
 
     pub fn new_kit_item(&mut self, kind: KitKind, window: &mut Window, cx: &mut Context<Self>) {
         self.fill_editor(&Document::default(), window, cx);
+        let example = match kind {
+            KitKind::Agent => AGENT_LIKE,
+            KitKind::Skill => SKILL_LIKE,
+        };
+        self.forms.kit.name.update(cx, |name, cx| {
+            name.set_placeholder(example, window, cx);
+        });
         self.forms.kit.show(Mode::Edit {
             kind,
             original: None,
@@ -220,14 +227,13 @@ pub(super) fn editor(
     let cancel = Button::new(ids::KIT_CANCEL)
         .label(say::common::cancel())
         .word(cx.theme().foreground, cx)
-        .mr(-press::PAD)
         .on_click(cx.listener(|this, _, _, cx| this.close_kit_form(cx)));
     let end = h_flex()
         .w_full()
-        .gap(space::S4)
+        .gap(space::S2)
         .child(save)
-        .child(div().flex_1().min_w_0().child(keep))
-        .child(cancel);
+        .child(cancel)
+        .child(div().flex_1().min_w_0().pl(space::S2).child(keep));
     let chooser = match &fields.mode {
         Mode::Edit { extra, .. } if kind == KitKind::Agent => Some(page::field(
             leaf,
