@@ -1,4 +1,5 @@
 use ade_core::deeds::{self, Named, Tense};
+use ade_words::Tongue;
 
 #[test]
 fn a_step_on_a_device_is_told_without_a_word_of_english() {
@@ -51,5 +52,66 @@ fn a_deed_names_its_device_in_the_tongue_of_the_window() {
         ]
     );
     let _here = ade_words::here(ade_words::Tongue::Kazakh);
-    assert_eq!(said()[1], "Pixel 9 Pro құрылғысында экранды оқыды");
+    assert_eq!(
+        said(),
+        [
+            "Түртті: Turn on Wi-Fi (Pixel 9 Pro)",
+            "Экранды оқыды (Pixel 9 Pro)",
+            "«Email» өрісіне терді (веб-бетте)",
+            "Түртті: Turn on Wi-Fi"
+        ]
+    );
+}
+
+#[test]
+fn the_name_of_a_device_keeps_its_first_letter_in_every_tongue() {
+    let whats = ["the screen", "into Email", "text", "Settings", "up"];
+    for tongue in Tongue::ALL {
+        let _here = ade_words::here(tongue);
+        for device in ["iPhone 17 Pro", "iPad mini", "my phone", "an iOS simulator"] {
+            let shown = match device {
+                "an iOS simulator" => "iOS",
+                name => name,
+            };
+            for deed in &deeds::OURS {
+                let tool = format!("usta: {}", deed.tool);
+                for what in whats {
+                    for tense in [Tense::Asked, Tense::Running, Tense::Done] {
+                        let named = Named::from(what).on("on", device);
+                        let said = deeds::say_named(&tool, tense, Some(&named));
+                        assert!(said.contains(shown), "{tongue:?}: {said}");
+                    }
+                }
+            }
+        }
+    }
+    let _here = ade_words::here(Tongue::Kazakh);
+    let typed = Named::from("into Email").on("on", "iPhone 17 Pro");
+    assert_eq!(
+        deeds::say_named("usta: device_type", Tense::Done, Some(&typed)),
+        "«Email» өрісіне терді (iPhone 17 Pro)"
+    );
+}
+
+#[test]
+fn only_what_usta_itself_says_is_translated() {
+    let said = |tool: &str, named: &str| {
+        let tool = format!("usta: {tool}");
+        deeds::say(&tool, Tense::Done, Some(named))
+    };
+    let _here = ade_words::here(Tongue::Russian);
+    for name in ["Settings", "Photos", "Messages", "up", "left"] {
+        assert_eq!(said("device_tap", name), format!("Нажал на {name}"));
+        assert_eq!(said("device_type", name), format!("Ввёл {name}"));
+        assert!(said("verify_check", name).contains(name));
+        let typed = Named::from(format!("into {name}"));
+        assert_eq!(
+            deeds::say_named("usta: device_type", Tense::Done, Some(&typed)),
+            format!("Ввёл в поле «{name}»")
+        );
+    }
+    assert_eq!(said("open_app", "Settings"), "Открыл Настройки");
+    assert_eq!(said("open_app", "Photos"), "Открыл Фото");
+    assert_eq!(said("device_swipe", "up"), "Смахнул вверх");
+    assert_eq!(said("device_type", "password ••••"), "Ввёл пароль ••••");
 }
