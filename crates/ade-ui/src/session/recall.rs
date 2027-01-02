@@ -49,6 +49,7 @@ impl SessionView {
             return false;
         };
         self.unqueue(session, id, cx);
+        self.recall = None;
         self.tells_the_way_up = None;
         self.slash.closed = Some(text.clone());
         self.write(text, window, cx);

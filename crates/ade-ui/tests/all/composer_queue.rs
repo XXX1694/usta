@@ -11,6 +11,8 @@ use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext};
 
 use crate::support::agent::{ready, settle, status, write, written};
+use crate::support::keys::ALL_OF_IT;
+use crate::support::shelf::chat;
 use crate::support::{
     agent_screen, cockpit, feed, frame, open, quitting_warns, trace, use_fake_agent, wait_until,
 };
@@ -161,6 +163,53 @@ fn a_refused_message_comes_back_to_be_changed_and_the_queue_stays(cx: &mut TestA
     cx.update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));
     settle(cx);
     assert_eq!(written(&shell, cx), "read the whole dump");
+}
+
+#[gpui_kit::test]
+fn the_way_down_keeps_what_came_out_of_the_queue(cx: &mut TestAppContext) {
+    let folder = tempfile::tempdir().unwrap();
+    let (shell, cx) = open(cx, None);
+    use_fake_agent(&shell, folder.path(), cx);
+    let (_, id) = ready(&shell, folder.path(), cx);
+    status(&shell, id, AgentStatus::Working, cx);
+    was_sent(&shell, id, "run the tests", cx);
+    write(cx, "run the tests", "enter");
+    is_refused(&shell, id, cx);
+    settle(cx);
+    cx.update(|window, cx| window.click(ids::SESSION_NOTICE_MAIN, cx));
+    settle(cx);
+    assert_eq!(written(&shell, cx), "run the tests");
+    cx.update(|window, cx| {
+        window.press(ALL_OF_IT, cx);
+        window.press("backspace", cx);
+    });
+    settle(cx);
+    assert!(is_queued(id, 0, cx));
+
+    cx.simulate_keystrokes("up");
+    settle(cx);
+    assert_eq!(written(&shell, cx), "run the tests");
+    assert!(!is_queued(id, 0, cx));
+    cx.simulate_keystrokes("down");
+    settle(cx);
+    assert_eq!(written(&shell, cx), "run the tests");
+}
+
+#[gpui_kit::test]
+fn the_way_up_brings_the_files_of_a_message_back_too(cx: &mut TestAppContext) {
+    let mut chat = chat(cx);
+    status(&chat.shell, chat.id, AgentStatus::Working, chat.cx);
+    let shot = chat.picture("a.png");
+    chat.drops(vec![shot.clone()]);
+    write(chat.cx, "look", "enter");
+    assert!(is_queued(chat.id, 0, chat.cx));
+    assert!(chat.attached().is_empty());
+
+    chat.cx.simulate_keystrokes("up");
+    settle(chat.cx);
+    assert_eq!(written(&chat.shell, chat.cx), "look");
+    assert_eq!(chat.attached(), [shot]);
+    assert!(!is_queued(chat.id, 0, chat.cx));
 }
 
 #[gpui_kit::test]
