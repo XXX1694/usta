@@ -311,11 +311,11 @@ mod tests {
         let foreign = Reason::OnlyRead(Why::NotUtf8("Windows-1251"));
         assert_eq!(
             said(&[Reason::Private, full], Tongue::English),
-            "Not saved: the disk is full. Your text is here. | Try again | 1 more"
+            "Not saved: the disk is full. Your text is here. | Try again | and 1 more reason"
         );
         assert_eq!(
             said(&[Reason::Private, full], Tongue::Russian),
-            "Не сохранено: на диске нет места. Ваш текст здесь. | Ещё раз | ещё 1"
+            "Не сохранено: на диске нет места. Ваш текст здесь. | Ещё раз | и ещё 1 причина"
         );
         assert_eq!(
             said(&[foreign], Tongue::English),
@@ -342,7 +342,7 @@ mod tests {
         assert_eq!(
             said_of(Some("Claude"), &clash, Tongue::Russian),
             "Claude изменил те же строки. Ваш текст не тронут. | Оставить всё моё, Взять всё от \
-             Claude | ещё 1"
+             Claude | и ещё 1 причина"
         );
         assert_eq!(
             said(&[Reason::ChooseFirst(2)], Tongue::Russian),

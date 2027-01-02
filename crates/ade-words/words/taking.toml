@@ -12,8 +12,8 @@ en = "Bring into the project"
 ru = "Забрать в проект"
 
 [is_taking]
-en = "Bringing it in"
-ru = "Забираю"
+en = "Getting the files"
+ru = "Перенос файлов…"
 
 [came]
 with = ["n: count"]

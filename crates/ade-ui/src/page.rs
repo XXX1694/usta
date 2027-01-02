@@ -11,6 +11,7 @@ use gpui_kit::{
 
 use crate::cockpit::Cockpit;
 use crate::column_head::edge;
+use crate::commits::cut_below;
 use crate::folio::above;
 use crate::home::center_width;
 pub(crate) use crate::home::leaf::Leaf;
@@ -58,7 +59,7 @@ pub struct Opening {
 
 pub fn sheet(leaf: Leaf, within: impl IntoElement) -> Div {
     leaf.column()
-        .child(div().w_full().max_w(paper::LINE).child(within))
+        .child(div().w_full().max_w(paper::LINE).mx_auto().child(within))
 }
 
 pub fn opening(leaf: Leaf, page: Opening) -> Div {
@@ -113,7 +114,7 @@ pub fn running_head(
             .test_support();
         let line = h_flex()
             .w_full()
-            .max_w(paper::PAGE)
+            .max_w(paper::LINE + space::S8 * 2.)
             .h_full()
             .mx_auto()
             .px(space::S8)
@@ -123,11 +124,12 @@ pub fn running_head(
             .top_0()
             .left_0()
             .right_0()
-            .h(size::ISLAND_HEAD)
+            .h(size::island_head())
             .rounded_t(radius::PANE)
             .bg(cx.look().glass.solid(Material::Pane))
             .occlude()
-            .child(line);
+            .child(line)
+            .child(cut_below(cx));
         head.into_any_element()
     })
 }
@@ -214,6 +216,14 @@ impl Aside {
     }
 }
 
+fn whole(regret: &SharedString, told: Option<&SharedString>) -> SharedString {
+    let Some(told) = told else {
+        return regret.clone();
+    };
+    let stop = if regret.ends_with('.') { "" } else { "." };
+    format!("{regret}{stop} {told}").into()
+}
+
 pub fn setting(
     title: fn() -> &'static str,
     aside: Aside,
@@ -226,12 +236,13 @@ pub fn setting(
         Some(_) => space::S2,
         None => space::S1,
     };
+    let spoken = regret.as_ref().map(|regret| whole(regret, told.as_ref()));
     let name = v_flex()
         .id(ids::setting_name(named))
         .flex_1()
         .min_w_0()
         .child(div().type_body().child(title()))
-        .when_some(regret.clone(), |name, regret| name.aria_description(regret))
+        .when_some(spoken, |name, spoken| name.aria_description(spoken))
         .children(regret.map(|regret| hint(regret, cx)))
         .when_some(told, |name, told| {
             name.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))

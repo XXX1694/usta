@@ -1,7 +1,9 @@
 mod after;
 mod groups;
+mod list;
 mod row;
 mod sign;
+mod whole;
 
 pub(super) use row::row;
 pub(super) use sign::{explained, sign};
@@ -16,18 +18,17 @@ use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, WindowExt as _, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Entity, FocusHandle, Pixels, ScrollHandle, SharedString, Task,
+    AnyElement, App, Context, Div, Entity, FocusHandle, ScrollHandle, SharedString, Task,
     TestSupportExt, Window, div,
 };
 
-use self::groups::{Group, group};
+use self::groups::Group;
 use crate::cockpit::{Cockpit, hour};
-use crate::commits::fade_into;
 use crate::folio::parted;
 use crate::ids;
 use crate::text_size::within;
 use crate::theme::layout;
-use crate::tokens::{Type, press, radius, size, space, waits};
+use crate::tokens::{Type, press, radius, space, waits};
 use crate::words::Words as _;
 
 const MOST_OF_A_NOTE: usize = 60;
@@ -209,15 +210,18 @@ impl Back {
         if said.len() < note.len() {
             said.push('…');
         }
-        v_flex()
-            .child(div().type_title().child(say::back::go_back_to(at)))
-            .child(
-                div()
-                    .type_note()
-                    .truncate()
-                    .text_color(cx.theme().muted_foreground)
-                    .child(SharedString::from(said)),
-            )
+        let is_over = matches!(&self.sight, Sight::Seen(seen) if seen.is_nothing());
+        let title = match is_over {
+            true => say::back::nothing_changed(at),
+            false => say::back::go_back_to(at),
+        };
+        v_flex().child(div().type_title().child(title)).child(
+            div()
+                .type_note()
+                .truncate()
+                .text_color(cx.theme().muted_foreground)
+                .child(SharedString::from(said)),
+        )
     }
 
     fn told(&self, seen: &Foreseen, cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -286,15 +290,20 @@ impl Back {
             let rests = main(label).at_rest(cx).px(press::PAD);
             return parted(rests, Some(cancel(say::back::cancel())));
         }
+        let only_mine = seen.is_only_mine();
         let all = Button::new(ids::BACK_WITH_MINE)
-            .label(say::back::with_mine())
+            .label(match only_mine {
+                true => say::back::mine_alone(),
+                false => say::back::with_mine(),
+            })
+            .when(only_mine, |all| all.ml(-press::PAD))
             .tooltip(say::back::with_mine_hint())
             .word(ink, cx)
             .on_click(cx.listener(|this, _, window, cx| this.goes(false, window, cx)));
         let has_mine = !seen.mine.is_empty();
         let answers = h_flex().gap(space::S1);
         let answers = match has_mine {
-            true if seen.is_only_mine() => answers.child(all),
+            true if only_mine => answers.child(all),
             _ => {
                 let label = match has_mine {
                     true => say::back::keep_mine(),
@@ -312,36 +321,7 @@ impl Back {
         parted(answers, Some(cancel(say::back::cancel())))
     }
 
-    fn listed(
-        &self,
-        groups: impl Iterator<Item = impl IntoElement>,
-        window: &Window,
-        cx: &Context<Self>,
-    ) -> Div {
-        let room = window.viewport_size().height - layout::BACK_AROUND_THE_LIST;
-        let most = room
-            .min(layout::BACK_LIST_HEIGHT.px())
-            .max(size::ROW_XL.px());
-        let below = self.scroll.max_offset().y + self.scroll.offset().y;
-        let fade = (below > Pixels::ZERO).then(|| fade_into(cx.theme().popover));
-        div()
-            .relative()
-            .w_full()
-            .child(
-                v_flex()
-                    .id(ids::BACK_LIST)
-                    .w_full()
-                    .max_h(most)
-                    .overflow_y_scroll()
-                    .track_scroll(&self.scroll)
-                    .gap(space::S4)
-                    .children(groups)
-                    .test_support(),
-            )
-            .children(fade)
-    }
-
-    fn body(&self, window: &Window, cx: &Context<Self>) -> AnyElement {
+    fn body(&self, window: &Window, cx: &Context<Self>) -> Option<AnyElement> {
         let quiet = |words: SharedString| {
             div()
                 .type_body()
@@ -351,20 +331,14 @@ impl Back {
         };
         let seen = match &self.sight {
             Sight::Comparing(began) if began.elapsed() < waits::RETURN_SETTLES => {
-                return quiet(SharedString::default());
+                return Some(quiet(SharedString::default()));
             }
-            Sight::Comparing(_) => return quiet(say::back::comparing().into()),
-            Sight::Failed => return quiet(say::back::could_not_compare().into()),
+            Sight::Comparing(_) => return Some(quiet(say::back::comparing().into())),
+            Sight::Failed => return Some(quiet(say::back::could_not_compare().into())),
+            Sight::Seen(seen) if seen.is_nothing() => return None,
             Sight::Seen(seen) => seen,
         };
-        if seen.is_nothing() {
-            let at = hour(self.point.taken_at);
-            return quiet(say::back::nothing_changed(at).into());
-        }
-        let at = hour(self.point.taken_at);
-        let groups = Group::ALL
-            .into_iter()
-            .filter_map(|kind| group(kind, seen, &at, self.unfolded.contains(&kind), cx));
+        let (list, stays) = self.files(seen, window, cx);
         let news = self.changed_at.map(|_| {
             div()
                 .id(ids::BACK_CHANGED)
@@ -372,13 +346,14 @@ impl Back {
                 .child(say::back::look_again())
                 .test_support()
         });
-        v_flex()
+        let body = v_flex()
             .w_full()
             .gap(space::S4)
             .children(news)
-            .child(self.listed(groups, window, cx))
-            .child(self.told(seen, cx))
-            .into_any_element()
+            .child(list)
+            .children(stays)
+            .child(self.told(seen, cx));
+        Some(body.into_any_element())
     }
 }
 
@@ -389,7 +364,7 @@ impl Render for Back {
             .w_full()
             .gap(space::S5)
             .child(self.head(cx))
-            .child(self.body(window, cx))
+            .children(self.body(window, cx))
             .test_support()
     }
 }

@@ -1,3 +1,4 @@
+mod adding;
 mod moving;
 
 use std::path::{Path, PathBuf};
@@ -17,6 +18,7 @@ use crate::dialogs::{Question, Weight, ask, ask_with_another_way};
 use crate::fault::{Fault, Goes, Mend, Stranger, about_concern, about_place, ask_to_trust};
 use crate::toasts::{self, Toast};
 
+pub(crate) use adding::adds;
 pub(crate) use moving::find_again;
 pub use moving::move_to;
 
@@ -178,8 +180,17 @@ pub fn bring(
     })
 }
 
+fn why_not_added(error: &ProjectError) -> String {
+    let ProjectError::NotAFolder(path) = error else {
+        return say::fault::usta_cannot_read_the_folder().to_owned();
+    };
+    let name = path.file_name().unwrap_or(path.as_os_str());
+    say::fault::is_not_a_folder(name.to_string_lossy())
+}
+
 fn not_added(error: &ProjectError, window: &mut Window, cx: &mut App) {
-    let toast = Toast::error(error.to_string())
+    tracing::warn!(%error, "a folder was not added");
+    let toast = Toast::error(why_not_added(error))
         .title(say::projects::folder_was_not_added())
         .key(say::projects::folder_was_not_added());
     toasts::push(toast, window, cx);

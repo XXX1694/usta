@@ -1,8 +1,34 @@
 use ade_core::{EventId, QuestionAnswer, SessionId, TimelineItem, TracePayload, UserReply};
-use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window};
+use gpui_kit::{ClickEvent, Context, FocusHandle, KeyDownEvent, Window, px};
 
 use super::super::SessionView;
 use super::super::island::Part;
+use super::Held;
+use super::tall::Head;
+
+impl Held {
+    pub(super) fn is_seen(&self) -> bool {
+        self.measured.get().card > px(0.)
+    }
+
+    pub(crate) fn takes_keys(&self) -> bool {
+        self.notes.is_some() || (!self.whole && (self.is_cut() || !self.is_seen()))
+    }
+
+    pub(super) fn is_read(&self, window: &Window) -> bool {
+        self.takes_keys() || self.reading.focus.is_focused(window)
+    }
+
+    pub(crate) fn first_stop(&self) -> &FocusHandle {
+        if self.is_final {
+            &self.deny
+        } else if self.takes_keys() {
+            &self.reading.focus
+        } else {
+            &self.allow
+        }
+    }
+}
 
 fn numbered(key: &str) -> Option<usize> {
     key.parse::<usize>().ok()?.checked_sub(1)
@@ -58,6 +84,9 @@ impl SessionView {
             }
             if is_in_the_feed {
                 self.list.scroll_to_reveal_item(row);
+                if let Some(held) = self.cards.get(item.key()) {
+                    held.head.set(Head::Sought);
+                }
             }
             window.focus(&first, cx);
             cx.notify();
@@ -66,10 +95,7 @@ impl SessionView {
 
     fn first_stop(&self, card: EventId) -> Option<FocusHandle> {
         if let Some(held) = self.cards.get(card) {
-            return Some(match held.is_final {
-                true => held.deny.clone(),
-                false => held.reading.focus.clone(),
-            });
+            return Some(held.first_stop().clone());
         }
         let options = self.cards.options(card)?;
         let chosen = self.choice(card).unwrap_or_default();
@@ -111,6 +137,10 @@ impl SessionView {
             .collect();
         for card in answered {
             self.give_back(card, window, cx);
+            if self.stood_on(card) {
+                self.hold_where_it_stands();
+                self.goes_to_the_end();
+            }
             self.last_seen = self.cards.let_go(card);
             self.close_slip(card, cx);
         }

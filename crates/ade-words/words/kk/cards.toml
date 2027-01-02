@@ -1,6 +1,6 @@
 plan_ready = "Жоспар дайын, оқыңыз"
 approve = "Жоспарды қабылдау"
-approve_with_edits = "Қабылдап, сұраусыз өзгертуге жол беру"
+approve_with_edits = "Қабылдап, сұрамай өзгерту"
 keep_planning = "Жоспарлай беру"
 allow = "Рұқсат беру"
 deny = "Рұқсат бермеу"
@@ -81,3 +81,4 @@ replaces_the_rules = "бұрынғы ережелердің орнына: {rules
 a_use_for = "{tool}: {what}"
 and_the_last = "{rest} және {last}"
 not_asked = "Сұрамады"
+send = "Жіберу"

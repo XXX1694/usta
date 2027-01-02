@@ -192,7 +192,7 @@ impl Panel {
             title: say::issue::close_there(link.id.number, server).into(),
             note: link.title.clone().into(),
             answer: say::issue::closes(),
-            weight: Weight::Bright,
+            weight: Weight::Usual,
         };
         let cockpit = self.cockpit.clone();
         ask(question, window, cx, move |_, cx| {

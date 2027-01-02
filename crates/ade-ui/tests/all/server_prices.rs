@@ -2,6 +2,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::Program;
+use ade_project::knowledge::about;
 use ade_ui::connections::{Around, Tools};
 use ade_ui::project::knowledge::{Fold, Line};
 use gpui_kit::{TestAppContext, VisualTestContext};
@@ -113,11 +114,11 @@ fn the_page_counts_the_tools_of_servers_only_when_asked(cx: &mut TestAppContext)
         right.clone()
     };
     assert_eq!(of("clock").as_deref(), Some("≈ 1,200"));
-    assert_eq!(of("board").as_deref(), Some("≈ 235"));
+    assert_eq!(of("board").as_deref(), Some("≈ 240"));
     assert_eq!(of("mute"), no_data);
     assert_eq!(of("off"), None, "a server that is off costs nothing");
     let head = after.iter().find(|line| line.id == "servers").unwrap();
-    assert_eq!(figure(head.right.as_deref()), own + 1_200 + 235);
+    assert_eq!(figure(head.right.as_deref()), about(own + 1_200 + 235));
     assert!(
         head.note
             .as_deref()

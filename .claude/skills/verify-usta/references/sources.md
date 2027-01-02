@@ -76,6 +76,7 @@ Code: `ade-ui/src/command_palette`, `ade-ui/src/shortcuts/command.rs`, `ade-core
 | `palette-steps` | 0.5.1 | `ade-ui/tests/all/palette.rs::only_the_steps_that_are_possible_now_are_offered` |
 | `palette-files` | 0.8.0 | `ade-ui/tests/all/finder.rs::a_few_letters_and_enter_open_a_file` |
 | `palette-signs` | 0.8.0 | `ade-ui/tests/all/finder.rs::a_line_after_the_name_and_a_line_alone` |
+| `palette-best` | 0.15.0 | `ade-ui/src/command_palette/arranged.rs::the_row_that_leads_stands_under_its_own_heading` |
 | `palette-text` | 0.9.0 | `ade-ui/tests/all/finder.rs::a_word_that_stands_only_in_the_text_is_shown_at_once` |
 | `palette-talks` | 0.6.1 | `ade-ui/tests/all/spoken_search.rs::a_found_word_opens_the_chat_at_its_place_and_escape_leads_back` |
 | `palette-decisions` | 0.7.0 | `ade-ui/tests/all/decided.rs::a_decision_is_found_by_a_russian_word_and_leads_to_its_place` |
@@ -370,6 +371,7 @@ Code: `ade-ui/src/session/cards`, `ade-core/src/wish`, `ade-core/src/plain.rs`, 
 | `card-auto` | 0.6.2 | `ade-ui/tests/all/cards_auto.rs::the_word_is_there_only_where_auto_is_a_step_forward` |
 | `card-reply` | 0.2.0 | `ade-ui/tests/all/window_asks.rs::enter_in_the_field_denies_with_what_was_written` |
 | `card-final` | 0.6.0 | `ade-ui/tests/all/cards_wish.rs::what_cannot_be_undone_is_said_and_the_keyboard_stands_on_deny` |
+| `card-tall` | 0.15.0 | `ade-ui/tests/all/cards_tall.rs::a_request_taller_than_the_chat_shows_who_asks` |
 | `card-question` | 0.1.0 | `ade-ui/tests/all/cards_keys.rs::arrows_walk_the_options_and_tab_leaves_them_as_one_stop` |
 | `card-below` | 0.13.0 | `ade-ui/tests/all/question_below.rs::an_open_question_stands_on_the_place_of_the_composer` |
 | `card-plan` | 0.6.1 | `ade-ui/tests/all/cards_plan.rs::notes_go_with_the_reply_as_one_text` |
@@ -772,11 +774,12 @@ Code: `ade-ui/src/project/kit.rs`, `ade-ui/src/project/editor.rs`, `ade-ui/src/p
 
 ## worktrees
 
-Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-ui/src/project/worktrees.rs`, `ade-ui/src/project/left_behind.rs`, `ade-ui/src/cockpit/slots`
+Code: `ade-git/src/pool`, `ade-git/src/include`, `ade-git/src/ignored.rs`, `ade-ui/src/project/worktrees.rs`, `ade-ui/src/project/unfolded.rs`, `ade-ui/src/project/left_behind.rs`, `ade-ui/src/cockpit/slots`
 
 | Sub-feature | Since | Test |
 | - | - | - |
 | `trees-list` | 0.1.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
+| `trees-open` | 0.15.0 | `ade-ui/tests/all/worktrees_tab.rs::the_worktrees_tab_lists_them_keeps_the_limit_and_removes_the_unused` |
 | `trees-files` | 0.5.2 | `ade-git/tests/all/include.rs::a_listed_file_comes_along_into_a_new_worktree` |
 | `trees-spare` | 0.11.0 | `ade-git/tests/all/pool_holders.rs::a_copy_of_somebody_who_only_answered_does_not_fill_the_pool` |
 | `trees-named` | 0.11.0 | `ade-ui/src/editor/tabs.rs::a_working_copy_is_called_by_its_task` |
@@ -910,6 +913,7 @@ Code: `ade-ui/src/settings.rs`, `ade-ui/src/settings`, `ade-core/src/prefs`, `ad
 | `set-editor` | 0.11.0 | none |
 | `set-motion` | 0.2.0 | `ade-ui/tests/all/motion.rs::with_reduced_motion_a_group_folds_at_once` |
 | `set-lid` | 0.13.0 | `ade-ui/tests/all/lid_closed.rs::the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps` |
+| `set-report` | 0.15.0 | `ade-ui/tests/all/about.rs::the_row_of_a_problem_in_settings_opens_the_report` |
 | `set-file` | 0.2.0 | `ade-ui/tests/all/keys.rs::a_settings_file_that_cannot_be_read_is_said_and_left_alone` |
 | `set-escape` | 0.9.0 | `ade-ui/tests/all/first_day.rs::escape_leads_out_of_the_settings_to_where_one_was` |
 

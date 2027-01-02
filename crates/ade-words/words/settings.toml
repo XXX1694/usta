@@ -6,6 +6,10 @@ ru = "Настройки"
 en = "Find a setting"
 ru = "Найти настройку"
 
+[reset_search]
+en = "Clear search"
+ru = "Сбросить поиск"
+
 [the_local_model]
 en = "Local model"
 ru = "Локальная модель"
@@ -55,8 +59,8 @@ en = "Claude taps and types on the simulator without asking"
 ru = "Claude сам нажимает и печатает на симуляторе, без вопросов"
 
 [device_tools_told]
-en = "Start, open, read, tap, type, swipe, capture. Drawing never asks. Agents started from now on"
-ru = "Запуск, чтение экрана, нажатия, ввод, жесты, снимки. Рисунки не спрашивают никогда. Действует для новых агентов"
+en = "Starts devices, installs and opens apps, reads the screen and logs, taps, types, records, copies files, runs scenarios. Drawing never asks. Only for new agents."
+ru = "Запускает устройства, ставит и открывает приложения, читает экран и логи, нажимает, печатает, снимает, копирует файлы, гоняет сценарии. Рисунки не спрашивают никогда. Только у новых агентов."
 
 [asks_before_final]
 en = "Ask before what cannot be undone"
@@ -78,17 +82,17 @@ ru = "Тема"
 en = "As in macOS"
 ru = "Как в macOS"
 
-[light_by_day]
-en = "Light by day, dark by night"
-ru = "Светлая днём, тёмная ночью"
+[theme_as_in_macos]
+en = "Theme as in macOS"
+ru = "Тема как в macOS"
 
 [by_day]
-en = "By day"
-ru = "Днём"
+en = "While macOS is light"
+ru = "Когда macOS светлая"
 
 [by_night]
-en = "By night"
-ru = "Ночью"
+en = "While macOS is dark"
+ru = "Когда macOS тёмная"
 
 [black]
 en = "Black"
@@ -276,24 +280,20 @@ en = "Notifications"
 ru = "Уведомления"
 
 [in_macos]
-en = "In macOS…"
-ru = "В macOS…"
+en = "macOS Settings…"
+ru = "Настройки macOS…"
 
 [may_be_blocked]
 en = "macOS may block them. The Dock icon still jumps"
 ru = "macOS может их не показать. Значок в Dock всё равно подпрыгнет"
-
-[notifies]
-en = "When a session needs you and Usta is not in front"
-ru = "Когда сессия ждёт вас, а вы не в Usta"
 
 [sounds]
 en = "Sounds"
 ru = "Звуки"
 
 [sounds_when]
-en = "When a session needs you, stops or is ready and you look at another one"
-ru = "Когда сессия ждёт вас, остановилась или готова, а вы смотрите на другую"
+en = "A session needs you, stops or is ready while you look elsewhere"
+ru = "Сессия ждёт вас, остановилась или готова, а вы смотрите на другую"
 
 [listen]
 en = "Listen"
@@ -323,10 +323,6 @@ ru = "Проекты"
 en = "Usta's lines in Claude settings"
 ru = "Строки Usta в настройках Claude"
 
-[stay_out_after]
-en = "After that Usta writes nothing there by itself and keeps no files to go back to, until you install the hooks again"
-ru = "После этого Usta сама ничего туда не пишет и не хранит файлы для возврата, пока вы снова не установите хуки"
-
 [taken_out]
 en = "Projects Usta was taken out of"
 ru = "Проекты, из которых Usta убрана"
@@ -339,10 +335,6 @@ ru = { one = "{n} проект. Usta сама ничего в него не пи
 [remove]
 en = "Remove…"
 ru = "Убрать…"
-
-[nowhere]
-en = "None"
-ru = "Нет"
 
 [take_out_of_projects]
 with = ["n: count"]
@@ -445,7 +437,7 @@ ru = "Доверенные папки"
 
 [trusted_folders_may]
 en = "Their git settings may run commands and choose a server. A forgotten folder is asked about again."
-ru = "Настройкам git в них разрешено запускать команды и выбирать сервер. О забытой папке спросим снова."
+ru = "Настройкам git в них разрешено запускать команды и выбирать сервер. Для забытой папки вопрос повторится."
 
 [forget]
 en = "Forget"
@@ -472,9 +464,13 @@ ru = "Usta"
 en = "Version"
 ru = "Версия"
 
-[report_a_problem]
-en = "Report a problem…"
-ru = "Сообщить о проблеме…"
+[problem_or_idea]
+en = "Problem or idea"
+ru = "Проблема или идея"
+
+[report]
+en = "Report…"
+ru = "Сообщить…"
 
 [new_versions]
 en = "New versions"
@@ -543,8 +539,8 @@ en = "Choose a model"
 ru = "Выберите модель"
 
 [looking_for_ollama]
-en = "Looking for Ollama"
-ru = "Ищу Ollama"
+en = "Looking for Ollama…"
+ru = "Поиск Ollama…"
 
 [no_ollama]
 en = "Ollama does not answer on port {port}. Everything works as before."
@@ -557,7 +553,7 @@ ru = "У Ollama на этом Mac ещё нет моделей"
 
 [goes_to_a_cloud]
 en = "Not offered, it goes to a cloud: {names}"
-ru = "Не предлагаем, уходит в облако: {names}"
+ru = "Не в списке, уходит в облако: {names}"
 with = ["names"]
 
 [only_this_mac]
@@ -581,9 +577,17 @@ ru = "Выключено"
 en = "Work with the lid closed"
 ru = "Работать с закрытой крышкой"
 
+[lid_closed_line]
+en = "In a bag: may stay awake"
+ru = "Не в сумке: может не уснуть"
+
+[lid_closed_more]
+en = "More"
+ru = "Подробнее"
+
 [lid_closed_does]
 en = "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute it leaves the lid to macOS again: {back}."
-ru = "Пока агент работает, Usta просит macOS не засыпать от закрытой крышки. В течение минуты она снова оставляет крышку на усмотрение macOS: {back}."
+ru = "Пока агент работает, Usta просит macOS не засыпать от закрытой крышки. Не позже минуты крышка снова на усмотрении macOS: {back}."
 with = ["back"]
 
 [lid_back_with_a_display]
@@ -603,8 +607,8 @@ en = "when the agents rest"
 ru = "когда агенты отдыхают"
 
 [lid_closed_told]
-en = "Usta asks the power management of macOS to skip the sleep of the closed lid. No password is asked and nothing is installed; a restart of the Mac puts everything back. Apple does not document this request: if macOS refuses it, Usta says so and the Mac sleeps as before. With an external display Usta does not touch the lid at all. Another program that holds the lid the same way is not seen by Usta, and its hold ends when Usta gives the lid back. If Usta is ended by force, the closed Mac may stay awake until it is put to sleep from the Apple menu and woken, or restarted; opening the lid is not enough. Leave the closed Mac on a hard surface, not in a bag."
-ru = "Usta просит управление питанием macOS не усыплять Mac при закрытии крышки. Пароль не нужен, ничего не устанавливается; перезагрузка Mac всё возвращает. Apple не описывает этот запрос: если macOS откажет, Usta скажет об этом, и Mac будет засыпать как раньше. С внешним монитором Usta крышку не трогает. Другую программу, которая держит крышку так же, Usta не видит: когда Usta отдаёт крышку, держать перестаёт и та. Если Usta завершить принудительно, закрытый Mac может не уснуть, пока его не усыпят из меню Apple и не разбудят или не перезагрузят; открыть крышку недостаточно. Оставляйте закрытый Mac на твёрдой поверхности, не в сумке."
+en = "Leave the closed Mac on a hard surface, not in a bag. If Usta is ended by force, the closed Mac may stay awake until it is put to sleep from the Apple menu and woken, or restarted; opening the lid is not enough. No password is asked and nothing is installed; a restart of the Mac puts everything back. Apple does not document this request: if macOS refuses it, Usta says so and the Mac sleeps as before. Another program that holds the lid the same way is not seen by Usta, and its hold ends when Usta gives the lid back."
+ru = "Оставляйте закрытый Mac на твёрдой поверхности, не в сумке. Если Usta завершить принудительно, закрытый Mac может не уснуть, пока его не усыпят из меню Apple и не разбудят или не перезагрузят; открыть крышку недостаточно. Пароль не нужен, ничего не устанавливается; перезагрузка Mac всё возвращает. Apple не описывает этот запрос: если macOS откажет, Usta скажет об этом, и Mac будет засыпать как раньше. Другую программу, которая держит крышку так же, Usta не видит: когда Usta отдаёт крышку, держать перестаёт и та."
 
 [menu_bar]
 en = "Sign in the menu bar"

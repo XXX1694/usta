@@ -24,7 +24,8 @@ const WRITTEN_FROM: [&str; 9] = [
     "tool = %call.tool",
     "why = %shut",
 ];
-const BESIDE_GIT: [&str; 19] = [
+const BESIDE_GIT: [&str; 20] = [
+    "a folder was not added",
     "which bases a worktree gets is not known",
     "a kept rule could not be remembered",
     "the config is not known as written by Usta",

@@ -10,7 +10,7 @@ use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, TestSupportExt, Window, div};
 
-use super::board_button::{has_room_for_the_board, several_devices};
+use super::board_button::{named_in_the_strip, several_devices};
 use super::run_control::{RunControl, strip_control};
 use super::{Panel, live, pointing, reloads, runtime, still, verification, wired};
 use crate::agent_look::{Sign, sign_of};
@@ -186,14 +186,15 @@ pub(super) fn preview(
     let steps = steps_on(active, &view.surfaces_of(session), steps);
     let surfaces = surfaces(panel, session, Some(active), cx);
     let control = strip_control(&run, stage.runs_here, cx);
-    let point = pointing::button(panel, session.id, active, cx);
+    let can_point = pointing::can_point(panel, session.id, active, cx);
     let still = still::button(panel, session.id, active, cx);
     let device = wired::chooser(panel, session.id, cx);
-    let signs = [point.is_some(), still.is_some(), device.is_some()];
+    let signs = [can_point, still.is_some(), device.is_some()];
     let signs = signs.into_iter().filter(|there| *there).count();
     let is_touched = still.is_none();
-    let is_named = has_room_for_the_board(panel, session, (point.is_some(), signs), window, cx);
-    let board = (active != Surface::Runtime).then(|| several_devices(panel, is_named, cx));
+    let named = named_in_the_strip(panel, session, (can_point, signs), window, cx);
+    let point = can_point.then(|| pointing::button(panel, named.point, cx));
+    let board = (active != Surface::Runtime).then(|| several_devices(panel, named.board, cx));
     let has_a_strip = surfaces.is_some() || control.is_some() || board.is_some();
     let strip = (has_a_strip || device.is_some()).then(|| {
         h_flex()

@@ -26,7 +26,7 @@ Preconditions:
 
 Steps:
 
-- **Compare.** Open scene `variants`. `key right` goes from column to column, `key enter` opens the chat of one.
+- **Compare.** Open scene `variants`. `key right` goes from column to column, `key enter` opens the chat of one. `id:variants-pair` (`Compare code`) shows the code of two beside each other. Scrolled down, `id:variants-names` keeps the number and the model of every column on top. `Take this` of a variant that still works rests and says `Still working` under the pointer.
 - **Form.** In scene `home`, `click id:strip-new-session`, `click id:new-session-choices`, `click id:try-several`. A list of variants takes the place of the agent.
 - **After the choice.** Open scene `variants-chosen`. The strip `id:variants-strip` says until when the others stay.
 

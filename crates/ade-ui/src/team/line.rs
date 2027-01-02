@@ -11,7 +11,7 @@ use gpui_kit::{
 use super::TeamView;
 use super::around::Around;
 use super::fold::{Came, Fold};
-use super::measure::width_of;
+use super::measure::{fits, width_of};
 use super::plan::{Place, text_left};
 use super::ring::{Mood, state};
 use super::who::mark;
@@ -76,7 +76,22 @@ fn runs(member: &Member, cx: &App) -> bool {
     is_at_work(member) && !cx.reduce_motion()
 }
 
-fn task(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<Div> {
+fn waiting_in(room: f32, member: &Member, told: String, window: &Window, cx: &App) -> String {
+    let is_named = member.standing() == Standing::Waits;
+    let measured = (face::BODY.px(), window, cx);
+    match is_named && !fits(&told, room, measured) {
+        true => words::waits_in_short(member),
+        false => told,
+    }
+}
+
+fn task(
+    member: &Member,
+    (is_lit, room): (bool, f32),
+    around: &Around<'_>,
+    window: &Window,
+    cx: &App,
+) -> Option<Div> {
     let folded = around.eye.folded(member);
     let is_done = member.standing() == Standing::Done;
     let words = folded.words();
@@ -84,7 +99,9 @@ fn task(member: &Member, is_lit: bool, around: &Around<'_>, cx: &App) -> Option<
         return None;
     }
     let told = match (member.is_main(), member.task()) {
-        (true, _) | (_, "") => words::now(member, around.cast),
+        (true, _) | (_, "") => {
+            waiting_in(room, member, words::now(member, around.cast), window, cx)
+        }
         (false, task) => around.cast.near(task),
     };
     let theme = cx.theme();
@@ -186,6 +203,10 @@ impl TeamView {
             true => div().flex_none().size(team::SLOT).into_any_element(),
             false => state(member, mood, cx),
         };
+        let room = around.plan.width
+            - text_left(depth)
+            - wide
+            - f32::from(space::S3 + space::S2 * 2. + team::SLOT.px());
         let tail = h_flex()
             .absolute()
             .top_0()
@@ -195,7 +216,7 @@ impl TeamView {
             .justify_end()
             .gap(space::S2)
             .type_body()
-            .children(task(member, is_lit, around, cx))
+            .children(task(member, (is_lit, room), around, window, cx))
             .children(clock(member, is_lit, around, cx))
             .child(state);
         div()

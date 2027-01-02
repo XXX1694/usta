@@ -102,7 +102,7 @@ impl Command {
             REVIEW => say::session::review_changes(),
             SECURITY => say::session::security_review(),
             INIT => say::session::write_claude_md(),
-            GOAL => say::session::goal(),
+            GOAL => say::session::start_goal(),
             EFFORT => say::session::effort(),
             BESIDE => say::side_talk::ask(),
             _ => say::session::clear_it_all(),

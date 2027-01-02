@@ -7,8 +7,8 @@ en = "Commit message"
 ru = "Сообщение коммита"
 
 [add_the_request]
-en = "Add the request"
-ru = "Добавить просьбу"
+en = "Add what I asked"
+ru = "Дописать мою просьбу"
 
 [binary_file]
 en = "Binary file"
@@ -244,8 +244,8 @@ en = "New terminal"
 ru = "Новый терминал"
 
 [open_shell]
-en = "Open shell"
-ru = "Открыть оболочку"
+en = "Open terminal"
+ru = "Открыть терминал"
 
 [restart]
 en = "Restart"
@@ -311,22 +311,22 @@ ru = { one = "Только {n} файл, который вы добавили в
 [looks_private]
 with = ["file"]
 en = "{file} looks private. Say in one line what changed"
-ru = "{file} похож на личный. Скажите одной строкой, что изменилось"
+ru = "{file} похож на секретный файл. Скажите одной строкой, что изменилось"
 
 [looks_private_and_stays]
 with = ["file"]
 en = "{file} looks private and stays out. Say in one line what changed"
-ru = "{file} похож на личный и не войдёт. Скажите одной строкой, что изменилось"
+ru = "{file} похож на секретный файл и не войдёт. Скажите одной строкой, что изменилось"
 
 [only_a_private_one]
 with = ["file"]
 en = "{file} looks private. Stage it if it has to be committed"
-ru = "{file} похож на личный. Если он нужен в коммите, добавьте его сами"
+ru = "{file} похож на секретный файл. Если он нужен в коммите, добавьте его сами"
 
 [without_a_private_one]
 with = ["files", "private"]
 en = "{files}. {private} looks private and stays out"
-ru = "{files}. {private} похож на личный и не войдёт"
+ru = "{files}. {private} похож на секретный файл и не войдёт"
 
 [and_a_private_one]
 with = ["files", "private"]
@@ -348,15 +348,10 @@ with = ["name"]
 en = "{name} exited."
 ru = "{name}: завершён."
 
-[did_not_start]
-with = ["name"]
-en = "{name} did not start."
-ru = "{name}: не запустился."
-
 [passed_count]
 with = ["n: count"]
-en = { one = "{n} passed", other = "{n} passed" }
-ru = { one = "{n} пройдена", few = "{n} пройдены", many = "{n} пройдено" }
+en = { one = "{n} check passed", other = "{n} checks passed" }
+ru = { one = "{n} проверка пройдена", few = "{n} проверки пройдены", many = "{n} проверок пройдено" }
 
 [failed_count]
 with = ["n: count"]
@@ -387,3 +382,8 @@ ru = "закончился"
 with = ["n"]
 en = "{n} more"
 ru = "Ещё {n}"
+
+[no_folder_for_a_terminal]
+with = ["folder"]
+en = "the folder {folder} is not there"
+ru = "нет папки {folder}"

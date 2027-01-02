@@ -15,6 +15,8 @@ use super::super::scale::Lanes;
 use super::super::wires::Places;
 use super::bars::{Bar, Inks};
 use crate::drawing::trimmed;
+use crate::fill;
+use crate::glance::Glance;
 use crate::tokens::{score, team};
 
 struct Strip {
@@ -31,6 +33,8 @@ struct Stave {
     places: Places,
     lanes: Lanes,
     line: f32,
+    pointed: Glance,
+    quiet: Hsla,
     inks: Inks,
     bright: Hsla,
 }
@@ -76,12 +80,15 @@ impl Stave {
             }
         }
         let bottom = f32::from(within.size.height);
-        let at = self.lanes.at(self.line) - team::HAIR / 2.0;
-        marks.push(bar(
-            Area::new(at, 0.0, team::HAIR, bottom),
-            0.0,
-            self.bright,
-        ));
+        let upright = |share: f32, ink: Hsla| {
+            let at = self.lanes.at(share) - team::HAIR / 2.0;
+            bar(Area::new(at, 0.0, team::HAIR, bottom), 0.0, ink)
+        };
+        if self.pointed.is_seen() {
+            let ink = self.quiet.opacity(self.pointed.shown);
+            marks.push(upright(self.pointed.at, ink));
+        }
+        marks.push(upright(self.line, self.bright));
         marks
     }
 }
@@ -136,6 +143,8 @@ impl TeamView {
             places: Rc::clone(&self.places),
             lanes: around.lanes,
             line: around.line,
+            pointed: around.pointed.0,
+            quiet: fill::idle(cx),
             inks: Inks::of(cx),
             bright: cx.theme().foreground,
         };

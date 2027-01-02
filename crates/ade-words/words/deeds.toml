@@ -346,6 +346,11 @@ ru = "клавишу"
 en = "the app"
 ru = "приложение"
 
+[steps_done]
+with = ["app", "done", "n: count"]
+en = { one = "{app}{done} of {n} steps", other = "{app}{done} of {n} steps" }
+ru = { one = "{app}{done} из {n} шага", few = "{app}{done} из {n} шагов", many = "{app}{done} из {n} шагов" }
+
 [the_check]
 en = "the check"
 ru = "проверку"
@@ -392,7 +397,7 @@ ru = "правило"
 
 [the_log_of_a_phone]
 en = "the log of the app on a phone"
-ru = "журнал приложения на телефоне"
+ru = "лог приложения на телефоне"
 
 [the_app_on_a_phone]
 en = "the app on a phone"

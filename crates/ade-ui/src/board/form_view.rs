@@ -1,6 +1,7 @@
 use ade_board::Scenario;
 use ade_mcp::Listed;
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::switch::Switch;
 use gpui_kit::component::{ActiveTheme, Sizable, h_flex, v_flex};
@@ -13,14 +14,16 @@ use gpui_kit::{
 use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past;
 use super::tip::tip;
+use super::unread::unread;
 use super::variants::capital;
 use super::words::platform;
 use crate::choice::{Hang, Options, choice};
 use crate::folio::{blank, measure};
 use crate::ids;
 use crate::page::{self, Leaf, Opening};
+use crate::projects;
 use crate::tokens::{Type, board, leaf as paper, size, space};
-use crate::widgets::{Idle as _, empty_state, quiet};
+use crate::widgets::{Idle as _, empty_state};
 use crate::words::Words as _;
 
 const ASK_TEXT: &str = "Walk through the main path of the app on a device with Usta's device tools, between verify_begin and verify_finish, then save it with scenario_save so that it can be repeated on several devices.";
@@ -154,6 +157,7 @@ impl StartForm {
 
     fn secret_fields(&self, leaf: Leaf, cx: &Context<Self>) -> Vec<AnyElement> {
         let notes = self.chosen(cx).map(|(_, scenario)| &scenario.secrets);
+        let asked = self.empty_secret(cx);
         self.secrets()
             .iter()
             .map(|(name, input)| {
@@ -171,7 +175,12 @@ impl StartForm {
                             .named(capital(name))
                             .secret(),
                     )
-                    .child(page::hint(note, cx).pt(space::S1));
+                    .child(page::hint(note, cx).pt(space::S1))
+                    .children((asked == Some(name)).then(|| {
+                        let asks = SharedString::from(say::board::fill_in(name));
+                        let hint = page::hint(asks.clone(), cx).pt(space::S1);
+                        hint.test_text(asks)
+                    }));
                 page::chapter(leaf, capital(name), field, cx).into_any_element()
             })
             .collect()
@@ -182,9 +191,10 @@ impl StartForm {
         let (count, together) = self.count(cx);
         let lacks = self.lacks(cx);
         let words = match (&lacks, count) {
-            (Some(lacks), _) => lacks.clone(),
-            (None, count) if count <= together => say::board::at_once(count),
-            (None, _) => say::board::the_rest_waits(together),
+            (Some(_), _) if self.empty_secret(cx).is_some() => None,
+            (Some(lacks), _) => Some(lacks.clone()),
+            (None, count) if count <= together => Some(say::board::at_once(count)),
+            (None, _) => Some(say::board::the_rest_waits(together)),
         };
         let note = say::again(&self.desk.read(cx).limit().words()).into_owned();
         let is_starting = self.desk.read(cx).is_starting();
@@ -202,7 +212,7 @@ impl StartForm {
                     .loading(is_starting)
                     .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
             )
-            .child(
+            .children(words.map(|words| {
                 div()
                     .id(ids::BOARD_TOTAL)
                     .role(Role::Label)
@@ -211,8 +221,8 @@ impl StartForm {
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(words))
                     .tooltip(tip(note))
-                    .test_support(),
-            );
+                    .test_support()
+            }));
         let body = v_flex()
             .w_full()
             .gap(space::S3)
@@ -289,7 +299,9 @@ impl Render for StartForm {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.ask_for_secrets(window, cx);
         let Some(home) = self.home(cx) else {
-            return quiet(say::board::no_projects_yet(), cx).into_any_element();
+            let add = projects::adds(&self.cockpit, cx).into_any_element();
+            let told = say::board::no_projects_yet();
+            return empty_state(told, Some(add), cx).into_any_element();
         };
         let kept = match self.kept(cx) {
             None => return div().size_full().into_any_element(),
@@ -300,14 +312,17 @@ impl Render for StartForm {
             return no_scenarios(&self.cockpit, &home, cx);
         }
         let danger = cx.theme().danger;
-        let broken = match kept {
-            Err(why) => Some(why.clone()),
-            Ok(kept) => kept.iter().find_map(|kept| {
+        let broken = kept.as_ref().ok().and_then(|kept| {
+            kept.iter().find_map(|kept| {
                 let why = kept.scenario.as_ref().err()?;
                 Some(say::board::cannot_be_read(&kept.file, why))
-            }),
-        };
+            })
+        });
         let leaf = page::leaf(&self.cockpit, cx);
+        let away = kept
+            .as_ref()
+            .err()
+            .map(|why| unread(&self.cockpit, (home.project, &home.root), why, leaf));
         let under = page::hint(home.name.clone(), cx).type_body();
         let usable = !self.usable(cx).is_empty();
         let column = leaf
@@ -322,7 +337,9 @@ impl Render for StartForm {
                 },
             ))
             .children(broken.map(|why| page::remark(leaf, ids::SCENARIOS_PROBLEM, why, danger)));
-        let column = if usable {
+        let column = if let Some(away) = away {
+            column.child(away)
+        } else if usable {
             column
                 .child(page::section(
                     leaf,

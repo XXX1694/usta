@@ -1,4 +1,4 @@
-# only 880x640-ru 880x640-kk
+# only 880x684-ru 880x684-kk
 # scene chat
 # points
 wait 300

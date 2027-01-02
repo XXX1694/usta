@@ -6,14 +6,16 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Div, Role, SharedString, TestSupportExt, Window, div, relative,
+    AnyElement, App, Context, Div, Pixels, Role, SharedString, TestSupportExt, Window, div,
+    relative,
 };
 
 use super::{Key, ServicesView, row, told};
 use crate::focus::Keyboard as _;
 use crate::ids;
+use crate::names::Script;
 use crate::surface::pointed_row;
-use crate::tokens::{Type, press, services, size, space};
+use crate::tokens::{Type, face, press, services, size, space};
 use crate::widgets::{empty_state, inline_icon};
 use crate::words::Words as _;
 
@@ -57,9 +59,14 @@ impl ServicesView {
         }
         let held = self.walk.is_focused(window);
         self.walk.lay(self.stops(cx), None, held);
+        let services = self.in_order(seen);
+        let far = self.far(cx);
+        let own = services.iter().map(|service| told::name(service));
+        let names = own.chain(far.iter().map(|source| source.name.clone()));
+        let column = name_column(names, window, cx);
         let mut rows = Vec::new();
-        for service in self.in_order(seen) {
-            rows.push(self.row(service, window, cx));
+        for service in services {
+            rows.push(self.row(service, column, window, cx));
         }
         let pointed = cx.listener(|this, is_there: &bool, _, cx| this.points(*is_there, cx));
         let rows = v_flex()
@@ -89,7 +96,7 @@ impl ServicesView {
             .children(self.question(cx))
             .children(self.shared(cx))
             .children(self.others(seen, window, cx))
-            .children(self.on_servers(window, cx))
+            .children(self.on_servers(column, window, cx))
             .children(self.add_a_log(cx))
             .into_any_element()
     }
@@ -107,7 +114,9 @@ impl ServicesView {
     ) -> Option<AnyElement> {
         let held = self.walk.is_focused(window);
         self.walk.lay(self.stops(cx), None, held);
-        let rows = self.on_servers(window, cx)?;
+        let names = self.far(cx).into_iter().map(|source| source.name);
+        let column = name_column(names, window, cx);
+        let rows = self.on_servers(column, window, cx)?;
         let list = v_flex()
             .id(ids::SERVICES_SCROLL)
             .w_full()
@@ -199,4 +208,12 @@ impl ServicesView {
                 .into_any_element(),
         )
     }
+}
+
+fn name_column(names: impl Iterator<Item = String>, window: &Window, cx: &App) -> Pixels {
+    let script = Script::name(face::BODY.px());
+    let widest = names
+        .map(|name| script.reaches(&name, window, cx))
+        .fold(Pixels::ZERO, Pixels::max);
+    widest.min(services::NAME.px()).ceil()
 }

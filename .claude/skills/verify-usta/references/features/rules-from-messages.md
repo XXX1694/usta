@@ -26,7 +26,7 @@ Preconditions:
 Steps:
 
 - **Own message.** Play `scripts/shots/rule-own.txt`. The form holds the words, `id:rule-files` says for which files.
-- **Offer.** Play `scripts/shots/rule-kept.txt`. The card says `Saved:` with the name of the rule.
+- **Offer.** Play `scripts/shots/rule-kept.txt`. The card says `Saved:` with the rule in at most two lines, and `Open` and `Delete` under it.
 - **Change first.** Play `scripts/shots/rule-edit.txt`, then `rule-escape.txt`. Escape closes the form and answers nothing.
 
 ## Gotchas

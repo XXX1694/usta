@@ -120,7 +120,8 @@ impl SessionView {
             let foot = self.foot_of(row, key);
             let is_seen = foot.is_some_and(|(foot, height)| {
                 let above = height.min(view.size.height) * MOST_OF_A_CARD;
-                foot <= view.bottom() + px(1.) && foot - above >= view.top()
+                foot <= view.bottom() + self.may_lie_under_the_foot(key)
+                    && foot - above >= view.top()
             });
             (key, is_seen)
         };

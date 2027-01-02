@@ -9,7 +9,7 @@ use ade_core::{
 use ade_ui::{Shell, ids, text_size};
 use ade_words::{Tongue, here};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::{Bounds, Entity, Pixels, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::{bind, press};
 use crate::support::pointer::bounds;
@@ -231,6 +231,41 @@ fn beside_the_text_of_others_auto_is_offered_once_it_is_trusted(cx: &mut TestApp
         feed(&desk.shell, desk.cx, vec![news]);
         let_cards_rest(desk.cx);
         assert_eq!(is_offered(&mut desk), is_trusted);
+    }
+}
+
+#[gpui_kit::test]
+fn what_widens_the_permission_stands_together(cx: &mut TestAppContext) {
+    let desk = desk(PermissionMode::Default, ("Bash", command(TESTS)), cx);
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        desk.cx.update(|window, _| window.refresh());
+        for (wide, high) in [(880., 684.), (1_440., 900.)] {
+            desk.cx.simulate_resize(size(px(wide), px(high)));
+            for _ in 0..4 {
+                frame(desk.cx);
+            }
+            let card = desk.card;
+            let mut place = |action: &'static str| {
+                let button = bounds(desk.cx, ids::permission_action(card, action));
+                button.unwrap_or_else(|| panic!("{action} is not drawn"))
+            };
+            let answers = ["allow", "deny", "says"].map(&mut place);
+            let [auto, always] = [AUTO, "always"].map(&mut place);
+            let told = format!("{tongue:?}, {wide}");
+            let is_after = |answer: &Bounds<Pixels>| {
+                auto.top() >= answer.bottom() || auto.left() >= answer.right()
+            };
+            assert!(
+                answers.iter().all(is_after),
+                "{told}: Auto is amid the answers"
+            );
+            let follows = always.left() >= auto.right() && always.top() == auto.top();
+            let is_under = always.top() >= auto.bottom() && always.left() == auto.left();
+            assert!(follows || is_under, "{told}: {auto:?} {always:?}");
+            let has_room = wide > 1_000. && tongue != Tongue::Kazakh;
+            assert!(follows || !has_room, "{told}: there is room for one line");
+        }
     }
 }
 

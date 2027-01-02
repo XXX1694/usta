@@ -8,11 +8,11 @@ use ade_ui::release::{self, Hands, Heard, Way};
 use ade_ui::shortcuts::ShowAbout;
 use ade_ui::{ids, layout_memory, prefs};
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{ElementId, TestAppContext, VisualTestContext};
+use gpui_kit::{ElementId, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::keys::bind;
 use crate::support::settings::click;
-use crate::support::{feed, frame, open, open_session, wait_until, world};
+use crate::support::{cockpit, feed, frame, open, open_session, wait_until, world};
 
 const NEWER: &str = r#"{"tag_name":"v0.3.0-beta.41","html_url":"https://example.com"}"#;
 const OLDER: &str = r#"{"tag_name":"v0.2.0-beta.31","html_url":"https://example.com"}"#;
@@ -93,11 +93,23 @@ fn the_details_name_versions_and_states_and_nothing_of_the_person(cx: &mut TestA
         "macOS",
         "Claude Code",
         "Projects: 1",
-        "1 needs you",
+        "needs you: 1",
         "Trouble: Stopped, reason unknown",
     ] {
         assert!(told.contains(state), "{state} not in {told}");
     }
+}
+
+#[gpui_kit::test]
+fn the_row_of_a_problem_in_settings_opens_the_report(cx: &mut TestAppContext) {
+    cx.executor().allow_parking();
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(1440.), px(4000.)));
+    cockpit(&shell, cx).update(cx, |it, cx| it.show_settings(cx));
+    frame(cx);
+    assert!(!is_on_the_page(cx, ids::REPORT));
+    click(ids::SETTINGS_VERSION, cx);
+    assert!(is_on_the_page(cx, ids::REPORT));
 }
 
 fn at_rest(cx: &mut TestAppContext) -> &mut VisualTestContext {

@@ -1,9 +1,10 @@
 use ade_core::team::{Entry, Member, What};
 use ade_core::timeline::file_name;
-use ade_core::{EventId, Picture, RowLabel, Team, Word};
-use ade_words as say;
+use ade_core::{EventId, Picture, RowLabel, Team, Word, WordKind};
+use ade_words::{self as say, Crowd};
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -106,8 +107,12 @@ impl TeamView {
         let cost = member.toll().map(|toll| cost(toll.tokens));
         let is_known = !member.is_main() && !ANY_KIND.contains(&member.kind());
         let kind = is_known.then(|| capitalized(member.kind()));
+        let (beside_a_given_name, under_the_sign) = match member.name() {
+            Some(_) => (kind, None),
+            None => (None, kind),
+        };
         let standing = Some(words::standing(member).to_owned());
-        let facts = [standing, kind, spent, steps, cost, denied];
+        let facts = [standing, beside_a_given_name, spent, steps, cost, denied];
         let facts: Vec<String> = facts.into_iter().flatten().collect();
         let task = Some(member.task()).filter(|task| !task.is_empty());
         v_flex()
@@ -118,7 +123,18 @@ impl TeamView {
                     .w_full()
                     .items_start()
                     .gap(space::S2)
-                    .child(mark(member, size::TITLE_LINE.px(), cx))
+                    .child(
+                        div()
+                            .id(ids::TEAM_KIND)
+                            .flex_none()
+                            .child(mark(member, size::TITLE_LINE.px(), cx))
+                            .when_some(under_the_sign, |sign, kind| {
+                                let kind = SharedString::from(kind);
+                                sign.tooltip(move |window, cx| {
+                                    Tooltip::new(kind.clone()).build(window, cx)
+                                })
+                            }),
+                    )
                     .child(
                         div()
                             .flex_1()
@@ -198,7 +214,13 @@ impl TeamView {
                                 .truncate()
                                 .type_meta()
                                 .text_color(cx.theme().muted_foreground)
-                                .child(SharedString::from(say::team::also(others.join(", ")))),
+                                .child(SharedString::from(say::team::also(
+                                    others.join(", "),
+                                    match others.len() {
+                                        1 => Crowd::One,
+                                        _ => Crowd::Several,
+                                    },
+                                ))),
                         )
                     })
                     .on_click(cx.listener(move |this, _, _, cx| this.show_file(&path, cx)))
@@ -255,10 +277,20 @@ impl TeamView {
                 })
                 .children(steps)
         });
+        let fell = Fell::of(member, picture, cast);
+        let reported = member.report().map(|(id, _)| id);
+        let is_on_the_page = |word: &Word| match word.kind {
+            WordKind::Report => word.from.is(key) && reported == Some(word.id()),
+            WordKind::Fault => {
+                word.from.is(key) && member.fault().is_none_or(|why| why == word.line())
+            }
+            _ => false,
+        };
         let own: Vec<&Word> = picture
             .words
             .iter()
             .filter(|word| word.is_by_or_to(key) && is_said(word, picture))
+            .filter(|word| !is_on_the_page(word))
             .collect();
         let talk = (!own.is_empty()).then(|| {
             let rows = own.iter().enumerate();
@@ -267,7 +299,6 @@ impl TeamView {
         });
         let has_files = picture.files_of(key).next().is_some();
         let ink = theme.foreground;
-        let fell = Fell::of(member, picture, cast);
         let ways = h_flex()
             .w_full()
             .pt(space::S3)

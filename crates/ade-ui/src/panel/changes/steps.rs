@@ -14,6 +14,7 @@ use super::answers::{Act, Shown};
 use super::drafting::sends;
 use super::issue_note::when_a_comment_went;
 use super::next::{Foot, Next, Other};
+use super::pr::asks_to_resolve;
 use crate::choice::menu_of;
 use crate::closed::Part;
 use crate::cockpit::{Cockpit, GitAction, GitView};
@@ -41,12 +42,13 @@ struct Doer {
     base: String,
     pr: Option<PrId>,
     told: Option<String>,
+    resolves: String,
 }
 
 impl Doer {
     fn label(&self, other: Other) -> String {
-        let told = self.told.as_deref();
-        other.label(&self.sends, &self.base, self.pr.as_ref(), told)
+        let words = (self.told.as_deref(), self.resolves.as_str());
+        other.label(&self.sends, &self.base, self.pr.as_ref(), words)
     }
 
     fn sending(&self) -> Deed {
@@ -190,6 +192,7 @@ impl Steps<'_> {
             base: self.view.base.clone().unwrap_or_default(),
             pr: foot.pr.as_ref().map(|pr| pr.id.clone()),
             told: when_a_comment_went(self.panel.cockpit.read(cx), self.session.id),
+            resolves: asks_to_resolve(Some(self.session)),
         }
     }
 
@@ -198,16 +201,8 @@ impl Steps<'_> {
         let columns = self.panel.columns_on_offer(self.view, cx);
         match (foot.next, foot.others.as_slice(), columns) {
             (_, [], None) => None,
-            (None, [only], _) if self.stands_alone(*only) => Some(self.word(*only, doer, cx)),
+            (None, [only], _) if only.stands_alone(self.view) => Some(self.word(*only, doer, cx)),
             (_, others, columns) => Some(self.dots(others.to_vec(), columns, doer, cx)),
-        }
-    }
-
-    fn stands_alone(&self, only: Other) -> bool {
-        match only {
-            Other::Push => false,
-            Other::Terminal => true,
-            _ => self.view.files.is_empty(),
         }
     }
 

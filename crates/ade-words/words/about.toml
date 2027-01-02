@@ -24,7 +24,7 @@ ru = "Похоже на ключ. Вместо него уйдёт •••."
 
 [goes_with_it]
 en = "Sent along"
-ru = "Приложим к сообщению"
+ru = "Уйдёт вместе с сообщением"
 
 [leave_out]
 with = ["what"]
@@ -37,7 +37,7 @@ ru = "Вернуть"
 
 [collecting]
 en = "Collecting…"
-ru = "Собираем…"
+ru = "Сбор данных…"
 
 [never_in_it_paths]
 en = "Never in it: paths, names, code, keys, terminal output."

@@ -4,7 +4,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::input::{Escape, MoveDown, Textarea};
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, TestSupportExt, div};
+use gpui_kit::{App, Context, Div, SharedString, TestSupportExt, div};
 
 use crate::cockpit::GitView;
 use crate::ids;
@@ -30,8 +30,12 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
         .appearance(false)
         .type_body();
     let spot = Spot::of(ids::CHANGES_MESSAGE, panel.page_of_the_message(cx));
+    let is_empty = panel.review.message.read(cx).value().is_empty();
+    let proposed = panel.review.proposed.as_ref().filter(|_| is_empty);
+    let named = proposed.map(|proposed| stands_for_it(proposed.subject.clone(), cx));
     div()
         .id(ids::CHANGES_MESSAGE)
+        .relative()
         .flex_1()
         .min_w_0()
         .border_b_1()
@@ -48,8 +52,19 @@ pub(super) fn message(panel: &Panel, cx: &Context<Panel>) -> impl IntoElement + 
             cx.notify();
         }))
         .child(div().ml(-size::FIELD_INSET).child(field))
+        .children(named)
         .spoken(spot, cx)
         .test_support()
+}
+
+fn stands_for_it(subject: String, cx: &App) -> Div {
+    let line = div()
+        .min_w_0()
+        .truncate()
+        .type_body()
+        .text_color(cx.theme().muted_foreground)
+        .child(SharedString::from(subject));
+    div().absolute().inset_0().flex().items_center().child(line)
 }
 
 pub(super) fn offers_the_request(

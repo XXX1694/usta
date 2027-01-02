@@ -1,5 +1,6 @@
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -7,6 +8,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Anchor, AnyElement, App, Div, Entity, SharedString, TestSupportExt, Window, div};
 
 use super::SessionView;
+use super::chosen::{Choice, Leaves, said, whole};
 use super::controls::Controls;
 use super::effort;
 use crate::cockpit::Cockpit;
@@ -18,7 +20,6 @@ use crate::tokens::{Type, share, size, space, width};
 use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
-const BETWEEN: &str = " · ";
 const NONE: usize = usize::MAX;
 
 pub(super) struct Modes {
@@ -30,18 +31,33 @@ fn model_of(session: &TaskSession) -> Option<ModelChoice> {
     session.model.as_deref().and_then(ModelChoice::named)
 }
 
-pub(super) fn said(session: &TaskSession) -> String {
+fn words_of(session: &TaskSession) -> Vec<Choice> {
     let model = model_of(session).map_or(say::session::model(), ModelChoice::label);
     let effort = session.effort.map(Effort::label);
-    let words = [Some(model), effort, Some(session.permission_mode.label())];
-    words
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(BETWEEN)
+    let mode = session.permission_mode.label();
+    let words = [
+        (Some(model), Leaves::Next),
+        (effort, Leaves::First),
+        (Some(mode), Leaves::Last),
+    ];
+    let words = words.into_iter().filter_map(|(word, leaves)| {
+        let word = word?.to_owned();
+        Some(Choice { word, leaves })
+    });
+    words.collect()
 }
 
-pub(super) fn chip(state: &SessionView, controls: &Controls, modes: Modes, cx: &App) -> AnyElement {
+pub(super) fn chip(
+    state: &SessionView,
+    controls: &Controls,
+    modes: Modes,
+    window: &Window,
+    cx: &App,
+) -> AnyElement {
+    let words = words_of(controls.session);
+    let whole = whole(&words);
+    let said = said(&words, state.room_of_the_choices.get(), window);
+    let shown = said.clone();
     let session = controls.session.id;
     let view = controls.view.clone();
     let can_choose = controls.enabled || !modes.locked;
@@ -49,10 +65,12 @@ pub(super) fn chip(state: &SessionView, controls: &Controls, modes: Modes, cx: &
         .map(|button| controls.set(button, cx))
         .idle(cx, !can_choose)
         .tooltip(match can_choose {
-            true => say::session::model_effort_permissions(),
-            false => controls.blocked,
+            true if said == whole => say::session::model_effort_permissions().into(),
+            true => SharedString::from(whole.clone()),
+            false => controls.blocked.into(),
         })
-        .label(said(controls.session))
+        .label(said)
+        .accessibility_label(whole)
         .opens(cx)
         .flex_shrink_1()
         .min_w_0();
@@ -71,6 +89,7 @@ pub(super) fn chip(state: &SessionView, controls: &Controls, modes: Modes, cx: &
         .content(move |_, window, cx| {
             window_of(&view, &cockpit, session, (&modes, waits), window, cx)
         })
+        .test_text(shown)
         .into_any_element()
 }
 

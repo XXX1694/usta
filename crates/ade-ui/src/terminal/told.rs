@@ -1,7 +1,9 @@
 use ade_terminal::reading::{Reading, Screen};
+use ade_words as say;
 use chrono::{DateTime, Utc};
 
 use super::{Link, TerminalView};
+use crate::format::home_path;
 
 impl TerminalView {
     pub fn title(&self) -> Option<&str> {
@@ -93,9 +95,20 @@ impl TerminalView {
 
     pub fn failure(&self) -> Option<&str> {
         match &self.link {
-            Link::Failed(reason) => Some(reason),
+            Link::Failed(failure) => Some(&failure.reason),
             _ => None,
         }
+    }
+
+    pub fn told_failure(&self) -> Option<String> {
+        let Link::Failed(failure) = &self.link else {
+            return None;
+        };
+        let why = match &failure.missing {
+            Some(folder) => say::panel::no_folder_for_a_terminal(home_path(folder)),
+            None => failure.reason.clone(),
+        };
+        Some(say::window::terminal_did_not_start(why))
     }
 
     pub fn screen_text(&self) -> Option<String> {

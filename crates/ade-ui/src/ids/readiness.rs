@@ -14,6 +14,7 @@ pub const STEP_AGAIN: &str = "readiness-step-again";
 pub const STEP_CANCEL: &str = "readiness-step-cancel";
 
 pub const WELCOME_TITLE: &str = "welcome-title";
+pub const WELCOME_NOTE: &str = "welcome-note";
 pub const WELCOME_PATH: &str = "welcome-path";
 pub const WELCOME_INSTALL: &str = "welcome-install";
 pub const WELCOME_SIGN_IN: &str = "welcome-sign-in";

@@ -32,7 +32,7 @@ const DOORS: [&str; 10] = [
     "ade-ui/src/new_task/mod.rs",
     "ade-ui/src/voice/press.rs",
 ];
-const HOLDS_IT: [(&str, &[&str]); 11] = [
+const HOLDS_IT: [(&str, &[&str]); 12] = [
     (
         "ade-core/src/store/asks.rs",
         &["WeekAsk", "keeps_of_the_week", "week::WeekAsk"],
@@ -84,6 +84,10 @@ const HOLDS_IT: [(&str, &[&str]); 11] = [
         ],
     ),
     (
+        "ade-ui/src/settings/here/table.rs",
+        &["week::PartTold", "week::Told", "week::WeekTold"],
+    ),
+    (
         "ade-ui/src/stage/memory.rs",
         &[
             "WeekAsk",
@@ -118,15 +122,18 @@ const HOLDS_IT: [(&str, &[&str]); 11] = [
         ],
     ),
 ];
-const LETS_OUT: [(&str, &[&str]); 5] = [
+const LETS_OUT: [(&str, &[&str]); 6] = [
     ("ade-ui/src/settings/here.rs", &["here"]),
+    ("ade-ui/src/settings/here/table.rs", &["of"]),
     ("ade-ui/src/stage/memory.rs", &["remembers"]),
     ("ade-ui/src/week/card.rs", &["card", "takes_the_keys"]),
     (
         "ade-ui/src/week/mod.rs",
         &[
             "AnswerTold",
+            "PartTold",
             "Told",
+            "WeekTold",
             "card",
             "kept",
             "opened",
@@ -139,10 +146,12 @@ const LETS_OUT: [(&str, &[&str]); 5] = [
         "ade-ui/src/week/told.rs",
         &[
             "AnswerTold",
+            "PartTold",
             "Told",
             "WeekTold",
             "name_of",
             "of",
+            "times",
             "what_is_counted",
         ],
     ),

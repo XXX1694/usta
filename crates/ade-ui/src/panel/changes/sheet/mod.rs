@@ -36,11 +36,10 @@ use crate::widgets::{inline_icon, plain, section_label};
 use crate::words::Words as _;
 use crate::{figures, ids, page};
 
+pub(super) use checks::offers_to_run_again;
 pub(super) use news::tells_it_all;
 
 use news::news_of;
-
-const FILES: &str = "/files";
 
 #[derive(Default)]
 pub(super) struct Sheet {
@@ -165,7 +164,6 @@ fn words_of(pr: &Pr) -> String {
 }
 
 fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
-    let files = format!("{}{FILES}", pr.id.page());
     let (name, commits) = (name_of(&pr.id), pr.commit_count);
     let commits = match pr.state {
         PrState::Merged => format!("{name}, {}", say::pr::commits(commits)),
@@ -182,17 +180,8 @@ fn counts(pr: &Pr, cx: &App) -> impl IntoElement + use<> {
         .gap(space::S2)
         .type_meta()
         .text_color(cx.theme().muted_foreground)
-        .cursor_pointer()
-        .on_click(move |_, _, cx| cx.open_url(&files))
         .child(div().min_w_0().truncate().child(plain(told.into())))
         .child(figures::stat(&ids::PR_STAT.into(), added, removed, cx))
-        .child(
-            div()
-                .id(ids::PR_OPENS_THERE)
-                .flex_none()
-                .child(inline_icon(IconName::ExternalLink))
-                .test_support(),
-        )
 }
 
 fn opening(
@@ -234,8 +223,14 @@ fn opening(
         is_the_end: is_merged,
         figures: None,
     };
+    let sign = div()
+        .id(ids::PR_OPENS_THERE)
+        .flex_none()
+        .child(inline_icon(IconName::ExternalLink))
+        .test_support();
     let there = Button::new(ids::PR_PAGE)
         .label(server)
+        .child(sign)
         .word(theme.muted_foreground, cx)
         .flex_none()
         .tooltip(say::pr::open_page(server))
@@ -253,7 +248,7 @@ fn opening(
         .child(
             h_flex()
                 .w_full()
-                .h(road::HEADING_OF_A_PR)
+                .min_h(road::HEADING_OF_A_PR)
                 .child(heading(words, &passage, cx)),
         )
         .child(

@@ -73,11 +73,12 @@ pub fn queue(run: &RunState) -> Option<String> {
     match (going, waiting) {
         (0, 0) if run.is == RunIs::Going => Some(say::board::writes_report().to_owned()),
         (0, 0) => None,
+        (going, 0) if going == run.lanes.len() => None,
         (1, 0) => Some(say::board::last_lane_runs().to_owned()),
-        (going, 0) => Some(say::board::at_once(going)),
+        (going, 0) => Some(say::board::still_going(going)),
         (0, waiting) => Some(say::board::wait_for_a_place(waiting)),
         (1, waiting) => Some(say::board::one_runs(waiting)),
-        (going, waiting) => Some(say::board::some_run(going, waiting)),
+        (going, _) => Some(say::board::some_run(going)),
     }
 }
 
@@ -218,6 +219,19 @@ pub fn the_rest_of(run: &RunState) -> &str {
     }
 }
 
+pub fn beside_the_failure(run: &RunState) -> &str {
+    let rest = the_rest_of(run);
+    let why = run.lanes.iter().find_map(|lane| match &lane.state {
+        LaneIs::Failed { why, .. } => Some(why.trim_end_matches('.')),
+        _ => None,
+    });
+    why.filter(|why| !why.is_empty())
+        .and_then(|why| rest.split_once(why))
+        .map_or(rest, |(_, after)| {
+            after.trim_start_matches('.').trim_start()
+        })
+}
+
 pub fn for_the_agent(run: &RunState) -> String {
     let mut lines = vec![run.conclusion.clone()];
     if let Some(report) = &run.report {
@@ -323,12 +337,32 @@ mod tests {
     }
 
     #[test]
-    fn a_run_that_goes_always_says_something_under_its_name() {
+    fn a_run_says_who_goes_under_its_name_only_while_not_all_of_its_lanes_do() {
         let told = |states: &[LaneIs]| queue(&run(RunIs::Going, states)).unwrap_or_default();
         let (passed, playing) = (LaneIs::Passed, LaneIs::Playing { step: 0 });
-        assert_eq!(told(&[playing.clone(), playing.clone()]), "2 at once");
+        assert_eq!(told(&[playing.clone(), playing.clone()]), "");
+        assert_eq!(told(std::slice::from_ref(&playing)), "");
+        let two_of_three = [passed.clone(), playing.clone(), playing.clone()];
+        assert_eq!(told(&two_of_three), "2 at once");
         assert_eq!(told(&[passed.clone(), playing]), "The last lane runs");
         assert_eq!(told(&[passed]), "Writes the report");
+    }
+
+    #[test]
+    fn a_failure_that_stands_below_is_not_said_above_it_too() {
+        let why = "no button \"Pay\", the screen shows \"Cart\"";
+        let failed = LaneIs::Failed {
+            step: Some(0),
+            why: why.to_owned(),
+        };
+        let mut run = run(RunIs::Failed, &[LaneIs::Passed, failed]);
+        run.conclusion = format!(
+            "Buy a ticket passed on 1 of 2 lanes. Pixel failed at step 1 (Tap \"Pay\"): {why}. \
+             Only this device fails."
+        );
+        assert_eq!(beside_the_failure(&run), "Only this device fails.");
+        run.lanes.truncate(1);
+        assert_eq!(beside_the_failure(&run), the_rest_of(&run));
     }
 
     #[test]

@@ -9,12 +9,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_core::{QueueStep, QueueTaskId, QueuedTask, SessionId, Stretch, time};
-use gpui_kit::{App, Entity, Pixels, Window};
+use gpui_kit::component::v_flex;
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyElement, App, Entity, Pixels, Window};
 
 use super::away::Away;
 use super::leaf::Columns;
 use super::sections::{Fold, Item, Unfolded};
 use crate::cockpit::{Absence, Cockpit};
+use crate::glance::{Glance, Hand, glance};
 use crate::ids;
 use crate::surface::Joint;
 use crate::tokens::{home, night};
@@ -70,6 +73,23 @@ fn runs_of(task: &QueuedTask, cockpit: &Cockpit) -> Vec<Stretch> {
 
 pub(super) fn opened(window: &mut Window, cx: &mut App) -> Entity<Option<QueueTaskId>> {
     window.use_keyed_state(ids::HOME_NIGHT_OPENED, cx, |_, _| None)
+}
+
+fn under_the_pointer(window: &mut Window, cx: &mut App) -> (Glance, Hand) {
+    glance(&ids::HOME_NIGHT_GLANCE.into(), window, cx)
+}
+
+pub(super) fn sheet(
+    rows: Vec<AnyElement>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Option<AnyElement> {
+    if rows.is_empty() {
+        return None;
+    }
+    let (_, hand) = under_the_pointer(window, cx);
+    let sheet = v_flex().id(ids::HOME_NIGHT).flex_none().w_full();
+    Some(hand.follows(sheet).children(rows).into_any_element())
 }
 
 impl Ladder {

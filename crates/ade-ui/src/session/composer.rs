@@ -6,19 +6,19 @@ use gpui_kit::component::input::Textarea;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, Focusable, Hsla, KeyUpEvent, MouseButton, Pixels, Role,
-    SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, Focusable, Hsla, KeyUpEvent, MouseButton, Pixels, SharedString,
+    TestSupportExt, Window, div,
 };
 
 use super::SessionView;
 use super::choices::Modes;
 use super::controls::{Controls, Room};
-use super::{choices, composer_keys, goal, guests, message_acts, notice, shelf, slash_list};
+use super::sheet::measured;
+use super::{choices, composer_keys, goal, message_acts, notice, shelf, slash_list};
 use crate::cockpit::{SendBlock, Wait};
 use crate::emblem::emblem;
-use crate::motion::entering;
 use crate::shortcuts::Dictate;
-use crate::status::agent_with_model;
+use crate::status::model_told;
 use crate::theme::layout;
 use crate::tokens::{Type, press, size, space, width};
 use crate::words::Words as _;
@@ -90,8 +90,25 @@ pub(super) fn composer(
         blocked: hint(""),
     };
     let spot = view.spot(session.id, cx);
+    let room = view.room_of_the_choices.clone();
+    let guest = is_a_guest.then(|| controls.what_the_guest_may(room.get(), window, cx));
+    let choices = h_flex()
+        .relative()
+        .flex_1()
+        .min_w_0()
+        .gap(space::S0_5)
+        .child(measured(room, |at| at.size.width, cx.entity()))
+        .children(guest.into_iter().flatten().flatten())
+        .when(picks_mode, |row| {
+            let modes = Modes {
+                offered: modes,
+                locked: mode_locked,
+            };
+            let choices = choices::chip(view, &controls, modes, window, cx);
+            row.child(div().flex_shrink_1().min_w_0().child(choices))
+        });
     let tools = h_flex()
-        .flex_shrink_1()
+        .flex_1()
         .min_w_0()
         .gap(space::S0_5)
         .child(whole(match is_a_guest {
@@ -99,16 +116,7 @@ pub(super) fn composer(
             false => controls.plus(picks_mode, cx),
         }))
         .child(voice::mic(&spot, cx))
-        .children((is_a_guest && guests::wants_a_word(session)).then(|| guests::may_not_ask(cx)))
-        .children(controls.choices_of_the_guest(cx))
-        .when(picks_mode, |row| {
-            let modes = Modes {
-                offered: modes,
-                locked: mode_locked,
-            };
-            let choices = choices::chip(view, &controls, modes, cx);
-            row.child(div().flex_shrink_1().min_w_0().child(choices))
-        });
+        .child(choices);
     let empty = view.has_nothing_to_say(cx) && !is_waiting;
     let no_words = view.composer.read(cx).value().trim().is_empty();
     let send = if goal_mode {
@@ -198,27 +206,15 @@ pub(super) fn composer(
                 .ml(-press::PAD)
                 .gap(space::S0_5)
                 .child(tools)
-                .child(
+                .children(model_it_runs(session).map(|model| {
                     div()
-                        .flex_1()
                         .min_w_0()
+                        .truncate()
                         .px(space::S1)
-                        .children(begins(view, session, can_send, cx)),
-                )
-                .when(!session.talks_in_the_chat(), |row| {
-                    row.child(
-                        div()
-                            .min_w_0()
-                            .truncate()
-                            .px(space::S1)
-                            .type_meta()
-                            .text_color(theme.muted_foreground)
-                            .child(SharedString::from(agent_with_model(
-                                session.agent,
-                                session.model.as_deref(),
-                            ))),
-                    )
-                })
+                        .type_meta()
+                        .text_color(theme.muted_foreground)
+                        .child(model)
+                }))
                 .children(at_once)
                 .child(div().flex_none().pl(space::S1).child(send))
         }))
@@ -242,24 +238,9 @@ fn keys_of_the_answers(view: &SessionView, cx: &Context<SessionView>) -> Option<
     })
 }
 
-fn begins(
-    view: &SessionView,
-    session: &TaskSession,
-    can_send: bool,
-    cx: &Context<SessionView>,
-) -> Option<AnyElement> {
-    let is_new = view.row_count() == 0 && session.talks_in_the_chat();
-    let is_written = !view.composer.read(cx).value().trim().is_empty();
-    (is_new && is_written && can_send).then(|| {
-        let line = page::hint(say::session::enter_starts(), cx)
-            .id(ids::COMPOSER_BEGINS)
-            .role(Role::Status)
-            .aria_label(say::session::enter_starts())
-            .truncate()
-            .text_right()
-            .test_support();
-        entering(line, ids::COMPOSER_BEGINS.into(), cx)
-    })
+fn model_it_runs(session: &TaskSession) -> Option<SharedString> {
+    let model = model_told(session.agent, session.model.as_deref())?;
+    (!session.talks_in_the_chat()).then(|| model.to_owned().into())
 }
 
 fn later(

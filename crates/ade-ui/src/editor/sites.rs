@@ -190,7 +190,12 @@ impl Place {
         let losses = self.losses.iter().flatten();
         let lines = ["drops-mine", "drops-theirs"].into_iter().zip(sides);
         let lines = lines.zip(losses).filter_map(|((part, side), loss)| {
-            loses(ids::code_site(&self.key, part), &side, loss, cx)
+            loses(
+                ids::code_site(&self.key, part),
+                &side,
+                [loss, &Loss::default()],
+                cx,
+            )
         });
         lines.collect()
     }

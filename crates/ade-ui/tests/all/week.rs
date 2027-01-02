@@ -204,6 +204,7 @@ fn the_switch_stops_the_counting_and_a_second_press_forgets(cx: &mut TestAppCont
     assert_eq!(kept.store.opened_by_week().unwrap().len(), 1, "as it was");
     assert_eq!(times(&kept, Opened::Preview), 3, "what was counted stays");
     click(ids::SETTINGS_FORGET_OPENED, cx);
+    click(ids::QUESTION_ANSWER, cx);
     wait_until(cx, "the numbers to be forgotten", |cx| {
         kept.store.opened_by_week().unwrap().is_empty() && !is_there(cx, row.clone())
     });

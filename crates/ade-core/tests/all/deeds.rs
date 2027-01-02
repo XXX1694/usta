@@ -213,6 +213,24 @@ fn a_step_kept_long_ago_is_told_without_its_ids() {
 }
 
 #[test]
+fn a_list_of_steps_is_counted_in_the_tongue_of_the_person_and_stays_english_for_the_agent() {
+    let played = "Harbor, 6 of 6 steps";
+    assert_eq!(
+        deeds::written_step("steps", played),
+        "Tapped through Harbor, 6 of 6 steps"
+    );
+    let _here = ade_words::here(ade_words::Tongue::Russian);
+    assert_eq!(
+        deeds::told_step("steps", played),
+        "Прошёл Harbor, 6 из 6 шагов"
+    );
+    assert_eq!(
+        deeds::told_step("steps", "0 of 1 steps"),
+        "Прошёл 0 из 1 шага"
+    );
+}
+
+#[test]
 fn the_first_group_of_the_real_run_speaks_like_a_person() {
     let mut turn = Turn::new();
     let done = ToolStatus::Completed;

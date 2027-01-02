@@ -5,7 +5,7 @@ use crate::demo::script::Step;
 use crate::session::{AgentStatus, GateStatus, PermissionMode};
 
 pub(super) const KEY: u32 = 2;
-const QUESTION: &str = "What should happen on a phone with no Face ID or fingerprint set up?";
+const QUESTION: &str = "What should happen on a phone with no Face ID?";
 const LOOKED: &[Step] = JOB.steps.split_at(5).0;
 pub(super) const BUILT: &[Step] = JOB.steps.split_at(39).0;
 
@@ -38,12 +38,12 @@ pub(super) const ASKING: Role = Role {
         Beat::Question {
             question: QUESTION,
             options: &[
-                "Hide the button until something is set up",
-                "Show the button and explain how to set it up",
-                "Ask for the passcode of the phone instead",
+                "Hide the button",
+                "Show it and explain how to turn Face ID on",
+                "Ask for the passcode instead",
             ],
             about: &[
-                "Nobody sees what does not work yet",
+                "Nobody sees what does not work",
                 "One tap leads to the settings of the phone",
                 "Works on every phone, less private",
             ],

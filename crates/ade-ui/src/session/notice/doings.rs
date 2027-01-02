@@ -48,7 +48,7 @@ impl SessionView {
                 self.run_command(COMMANDS[0].text, cx);
             }
             Act::EditMessage => {
-                self.recall_older(window, cx);
+                self.brings_the_sent_one_back(window, cx);
                 self.focus_composer(window, cx);
             }
             Act::SendAgain => {

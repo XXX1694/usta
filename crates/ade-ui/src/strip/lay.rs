@@ -9,12 +9,14 @@ pub(super) struct Sizes {
     pub(super) more: Pixels,
     pub(super) name_least: Pixels,
     pub(super) name_most: Pixels,
+    pub(super) name_whole: Pixels,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Wish {
     pub(super) is_marked: bool,
     pub(super) name: Pixels,
+    pub(super) whole: Pixels,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -42,6 +44,11 @@ impl Sizes {
         self.before_a_name + wish.name.min(self.name_most)
     }
 
+    fn lacks(self, wish: &Wish) -> Pixels {
+        let whole = wish.whole.min(self.name_whole);
+        (self.before_a_name + whole - self.named(wish)).max(Pixels::ZERO)
+    }
+
     fn least_named(self) -> Pixels {
         self.before_a_name + self.name_least
     }
@@ -59,6 +66,29 @@ fn level(wants: &[Pixels], room: Pixels) -> Option<Pixels> {
         count -= 1;
     }
     None
+}
+
+fn grow(
+    sizes: Sizes,
+    wishes: &[Wish],
+    (open, others): (Option<usize>, &[usize]),
+    mut spare: Pixels,
+    names: &mut [Option<Pixels>],
+) {
+    if let Some(open) = open
+        && let Some(name) = names[open]
+        && name + sizes.before_a_name == sizes.named(&wishes[open])
+    {
+        let grows = sizes.lacks(&wishes[open]).min(spare);
+        names[open] = Some(name + grows);
+        spare -= grows;
+    }
+    let wants: Vec<Pixels> = others.iter().map(|at| sizes.lacks(&wishes[*at])).collect();
+    let shared = level(&wants, spare);
+    for (at, want) in others.iter().zip(wants) {
+        let grows = shared.map_or(want, |shared| want.min(shared));
+        names[*at] = names[*at].map(|name| name + grows);
+    }
 }
 
 impl Lay {
@@ -98,11 +128,17 @@ impl Lay {
                     }
                 }
             }
-            shared => {
+            Some(shared) => {
                 for (at, want) in others.into_iter().zip(wants) {
-                    let given = shared.map_or(want, |shared| want.min(shared));
-                    names[at] = Some(given - sizes.before_a_name);
+                    names[at] = Some(want.min(shared) - sizes.before_a_name);
                 }
+            }
+            None => {
+                for (at, want) in others.iter().zip(&wants) {
+                    names[*at] = Some(*want - sizes.before_a_name);
+                    left -= *want;
+                }
+                grow(sizes, wishes, (open, &others), left, &mut names);
             }
         }
         Self {
@@ -114,8 +150,8 @@ impl Lay {
 
     fn folded(room: Pixels, sizes: Sizes, wishes: &[Wish], chosen: Option<usize>) -> Self {
         let open = chosen.filter(|open| *open < wishes.len());
-        let named = open.map(|open| sizes.named(&wishes[open]));
         let alone = sizes.more + sizes.bare + sizes.mark;
+        let named = open.map(|open| sizes.named(&wishes[open]));
         let named = named.filter(|named| alone + *named <= room);
         let mut taken = sizes.more + named.unwrap_or_default();
         let mut shown: Vec<usize> = Vec::new();
@@ -158,12 +194,14 @@ mod tests {
         more: px(40.),
         name_least: px(44.),
         name_most: px(132.),
+        name_whole: px(360.),
     };
 
     fn wishes(names: &[f32]) -> Vec<Wish> {
         let wish = |name: &f32| Wish {
             is_marked: false,
             name: px(*name),
+            whole: px(*name),
         };
         names.iter().map(wish).collect()
     }
@@ -182,8 +220,16 @@ mod tests {
         let six = [100., 80., 120., 60., 90., 70.];
         let wide = lay(1200., &six, None);
         assert_eq!(widths(&wide), six, "every name whole");
+        let long = lay(1200., &[300.], Some(0));
+        assert_eq!(widths(&long), [300.], "with room a name is whole");
         let capped = lay(1200., &[400.], None);
-        assert_eq!(widths(&capped), [132.], "no name wider than the most");
+        assert_eq!(widths(&capped), [360.], "no name wider than the most");
+        let beside = lay(34. * 3. + 4. + 6. * 3. + 500., &[300., 300., 50.], Some(1));
+        assert_eq!(
+            widths(&beside),
+            [150., 300., 50.],
+            "the open one is whole first, the other long one takes what is left"
+        );
         let bare = 34. * 6. + 2. * 5.;
         let shared = lay(bare + 6. * 6. + 480., &six, None);
         let got = widths(&shared);
@@ -244,6 +290,7 @@ mod tests {
         let marked = |is_marked| Wish {
             is_marked,
             name: px(100.),
+            whole: px(100.),
         };
         let waits = [marked(true), marked(false), marked(true)];
         let with_marks = Lay::of(px(134.), SIZES, &waits, None);

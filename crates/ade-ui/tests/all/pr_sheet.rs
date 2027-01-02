@@ -3,15 +3,17 @@ use std::sync::Arc;
 
 use ade_core::forge::{Author, Note, Outcome, Pr, Standing, Thread};
 use ade_core::strangers::Strangers;
-use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, UserReply, time};
-use ade_ui::{Shell, ids};
+use ade_core::{BusEvent, BusRecv, BusSubscription, EventBus, TextSize, UserReply, time};
+use ade_ui::{Shell, ids, text_size};
+use ade_words::{Tongue, here};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{Entity, TestAppContext, VisualTestContext};
+use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
 
 use crate::support::forge::{Server, followed, followed_on, pr_42};
 use crate::support::review::{Desk, FILE};
 use crate::support::settings::click;
+use crate::support::wakeups::{UNTIL_IT_STANDS, pass};
 use crate::support::{frame, wait_until};
 
 const LOG: &str = "test\tflutter test\t2026-12-24T17:42:40.1Z Expected: 34\n\
@@ -110,6 +112,39 @@ fn without_edits_the_sheet_stands_open_with_the_failed_check_unfolded(cx: &mut T
     let asked = server.asked.lock().unwrap().clone();
     let logs = asked.iter().filter(|what| what.starts_with("log"));
     assert_eq!(logs.count(), 1, "one log is read once");
+}
+
+#[gpui_kit::test]
+fn a_heading_of_two_lines_stands_above_the_name(cx: &mut TestAppContext) {
+    let server = failing();
+    let (_desk, _shell, cx) = followed(cx, &server);
+    wait_for(cx, "Some tests failed.");
+    cx.simulate_resize(size(px(880.), px(684.)));
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        cx.update(|window, cx| {
+            text_size::follow(TextSize::nearest(130), cx);
+            window.refresh();
+        });
+        pass(UNTIL_IT_STANDS, cx);
+        let (heading, name) = cx.update(|window, _| {
+            let heading = window.find(ids::CHANGES_REVIEW).bounds();
+            let drawn = texts(window);
+            let mut on_it = drawn.iter();
+            let name = on_it.find(|text| {
+                text.text() == "Uneven splits" && text.path().contains(&ids::PR_SHEET.into())
+            });
+            (
+                heading,
+                name.expect("the name of the pull request").bounds(),
+            )
+        });
+        assert!(
+            heading.bottom() <= name.top(),
+            "{tongue:?}: {heading:?} {name:?}"
+        );
+    }
+    cx.update(|_, cx| text_size::follow(TextSize::default(), cx));
 }
 
 #[gpui_kit::test]

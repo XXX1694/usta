@@ -599,19 +599,19 @@ ru = "Живой поток этого эмулятора не отвечает"
 
 [connecting]
 en = "Connecting"
-ru = "Подключение"
+ru = "Подключение…"
 
 [booting]
 en = "Booting"
-ru = "Загружается"
+ru = "Загрузка…"
 
 [opening_the_screen]
 en = "Opening the screen"
-ru = "Открывается экран"
+ru = "Открытие экрана…"
 
 [first_picture_comes]
 en = "Waiting for the first picture"
-ru = "Сейчас придёт первая картинка"
+ru = "Ожидание первой картинки…"
 
 [simulator_was_shut_down]
 en = "The simulator was shut down."
@@ -744,7 +744,7 @@ ru = "Разрешите Usta камеру: для macOS экран iPhone на 
 
 [iphone_is_looked_for]
 en = "Looking for the screen of the iPhone"
-ru = "Ищу экран iPhone"
+ru = "Поиск экрана iPhone…"
 
 [iphone_no_access]
 en = "macOS does not let Usta see the screen of the iPhone. Allow the camera for Usta: System Settings, Privacy & Security, Camera."
@@ -764,7 +764,7 @@ ru = "Программа, которая показывает экран iPhone,
 
 [iphone_only_by_cable]
 en = "The screen of an iPhone is seen only over a cable. Run and the log work over Wi-Fi too."
-ru = "Экран iPhone виден только по кабелю. Запуск и журнал работают и по Wi-Fi."
+ru = "Экран iPhone виден только по кабелю. Запуск и лог работают и по Wi-Fi."
 
 [iphone_not_shown_here]
 en = "Usta cannot show the screen of an iPhone here."

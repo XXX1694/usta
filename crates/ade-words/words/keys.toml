@@ -3,8 +3,8 @@ en = "Search by name or keys"
 ru = "Поиск по названию или клавишам"
 
 [press_new]
-en = "Press new keys. Esc cancels, ⌫ removes."
-ru = "Нажмите новое. Esc отменит, ⌫ уберёт."
+en = "Press the keys. Esc cancels, ⌫ removes."
+ru = "Нажмите клавиши. Esc отменит, ⌫ уберёт."
 
 [add_a_held_key]
 en = "Add ⌘."

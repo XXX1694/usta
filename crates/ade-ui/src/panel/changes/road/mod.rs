@@ -18,13 +18,14 @@ pub(super) enum Stop {
 }
 
 impl Stop {
-    pub(super) fn name(self, kind: Kind) -> &'static str {
+    pub(super) fn name(self, kind: Kind, is_over: bool) -> &'static str {
         match (self, kind) {
             (Stop::Commit, _) => say::road::commit(),
             (Stop::Push, _) => say::road::push(),
             (Stop::Pr, Kind::GitHub) => say::road::pr(),
             (Stop::Pr, Kind::GitLab) => say::road::mr(),
-            (Stop::Merged, _) => say::road::merged(),
+            (Stop::Merged, _) if is_over => say::road::merged(),
+            (Stop::Merged, _) => say::road::merge(),
         }
     }
 }
@@ -69,8 +70,7 @@ impl Road {
         let stop = match foot.next {
             _ if !view.files.is_empty() => Some(Stop::Commit),
             _ if is_merged => None,
-            _ if is_closed || needs_you => Some(Stop::Pr),
-            _ if pr.is_some() => Some(Stop::Merged),
+            _ if pr.is_some() => Some(Stop::Pr),
             Some(Next::Get | Next::Push) => Some(Stop::Push),
             Some(Next::OpenPr | Next::Enter(_)) => Some(Stop::Pr),
             Some(Next::Merge) => Some(Stop::Merged),
@@ -114,7 +114,8 @@ impl Road {
     fn spoken(&self) -> String {
         let last = self.stops.len().saturating_sub(1);
         let place = self.at.min(last);
-        let name = self.stops.get(place).map(|stop| stop.name(self.kind));
+        let name = self.stops.get(place);
+        let name = name.map(|stop| stop.name(self.kind, self.is_over()));
         let name = name.unwrap_or_default();
         match self.is_over() {
             true => name.to_owned(),

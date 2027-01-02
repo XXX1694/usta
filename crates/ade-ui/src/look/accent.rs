@@ -42,6 +42,15 @@ pub fn name_of(place: Option<usize>) -> &'static str {
     ready.map_or_else(say::settings::your_own, |name| name())
 }
 
+pub(crate) fn sample(place: Option<usize>, look: &Look) -> Option<Hsla> {
+    let Some(place) = place else {
+        return Some(super::named(&look.id).unwrap_or(look).accent.mark);
+    };
+    let wanted = READY.get(place).and_then(|written| colour(written))?;
+    let shown = dyed(look, wanted).map(|dyed| dyed.accent.mark);
+    Some(shown.unwrap_or(wanted))
+}
+
 fn means_something(wanted: Shade, look: &Look) -> bool {
     let taken = [look.state.waits, look.state.failed].map(Shade::of);
     wanted.chroma > GREY && taken.iter().any(|taken| wanted.apart(*taken) < APART)

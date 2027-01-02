@@ -3,6 +3,7 @@ use std::path::PathBuf;
 use ade_core::{AgentKind, TaskSession, deeds};
 use ade_host::launch::{CLAUDE, CODEX, Conversation, Kit, OF_THE_SESSION, ToolKit, tab_line};
 use ade_terminal::Command;
+use ade_words as say;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Host<'a> {
@@ -65,16 +66,16 @@ impl Preset {
 
     pub fn label(self) -> &'static str {
         match self {
-            Preset::Shell => "Shell",
+            Preset::Shell => say::window::shell(),
             Preset::Claude => "Claude Code",
-            Preset::ClaudeContinue => "Claude Code, last conversation",
+            Preset::ClaudeContinue => say::window::claude_last_conversation(),
             Preset::Codex => "Codex",
         }
     }
 
     pub fn tab_name(self) -> &'static str {
         match self {
-            Preset::Shell => "Shell",
+            Preset::Shell => say::window::shell(),
             Preset::Claude | Preset::ClaudeContinue => "Claude Code",
             Preset::Codex => "Codex",
         }

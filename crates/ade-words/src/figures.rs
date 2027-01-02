@@ -88,6 +88,10 @@ fn tenths(tenths: u64, is_whole: bool) -> String {
     }
 }
 
+pub fn money(dollars: f64) -> String {
+    format!("{dollars:.2}").replace('.', units::decimal_point())
+}
+
 pub fn disk(bytes: u64) -> String {
     let of = |size: u64| tenths(bytes.saturating_mul(10) / size, false);
     match bytes {

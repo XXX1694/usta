@@ -1,15 +1,22 @@
 mod ground;
 
 use ade_words as say;
+use gpui_kit::assets::IconName;
 use gpui_kit::base::{Tab, Tabs};
+use gpui_kit::component::button::{Button, ButtonVariants as _};
+use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div, px};
+use gpui_kit::{
+    Anchor, App, Context, Div, ElementId, FontWeight, Hsla, Pixels, SharedString, Window, div, px,
+};
 
 use self::ground::Marked;
 use crate::agent_look::Sign;
+use crate::choice::menu_of;
 use crate::figures::count as rolled;
 use crate::fill;
+use crate::ids;
 use crate::team::measure::width_of;
 use crate::tokens::{Type, face, inner_ring, radius, size, space, toc::HOVERED};
 
@@ -20,6 +27,7 @@ pub struct Segment {
     missing: Option<&'static str>,
     signs: Vec<Sign>,
     about: SharedString,
+    is_put_away: bool,
 }
 
 impl Segment {
@@ -31,6 +39,7 @@ impl Segment {
             missing: None,
             signs: Vec::new(),
             about: SharedString::default(),
+            is_put_away: false,
         }
     }
 
@@ -82,22 +91,6 @@ impl Segment {
     }
 }
 
-pub fn fits_at_its_shortest(segments: &[Segment], room: Pixels, window: &Window, cx: &App) -> bool {
-    let words = segments.iter().map(|segment| {
-        let word = segment.shorter.as_ref().unwrap_or(&segment.label);
-        let signs = (size::DOT + space::S1) * segment.signs.len() as f32;
-        px(width_of(
-            word,
-            face::META.px(),
-            FontWeight::MEDIUM,
-            window,
-            cx,
-        )) + signs
-    });
-    let air = air_between(segments.len(), space::S1);
-    words.fold(air, |sum, word| sum + word) <= room
-}
-
 fn air_between(count: usize, pad: Pixels) -> Pixels {
     (pad * 2. + space::S1) * count.saturating_sub(1) as f32
 }
@@ -130,7 +123,7 @@ pub fn segmented_within(
     selected: usize,
     pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
     (window, cx): (&Window, &App),
-) -> Tabs {
+) -> Div {
     let mut segments: Vec<Segment> = segments.into_iter().collect();
     let fits = |segments: &[Segment], pad: Pixels| {
         let words = segments.iter().map(|segment| segment.width(window, cx));
@@ -144,13 +137,75 @@ pub fn segmented_within(
     if !fits(&segments, pad) {
         segments.iter_mut().for_each(|segment| segment.count = None);
     }
+    let names: Vec<SharedString> = segments.iter().map(|it| it.label.clone()).collect();
     if !fits(&segments, pad) {
         for segment in &mut segments {
             let shorter = segment.shorter.take();
             segment.label = shorter.unwrap_or_else(|| segment.label.clone());
         }
     }
-    track(id, segments, selected, Spread::Content(pad), pick, cx).flex_none()
+    let mut away = Vec::new();
+    if !fits(&segments, pad) {
+        let widths: Vec<Pixels> = segments.iter().map(|it| it.width(window, cx)).collect();
+        let beside = pad + space::S1 + size::ROW_SM.px();
+        let shown = shown_of(&widths, selected, room - beside, pad);
+        for (at, (segment, shown)) in segments.iter_mut().zip(shown).enumerate() {
+            segment.is_put_away = !shown;
+            if !shown {
+                away.push((at, names[at].clone()));
+            }
+        }
+    }
+    let more = (!away.is_empty()).then(|| put_away(away, pick.clone(), pad, cx));
+    let row = track(id, segments, selected, Spread::Content(pad), pick, cx).flex_none();
+    h_flex().flex_none().child(row).children(more)
+}
+
+fn shown_of(widths: &[Pixels], selected: usize, room: Pixels, pad: Pixels) -> Vec<bool> {
+    let mut shown = vec![false; widths.len()];
+    let mut taken = Pixels::ZERO;
+    if let Some((kept, width)) = shown.get_mut(selected).zip(widths.get(selected)) {
+        *kept = true;
+        taken = *width;
+    }
+    for (at, width) in widths.iter().enumerate() {
+        if at == selected {
+            continue;
+        }
+        let wider = taken + pad * 2. + space::S1 + *width;
+        if wider > room {
+            break;
+        }
+        shown[at] = true;
+        taken = wider;
+    }
+    shown
+}
+
+fn put_away(
+    away: Vec<(usize, SharedString)>,
+    pick: impl Fn(&usize, &mut Window, &mut App) + Clone + 'static,
+    pad: Pixels,
+    cx: &App,
+) -> Div {
+    let button = Button::new(ids::PANEL_TABS_MORE)
+        .ghost()
+        .flex_none()
+        .w(size::ROW_SM)
+        .h(size::ROW_SM)
+        .icon(IconName::Ellipsis)
+        .text_color(cx.theme().muted_foreground)
+        .tooltip(say::next::more())
+        .accessibility_label(say::next::more());
+    let build = move |menu: PopupMenu, _: &mut Window, _: &mut Context<PopupMenu>| {
+        away.iter().fold(menu, |menu, (at, name)| {
+            let (at, pick) = (*at, pick.clone());
+            let item = PopupMenuItem::new(name.clone());
+            menu.item(item.on_click(move |_, window, cx| pick(&at, window, cx)))
+        })
+    };
+    let opens = menu_of(ids::PANEL_TABS_MORE, button, Anchor::TopRight, build);
+    div().flex_none().ml(pad + space::S1).child(opens)
 }
 
 pub fn segmented_lane(
@@ -196,59 +251,85 @@ fn track(
         .mx(-pad)
         .gap(space::S1)
         .child(ground)
-        .children(segments.into_iter().enumerate().map(|(at, segment)| {
-            let pick = pick.clone();
-            let focus = focus.clone();
-            let missing = segment.missing.is_some();
-            let chosen = at == selected;
-            let figure = segment.figure(id);
-            Tab::new(at)
-                .selected(chosen)
-                .disabled(missing)
-                .set_position(at + 1, count)
-                .accessibility_label(segment.spoken())
-                .on_click(move |_, window, cx| pick(&at, window, cx))
-                .when(spread == Spread::Lane, |tab| tab.flex_auto())
-                .h_full()
-                .relative()
-                .px(pad)
-                .rounded(radius::MD)
-                .text_color(if missing { idle } else { quiet })
-                .when(!missing, |tab| {
-                    tab.hover(move |tab| {
-                        let tab = tab.text_color(bright);
-                        match chosen {
-                            true => tab,
-                            false => tab.bg(hover.opacity(HOVERED)),
-                        }
-                    })
-                })
-                .when(!missing && !chosen, |tab| {
-                    tab.active(move |tab| tab.bg(pressed))
-                })
-                .focus_visible(move |tab| tab.shadow(focus.clone()))
-                .styles(move |styles| styles.selected(move |tab| tab.text_color(bright)))
-                .child(
-                    h_flex()
-                        .gap(space::S1)
-                        .type_meta()
-                        .whitespace_nowrap()
-                        .font_medium()
-                        .child(segment.label)
-                        .children(segment.signs.into_iter().map(|sign| sign.mark(size::DOT)))
-                        .children(segment.count.map(|(count, color)| {
-                            div()
-                                .tabular()
-                                .font_normal()
-                                .text_color(color)
-                                .child(rolled(figure, count))
-                        }))
-                        .children(
-                            segment
-                                .missing
-                                .map(|why| div().type_caption().font_normal().child(why)),
-                        ),
-                )
-                .when(chosen, |tab| tab.child(marked.place()))
-        }))
+        .children(
+            segments
+                .into_iter()
+                .enumerate()
+                .filter(|(_, it)| !it.is_put_away)
+                .map(|(at, segment)| {
+                    let pick = pick.clone();
+                    let focus = focus.clone();
+                    let missing = segment.missing.is_some();
+                    let chosen = at == selected;
+                    let figure = segment.figure(id);
+                    Tab::new(at)
+                        .selected(chosen)
+                        .disabled(missing)
+                        .set_position(at + 1, count)
+                        .accessibility_label(segment.spoken())
+                        .on_click(move |_, window, cx| pick(&at, window, cx))
+                        .when(spread == Spread::Lane, |tab| tab.flex_auto())
+                        .h_full()
+                        .relative()
+                        .px(pad)
+                        .rounded(radius::MD)
+                        .text_color(if missing { idle } else { quiet })
+                        .when(!missing, |tab| {
+                            tab.hover(move |tab| {
+                                let tab = tab.text_color(bright);
+                                match chosen {
+                                    true => tab,
+                                    false => tab.bg(hover.opacity(HOVERED)),
+                                }
+                            })
+                        })
+                        .when(!missing && !chosen, |tab| {
+                            tab.active(move |tab| tab.bg(pressed))
+                        })
+                        .focus_visible(move |tab| tab.shadow(focus.clone()))
+                        .styles(move |styles| styles.selected(move |tab| tab.text_color(bright)))
+                        .child(
+                            h_flex()
+                                .gap(space::S1)
+                                .type_meta()
+                                .whitespace_nowrap()
+                                .font_medium()
+                                .child(segment.label)
+                                .children(
+                                    segment.signs.into_iter().map(|sign| sign.mark(size::DOT)),
+                                )
+                                .children(segment.count.map(|(count, color)| {
+                                    div()
+                                        .tabular()
+                                        .font_normal()
+                                        .text_color(color)
+                                        .child(rolled(figure, count))
+                                }))
+                                .children(
+                                    segment
+                                        .missing
+                                        .map(|why| div().type_caption().font_normal().child(why)),
+                                ),
+                        )
+                        .when(chosen, |tab| tab.child(marked.place()))
+                }),
+        )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(selected: usize, room: f32) -> Vec<bool> {
+        let widths = [px(40.), px(60.), px(50.), px(30.)];
+        shown_of(&widths, selected, px(room), px(4.))
+    }
+
+    #[test]
+    fn what_does_not_fit_is_put_away_and_the_chosen_tab_never_is() {
+        assert_eq!(shown(0, 220.), [true, true, true, true]);
+        assert_eq!(shown(0, 180.), [true, true, true, false]);
+        assert_eq!(shown(3, 180.), [true, true, false, true]);
+        assert_eq!(shown(2, 60.), [false, false, true, false]);
+    }
 }

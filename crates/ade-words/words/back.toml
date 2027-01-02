@@ -22,7 +22,7 @@ ru = "Вернуться к {at}?"
 
 [comparing]
 en = "Comparing files…"
-ru = "Сравнивает файлы…"
+ru = "Сравнение файлов…"
 
 [could_not_compare]
 en = "The files could not be compared"
@@ -58,9 +58,13 @@ with = ["n"]
 en = "{n} more"
 ru = "Ещё {n}"
 
+[more_below]
+en = "More files below"
+ru = "Ниже ещё файлы"
+
 [too_large]
 en = "too large"
-ru = "большой"
+ru = "слишком большой"
 
 [ignored]
 en = "ignored by git"
@@ -105,16 +109,20 @@ ru = "Файлы за это время изменились, посмотрит
 
 [nothing_changed]
 with = ["at"]
-en = "Nothing has changed since {at}."
-ru = "С {at} ничего не изменилось."
+en = "Nothing has changed since {at}"
+ru = "С {at} ничего не изменилось"
 
 [keep_mine]
 en = "Go back, keep mine"
 ru = "Вернуть, кроме моих"
 
 [with_mine]
-en = "Go back with mine too"
-ru = "Вернуть всё"
+en = "Go back, undo mine too"
+ru = "Вернуть всё, убрав мои правки"
+
+[mine_alone]
+en = "Undo my edits"
+ru = "Убрать мои правки"
 
 [with_mine_hint]
 en = "Your text is kept. Undo brings it back."
@@ -137,18 +145,13 @@ en = "Stop the agent first"
 ru = "Сначала остановите агента"
 
 [goes]
-en = "Going back"
-ru = "Возвращает"
-
-[went]
-with = ["at"]
-en = "Files are back to {at}."
-ru = "Файлы такие, как в {at}."
+en = "Going back…"
+ru = "Возврат файлов…"
 
 [mine_left]
 with = ["n"]
-en = "Yours are kept: {n}."
-ru = "Ваши целы: {n}."
+en = "Your edits are kept: {n}"
+ru = "Ваши правки целы: {n}"
 
 [before_the_return]
 en = "Before the files went back"
@@ -161,6 +164,10 @@ ru = "Возврат"
 [undo]
 en = "Undo"
 ru = "Отменить"
+
+[undo_the_return]
+en = "Undo the return"
+ru = "Отменить возврат"
 
 [some_failed]
 with = ["n"]

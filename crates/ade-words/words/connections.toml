@@ -9,12 +9,12 @@ ru = "Ещё не проверяли в {project}"
 
 [checked_in]
 with = ["project", "time"]
-en = "Checked in {project} at {time}"
-ru = "Проверено в {project} в {time}"
+en = "{project} · checked at {time}"
+ru = "{project} · проверено в {time}"
 
 [no_projects_yet]
 en = "No projects yet"
-ru = "Проектов пока нет"
+ru = "Проектов ещё нет"
 
 [starts_the_servers]
 en = "Starts this project’s MCP servers"
@@ -30,7 +30,7 @@ ru = "Проверить ещё раз"
 
 [checking]
 en = "Checking…"
-ru = "Проверяет…"
+ru = "Проверка…"
 
 [not_checked]
 en = "not checked"
@@ -91,7 +91,7 @@ ru = "{program} нет на этом Mac"
 
 [is_not_running]
 en = "Not running"
-ru = "Не запущен"
+ru = "Не запущено"
 
 [no_network]
 en = "No network"
@@ -173,8 +173,8 @@ en = "Done. Check to see the new state."
 ru = "Готово. Проверьте, чтобы увидеть новое состояние."
 
 [it_did_not_work]
-en = "The command did not finish. What it said is above."
-ru = "Команда не закончилась. Что она сказала, видно выше."
+en = "The command failed. What it said is above."
+ru = "Команда не удалась. Что она сказала, видно выше."
 
 [go_on_in_the_terminal]
 en = "Go on in the terminal below."
@@ -224,7 +224,7 @@ ru = "{state} · {opens}"
 
 [built_in]
 en = "Built in"
-ru = "Встроен"
+ru = "Встроено"
 
 [from_the_project]
 en = "from the project"
@@ -275,7 +275,7 @@ ru = "≈ {n} токенов"
 
 [no_tools]
 en = "Connected, but it offers no tools"
-ru = "Подключён, но инструментов не даёт"
+ru = "Подключено, но инструментов не даёт"
 
 [tools_are_not_available]
 en = "The list of tools is not available"

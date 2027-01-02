@@ -148,7 +148,7 @@ pub(in super::super) fn block(
     let mut heads = forms.map(|form| told::head(&named, *form));
     let head = heads
         .find(|head| fits(head, room, window, cx))
-        .unwrap_or_else(|| told::head(&named, Form::Least));
+        .unwrap_or_else(|| told::head(&named, Form::Unnamed));
     let spoken = match is_sure {
         true => told::spoken(&named),
         false => told::head(&named, Form::Counts).in_words(),

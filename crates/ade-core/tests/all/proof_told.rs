@@ -164,7 +164,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Failed,
             "Tests failed. Analyze passed.",
-            "Тесты не прошли. Analyze: прошло.",
+            "Тесты не прошли. Analyze: прошла.",
         ),
         case(
             vec![edit(1, "a.rs"), looked(2, "check_failed")],
@@ -192,7 +192,7 @@ fn cases() -> Vec<Case> {
             vec![edit(1, "a.rs"), ran(2, "cargo clippy -p shop", 0)],
             Tone::Open,
             "Part of the code check passed. The rest was not run.",
-            "Часть проверки кода: прошло. Остальное не запускали.",
+            "Часть проверки кода: прошла. Остальное не запускали.",
         ),
         case(
             vec![
@@ -229,7 +229,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Open,
             "Code check passed. Not run since the last change: tests.",
-            "Проверка кода: прошло. После последней правки не запускали: тесты.",
+            "Проверка кода: прошла. После последней правки не запускали: тесты.",
         ),
         case(
             vec![
@@ -272,7 +272,7 @@ fn cases() -> Vec<Case> {
             ],
             Tone::Failed,
             "Npm test failed. Tests passed.",
-            "Npm test: не прошло. Тесты прошли.",
+            "Npm test: не прошла. Тесты прошли.",
         ),
         case(
             vec![

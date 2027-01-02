@@ -13,9 +13,9 @@ use super::tile::{
 };
 use super::{Piece, Stands};
 use crate::carried::{Failed, Kind};
-use crate::glass::name_of_an_element;
+use crate::glass::{is_a_look, name_of_an_element};
 use crate::pulse::in_time;
-use crate::tokens::{motion as timing, share};
+use crate::tokens::{motion as timing, share, shelf as shape};
 use crate::widgets::row_icon;
 
 pub(super) struct Shown {
@@ -147,8 +147,15 @@ fn here(path: &Path, known: Option<&Face>, window: &Window, cx: &App) -> Shown {
             if let Some(element) = &seen.element {
                 let words = name_of_an_element(element);
                 let spoken = format!("{}, {}", words.0, words.1);
-                let words = (short(&words.0), words.1);
+                let is_whole = is_a_look(element);
+                let words = match is_whole {
+                    true => words,
+                    false => (short(&words.0), words.1),
+                };
                 let mut shown = Shown::new(square, spoken.clone()).saying(words, window);
+                if is_whole {
+                    shown.room = shown.room.map(|room| room.min(shape::LANDING.px()));
+                }
                 shown.hint = Some(spoken.into());
                 shown.words_come = words_after(path, window, cx);
                 return shown;

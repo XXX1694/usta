@@ -3,6 +3,7 @@ use gpui_kit::ElementId;
 
 pub const VARIANTS_PAGE: &str = "variants-page";
 pub const VARIANTS_SCROLL: &str = "variants-scroll";
+pub const VARIANTS_NAMES: &str = "variants-names";
 pub const VARIANTS_BACK: &str = "variants-back";
 pub const VARIANTS_PAIR: &str = "variants-pair";
 pub const VARIANTS_MORE: &str = "variants-more";

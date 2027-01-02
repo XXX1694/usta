@@ -14,7 +14,6 @@ use crate::ids;
 use crate::page::Aside;
 use crate::toasts::{self, Toast};
 use crate::tokens::press;
-use crate::widgets::Idle as _;
 use crate::words::Words as _;
 
 const NOTHING: &str = "nothing-to-take-out";
@@ -55,17 +54,23 @@ fn ask_to_leave(cockpit: Entity<Cockpit>, farewell: Farewell, window: &mut Windo
 }
 
 pub(super) fn projects(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> Isle {
-    let count = cockpit.read(cx).projects_to_leave();
+    let rows = [own_lines(cockpit, cx)]
+        .into_iter()
+        .chain(taken_out(cockpit, cx))
+        .chain(trusted::rows(cockpit, window, cx));
+    Isle::of(Chapter::Projects, rows)
+}
+
+fn own_lines(cockpit: &Entity<Cockpit>, cx: &App) -> Line {
+    if cockpit.read(cx).projects_to_leave() == 0 {
+        let none = say::settings::nothing_to_take_out();
+        return Line::quiet(ids::SETTINGS_NO_LINES, none, cx);
+    }
     let target = cockpit.clone();
     let leave = Button::new(ids::SETTINGS_LEAVE)
-        .label(if count == 0 {
-            say::settings::nowhere()
-        } else {
-            say::settings::remove()
-        })
+        .label(say::settings::remove())
         .word(cx.theme().foreground, cx)
         .mr(-press::PAD)
-        .idle(cx, count == 0)
         .on_click(move |_, window, cx| {
             let cockpit = target.clone();
             let looked = cockpit.read(cx).what_leaving_does(cx);
@@ -76,20 +81,7 @@ pub(super) fn projects(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut 
             });
             asks.detach();
         });
-    let own_lines = Line::setting(
-        say::settings::own_lines,
-        Aside {
-            regret: Some(say::settings::stay_out_after().into()),
-            told: None,
-        },
-        leave,
-        cx,
-    );
-    let rows = [own_lines]
-        .into_iter()
-        .chain(taken_out(cockpit, cx))
-        .chain(trusted::rows(cockpit, window, cx));
-    Isle::of(Chapter::Projects, rows)
+    Line::setting(say::settings::own_lines, Aside::default(), leave, cx)
 }
 
 fn taken_out(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Line> {

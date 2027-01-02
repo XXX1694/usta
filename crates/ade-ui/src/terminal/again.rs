@@ -1,3 +1,4 @@
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use ade_core::time;
@@ -10,6 +11,20 @@ use super::{Link, TerminalView, palette};
 use crate::terminals::Seat;
 
 const AT_ONCE: TimeDelta = TimeDelta::seconds(2);
+
+pub(super) struct Failure {
+    pub(super) reason: String,
+    pub(super) missing: Option<PathBuf>,
+}
+
+impl Failure {
+    fn of(reason: String, folder: Option<PathBuf>) -> Self {
+        Self {
+            reason,
+            missing: folder.filter(|folder| !folder.is_dir()),
+        }
+    }
+}
 
 struct NotShown {
     terminal: Option<Terminal>,
@@ -40,13 +55,15 @@ impl TerminalView {
     pub(super) fn pump(seat: Seat, options: SpawnOptions, cx: &mut Context<Self>) -> Task<()> {
         let spawn = cx.background_spawn(async move {
             let (is_ours, host) = (!seat.was_found(), seat.host());
-            let (terminal, events) = seat.opens(options).await?;
+            let folder = options.working_directory.clone();
+            let opened = seat.opens(options).await;
+            let (terminal, events) = opened.map_err(|reason| Failure::of(reason, folder))?;
             let terminal = NotShown {
                 terminal: Some(terminal),
                 is_ours,
                 host,
             };
-            Ok::<_, String>((terminal, events))
+            Ok::<_, Failure>((terminal, events))
         });
         cx.spawn(async move |this, cx| {
             let (mut terminal, mut events) = match spawn.await {

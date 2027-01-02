@@ -1,4 +1,4 @@
-use std::cell::Cell;
+use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -7,7 +7,7 @@ use gpui_kit::component::scroll::ScrollableElement as _;
 use gpui_kit::component::v_flex;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
+    AnyElement, App, Bounds, Context, Div, MouseButton, MouseDownEvent, Pixels, ScrollHandle,
     TestSupportExt, Window, div, relative,
 };
 
@@ -35,10 +35,14 @@ pub(super) enum Part {
     Acts,
 }
 
+pub(super) type Drawn = Vec<(Part, Bounds<Pixels>)>;
+
 #[derive(Default)]
 pub(super) struct Sight {
     pub(super) wanted: Rc<Cell<Option<Part>>>,
     pub(super) still_grows: Rc<Cell<bool>>,
+    pub(super) drawn: Rc<RefCell<Drawn>>,
+    pub(super) cut: Rc<Cell<Option<Part>>>,
     held: Option<Part>,
 }
 
@@ -196,6 +200,7 @@ impl SessionView {
             .flex_shrink_1()
             .min_h_0()
             .child(asked_here)
+            .child(self.ends_on_a_whole_part(cx))
             .vertical_scrollbar(rolls)
             .into_any_element()
     }
@@ -215,13 +220,14 @@ impl SessionView {
             false => Stands::Alone,
         };
         let (field, lit) = composer::composer(self, session, stands, window, cx);
-        let side_sheet = self.side_sheet(session, sheet, window, cx);
+        let gap = island::gap(window.viewport_size().width);
+        let above = self.foot_of_the_chat() + gap;
+        let side_sheet = self.side_sheet(session, (sheet, above), window, cx);
         let beneath = match is_asked {
             true => surface::beneath_what_waits(ids::WAITING_CARD, radius::PANE, true, cx),
             false => surface::beneath_a_field(ids::ISLAND_FIELD, lit, cx),
         };
         let beneath = self.beside.stretch.beyond(beneath);
-        let gap = island::gap(window.viewport_size().width);
         let ends_here = side_sheet.is_none();
         let field = sheet
             .row(None, field)

@@ -23,6 +23,8 @@ use crate::tokens::{Type, size, space, width};
 use crate::week::{self, AnswerTold, Told};
 use crate::words::Words as _;
 
+mod table;
+
 const COPIED_KEY: &str = "week-copied";
 const NOT_FORGOTTEN_KEY: &str = "week-not-forgotten";
 
@@ -60,7 +62,7 @@ impl Read {
 
 enum Known {
     Reading,
-    Read(Read),
+    Read(Box<Read>),
     Failed,
 }
 
@@ -75,10 +77,10 @@ impl Kept {
         let this = Week::of(time::now(), &Local);
         let read = cx.background_spawn(async move {
             let Some(store) = store else {
-                return Known::Read(Read::of(Vec::new(), Vec::new(), this));
+                return Known::Read(Box::new(Read::of(Vec::new(), Vec::new(), this)));
             };
             match (store.opened_by_week(), store.answers_of_the_weeks()) {
-                (Ok(opened), Ok(answers)) => Known::Read(Read::of(opened, answers, this)),
+                (Ok(opened), Ok(answers)) => Known::Read(Box::new(Read::of(opened, answers, this))),
                 (Err(error), _) | (_, Err(error)) => {
                     tracing::warn!(%error, "what the week holds is not known");
                     Known::Failed
@@ -102,7 +104,7 @@ impl Kept {
         let known = std::mem::replace(&mut self.known, Known::Reading);
         self.known = match known {
             Known::Read(read) if read.told.this != this => {
-                Known::Read(Read::of(read.opened, read.answers, this))
+                Known::Read(Box::new(Read::of(read.opened, read.answers, this)))
             }
             known => known,
         };
@@ -111,7 +113,7 @@ impl Kept {
     fn has_forgotten(&mut self, forgotten: &WeekAsk) {
         let known = std::mem::replace(&mut self.known, Known::Reading);
         self.known = match known {
-            Known::Read(read) => Known::Read(read.without(forgotten)),
+            Known::Read(read) => Known::Read(Box::new(read.without(forgotten))),
             known => known,
         };
     }
@@ -187,8 +189,8 @@ fn counts(chosen: &Prefs, forgets: Option<Button>, cx: &App) -> Line {
         |prefs, on| prefs.counts_what_opens = on,
     ));
     let stays = Aside {
-        regret: Some(week::what_is_counted().into()),
-        told: None,
+        regret: Some(say::week::numbers_stay().into()),
+        told: Some(week::what_is_counted().into()),
     };
     Line::setting(say::week::count_what_i_open, stays, counts, cx)
 }
@@ -201,17 +203,13 @@ fn asks(chosen: &Prefs, cx: &App) -> Line {
         |prefs, on| prefs.asks_what_was_in_the_way = on,
     );
     let when = Aside {
-        regret: Some(say::week::asks_when(KEPT_ANSWERS).into()),
-        told: None,
+        regret: Some(say::week::answers_stay().into()),
+        told: Some(say::week::asks_when(KEPT_ANSWERS).into()),
     };
     Line::setting(say::week::ask_me, when, asks, cx)
 }
 
 fn opened(told: &Told, cx: &App) -> Line {
-    let rows = told.weeks.iter().map(|week| {
-        let id = ids::opened_in_week(week.key.clone());
-        row(id, &week.name, &week.opened, cx).test_support()
-    });
     let copy = copies(
         ids::SETTINGS_COPY_OPENED,
         say::week::copy_the_numbers(),
@@ -222,9 +220,30 @@ fn opened(told: &Told, cx: &App) -> Line {
     let drawn = v_flex()
         .id(ids::SETTINGS_OPENED)
         .aria_label(told.opened.clone())
-        .children(rows)
-        .child(foot().child(copy));
+        .py(space::S2)
+        .child(table::of(told, cx))
+        .child(foot().pt(space::S2).child(copy));
     Line::sought_as(told.opened_sought.clone(), drawn)
+}
+
+fn forgets_numbers(kept: &Entity<Kept>, cockpit: &Entity<Cockpit>, cx: &App) -> Button {
+    let (kept, cockpit) = (kept.clone(), cockpit.clone());
+    Button::new(ids::SETTINGS_FORGET_OPENED)
+        .label(say::week::forget_the_numbers())
+        .word(cx.theme().muted_foreground, cx)
+        .on_click(move |_, window, cx| {
+            let question = Question {
+                title: say::week::forget_all_numbers().into(),
+                note: say::week::numbers_leave_for_good().into(),
+                answer: say::settings::forget(),
+                weight: Weight::Destructive,
+            };
+            let (kept, cockpit) = (kept.clone(), cockpit.clone());
+            ask_out_of_the_blue(question, window, cx, move |window, cx| {
+                let ask = WeekAsk::ForgetOpened;
+                kept.update(cx, |kept, cx| kept.forgets(ask, &cockpit, window, cx));
+            });
+        })
 }
 
 fn forgets_one(
@@ -308,16 +327,8 @@ pub(super) fn here(
     };
     let failed = matches!(known, Known::Failed);
     let has_weeks = told.is_some_and(|told| !told.weeks.is_empty());
-    let forgets = (!chosen.counts_what_opens && has_weeks).then(|| {
-        let (kept, cockpit) = (kept.clone(), cockpit.clone());
-        Button::new(ids::SETTINGS_FORGET_OPENED)
-            .label(say::week::forget_the_numbers())
-            .word(cx.theme().muted_foreground, cx)
-            .on_click(move |_, window, cx| {
-                let ask = WeekAsk::ForgetOpened;
-                kept.update(cx, |kept, cx| kept.forgets(ask, &cockpit, window, cx));
-            })
-    });
+    let forgets =
+        (!chosen.counts_what_opens && has_weeks).then(|| forgets_numbers(&kept, cockpit, cx));
     let numbers = match told.filter(|_| has_weeks) {
         Some(told) => opened(told, cx),
         None if failed => Line::quiet(ids::SETTINGS_OPENED, say::week::not_read(), cx),

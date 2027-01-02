@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use ade_project::KitKind;
 use ade_project::knowledge::{Owner, memory};
 use ade_ui::cockpit::Person;
 use ade_ui::ids;
@@ -157,7 +158,11 @@ fn everything_a_session_knows_stands_in_one_place_with_its_weight(cx: &mut TestA
 
     reader.press("Agents", cx);
     assert!(reader.line("tester", cx).is_inside);
-    cx.update(|window, _| assert!(window.try_find(ids::KIT_NEW).is_some()));
+    cx.update(|window, _| {
+        assert!(window.try_find(ids::kit_new(KitKind::Agent)).is_some());
+        assert!(window.try_find(ids::kit_new(KitKind::Skill)).is_none());
+        assert!(window.try_find(ids::KIT_IMPORT).is_none());
+    });
     reader.unfold(Fold::Usta, cx);
     assert!(
         reader

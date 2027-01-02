@@ -28,6 +28,7 @@ impl SessionView {
             } => {
                 let open = Button::new(ids::permission_action(card, "whole"));
                 let held = seen.held(card)?;
+                let held = (held, held.takes_keys());
                 let body = body(card, tool, asked.as_ref(), detail, held, (open, true), cx);
                 self.last_title(event, tool, cx).child(body)
             }

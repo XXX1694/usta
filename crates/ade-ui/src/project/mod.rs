@@ -13,6 +13,7 @@ mod logs;
 mod lost;
 mod model;
 mod run;
+mod unfolded;
 mod worktrees;
 
 use std::collections::HashMap;
@@ -55,7 +56,7 @@ impl ProjectTab {
 
     pub fn label(self) -> &'static str {
         match self {
-            ProjectTab::Run => say::project::run_it(),
+            ProjectTab::Run => say::project::run_tab(),
             ProjectTab::Checks => say::project::checks(),
             ProjectTab::Scenarios => say::project::scenarios(),
             ProjectTab::Kit => say::knowledge::title(),
@@ -90,6 +91,7 @@ pub struct ProjectView {
     parked: HashMap<ProjectId, Forms>,
     scroll: ScrollHandle,
     told_of: Option<ProjectId>,
+    copies: unfolded::Unfolded,
     _observers: [Subscription; 3],
 }
 
@@ -119,6 +121,7 @@ impl ProjectView {
             parked: HashMap::new(),
             scroll: ScrollHandle::new(),
             told_of: None,
+            copies: unfolded::Unfolded::default(),
             _observers: observers,
         }
     }
@@ -284,7 +287,7 @@ impl Render for ProjectView {
                 board::saved(&self.cockpit, place, leaf, cx)
             }
             ProjectTab::Kit => kit::kit_tab(self, id, &setup, leaf, cx),
-            ProjectTab::Worktrees => worktrees::worktrees_tab(self, id, &setup, leaf, cx),
+            ProjectTab::Worktrees => worktrees::worktrees_tab((self, window), id, &setup, leaf, cx),
         };
         let danger = cx.theme().danger;
         let quiet_ink = cx.theme().muted_foreground;
@@ -310,7 +313,10 @@ impl Render for ProjectView {
             .clone()
             .filter(|_| broken.is_none())
             .map(|problem| page::remark(leaf, ids::PROJECT_PROBLEM, problem, danger));
-        let what_came = self.what_came(&project, leaf, cx);
+        let what_came = match self.tab {
+            ProjectTab::Run => self.what_came(&project, leaf, cx),
+            _ => None,
+        };
         let stays_out = self.stays_out(id, leaf, cx);
         let view = self.cockpit.read(cx);
         let fault = view.fault_of_project(id).or(broken);

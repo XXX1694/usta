@@ -72,13 +72,6 @@ impl KitFields {
     }
 }
 
-pub(super) fn kind_title(kind: KitKind) -> &'static str {
-    match kind {
-        KitKind::Agent => say::project::agent(),
-        KitKind::Skill => say::project::skill(),
-    }
-}
-
 impl ProjectView {
     pub fn add_from_library(
         &mut self,
@@ -157,6 +150,7 @@ fn missing_agents(setup: &ProjectSetup) -> Vec<String> {
 
 fn library_menu(
     project: ProjectId,
+    kind: KitKind,
     setup: &ProjectSetup,
     cx: &Context<ProjectView>,
 ) -> impl IntoElement {
@@ -164,10 +158,10 @@ fn library_menu(
     let offered: Vec<KitItem> = setup
         .library
         .iter()
-        .filter(|item| !setup.in_project(item.kind, &item.name))
+        .filter(|item| item.kind == kind && !setup.in_project(item.kind, &item.name))
         .cloned()
         .collect();
-    Button::new(ids::KIT_ADD)
+    Button::new(ids::kit_add(kind))
         .label(say::project::add_from_library())
         .word(cx.theme().foreground, cx)
         .opens(cx)
@@ -176,39 +170,29 @@ fn library_menu(
                 return menu.item(PopupMenuItem::new(say::project::all_of_it_is()).disabled(true));
             }
             offered.iter().fold(menu, |menu, item| {
-                let (view, kind, name) = (view.clone(), item.kind, item.name.clone());
+                let (view, name) = (view.clone(), item.name.clone());
                 menu.item(
-                    PopupMenuItem::new(format!("{} · {}", item.name, kind.label())).on_click(
-                        move |_, _, cx| {
-                            let name = name.clone();
-                            view.update(cx, |this, cx| {
-                                this.add_from_library(project, kind, name, cx);
-                            })
-                            .ok();
-                        },
-                    ),
+                    PopupMenuItem::new(item.name.clone()).on_click(move |_, _, cx| {
+                        let name = name.clone();
+                        view.update(cx, |this, cx| {
+                            this.add_from_library(project, kind, name, cx);
+                        })
+                        .ok();
+                    }),
                 )
             })
         })
 }
 
-fn new_menu(cx: &Context<ProjectView>) -> impl IntoElement {
-    let view = cx.weak_entity();
-    Button::new(ids::KIT_NEW)
-        .label(say::project::new())
+fn new_button(kind: KitKind, cx: &Context<ProjectView>) -> Button {
+    let label = match kind {
+        KitKind::Agent => say::project::new_agent(),
+        KitKind::Skill => say::project::new_skill(),
+    };
+    Button::new(ids::kit_new(kind))
+        .label(label)
         .word(cx.theme().foreground, cx)
-        .opens(cx)
-        .dropdown_menu(move |menu, _, _| {
-            KitKind::ALL.iter().fold(menu, |menu, kind| {
-                let (view, kind) = (view.clone(), *kind);
-                menu.item(
-                    PopupMenuItem::new(kind_title(kind)).on_click(move |_, window, cx| {
-                        view.update(cx, |this, cx| this.new_kit_item(kind, window, cx))
-                            .ok();
-                    }),
-                )
-            })
-        })
+        .on_click(cx.listener(move |this, _, window, cx| this.new_kit_item(kind, window, cx)))
 }
 
 pub(super) fn suggested(
@@ -246,18 +230,24 @@ pub(super) fn suggested(
     )
 }
 
-pub(super) fn tools(project: ProjectId, setup: &ProjectSetup, cx: &Context<ProjectView>) -> Div {
+pub(super) fn tools(
+    project: ProjectId,
+    kind: KitKind,
+    setup: &ProjectSetup,
+    cx: &Context<ProjectView>,
+) -> Div {
+    let import = (kind == KitKind::Skill).then(|| {
+        Button::new(ids::KIT_IMPORT)
+            .label(say::project::import_prompts_dots())
+            .word(cx.theme().foreground, cx)
+            .on_click(cx.listener(move |this, _, window, cx| {
+                this.pick_prompts(window, cx);
+            }))
+    });
     h_flex()
-        .child(new_menu(cx))
-        .child(library_menu(project, setup, cx))
-        .child(
-            Button::new(ids::KIT_IMPORT)
-                .label(say::project::import_prompts_dots())
-                .word(cx.theme().foreground, cx)
-                .on_click(cx.listener(move |this, _, window, cx| {
-                    this.pick_prompts(window, cx);
-                })),
-        )
+        .child(new_button(kind, cx))
+        .child(library_menu(project, kind, setup, cx))
+        .children(import)
 }
 
 pub(super) fn kit_tab(

@@ -18,6 +18,7 @@ use super::scale::{Lanes, Scale};
 use super::score;
 use super::who::Cast;
 use super::words::urgent;
+use crate::glance::glance;
 use crate::ids;
 use crate::motion::{entering_in, now};
 use crate::tokens::motion::WORDS_COME;
@@ -116,6 +117,8 @@ impl TeamView {
             None => Seen::Live(&self.seen),
         };
         let eye = Eye::new(story, seen, at, is_still);
+        let (pointed, hand) = glance(&ids::TEAM_GLANCE.into(), window, cx);
+        let hand = hand.measured_by(&self.track);
         let view = &*self;
         let around = Around {
             picture: &picture,
@@ -131,6 +134,7 @@ impl TeamView {
             },
             eye: &eye,
             line,
+            pointed: (pointed, hand),
             is_a_score,
         };
         let page = view.member.and_then(|key| {

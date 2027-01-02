@@ -2,6 +2,7 @@ mod arranged;
 pub mod asked;
 mod face;
 mod finder;
+mod fit;
 mod foot;
 mod found;
 mod found_face;
@@ -42,6 +43,7 @@ use crate::{files, ids, saved, shortcuts};
 
 use asked::{Asked, Sign};
 use finder::Finder;
+use fit::Fit;
 pub(crate) use given::{Places, open_past, open_places};
 use grown::Comes;
 use item::item;
@@ -65,6 +67,7 @@ struct Palette {
     words: String,
     is_said: bool,
     comes: Comes,
+    fit: Rc<Fit>,
     _reading: Task<()>,
 }
 
@@ -122,6 +125,7 @@ impl Palette {
             words: String::new(),
             is_said: false,
             comes: Comes::at_once(),
+            fit: Rc::default(),
             _reading: reading,
         };
         cx.on_release(|_, cx| command::grows(false, cx)).detach();
@@ -337,7 +341,7 @@ impl Render for Palette {
             .large()
             .rounded(radius::PANE - layout::HAIRLINE)
             .bg(cx.look().glass.overlay)
-            .max_h(layout::PALETTE_HEIGHT)
+            .max_h(self.fit.tall_for(&self.shown))
             .empty(move |state, _, cx| match is_asked {
                 true => div().into_any_element(),
                 false => foot::nothing(&state.query(cx), cx).into_any_element(),
@@ -359,19 +363,21 @@ impl Render for Palette {
         let told = told.or_else(|| self.talks.note().map(SharedString::from));
         let is_at_rest = of_the_finder.is_some_and(|finder| finder.is_at_rest());
         let tells = self.is_said.then(|| cx.weak_entity());
+        let has_a_file = of_the_finder.is_some_and(Finder::has_a_file);
+        let fit = Rc::clone(&self.fit);
         let list = match (told, tells) {
             (None, None) if is_at_rest => {
                 let state = self.state.clone();
-                list.footer(move |_, _, cx| foot::signs(&state, cx))
+                list.footer(move |_, _, cx| foot::under(&fit, foot::signs(&state, has_a_file, cx)))
             }
-            (None, None) => list,
-            (told, tells) => {
-                list.footer(move |_, _, cx| foot::foot(told.clone(), tells.clone(), cx))
-            }
+            (None, None) => list.footer(move |_, _, _| fit.edge()),
+            (told, tells) => list.footer(move |_, _, cx| {
+                foot::under(&fit, foot::foot(told.clone(), tells.clone(), cx))
+            }),
         };
         let lit = of_the_finder.map(|_| &self.meant);
         let list = self.shown.iter().fold(list, |list, section| {
-            let rows = section.rows.iter().map(|row| item(row, lit));
+            let rows = section.rows.iter().map(|row| item(row, lit, &self.fit));
             let group = CommandGroup::new().items(rows);
             list.group(match (&section.told, section.title) {
                 (Some(told), _) => group.label(told.clone()),

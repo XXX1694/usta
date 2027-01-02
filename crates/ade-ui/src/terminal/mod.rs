@@ -15,7 +15,6 @@ use std::rc::Rc;
 use ade_core::time;
 use ade_terminal::input::{Key, MouseButton as Reported};
 use ade_terminal::{GridSize, Scroll, Snapshot, SpawnOptions, Terminal, TerminalEvent};
-use ade_words as say;
 use chrono::{DateTime, Utc};
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::input::{Copy, Paste};
@@ -26,6 +25,7 @@ use gpui_kit::{
     TestSupportExt, Window, canvas, div, point, size,
 };
 
+use self::again::Failure;
 use self::hears::Hears;
 use self::ime::TerminalInput;
 use self::paint::{Frame, Metrics, Scene};
@@ -35,6 +35,7 @@ use crate::closed;
 use crate::fill;
 use crate::look::Look;
 use crate::prefs;
+use crate::surface::Foot as _;
 use crate::terminals::Seat;
 use crate::theme::layout;
 use crate::widgets::quiet;
@@ -74,7 +75,7 @@ pub enum TerminalViewEvent {
 enum Link {
     Starting,
     Live(Terminal),
-    Failed(String),
+    Failed(Failure),
 }
 
 pub struct TerminalView {
@@ -220,8 +221,8 @@ impl TerminalView {
         cx.notify();
     }
 
-    fn fail(&mut self, reason: String, cx: &mut Context<Self>) {
-        self.link = Link::Failed(reason);
+    fn fail(&mut self, failure: Failure, cx: &mut Context<Self>) {
+        self.link = Link::Failed(failure);
         cx.emit(TerminalViewEvent::Failed);
         cx.notify();
     }
@@ -346,8 +347,8 @@ impl TerminalView {
 
 impl Render for TerminalView {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Link::Failed(reason) = &self.link {
-            return quiet(say::window::terminal_did_not_start(reason), cx).into_any_element();
+        if let Some(told) = self.told_failure() {
+            return quiet(told, cx).into_any_element();
         }
         let painter = cx.entity();
         let input = cx.entity();
@@ -359,6 +360,7 @@ impl Render for TerminalView {
             .track_focus(&self.focus)
             .size_full()
             .bg(fill::inset(cx))
+            .when(!self.has_ended(), |view| view.at_the_foot())
             .on_key_down(cx.listener(Self::key_down))
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::paste))

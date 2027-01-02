@@ -13,6 +13,7 @@ use gpui_kit::{
 use super::chapters::Chapter;
 use super::isle::sheet;
 use super::line::Sought;
+use super::rows_whole::{Rooms, measured};
 use crate::focus::{Keyboard as _, Walk};
 use crate::folio::blank;
 use crate::surface::chrome_row;
@@ -73,6 +74,7 @@ pub(super) struct Index {
     scroll: ScrollHandle,
     shown: Vec<Chapter>,
     opened: Option<Chapter>,
+    rooms: Rooms,
     _subscriptions: [Subscription; 1],
 }
 
@@ -89,6 +91,7 @@ impl Index {
             scroll: scroll.clone(),
             shown: Vec::new(),
             opened: None,
+            rooms: Rooms::default(),
             _subscriptions: [heard],
         }
     }
@@ -213,6 +216,13 @@ impl Index {
             _ => self.walk.is_focused(window) && self.walk.step(key),
         };
         if is_done {
+            let shown = self.shown.iter();
+            if let Some(at) = shown
+                .map(|it| it.way())
+                .position(|way| self.walk.is_here(way))
+            {
+                self.rooms.list.scroll_to_item(at);
+            }
             cx.stop_propagation();
             cx.notify();
         }
@@ -233,6 +243,7 @@ fn row(
     let bright = cx.theme().foreground;
     let target = index.clone();
     let row = chrome_row(chapter.way(), is_here, |_, _| (), window, cx)
+        .flex_none()
         .w_full()
         .role(Role::Button)
         .aria_label(chapter.title())
@@ -278,33 +289,44 @@ pub(super) fn drawn(index: &Entity<Index>, window: &mut Window, cx: &mut App) ->
         .aria_label(say::settings::settings())
         .child(say::settings::settings())
         .test_support();
+    let rooms = index.read(cx).rooms.clone();
     let head = v_flex()
+        .relative()
         .w_full()
         .px(space::S3)
         .pt(space::S2)
         .pb(space::S3)
         .gap(space::S2)
         .child(title)
-        .child(search);
-    let within = v_flex()
+        .child(search)
+        .child(measured(&rooms.head));
+    let count = rows.len();
+    let list = v_flex()
         .id((ElementId::from(ids::SETTINGS_INDEX), "within"))
+        .w_full()
+        .gap(isle::BETWEEN)
+        .children(rows);
+    let within = v_flex()
         .relative()
         .w_full()
-        .max_h_full()
-        .overflow_y_scroll()
         .p(isle::PAD)
         .child(head)
-        .child(v_flex().w_full().gap(isle::BETWEEN).children(rows));
+        .child(rooms.listed(count, list, cx));
     let keys = index.clone();
-    sheet(cx)
+    let island = sheet(cx)
         .flex_none()
         .w(isle::INDEX)
-        .max_h_full()
         .id(ids::SETTINGS_INDEX)
         .on_key_down(move |event, window, cx| {
             keys.update(cx, |index, cx| index.keys(event, window, cx));
         })
         .child(within)
-        .test_support()
+        .test_support();
+    div()
+        .relative()
+        .flex_none()
+        .h_full()
+        .child(measured(&rooms.outer))
+        .child(island)
         .into_any_element()
 }

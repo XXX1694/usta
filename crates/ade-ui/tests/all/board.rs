@@ -10,7 +10,8 @@ use ade_ui::board::Place;
 use ade_ui::cockpit::CenterView;
 use ade_ui::{Shell, ids};
 use gpui_kit::base::test_support::{registered_paths, snapshots};
-use gpui_kit::{Entity, Role, TestAppContext, VisualTestContext, px, size};
+use gpui_kit::test::TestWindowExt as _;
+use gpui_kit::{Entity, Role, ScrollDelta, TestAppContext, VisualTestContext, point, px, size};
 use std::sync::Arc;
 
 fn nameless(cx: &mut VisualTestContext) -> Vec<String> {
@@ -155,10 +156,11 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     show(&shell, over(None), cx);
     tell(&shell, vec![before, over(None)], cx);
     assert!(says(cx, "Buy a ticket, 3 of 4 lanes passed"));
-    assert!(says(
-        cx,
-        "Took 1 min 6 s. Pixel 9 Pro, dark failed at step 3"
-    ));
+    assert_eq!(
+        label(cx, ids::BOARD_CONCLUSION).as_deref(),
+        Some("Took 1 min 6 s."),
+        "the failure is told once, under what failed"
+    );
     assert!(sees(cx, ids::board_evidence(1)), "the failed lane's still");
     assert!(sees(cx, ids::board_difference(1)));
     assert!(
@@ -183,6 +185,25 @@ fn a_run_that_is_over_begins_with_the_conclusion(cx: &mut TestAppContext) {
     assert!(row.bottom() <= entry.unwrap().bottom(), "the ring is whole");
     click(cx, ids::board_earlier("20261221-0900-sign-in-000000"));
     assert!(says(cx, "Sign in, 3 of 4 lanes passed"));
+}
+
+#[gpui_kit::test]
+fn the_names_of_the_lanes_stay_on_top_once_their_heads_are_scrolled_away(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    show(&shell, over(None), cx);
+    cx.simulate_resize(size(px(880.), px(300.)));
+    frame(cx);
+    assert!(!sees(cx, ids::BOARD_NAMES), "the heads are in sight below");
+    let page = bounds(cx, ids::BOARD_SCROLL).unwrap();
+    let head = bounds(cx, ids::board_lane(0)).unwrap();
+    let by = head.top() - page.top() + px(48.);
+    cx.update(|window, cx| {
+        let down = ScrollDelta::Pixels(point(px(0.), -by));
+        window.scroll(ids::BOARD_SCROLL, down, cx);
+    });
+    frame(cx);
+    frame(cx);
+    assert!(sees(cx, ids::BOARD_NAMES));
 }
 
 #[gpui_kit::test]

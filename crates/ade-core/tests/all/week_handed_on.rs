@@ -36,7 +36,7 @@ const WAYS_OUT: [&str; 26] = [
 ];
 
 const THE_PEN: &str = "ade-ui/src/pen.rs";
-const NAMES_OF_THE_REST: [(&str, &[&str]); 6] = [
+const NAMES_OF_THE_REST: [(&str, &[&str]); 7] = [
     (
         THE_PEN,
         &[
@@ -67,7 +67,19 @@ const NAMES_OF_THE_REST: [(&str, &[&str]); 6] = [
             "super::isle",
             "super::line",
             "super::switch",
+            "table",
             "tracing",
+        ],
+    ),
+    (
+        "ade-ui/src/settings/here/table.rs",
+        &[
+            "ade_words",
+            "crate::fill",
+            "crate::ids",
+            "crate::tokens",
+            "crate::week",
+            "gpui_kit",
         ],
     ),
     (
@@ -119,12 +131,13 @@ const NAMES_OF_THE_REST: [(&str, &[&str]); 6] = [
     ),
     (
         "ade-ui/src/week/told.rs",
-        &["ade_core", "ade_words", "chrono", "gpui_kit"],
+        &["ade_core", "ade_words", "chrono", "gpui_kit", "std::cmp"],
     ),
 ];
-const LEAVES_BY: [(&str, &[&str]); 6] = [
+const LEAVES_BY: [(&str, &[&str]); 7] = [
     (THE_PEN, &[]),
     ("ade-ui/src/settings/here.rs", &["write_to_clipboard"]),
+    ("ade-ui/src/settings/here/table.rs", &[]),
     ("ade-ui/src/stage/memory.rs", &[]),
     ("ade-ui/src/week/card.rs", &[]),
     ("ade-ui/src/week/mod.rs", &[]),
@@ -224,7 +237,7 @@ fn what_holds_a_week_in_the_window_names_no_more_of_the_rest_than_is_written_her
     let pinned: Vec<&str> = NAMES_OF_THE_REST.iter().map(|(file, _)| *file).collect();
     let mut carry = vec![THE_PEN];
     carry.extend(holds_a_week_in_the_window());
-    assert_eq!(pinned, carry, "the pen every ask goes through and the five");
+    assert_eq!(pinned, carry, "the pen every ask goes through and the six");
     for (file, rest) in NAMES_OF_THE_REST {
         let tokens = files.iter().find(|(name, _)| name == file);
         let (_, tokens) = tokens.unwrap_or_else(|| panic!("{file} is gone"));

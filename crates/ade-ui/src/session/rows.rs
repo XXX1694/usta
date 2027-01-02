@@ -11,7 +11,7 @@ use super::SessionView;
 use super::back;
 use super::board_line;
 use super::called;
-use super::entry::{Line, Said, Toggle, line};
+use super::entry::{Line, Said, Toggle, Yields, line};
 use super::figure;
 use super::rule;
 use super::sheet::Sheet;
@@ -166,6 +166,11 @@ pub(super) fn tools(
     let (kind, events) = (row.kind(), row.events());
     let own = to_whom(row.label(), events, view.cockpit.read(cx));
     let (named, label) = said_by_the_sign(kind, own);
+    let yields = if call.is_some() {
+        Yields::Note
+    } else {
+        Yields::Code
+    };
     let (named, extra) = match call {
         Some(call) => (call.named, Some(call.state)),
         None => (named, extra),
@@ -181,6 +186,7 @@ pub(super) fn tools(
         extra,
         said: None,
         toggle: None,
+        yields,
     };
     folded(view, ix, line, (kind, events), sheet, window, cx)
 }
@@ -257,6 +263,7 @@ pub(super) fn check(
         extra,
         said,
         toggle: None,
+        yields: Yields::Code,
     };
     let events = std::slice::from_ref(event);
     folded(
@@ -292,6 +299,7 @@ pub(super) fn error(
             ink: cx.theme().foreground,
         }),
         toggle: None,
+        yields: Yields::Code,
     };
     let events = std::slice::from_ref(event);
     folded(view, ix, line, (RowKind::Tool, events), sheet, window, cx)
@@ -318,6 +326,7 @@ pub(super) fn went_on(
             ink: cx.theme().muted_foreground,
         }),
         toggle: None,
+        yields: Yields::Code,
     };
     let told = (RowKind::Tool, std::slice::from_ref(event));
     folded(view, ix, line, told, view.sheet(), window, cx)

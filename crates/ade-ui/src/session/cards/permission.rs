@@ -18,6 +18,7 @@ use gpui_kit::{
 use super::super::SessionView;
 use super::super::entry;
 use super::super::sheet::Sheet;
+use super::answers::{Answers, into_auto, sends};
 use super::asker::Asker;
 use super::beside;
 use super::decision::told_of;
@@ -30,8 +31,8 @@ use crate::phone::told;
 use crate::role::Role;
 use crate::status::name_of;
 use crate::tips::{self, Tip};
-use crate::tokens::{press, sheet as paper, size, space};
-use crate::widgets::{Idle as _, mono};
+use crate::tokens::{sheet as paper, size, space};
+use crate::widgets::mono;
 use crate::words::Words as _;
 
 fn answered(
@@ -81,15 +82,6 @@ fn answered(
         sheet,
         cx,
     )
-}
-
-fn into_auto(id: EventId, is_shut: bool, cx: &App) -> Button {
-    Button::new(ids::permission_action(id, "auto"))
-        .px(press::TIGHT)
-        .label(say::cards::switch_to_auto())
-        .tooltip(say::cards::claude_decides_from_here())
-        .word(cx.theme().muted_foreground, cx)
-        .idle(cx, is_shut)
 }
 
 pub(super) fn asker_of(view: &SessionView, event: &TraceEvent, cx: &App) -> Asker {
@@ -230,7 +222,7 @@ pub(in super::super) fn permission(
     let answers = actions(&asks, held, cx).into_iter();
     let (lasting, now): (Vec<_>, Vec<_>) =
         answers.partition(|(decision, _)| *decision == PermissionDecision::AllowAlways);
-    let says = says(id, held.says, sent, cx).on_click(
+    let says = says(id, tool, held.says, sent, cx).on_click(
         cx.listener(move |this, _: &ClickEvent, window, cx| this.say_instead(id, window, cx)),
     );
     let wish = wish_of(event);
@@ -244,12 +236,26 @@ pub(in super::super) fn permission(
     let trusts = (is_watched && wish.strangers().is_some())
         .then(|| stops_asking(id, session_id, view.cockpit.clone(), sent, cx));
     let (footer, terminal) = if moved {
-        (terminal.into_iter().collect(), None)
+        let answers = Answers {
+            first: terminal.into_iter().collect(),
+            widening: Vec::new(),
+            remembered: None,
+            send: None,
+        };
+        (answers, None)
     } else {
-        let now = now.into_iter().map(given).chain([says]);
-        let all = now.chain(auto.map(given)).chain(trusts);
-        let all = all.chain(lasting.into_iter().map(given));
-        (all.collect(), terminal)
+        let send = held
+            .said_instead(cx)
+            .map(|_| sends(id, (session_id, request_id), sent, cx));
+        let first = now.into_iter().map(given).chain([says]).collect();
+        let widening = auto.map(given).into_iter().chain(trusts);
+        let answers = Answers {
+            first,
+            widening: widening.collect(),
+            remembered: lasting.into_iter().map(given).next(),
+            send,
+        };
+        (answers, terminal)
     };
     let sign = sign_of(&asker, id, cx);
     let (beside_it, inline) = match sheet.has_a_lane() {
@@ -270,6 +276,7 @@ pub(in super::super) fn permission(
         in_auto,
         is_a_guest,
         held,
+        takes_keys: held.is_read(window),
         sent,
         is_shown_elsewhere: event.is_shown_elsewhere(),
         ready: view.ready_share(id, cx),
@@ -333,6 +340,9 @@ impl SessionView {
         if says == Some(true) {
             let reason = held.reason.clone();
             reason.update(cx, |reason, cx| reason.focus(window, cx));
+            if self.stands_on_who_asks(cx) {
+                self.goes_to_the_end();
+            }
         } else if held.field.contains_focused(window, cx) {
             window.focus(&held.card.clone(), cx);
         }

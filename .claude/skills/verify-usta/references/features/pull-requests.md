@@ -11,7 +11,7 @@ From the form to the merge without leaving Changes: checks, their logs, comments
 - `pr-give`: puts a log or a comment into the message box.
 - `pr-mend`: lets Claude fix the checks, up to three tries.
 - `pr-again`: runs a check again.
-- `pr-merge`: merges the way the repository allows, and stops when something new was pushed.
+- `pr-merge`: merges the way the repository allows, and stops when something new was pushed. After three seconds a line over the button says which server still works on it; the same line stands while a pull request is being opened.
 - `pr-after`: deletes the branch, closes the issue, puts the session away.
 - `pr-issue-note`: when the session began from an issue, `Comment in the issue…` in the menu of the foot (`id:changes-more`) opens a draft with what was done, the link and the checks. `Send comment` sends it, `Copy` copies it, and without a sign-in it can only be copied. Enter sends nothing. While one goes, no second is offered; how it ended is told also when the draft was put away, and a refusal says why. After one went the menu says so and when, `Comment again (sent at 14:05)…`, also after a restart, and the draft it opens says it once more.
 - `pr-home`: a session stands on Home where its pull request puts it.

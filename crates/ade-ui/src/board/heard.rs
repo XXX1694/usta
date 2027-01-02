@@ -1,11 +1,13 @@
+use std::cmp::Reverse;
 use std::sync::Arc;
 
 use ade_board::{LaneIs, LaneState, RunState};
-use ade_words::{self as say, Tongue};
+use ade_words::{self as say, Tongue, said_in};
 
 use super::words::the_rest_of;
 
 const BETWEEN: &str = ", ";
+const WEB: &str = "web";
 
 #[derive(Default)]
 pub(super) struct Heard(Option<(Arc<RunState>, Tongue, Arc<RunState>)>);
@@ -32,20 +34,30 @@ pub(super) fn variant(words: &str) -> String {
     words.collect::<Vec<_>>().join(BETWEEN)
 }
 
+fn device<'a>(lane: &LaneState, name: &'a str) -> &'a str {
+    match (lane.platform.as_str(), name) {
+        (WEB, page) if page == said_in(Tongue::English, say::board::web_page) => {
+            say::board::web_page()
+        }
+        _ => name,
+    }
+}
+
 fn name_of(lane: &LaneState) -> String {
     let own = format!("{BETWEEN}{}", lane.variant);
     match lane.name.strip_suffix(&own) {
-        Some(device) => format!("{device}{BETWEEN}{}", variant(&lane.variant)),
-        None => lane.name.clone(),
+        Some(name) => format!("{}{BETWEEN}{}", device(lane, name), variant(&lane.variant)),
+        None => device(lane, &lane.name).to_owned(),
     }
 }
 
 fn in_this_tongue(run: &RunState) -> RunState {
-    let names: Vec<(&str, String)> = run
+    let mut names: Vec<(&str, String)> = run
         .lanes
         .iter()
         .map(|lane| (lane.name.as_str(), name_of(lane)))
         .collect();
+    names.sort_by_key(|(was, _)| Reverse(was.len()));
     let again = |text: &str| {
         let told = say::again(text).into_owned();
         names
@@ -121,6 +133,37 @@ mod tests {
             ),
             ..RunState::default()
         })
+    }
+
+    #[test]
+    fn a_web_page_is_called_in_the_tongue_of_the_person_and_so_is_its_variant() {
+        let page = |name: &str, variant: &str| LaneState {
+            name: name.to_owned(),
+            platform: "web".to_owned(),
+            variant: variant.to_owned(),
+            ..LaneState::default()
+        };
+        let run = RunState {
+            lanes: vec![page("Web page", ""), page("Web page, dark", "dark")],
+            differences: vec![Difference {
+                step: 0,
+                lane: 1,
+                is: DifferenceIs::Text,
+                words: "Web page, dark shows no text, the other \"Pay\".".to_owned(),
+            }],
+            ..RunState::default()
+        };
+        let _here = here(Tongue::Russian);
+        let told = Heard::default().of(&Arc::new(run));
+        assert_eq!(told.lanes[0].name, "Веб-страница");
+        assert_eq!(told.lanes[1].name, "Веб-страница, тёмная");
+        assert!(
+            told.differences[0]
+                .words
+                .starts_with("Веб-страница, тёмная:"),
+            "{}",
+            told.differences[0].words
+        );
     }
 
     #[test]

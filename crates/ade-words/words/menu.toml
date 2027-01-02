@@ -12,7 +12,7 @@ ru = "Настройки…"
 
 [command_palette]
 en = "Command Palette…"
-ru = "Команды…"
+ru = "Палитра команд…"
 
 [services]
 en = "Services"
@@ -112,7 +112,7 @@ ru = "Доска устройств"
 
 [team]
 en = "Team"
-ru = "Команда"
+ru = "Агенты"
 
 [session]
 en = "Session"

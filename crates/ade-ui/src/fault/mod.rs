@@ -22,7 +22,9 @@ pub(crate) use git::{
 };
 pub(crate) use mend::{Mend, Pane};
 pub(crate) use phrase::{Phrase, Phrased};
-pub(crate) use project::{about_concern, about_ground, about_place, about_usta_file};
+pub(crate) use project::{
+    about_concern, about_ground, about_place, about_scenarios, about_usta_file,
+};
 pub(crate) use server::{
     about_a_copy_at_rest, about_an_app_at_rest, about_an_app_that_never_ran, about_an_ended_app,
 };

@@ -29,7 +29,7 @@ fn with_the_lights_at(inset: Pixels) -> WindowOptions {
 }
 
 pub fn column_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {
-    headed(id, rule, row, size::ISLAND_HEAD, cx)
+    headed(id, rule, row, size::island_head(), cx)
 }
 
 pub fn strip_head(id: &'static str, rule: Rule, row: Div, cx: &App) -> impl IntoElement + use<> {

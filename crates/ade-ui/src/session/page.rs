@@ -1,7 +1,7 @@
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window, div};
+use gpui_kit::{Context, Pixels, Window, div};
 
 use super::composer::{self, Stands};
 use super::island::Lies;
@@ -26,6 +26,7 @@ impl Render for SessionView {
         let project = view.state().project_of(&session).cloned();
         self.stand_while_rows_open(window, cx);
         self.stand_while_it_settles();
+        self.shows_who_asks(window, cx);
         self.texts.turn();
         self.step_into_feed(window, cx);
         self.sync_placeholder(name_of(&session), window, cx);
@@ -35,7 +36,8 @@ impl Render for SessionView {
         let folded = block == Some(SendBlock::CardOpen);
         self.leans_in &= folded;
         let is_tall = window.viewport_size().height >= answer::TALL_WINDOW;
-        let has_a_line = !folded || is_tall || !self.follows_the_end();
+        let reads_on = !self.follows_the_end() && !self.stands_on_who_asks(cx);
+        let has_a_line = !folded || is_tall || reads_on;
         let foot = self.foot_under(&session, folded, window, cx);
         self.stand_on(foot);
         self.note_the_turn(session.agent_status);
@@ -77,7 +79,7 @@ impl Render for SessionView {
             }
             Lies::InAnIsland => {
                 let (field, _) = composer::composer(self, &session, Stands::Aside, window, cx);
-                let side_sheet = self.side_sheet(&session, sheet, window, cx);
+                let side_sheet = self.side_sheet(&session, (sheet, Pixels::ZERO), window, cx);
                 let foot = foot.child(sheet.row(None, field)).children(side_sheet);
                 (foot, None)
             }
@@ -97,7 +99,7 @@ impl Render for SessionView {
                 (Some(calls), _) => calls,
                 (None, Some(first)) => first,
                 (None, None) if is_blank => blank::blank(self, &session, window, cx),
-                (None, None) => self.timeline(&session, sheet, window, cx),
+                (None, None) => self.timeline(&session, window, cx),
             })
             .child(foot);
         v_flex()

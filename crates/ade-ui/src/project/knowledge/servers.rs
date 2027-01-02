@@ -1,5 +1,5 @@
 use ade_core::{Lack, ProjectId};
-use ade_project::knowledge::{Owner, Price};
+use ade_project::knowledge::{Owner, Price, about};
 use ade_services::ToolWeights;
 use ade_words as say;
 use ade_words::figures::grouped;
@@ -32,7 +32,7 @@ impl Weighing {
 }
 
 fn weight(tokens: usize) -> String {
-    say::knowledge::about(grouped(tokens))
+    say::knowledge::about(grouped(about(tokens)))
 }
 
 fn long(id: &str, said: impl Into<String>) -> Line {
@@ -99,8 +99,8 @@ fn about_requests(weighing: &Weighing) -> Vec<Line> {
     let (now, later) = weighing.told().map_or((None, None), |told| {
         (told.in_every_request, told.when_needed)
     });
-    let now = now.map(|now| say::knowledge::tools_in_every_request(grouped(now)));
-    let later = later.map(|later| say::knowledge::tools_when_needed(grouped(later)));
+    let now = now.map(|now| say::knowledge::tools_in_every_request(grouped(about(now))));
+    let later = later.map(|later| say::knowledge::tools_when_needed(grouped(about(later))));
     let known = [("servers-now", now), ("servers-later", later)];
     let known: Vec<Line> = known
         .into_iter()

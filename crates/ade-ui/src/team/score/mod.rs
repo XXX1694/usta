@@ -90,6 +90,8 @@ impl TeamView {
             .overflow_y_scroll()
             .track_scroll(&self.rows)
             .child(list);
+        let (_, hand) = around.pointed.clone();
+        let rows = hand.follows(rows);
         let below = self.rows.max_offset().y.abs() - self.rows.offset().y.abs();
         let goes_on = below > px(1.);
         let foot = v_flex()
@@ -100,7 +102,11 @@ impl TeamView {
             .when(goes_on, |foot| {
                 foot.child(fade_below(cx).bottom_auto().bottom_full())
             })
-            .child(div().mx(-space::S2).children(self.shared_files(around, cx)));
+            .child(
+                div()
+                    .mx(-space::S2)
+                    .children(self.shared_files(around, window, cx)),
+            );
         v_flex()
             .relative()
             .size_full()

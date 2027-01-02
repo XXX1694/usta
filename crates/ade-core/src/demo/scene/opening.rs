@@ -2,9 +2,8 @@ use chrono::{DateTime, TimeDelta, Utc};
 
 use super::beat::{Role, project_id, session_id};
 use super::cast;
-use super::tongue::in_the_tongue;
+use super::tongue::{in_the_tongue, line};
 use crate::demo::script::CONTEXT_WINDOW;
-use crate::fact::Line;
 use crate::session::TaskSession;
 use crate::telemetry::{ContextUsage, PlanUsage, SessionTask};
 
@@ -41,11 +40,11 @@ pub(super) fn opened(role: &Role, now: DateTime<Utc>) -> TaskSession {
     }
     if let Some(activity) = role.activity {
         let turned = now - TimeDelta::seconds(i64::from(role.turn));
-        session.goes_back_to(Line::recalled(activity), turned);
+        session.goes_back_to(line(activity), turned);
         session.turn_started_at = Some(turned);
     }
     if let Some(attention) = role.attention {
-        session.asks_for(Line::recalled(attention));
+        session.asks_for(line(attention));
     }
     session.agent_mode = Some(role.mode);
     session.heard_at = Some(now - TimeDelta::seconds(i64::from(role.heard)));

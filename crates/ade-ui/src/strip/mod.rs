@@ -1,5 +1,6 @@
 mod doors;
 mod lay;
+mod more;
 mod moves;
 mod pills;
 

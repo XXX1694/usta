@@ -8,7 +8,7 @@ use gpui_kit::{App, Context, Entity, Subscription, Window};
 use super::sight::{Sought, rests_on_whole_lines};
 use crate::session::SessionView;
 
-const MOST_LINES: usize = 5;
+const MOST_LINES: usize = 10;
 const APART: &str = ", ";
 
 pub(super) struct Form {

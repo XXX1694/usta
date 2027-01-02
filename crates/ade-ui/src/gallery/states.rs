@@ -17,7 +17,7 @@ const COLUMN: usize = 15;
 
 fn row_of(at: usize, tongue: Tongue, window: &Window, cx: &App) -> Row {
     let (session, line) = said_in(tongue, || SAMPLES[at].told(time::now()));
-    let room = room_for_a_name(strip::POPOVER);
+    let room = room_for_a_name(strip::POPOVER.px());
     let name = short_title(&session.title, false, |name| {
         name_script().reaches(name, window, cx) <= room
     });

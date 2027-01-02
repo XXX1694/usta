@@ -195,10 +195,14 @@ impl SessionView {
             });
             self.answering(button, act, session, cx)
         });
+        let leads = acts.main.is_none();
         let also = acts.also.map(|act| {
-            let button = Button::new(ids::SESSION_NOTICE_ALSO)
-                .label(act.label())
-                .word(cx.theme().foreground, cx);
+            let ink = cx.theme().foreground;
+            let button = Button::new(ids::SESSION_NOTICE_ALSO).label(act.label());
+            let button = match leads {
+                true => button.offered(ink, cx),
+                false => button.word(ink, cx),
+            };
             self.answering(button, act, session, cx)
         });
         let is_the_command = session
@@ -245,7 +249,7 @@ impl SessionView {
             told,
             sign,
             waits,
-            starts_with_a_word: acts.rests || busy || is_there || acts.main.is_none(),
+            starts_with_a_word: acts.rests || busy || is_there || (leads && acts.also.is_none()),
             answers: [main, also, details, copy].into_iter().flatten().collect(),
             raw,
             command,

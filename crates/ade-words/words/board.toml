@@ -59,8 +59,8 @@ en = "Ask the agent"
 ru = "Попросить агента"
 
 [open_session_of_this]
-en = "Open a session of this project first"
-ru = "Сначала откройте сессию этого проекта"
+en = "Start a session first"
+ru = "Сначала начните сессию"
 
 [looking_for_devices]
 en = "Looking for devices"
@@ -236,7 +236,7 @@ ru = "Готовится"
 
 [puts_settings_back]
 en = "Puts the settings back"
-ru = "Возвращает настройки"
+ru = "Возврат настроек…"
 
 [did_not_begin]
 en = "Did not begin"
@@ -378,15 +378,20 @@ with = ["n: count"]
 en = { one = "1 runs, {n} waits", other = "1 runs, {n} wait" }
 ru = { one = "1 идёт, {n} ждёт", few = "1 идёт, {n} ждут", many = "1 идёт, {n} ждут" }
 
+[still_going]
+with = ["n"]
+en = "{n} at once"
+ru = "Идут {n}"
+
 [some_run]
-with = ["going", "n: count"]
-en = { one = "{going} at once, {n} waits", other = "{going} at once, {n} wait" }
-ru = { one = "Сразу {going}, {n} ждёт", few = "Сразу {going}, {n} ждут", many = "Сразу {going}, {n} ждут" }
+with = ["going"]
+en = "{going} at once, the rest waits"
+ru = "Идут {going}, остальные ждут"
 
 [passed_in]
 with = ["time"]
 en = "Passed in {time}"
-ru = "Прошла за {time}"
+ru = "Прошло за {time}"
 
 [a_step_passed_in]
 with = ["time"]

@@ -10,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window};
 
 use super::desk::{Desk, Place};
+use super::unread::Unread;
 use crate::cockpit::{CenterView, Cockpit};
 
 pub(super) const MOST_VARIANTS: usize = 6;
@@ -149,7 +150,7 @@ impl StartForm {
         cx.notify();
     }
 
-    pub(super) fn kept<'a>(&self, cx: &'a App) -> Option<&'a Result<Vec<Kept>, String>> {
+    pub(super) fn kept<'a>(&self, cx: &'a App) -> Option<&'a Result<Vec<Kept>, Unread>> {
         self.desk.read(cx).saved(&self.home(cx)?.root)
     }
 
@@ -304,11 +305,16 @@ impl StartForm {
         if self.picked(cx).is_empty() {
             return Some(say::board::choose_device().to_owned());
         }
-        let empty = self
-            .secrets
-            .iter()
-            .find(|(_, input)| input.read(cx).value().is_empty());
-        empty.map(|(name, _)| say::board::fill_in(name))
+        self.empty_secret(cx).map(say::board::fill_in)
+    }
+
+    pub(super) fn empty_secret(&self, cx: &App) -> Option<&String> {
+        if self.chosen(cx).is_none() || self.picked(cx).is_empty() {
+            return None;
+        }
+        let mut secrets = self.secrets.iter();
+        let empty = secrets.find(|(_, input)| input.read(cx).value().is_empty());
+        empty.map(|(name, _)| name)
     }
 
     pub fn start(&mut self, window: &mut Window, cx: &mut Context<Self>) {

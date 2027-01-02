@@ -79,7 +79,7 @@ What these releases added for one surface, as their branches wrote it, moved out
 - A folded line with sessions keeps its arrow and a number; an unfolded one shows its arrow under the pointer, as before.
 - Escape on Settings: in a field it leaves the field, then it leaves the page.
 - The message of a commit is a field that grows from one line to twelve. Enter commits, Shift+Enter begins a new line, Down goes to the files from the end of the text.
-- "Add the request" is a quiet word under the field, there only while the message has one line.
+- "Add what I asked" is a quiet word under the field, there only while the message has one line.
 - The chip of a pointed element begins where the element begins. It stays inside the picture when it fits there and goes past the edge of a small phone when it does not; it never leaves the panel, and the kind is cut before the name.
 - A hole in a dimmed picture is four masked fills of the whole picture (`pointing/face.rs`), never one quad with uneven borders: the shader picks the border by the quarter of the quad.
 - `folio::lines` keeps the air of a field outside of its text, so a text that scrolls shows whole lines only. The form of a rule comes to rest on a whole line after the wheel.

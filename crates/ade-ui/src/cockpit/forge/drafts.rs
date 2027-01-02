@@ -169,7 +169,7 @@ impl Cockpit {
         let (Some(doors), Some(root)) = (self.doors(), root) else {
             return false;
         };
-        if !self.begins_a_deed(session, PrDeed::Creating) {
+        if !self.begins_a_deed(session, PrDeed::Creating, cx) {
             return false;
         }
         let Drafted { repo, draft, .. } = drafted;

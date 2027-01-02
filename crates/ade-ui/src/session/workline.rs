@@ -155,7 +155,7 @@ impl SessionView {
         let keys = div()
             .id(ids::LINE_KEYS)
             .absolute()
-            .top(size::ISLAND_HEAD - token::BAND / 2.)
+            .top(size::island_head() - token::BAND / 2.)
             .left(left)
             .w(wide)
             .h(token::BAND)

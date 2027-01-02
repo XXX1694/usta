@@ -38,6 +38,35 @@ impl Screen {
         .inset_0()
     }
 
+    fn room_for_the_state(&self, word: &str, window: &Window, cx: &App) -> Pixels {
+        size::DOT + space::S2 + long(word, FontWeight::NORMAL, window, cx)
+    }
+
+    pub(super) fn has_room_to_say(&self, state: &str, window: &Window, cx: &App) -> bool {
+        if self.is_narrow() || self.live().hold().is_held() {
+            return false;
+        }
+        let wide = self.line.wide.get();
+        let taken = self.room_for_the_state(state, window, cx)
+            + space::S3
+            + self.width_of_the_agents(window, cx);
+        wide <= Pixels::ZERO || taken <= wide
+    }
+
+    pub(super) fn names_its_source(&self, window: &Window, cx: &App) -> bool {
+        let source = &self.status().source;
+        if source.not_the_best.is_none() || self.is_narrow() {
+            return false;
+        }
+        let wide = self.line.wide.get();
+        let name = say::again(&source.name);
+        let taken = self.room_for_the_state(say::glass::live(), window, cx)
+            + long(&name, FontWeight::NORMAL, window, cx)
+            + space::S3 * 2.
+            + self.width_of_the_agents(window, cx);
+        wide <= Pixels::ZERO || taken <= wide
+    }
+
     fn device_buttons(&self) -> usize {
         let source = &self.status().source;
         let others = [source.grip.turns, source.better_after_a_restart];
@@ -52,12 +81,11 @@ impl Screen {
         if wide <= Pixels::ZERO {
             return true;
         }
-        let regular = |word: &str| long(word, FontWeight::NORMAL, window, cx);
-        let state = size::DOT + space::S2 + regular(say::glass::live());
+        let state = self.room_for_the_state(say::glass::live(), window, cx);
         let source = &self.status().source;
-        let source = source.not_the_best.as_ref().map(|_| {
+        let source = self.names_its_source(window, cx).then(|| {
             let name = say::again(&source.name);
-            regular(&name) + space::S3
+            long(&name, FontWeight::NORMAL, window, cx) + space::S3
         });
         let turns = match self.live().hold().is_held() {
             true => long(say::glass::give_back(), FontWeight::SEMIBOLD, window, cx),

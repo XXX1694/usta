@@ -1,5 +1,6 @@
 use std::time::Instant;
 
+use ade_bridge::readiness::Account;
 use ade_words as say;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
@@ -14,6 +15,7 @@ use crate::motion::{Edge, now};
 use crate::readiness::words;
 use crate::theme::layout;
 use crate::tokens::{Type, size, space, welcome};
+use crate::widgets::dot;
 use crate::{fill, ids};
 
 const PLACES: [Now; 3] = [Now::Claude, Now::Account, Now::Project];
@@ -23,6 +25,7 @@ const CORNERS: [(f32, f32); 3] = [(0.18, 0.54), (0.41, 0.77), (0.84, 0.25)];
 struct Place {
     name: SharedString,
     done: bool,
+    unsure: bool,
     since: Option<Instant>,
 }
 
@@ -35,11 +38,14 @@ impl Path {
         let place = |name: Option<SharedString>, else_named: &'static str| Place {
             done: name.is_some(),
             name: name.unwrap_or(else_named.into()),
+            unsure: false,
             since: None,
         };
+        let mut account = place(words::account_there(readiness), say::home::account());
+        account.unsure = account.done && matches!(readiness.account, Account::Unknown(_));
         Self([
             place(words::claude_there(readiness), "Claude Code"),
-            place(words::account_there(readiness), say::home::account()),
+            account,
             place(
                 project.map(|name| name.clone().into()),
                 say::home::project(),
@@ -87,9 +93,14 @@ pub(crate) fn samples(cx: &App) -> Vec<AnyElement> {
     let place = |name: &'static str, done| Place {
         name: name.into(),
         done,
+        unsure: false,
         since: None,
     };
     let claude = place("Claude Code 2.1.357", true);
+    let unsure = Place {
+        unsure: true,
+        ..place(say::readiness::account_not_checked(), true)
+    };
     let steps = [
         (
             Now::Claude,
@@ -110,10 +121,14 @@ pub(crate) fn samples(cx: &App) -> Vec<AnyElement> {
         (
             Now::Project,
             [
-                claude,
+                claude.clone(),
                 place("Claude Pro", true),
                 place(say::home::project(), false),
             ],
+        ),
+        (
+            Now::Project,
+            [claude, unsure, place(say::home::project(), false)],
         ),
     ];
     steps
@@ -146,32 +161,42 @@ fn lane(place: &Place, now: bool, drawn: f32, cx: &App) -> impl IntoElement + us
                 .w(gpui_kit::relative(drawn))
                 .bg(theme.ring),
         );
-    let state = match place.done {
-        true => say::home::step_done(),
-        false => say::home::step_to_do(),
+    let spoken = match (place.unsure, place.done) {
+        (true, _) => place.name.to_string(),
+        (false, true) => format!("{}, {}", place.name, say::home::step_done()),
+        (false, false) => format!("{}, {}", place.name, say::home::step_to_do()),
+    };
+    let sign = match place.unsure {
+        true => not_checked(fill::idle(cx)),
+        false => tick(drawn, theme.success),
     };
     v_flex()
         .id(ids::welcome_place(&place.name))
         .role(Role::ListItem)
-        .aria_label(format!("{}, {state}", place.name))
-        .w(welcome::LANE)
+        .aria_label(spoken)
+        .min_w(welcome::LANE)
+        .max_w(welcome::LANE_MOST)
         .gap(space::S2)
         .child(rule)
         .child(
-            h_flex()
-                .gap(space::S2)
-                .child(tick(drawn, theme.success))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .truncate()
-                        .type_body()
-                        .text_color(ink)
-                        .child(place.name.clone()),
-                ),
+            h_flex().gap(space::S2).child(sign).child(
+                div()
+                    .min_w_0()
+                    .truncate()
+                    .type_body()
+                    .text_color(ink)
+                    .child(place.name.clone()),
+            ),
         )
         .test_support()
+}
+
+fn not_checked(ink: Hsla) -> Div {
+    h_flex()
+        .flex_none()
+        .size(size::ICON_SM)
+        .justify_center()
+        .child(dot(ink))
 }
 
 fn tick(drawn: f32, ink: Hsla) -> Div {

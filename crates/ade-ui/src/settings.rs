@@ -23,7 +23,7 @@ use crate::ids;
 use crate::page::{self, Aside};
 use crate::prefs;
 use crate::sounds;
-use crate::tokens::{self, Type as _, leaf, space};
+use crate::tokens::{self, leaf, space};
 use crate::words::Words as _;
 
 pub(crate) mod chapters;
@@ -39,8 +39,10 @@ mod lid;
 pub(crate) mod line;
 mod looks;
 mod menu_bar;
+mod nothing;
 mod phone;
 mod projects;
+mod rows_whole;
 mod saves;
 mod small;
 mod stepper;
@@ -243,7 +245,7 @@ fn attention(chosen: &Prefs, cx: &App) -> Isle {
         [
             Line::setting(
                 say::settings::notifications,
-                Aside::told(say::settings::notifies()),
+                Aside::told(say::settings::sounds_when()),
                 h_flex()
                     .gap(space::S2)
                     .child(allowed_by_macos(cx))
@@ -323,22 +325,6 @@ fn isles(
         .collect()
 }
 
-fn nothing(sought: &Sought, cx: &App) -> AnyElement {
-    isle::sheet(cx)
-        .child(
-            div()
-                .id(ids::SETTINGS_NOTHING)
-                .relative()
-                .px(tokens::isle::ASIDE)
-                .py(tokens::isle::OVER)
-                .type_body()
-                .text_color(cx.theme().muted_foreground)
-                .child(say::commands::nothing_with_the_words(sought.spelled()))
-                .test_support(),
-        )
-        .into_any_element()
-}
-
 pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) -> AnyElement {
     let scroll = window.use_keyed_state(ids::SETTINGS_SCROLL, cx, |_, _| ScrollHandle::new());
     let scroll = scroll.read(cx).clone();
@@ -379,7 +365,9 @@ pub fn settings(cockpit: &Entity<Cockpit>, window: &mut Window, cx: &mut App) ->
         .gap(gap)
         .children(problem)
         .children(drawn)
-        .when(is_empty, |told| told.child(nothing(&sought, cx)))
+        .when(is_empty, |told| {
+            told.child(nothing::nothing(&index, &sought, cx))
+        })
         .test_support();
     let pages = page::rolled(ids::SETTINGS_SCROLL, &scroll, told);
     h_flex()

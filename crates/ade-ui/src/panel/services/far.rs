@@ -8,7 +8,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, Role, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, MouseButton, Pixels, Role, SharedString, TestSupportExt, Window,
+    div,
 };
 
 use super::told::{self, Shown};
@@ -100,6 +101,7 @@ impl ServicesView {
     fn far_row(
         &self,
         source: &LogSource,
+        column: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -130,12 +132,13 @@ impl ServicesView {
         });
         let words = h_flex()
             .flex_1()
-            .min_w_0()
-            .gap(space::S2)
+            .min_w(column)
+            .flex_wrap()
+            .gap_x(space::S2)
             .child(
                 div()
                     .flex_none()
-                    .w(services::NAME)
+                    .w(column)
                     .truncate()
                     .type_body()
                     .font_medium()
@@ -144,7 +147,10 @@ impl ServicesView {
             )
             .child(
                 div()
-                    .min_w_0()
+                    .map(|state| match is_at_rest {
+                        true => state.min_w_0(),
+                        false => state.flex_1().min_w(services::STATE),
+                    })
                     .truncate()
                     .type_body()
                     .text_color(quiet)
@@ -155,7 +161,9 @@ impl ServicesView {
         let row = pointed_row(ids::far_log(&source.name), false, |_, _| (), window, cx)
             .relative()
             .flex_none()
-            .h(size::ROW_XL)
+            .h_auto()
+            .min_h(size::ROW_XL)
+            .py(space::S1)
             .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)
@@ -174,6 +182,7 @@ impl ServicesView {
 
     pub(super) fn on_servers(
         &self,
+        column: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
@@ -181,7 +190,9 @@ impl ServicesView {
         if known.is_empty() {
             return None;
         }
-        let rows = known.iter().map(|source| self.far_row(source, window, cx));
+        let rows = known
+            .iter()
+            .map(|source| self.far_row(source, column, window, cx));
         let rows: Vec<AnyElement> = rows.collect::<Vec<_>>().into_iter().flatten().collect();
         let title = div()
             .px(space::S3)

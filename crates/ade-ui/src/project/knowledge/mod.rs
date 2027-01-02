@@ -205,6 +205,9 @@ impl ProjectView {
             Weighing::of(connections, project)
         });
         let fields = &mut self.forms.knowledge;
+        if let Some(page) = &mut fields.file {
+            page.fits(window, cx);
+        }
         fields.decided = decided;
         fields.lines = fields.told(&weighing.unwrap_or_default());
         let stops = fields.lines.iter().filter(|line| !line.is_long);

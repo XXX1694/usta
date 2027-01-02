@@ -37,6 +37,7 @@ pub(super) fn view_of(session: &TaskSession, timeline: Option<&Timeline>) -> Git
         files,
         base: Some(BASE.to_owned()),
         unmerged: 0,
+        is_counted: true,
         remote: true,
         server: Some("GitHub"),
         repo: None,
@@ -123,6 +124,7 @@ pub(super) fn on_the_road(session: &TaskSession, made: &Made, is_sent: bool) -> 
     GitView {
         remote: true,
         unmerged: 1,
+        is_counted: true,
         snapshot: Snapshot {
             upstream: branch.map(|branch| format!("origin/{branch}")),
             head: Some(made.id.to_string()),

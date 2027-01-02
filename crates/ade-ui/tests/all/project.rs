@@ -238,5 +238,5 @@ fn commands_to_approve_spell_out_what_hides_in_them(cx: &mut TestAppContext) {
     };
     assert_eq!(label(ids::check_command("lint"), cx), SPELLED);
     desk.show(ProjectTab::Run, cx);
-    assert_eq!(label(ids::run_command("Dev"), cx), SPELLED);
+    assert_eq!(label(ids::run_command("Run command"), cx), SPELLED);
 }

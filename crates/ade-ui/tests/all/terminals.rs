@@ -80,7 +80,7 @@ fn a_new_session_runs_its_program_in_the_terminal_tab(cx: &mut TestAppContext) {
         let tabs = terminals.tabs(session);
         assert_eq!(tabs.len(), 1);
         assert!(tabs[0].agent);
-        assert_eq!(tabs[0].name, "Shell");
+        assert_eq!(tabs[0].name, "Terminal");
     });
 
     wait_until(cx, "the shell to start", |cx| {
@@ -153,7 +153,7 @@ fn a_session_keeps_extra_tabs_and_drops_them_with_its_project(cx: &mut TestAppCo
             .iter()
             .map(|tab| tab.name.as_str())
             .collect();
-        assert_eq!(names, ["Shell", "Shell 2", "Shell 3"]);
+        assert_eq!(names, ["Terminal", "Terminal 2", "Terminal 3"]);
         assert_eq!(terminals.active(session).map(|tab| tab.id), Some(third));
         assert!(!terminals.tab(session, second).unwrap().agent);
     });
@@ -351,7 +351,10 @@ fn a_new_tab_takes_the_first_free_number(cx: &mut TestAppContext) {
             .iter()
             .map(|tab| tab.name.as_str())
             .collect();
-        assert_eq!(names, ["Shell", "Shell 3", "Shell 2", "Shell 4"]);
+        assert_eq!(
+            names,
+            ["Terminal", "Terminal 3", "Terminal 2", "Terminal 4"]
+        );
     });
 }
 

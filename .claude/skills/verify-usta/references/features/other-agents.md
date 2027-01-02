@@ -26,7 +26,7 @@ Preconditions:
 
 Steps:
 
-- **Menu.** Play `scripts/shots/agents-menu.txt`. Claude Code, Gemini CLI, Codex, Shell and `Another agent…` stand in the list.
+- **Menu.** Play `scripts/shots/agents-menu.txt`. Claude Code, Gemini CLI, Codex, Terminal and `Another agent…` stand in the list.
 - **Ask.** Open scene `guest-asks`. The card shows the whole command and no `Allow always`.
 
 ## Gotchas

@@ -39,6 +39,7 @@ pub struct GitView {
     pub files: Vec<FileDiff>,
     pub base: Option<String>,
     pub unmerged: u32,
+    pub is_counted: bool,
     pub remote: bool,
     pub server: Option<&'static str>,
     pub repo: Option<Repo>,
@@ -80,9 +81,9 @@ impl GitView {
         let base = ade_git::default_branch(root)?;
         let unmerged = match &base {
             Some(base) if snapshot.head.is_some() && snapshot.branch.as_ref() != Some(base) => {
-                ade_git::ahead_of(root, base).unwrap_or_default()
+                ade_git::ahead_of(root, base).ok()
             }
-            _ => 0,
+            _ => Some(0),
         };
         let address = ade_git::origin_address(root);
         let (made, earlier) = match files.is_empty() {
@@ -93,7 +94,8 @@ impl GitView {
             snapshot,
             files,
             base,
-            unmerged,
+            unmerged: unmerged.unwrap_or_default(),
+            is_counted: unmerged.is_some(),
             remote: ade_git::has_origin(root).unwrap_or_default(),
             server: address.as_deref().and_then(|at| Server::at(at).name()),
             repo: address.as_deref().and_then(Repo::at),

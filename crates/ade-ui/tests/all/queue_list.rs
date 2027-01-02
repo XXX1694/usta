@@ -200,7 +200,7 @@ fn a_row_says_whose_words_it_takes(cx: &mut TestAppContext) {
     assert_eq!(
         label(ids::new_task_row_beware(0), cx).as_deref(),
         Some(
-            "devon · outside · Issue 12 is already closed · Hidden text was removed · \
+            "devon · outside contributor · Issue 12 is already closed · Hidden text was removed · \
              Claude will ask before each command here."
         )
     );

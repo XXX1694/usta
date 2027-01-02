@@ -13,13 +13,46 @@ impl SessionView {
     pub(super) fn recall_older(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let back = match self.recalling(cx) {
             Some(back) => back + 1,
-            None if !self.goal.mode && self.has_nothing_at_all(cx) => 0,
+            None if !self.goal.mode && self.has_nothing_at_all(cx) => {
+                if self.takes_the_last_from_the_queue(window, cx) {
+                    return true;
+                }
+                0
+            }
             None => return false,
         };
         match self.earlier_prompts(cx).into_iter().nth(back) {
             Some(text) => self.show_recalled(back, text, window, cx),
             None => return back > 0,
         }
+        true
+    }
+
+    pub(super) fn brings_the_sent_one_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_free = !self.goal.mode && self.has_nothing_at_all(cx);
+        if !is_free && self.recalling(cx).is_none() {
+            return;
+        }
+        if let Some(text) = self.earlier_prompts(cx).into_iter().next() {
+            self.show_recalled(0, text, window, cx);
+        }
+    }
+
+    fn takes_the_last_from_the_queue(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let last = self.last_in_the_queue();
+        let last = last.map(|(id, text)| (id, text.to_owned()));
+        let Some((session, (id, text))) = self.shown.zip(last) else {
+            return false;
+        };
+        self.unqueue(session, id, cx);
+        self.recall = None;
+        self.tells_the_way_up = None;
+        self.slash.closed = Some(text.clone());
+        self.write(text, window, cx);
         true
     }
 

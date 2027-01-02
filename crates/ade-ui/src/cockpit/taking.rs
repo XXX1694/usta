@@ -233,7 +233,7 @@ mod tests {
         );
         assert_eq!(
             stays(InTheWay::OwnEdits(files(&["menu.txt", "prices.txt"]))),
-            "The new commits bring menu.txt, and your version is not committed · 1 more"
+            "The new commits bring menu.txt, and your version is not committed · and 1 more reason"
         );
     }
 }

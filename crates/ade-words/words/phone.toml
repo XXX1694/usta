@@ -24,7 +24,7 @@ ru = "Телефон видит всё, что видит агент. Пока �
 
 [send]
 en = "Send to phone"
-ru = "На телефон"
+ru = "Отправить на телефон"
 
 [send_also]
 en = "remote control mobile iphone android qr answer away"
@@ -260,7 +260,7 @@ ru = "Ответьте на телефоне или в терминале"
 
 [allowing]
 en = "Allowing…"
-ru = "Разрешает…"
+ru = "Передача ответа…"
 
 [answered_elsewhere]
 en = "Answered elsewhere"

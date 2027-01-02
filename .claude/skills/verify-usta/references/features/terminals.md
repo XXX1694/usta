@@ -4,7 +4,7 @@ The own shells of the person stand in the panel, in the folder of the session. T
 
 ## Sub-features
 
-- `term-shell`: a shell opens at once in the folder of the session.
+- `term-shell`: a shell opens at once in the folder of the session; one that did not start says why once, names the folder that is gone, and offers `Restart`.
 - `term-tabs`: several tabs, one of them maximized.
 - `term-agent`: the screen of Claude Code when it asks there or is called.
 - `term-paths`: a path opens its file with `cmd` held.

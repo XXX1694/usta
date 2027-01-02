@@ -34,6 +34,7 @@ pub struct Refusal {
 #[derive(Default)]
 pub(super) struct Deeds {
     going: HashMap<SessionId, (PrDeed, u64)>,
+    pub(super) since: HashMap<SessionId, Instant>,
     begun: u64,
     kept: HashMap<PrId, Lack>,
     refused: HashMap<SessionId, Refusal>,
@@ -46,6 +47,7 @@ pub(super) struct Deeds {
 impl Deeds {
     pub(super) fn forget(&mut self, session: SessionId) {
         self.going.remove(&session);
+        self.since.remove(&session);
         self.refused.remove(&session);
         self.newer.remove(&session);
     }
@@ -150,7 +152,12 @@ impl Cockpit {
         .detach();
     }
 
-    pub(super) fn begins_a_deed(&mut self, session: SessionId, deed: PrDeed) -> bool {
+    pub(super) fn begins_a_deed(
+        &mut self,
+        session: SessionId,
+        deed: PrDeed,
+        cx: &Context<Self>,
+    ) -> bool {
         if self.forge.deeds.going.contains_key(&session) {
             return false;
         }
@@ -159,6 +166,7 @@ impl Cockpit {
         self.forge.deeds.begun += 1;
         let number = self.forge.deeds.begun;
         self.forge.deeds.going.insert(session, (deed, number));
+        self.minds_how_long_it_takes(session, cx);
         true
     }
 
@@ -209,7 +217,7 @@ impl Cockpit {
         let (Some(doors), Some(pr)) = (self.doors(), seen) else {
             return false;
         };
-        if !self.begins_a_deed(session, deed) {
+        if !self.begins_a_deed(session, deed, cx) {
             return false;
         }
         let (id, head) = (pr.id.clone(), pr.head.clone());

@@ -1,6 +1,7 @@
 use ade_core::ProjectId;
 use ade_core::asked::revealed;
 use ade_core::guard::foreign::Touch;
+use ade_project::knowledge::about;
 use ade_words as say;
 use ade_words::figures::grouped;
 use gpui_kit::assets::IconName;
@@ -39,7 +40,7 @@ fn touch(touch: Touch) -> &'static str {
 }
 
 fn weight(tokens: usize) -> String {
-    say::knowledge::about(grouped(tokens))
+    say::knowledge::about(grouped(about(tokens)))
 }
 
 fn summed(card: &Card) -> Option<String> {
@@ -49,7 +50,7 @@ fn summed(card: &Card) -> Option<String> {
     let many = say::connections::so_many_tools(tools.len());
     Some(match card.tokens {
         Some(tokens) => {
-            let tokens = say::connections::tokens_of_tools(grouped(tokens));
+            let tokens = say::connections::tokens_of_tools(grouped(about(tokens)));
             format!("{many} · {tokens}")
         }
         None => many,

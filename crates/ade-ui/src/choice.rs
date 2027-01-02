@@ -1,18 +1,19 @@
 use std::rc::Rc;
 
-use gpui_kit::component::ActiveTheme;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::menu::{PopupMenu, PopupMenuItem};
 use gpui_kit::component::popover::{Popover, PopoverState};
+use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _, IntoElement,
-    SharedString, Window, div,
+    Anchor, App, Context, DismissEvent, ElementId, Entity, Focusable as _, Hsla, IntoElement,
+    SharedString, Window, div, transparent_black,
 };
 
 use crate::motion::entering_in;
 use crate::tokens::motion::FAST;
-use crate::tokens::press;
+use crate::tokens::{press, space};
+use crate::widgets::dot;
 use crate::words::Words as _;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -35,6 +36,7 @@ pub struct Options<T> {
     shown: SharedString,
     all: Vec<(T, SharedString)>,
     unset: bool,
+    dots: Vec<Option<Hsla>>,
 }
 
 impl<T: Copy + PartialEq> Options<T> {
@@ -47,7 +49,13 @@ impl<T: Copy + PartialEq> Options<T> {
                 .map(|option| (*option, label(*option).into()))
                 .collect(),
             unset: false,
+            dots: Vec::new(),
         }
+    }
+
+    pub fn dotted(mut self, dot: impl Fn(T) -> Option<Hsla>) -> Self {
+        self.dots = self.all.iter().map(|(option, _)| dot(*option)).collect();
+        self
     }
 
     pub fn unset(mut self, unset: bool) -> Self {
@@ -113,6 +121,15 @@ pub fn menu_of(
         })
 }
 
+fn dotted_item(shade: Option<Hsla>, label: SharedString) -> PopupMenuItem {
+    let spoken = label.clone();
+    PopupMenuItem::element(move |_, _| {
+        let sample = shade.map_or_else(|| dot(transparent_black()), dot);
+        h_flex().gap(space::S2).child(sample).child(label.clone())
+    })
+    .accessibility_label(spoken)
+}
+
 pub fn choice<T: Copy + PartialEq + 'static>(
     id: impl Into<ElementId>,
     hang: Hang,
@@ -136,12 +153,16 @@ pub fn choice<T: Copy + PartialEq + 'static>(
             Hang::End => button.mr(-press::PAD),
         });
     menu_of(id, button, hang.anchor(), move |menu, _, _| {
-        options.all.iter().fold(menu, |menu, (option, label)| {
+        let all = options.all.iter().enumerate();
+        all.fold(menu, |menu, (at, (option, label))| {
             let option = *option;
             let pick = Rc::clone(&pick);
+            let item = match options.dots.get(at) {
+                Some(shade) => dotted_item(*shade, label.clone()),
+                None => PopupMenuItem::new(label.clone()),
+            };
             menu.item(
-                PopupMenuItem::new(label.clone())
-                    .checked(option == options.current)
+                item.checked(option == options.current)
                     .on_click(move |_, _, cx| pick(option, cx)),
             )
         })

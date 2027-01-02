@@ -58,6 +58,7 @@ pub struct Sidebar {
     overflows: Rc<Cell<bool>>,
     pointed: Option<SessionId>,
     pointed_project: Option<ProjectId>,
+    over_project: Option<ProjectId>,
     over: Option<SessionId>,
     _subscriptions: [Subscription; 3],
 }
@@ -90,6 +91,7 @@ impl Sidebar {
             overflows: Rc::default(),
             pointed: None,
             pointed_project: None,
+            over_project: None,
             over: None,
             _subscriptions: subscriptions,
         }

@@ -35,11 +35,14 @@ pub(super) fn terminal(
             panel.child(strip(&cockpit, &terminals, session, &tabs, active, cx))
         })
         .child(match active {
-            Some(tab) => div()
-                .flex_1()
-                .min_h_0()
-                .child(tab.view.clone())
-                .into_any_element(),
+            Some(tab) => match tab.view.read(cx).told_failure() {
+                Some(why) => failed(&terminals, session, tab, why, cx),
+                None => div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(tab.view.clone())
+                    .into_any_element(),
+            },
             None => empty(&terminals, session, cx),
         })
         .children(active.and_then(|tab| ended(&terminals, session, tab, cx)))
@@ -113,7 +116,9 @@ fn terminal_tab(
 ) -> AnyElement {
     let theme = cx.theme();
     let id = tab.id;
-    let ended = tab.view.read(cx).has_ended();
+    let view = tab.view.read(cx);
+    let ended = view.has_ended();
+    let is_told_below = active && view.failure().is_some();
     let closes = !tab.agent || ended;
     let select = terminals.clone();
     let bright = theme.foreground;
@@ -151,7 +156,7 @@ fn terminal_tab(
                 .truncate()
                 .child(SharedString::from(tab.name.clone())),
         )
-        .children(ended.then(|| ending(tab, cx)))
+        .children((ended && !is_told_below).then(|| ending(tab, cx)))
         .children(closes.then(|| close_button(terminals, session, id, cx)))
         .test_support()
         .into_any_element()
@@ -214,34 +219,13 @@ fn ended(
     cx: &App,
 ) -> Option<AnyElement> {
     let view = tab.view.read(cx);
-    if !view.has_ended() {
-        return None;
-    }
+    let exit = view.exit()?;
     let theme = cx.theme();
-    let is_a_server = tab.is_a_server();
-    let text = match view.exit() {
-        Some(_) if is_a_server => say::servers::connection_closed().to_owned(),
-        Some(Some(code)) if code != 0 => say::panel::exited_with_code(&tab.name, code),
-        Some(_) => say::panel::exited(&tab.name),
-        None => say::panel::did_not_start(&tab.name),
+    let text = match exit {
+        _ if tab.is_a_server() => say::servers::connection_closed().to_owned(),
+        Some(code) if code != 0 => say::panel::exited_with_code(&tab.name, code),
+        _ => say::panel::exited(&tab.name),
     };
-    let terminals = terminals.clone();
-    let session = Arc::clone(session);
-    let id = tab.id;
-    let again = (!tab.is_a_log()).then(|| {
-        Button::new(ids::TERMINAL_RESTART)
-            .label(match is_a_server {
-                true => say::servers::connect_again(),
-                false => say::panel::restart(),
-            })
-            .word(theme.foreground, cx)
-            .on_click(move |_, window, cx| {
-                terminals.update(cx, |terminals, cx| {
-                    terminals.start_again(&session, id, window, cx);
-                    terminals.focus_active(session.id, window, cx);
-                });
-            })
-    });
     Some(
         h_flex()
             .id(ids::TERMINAL_ENDED)
@@ -261,8 +245,49 @@ fn ended(
                     .truncate()
                     .child(SharedString::from(text)),
             )
-            .children(again)
+            .children(again(terminals, session, tab, cx))
             .test_support()
             .into_any_element(),
     )
+}
+
+fn again(
+    terminals: &Entity<Terminals>,
+    session: &Arc<TaskSession>,
+    tab: &TerminalTab,
+    cx: &App,
+) -> Option<Button> {
+    let (terminals, session, id) = (terminals.clone(), Arc::clone(session), tab.id);
+    let label = match tab.is_a_server() {
+        true => say::servers::connect_again(),
+        false => say::panel::restart(),
+    };
+    (!tab.is_a_log()).then(|| {
+        Button::new(ids::TERMINAL_RESTART)
+            .label(label)
+            .word(cx.theme().foreground, cx)
+            .on_click(move |_, window, cx| {
+                terminals.update(cx, |terminals, cx| {
+                    terminals.start_again(&session, id, window, cx);
+                    terminals.focus_active(session.id, window, cx);
+                });
+            })
+    })
+}
+
+fn failed(
+    terminals: &Entity<Terminals>,
+    session: &Arc<TaskSession>,
+    tab: &TerminalTab,
+    why: String,
+    cx: &App,
+) -> AnyElement {
+    let again = again(terminals, session, tab, cx).map(IntoElement::into_any_element);
+    div()
+        .id(ids::TERMINAL_ENDED)
+        .flex_1()
+        .min_h_0()
+        .child(empty_state(why, again, cx))
+        .test_support()
+        .into_any_element()
 }

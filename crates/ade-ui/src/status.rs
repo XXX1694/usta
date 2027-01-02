@@ -72,14 +72,9 @@ pub fn name_of(session: &TaskSession) -> &str {
     }
 }
 
-pub fn agent_with_model(agent: AgentKind, model: Option<&str>) -> String {
-    let name = agent_name(agent);
-    match model.map(str::trim) {
-        Some(model) if !model.is_empty() && !name.eq_ignore_ascii_case(model) => {
-            format!("{name} · {model}")
-        }
-        _ => name.to_owned(),
-    }
+pub fn model_told(agent: AgentKind, model: Option<&str>) -> Option<&str> {
+    let model = model.map(str::trim).filter(|model| !model.is_empty())?;
+    (!agent_name(agent).eq_ignore_ascii_case(model)).then_some(model)
 }
 
 const TESTS: [&str; 2] = ["tests", "test"];
@@ -144,12 +139,10 @@ mod tests {
 
     #[test]
     fn a_model_that_repeats_the_agent_name_is_not_shown_twice() {
-        assert_eq!(agent_with_model(AgentKind::Codex, Some("codex")), "Codex");
-        assert_eq!(agent_with_model(AgentKind::Codex, Some(" ")), "Codex");
-        assert_eq!(agent_with_model(AgentKind::Codex, None), "Codex");
-        assert_eq!(
-            agent_with_model(AgentKind::Codex, Some("gpt-5.5")),
-            "Codex · gpt-5.5"
-        );
+        assert_eq!(model_told(AgentKind::Codex, Some("codex")), None);
+        assert_eq!(model_told(AgentKind::Codex, Some(" ")), None);
+        assert_eq!(model_told(AgentKind::Codex, None), None);
+        let told = model_told(AgentKind::Codex, Some("gpt-5.5"));
+        assert_eq!(told, Some("gpt-5.5"));
     }
 }

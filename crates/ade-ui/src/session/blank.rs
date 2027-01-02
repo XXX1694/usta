@@ -71,7 +71,7 @@ fn state(cockpit: &Cockpit, session: &TaskSession, cx: &App) -> (Option<&'static
 fn place_of_the_question(window: Pixels) -> Pixels {
     let example = size::ROW_LG;
     let usual = size::QUESTION_LINE + space::S5 + example * EXAMPLES;
-    let free = window - size::HEAD - size::ISLAND_HEAD - welcome::FOOT_WITH_A_NOTICE - usual;
+    let free = window - size::HEAD - size::island_head() - welcome::FOOT_WITH_A_NOTICE - usual;
     (free / 2.).max(space::S6)
 }
 

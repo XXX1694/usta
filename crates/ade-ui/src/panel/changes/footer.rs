@@ -15,9 +15,9 @@ use super::enter::needed;
 use super::message::{message, offers_the_request};
 use super::next::Foot;
 use super::road::Road;
-use super::sheet::tells_it_all;
+use super::sheet::{offers_to_run_again, tells_it_all};
 use super::steps::Steps;
-use super::stopping::may_be_stopped;
+use super::stopping::{may_be_stopped, waits_for_the_server};
 use super::taking::brings_it_in;
 use super::unsaved::before_it_goes;
 use crate::closed::Part;
@@ -240,10 +240,13 @@ impl Panel {
             self.may_not_merge(session.id, cx),
         );
         let foot = foot.through(way_in.filter(|_| Part::Links.is_open()), view);
-        match self.sheet_of(session.id, view, cx) {
-            Some(_) => foot.on_the_sheet(self.what_can_be_given(session, cx)),
-            None => foot,
-        }
+        let Some(sheet) = self.sheet_of(session.id, view, cx) else {
+            return foot;
+        };
+        let pr = sheet.seen.as_ref();
+        let runs = pr.is_some_and(|pr| offers_to_run_again(self, session.id, pr, cx));
+        foot.on_the_sheet(self.what_can_be_given(session, cx))
+            .without_what_stands_there(runs)
     }
 }
 
@@ -361,6 +364,7 @@ pub(super) fn footer(
     let buttons = buttons(steps, foot, cx);
     let taking = brings_it_in(panel, session.id, cx);
     let stopping = may_be_stopped(panel, session.id, cx);
+    let waits = waits_for_the_server(panel, session.id, steps.view, cx);
     let has_words = over.is_some() || under.is_some() || row.is_some() || needs.is_some();
     let is_there = has_words || buttons.is_some() || taking.is_some() || stopping.is_some();
     is_there.then(|| {
@@ -374,6 +378,7 @@ pub(super) fn footer(
             .children(before_it_goes(panel, session.id, foot, cx))
             .children(taking)
             .children(stopping)
+            .children(waits)
             .children(buttons)
     })
 }

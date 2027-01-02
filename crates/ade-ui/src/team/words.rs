@@ -35,6 +35,13 @@ fn waits(member: &Member, cast: &Cast) -> String {
     }
 }
 
+pub(super) fn waits_in_short(member: &Member) -> String {
+    match member.waits_for().len() {
+        0 => say::team::waits_for_agents().to_owned(),
+        count => say::team::waits_for_so_many(count),
+    }
+}
+
 pub(super) fn now(member: &Member, cast: &Cast) -> String {
     cast.near(&does(member, cast))
 }
@@ -119,12 +126,23 @@ pub(super) fn cost(count: u64) -> String {
 }
 
 pub(super) fn price(dollars: f64) -> String {
-    say::team::price(format!("{dollars:.2}"))
+    say::team::price(figures::money(dollars))
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum Rank {
+    Failed,
+    NeedsYou,
+    AtWork,
+    Waits,
+    Left,
+    Stopped,
+    Done,
 }
 
 pub(super) struct Headline {
     pub(super) first: String,
-    pub(super) rest: Vec<String>,
+    pub(super) rest: Vec<(Rank, String)>,
 }
 
 fn lead_asks(picture: &Picture) -> bool {
@@ -141,15 +159,17 @@ pub(super) fn somebody_asks(picture: &Picture) -> bool {
 }
 
 pub(super) fn headline(picture: &Picture) -> Headline {
-    let part = |count: usize, say: fn(usize) -> String| (count > 0).then(|| say(count));
-    let of = |standing: Standing, say: fn(usize) -> String| {
-        let all = picture.each_agent_once().map(Member::standing);
-        part(all.filter(|own| *own == standing).count(), say)
+    let part = |rank: Rank, count: usize, say: fn(usize) -> String| {
+        (count > 0).then(|| (rank, say(count)))
     };
-    let done = of(Standing::Done, say::team::so_many_done);
-    let left = of(Standing::Left, say::team::without_a_report);
-    let stopped = part(picture.stopped(), say::team::so_many_stopped);
-    let failed = of(Standing::Failed, say::team::so_many_failed);
+    let of = |rank: Rank, standing: Standing, say: fn(usize) -> String| {
+        let all = picture.each_agent_once().map(Member::standing);
+        part(rank, all.filter(|own| *own == standing).count(), say)
+    };
+    let done = of(Rank::Done, Standing::Done, say::team::so_many_done);
+    let left = of(Rank::Left, Standing::Left, say::team::without_a_report);
+    let stopped = part(Rank::Stopped, picture.stopped(), say::team::so_many_stopped);
+    let failed = of(Rank::Failed, Standing::Failed, say::team::so_many_failed);
     if picture.is_over() {
         let lead = picture.main.standing();
         let is_broken = failed.is_some() || left.is_some() || lead == Standing::Failed;
@@ -167,21 +187,26 @@ pub(super) fn headline(picture: &Picture) -> Headline {
             rest: rest.collect(),
         };
     }
+    let claude = || (Rank::NeedsYou, say::team::claude_needs_you().to_owned());
     let told = [
-        lead_asks(picture).then(|| say::team::claude_needs_you().to_owned()),
-        part(agents_that_ask(picture), say::team::need_you),
-        part(picture.at_work(), say::team::at_work),
+        lead_asks(picture).then(claude),
+        part(
+            Rank::NeedsYou,
+            agents_that_ask(picture),
+            say::team::need_you,
+        ),
+        part(Rank::AtWork, picture.at_work(), say::team::at_work),
     ];
-    let waits = of(Standing::Waits, say::team::so_many_wait);
+    let waits = of(Rank::Waits, Standing::Waits, say::team::so_many_wait);
     let over = [failed, left, stopped, done];
-    let mut told: Vec<String> = told.into_iter().flatten().collect();
+    let mut told: Vec<(Rank, String)> = told.into_iter().flatten().collect();
     let first = match (told.is_empty(), &waits) {
-        (false, _) => told.remove(0),
-        (true, Some(waits)) => waits.clone(),
+        (false, _) => told.remove(0).1,
+        (true, Some((_, waits))) => waits.clone(),
         (true, None) => say::team::main_works().to_owned(),
     };
     told.extend(over.into_iter().flatten());
-    told.extend(waits.filter(|waits| *waits != first));
+    told.extend(waits.filter(|(_, waits)| *waits != first));
     Headline { first, rest: told }
 }
 

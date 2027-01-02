@@ -98,7 +98,7 @@ ru = "Готово"
 
 [has_failed]
 en = "Failed"
-ru = "Не вышло"
+ru = "Не справился"
 
 [was_stopped]
 en = "Stopped"
@@ -114,7 +114,7 @@ ru = "Остановился и не сказал почему"
 
 [show_the_team]
 en = "Show the team"
-ru = "Показать команду"
+ru = "Показать агентов"
 
 [claude_does]
 with = ["doing"]

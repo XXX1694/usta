@@ -5,6 +5,7 @@ use ade_ui::{ids, prefs, toasts};
 use gpui_kit::test::TestWindowExt as _;
 use gpui_kit::{TestAppContext, VisualTestContext, px, size};
 
+use crate::support::pointer::bounds;
 use crate::support::stored::stand_at_a_host;
 use crate::support::{cockpit, feed, frame, open, project, session};
 
@@ -20,11 +21,18 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     settings.update(cx, |cockpit, cx| cockpit.show_settings(cx));
     frame(cx);
     assert!(!is_on(cx), "nobody switched it on");
-    let told = cx.update(|window, _| {
+    let warned = cx.update(|window, _| {
         let name = window.try_find(ids::setting_name("Work with the lid closed"))?;
         name.description().map(str::to_owned)
     });
-    let told = told.expect("the words of the switch");
+    assert_eq!(warned.as_deref(), Some("In a bag: may stay awake"));
+    cx.update(|window, cx| window.click(ids::SETTINGS_LID_MORE, cx));
+    frame(cx);
+    let told = cx.update(|window, _| {
+        let all = window.try_find(ids::SETTINGS_LID_TOLD)?;
+        all.label().map(str::to_owned)
+    });
+    let told = told.expect("the words behind More");
     for guard in LID_GUARDS {
         let gives_back = match guard {
             LidGuard::Display => "with another display",
@@ -33,12 +41,19 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
         };
         assert!(told.contains(gives_back), "{guard:?}: {told}");
     }
-    assert_eq!(
-        told,
-        "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a minute \
-         it leaves the lid to macOS again: with another display, on battery, when the Mac is hot, \
-         when the agents rest."
+    assert!(
+        told.starts_with(
+            "While an agent works, Usta asks macOS not to sleep when the lid closes. Within a \
+             minute it leaves the lid to macOS again: with another display, on battery, when the \
+             Mac is hot, when the agents rest."
+        ),
+        "{told}"
     );
+    assert!(
+        told.contains("the agents rest. Leave the closed Mac on a hard surface, not in a bag.")
+    );
+    cx.update(|window, cx| window.press("escape", cx));
+    frame(cx);
 
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_CLOSED, cx));
     frame(cx);
@@ -46,6 +61,27 @@ fn the_switch_stands_in_settings_off_and_names_every_guard_the_host_keeps(cx: &m
     cx.update(|window, cx| window.click(ids::SETTINGS_LID_CLOSED, cx));
     frame(cx);
     assert!(!is_on(cx));
+}
+
+#[gpui_kit::test]
+fn the_words_behind_more_scroll_in_a_small_window(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(880.), px(4000.)));
+    let settings = cockpit(&shell, cx);
+    settings.update(cx, |cockpit, cx| cockpit.show_settings(cx));
+    frame(cx);
+    cx.update(|window, cx| window.click(ids::SETTINGS_LID_MORE, cx));
+    frame(cx);
+    let tall = bounds(cx, ids::SETTINGS_LID_TOLD).expect("the words behind More");
+    let goes_on = |cx: &mut VisualTestContext| bounds(cx, ids::SETTINGS_LID_GOES_ON).is_some();
+    assert!(!goes_on(cx), "all of it is in sight");
+    cx.simulate_resize(size(px(880.), px(500.)));
+    frame(cx);
+    let short = bounds(cx, ids::SETTINGS_LID_TOLD).expect("they stay open");
+    assert!(short.size.height < tall.size.height, "{short:?} {tall:?}");
+    assert!(short.size.height < px(250.), "{short:?}");
+    frame(cx);
+    assert!(goes_on(cx), "a line says that the words go on");
 }
 
 #[gpui_kit::test]

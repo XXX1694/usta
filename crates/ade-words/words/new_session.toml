@@ -154,3 +154,7 @@ ru = "С настоящим {agent} ещё не пробовали: скажит
 [what_should_the_agent_do]
 en = "What should the agent do?"
 ru = "Что сделать агенту?"
+
+[hands_out_the_work]
+en = "Hands the work to subagents"
+ru = "Раздаёт работу помощникам"

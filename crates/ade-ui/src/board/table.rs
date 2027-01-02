@@ -1,4 +1,4 @@
-use ade_board::{DifferenceIs, LaneIs, RunState};
+use ade_board::{DifferenceIs, LaneIs, RunIs, RunState};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
@@ -189,6 +189,7 @@ pub(super) fn rows(
                 Some(note) => say::board::step_with_a_note(step + 1, words, note),
                 None => say::board::step_of(step + 1, words),
             };
+            let note = note.filter(|_| run.is == RunIs::Going || open);
             let said = v_flex()
                 .flex_1()
                 .min_w_0()

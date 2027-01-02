@@ -6,7 +6,8 @@ use gpui_kit::component::menu::ContextMenuExt as _;
 use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, MouseButton, Role, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, Context, Div, MouseButton, Pixels, Role, SharedString, TestSupportExt, Window,
+    div,
 };
 
 use super::{Key, ServicesView, menu, told};
@@ -92,6 +93,7 @@ impl ServicesView {
     pub(super) fn row(
         &self,
         service: &Service,
+        column: Pixels,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -102,11 +104,9 @@ impl ServicesView {
         let (bright, quiet) = (theme.foreground, theme.muted_foreground);
         let name = SharedString::from(told::name(service));
         let shown = self.shown(service);
-        let state = told::state(&shown);
-        let state = match told::is_on_your_network(service) {
-            true => SharedString::from(say::services::on_your_network(state)),
-            false => SharedString::from(state),
-        };
+        let state = SharedString::from(told::state(&shown));
+        let seen = told::is_on_your_network(service)
+            .then(|| SharedString::from(say::services::seen_on_your_network()));
         let ports = told::ports_of(service).map(|ports| figure(ports, cx));
         let ports = h_flex().min_w_0().justify_end().children(ports);
         let act = self.start(service, is_here, cx);
@@ -119,12 +119,13 @@ impl ServicesView {
             .child(told::sign(&shown, cx));
         let words = h_flex()
             .flex_1()
-            .min_w(services::NAME)
-            .gap(space::S2)
+            .min_w(column)
+            .flex_wrap()
+            .gap_x(space::S2)
             .child(
                 div()
                     .flex_none()
-                    .w(services::NAME)
+                    .w(column)
                     .truncate()
                     .type_body()
                     .font_medium()
@@ -133,13 +134,26 @@ impl ServicesView {
                     .test_text(name),
             )
             .child(
-                div()
+                v_flex()
+                    .flex_auto()
                     .min_w_0()
-                    .truncate()
-                    .type_body()
-                    .text_color(quiet)
-                    .child(state.clone())
-                    .test_text(state),
+                    .child(
+                        div()
+                            .truncate()
+                            .type_body()
+                            .text_color(quiet)
+                            .child(state.clone())
+                            .test_text(state),
+                    )
+                    .children(seen.map(|seen| {
+                        div()
+                            .w_0()
+                            .min_w_full()
+                            .type_meta()
+                            .text_color(quiet)
+                            .child(seen.clone())
+                            .test_text(seen)
+                    })),
             );
         let row = pointed_row(
             ids::service(&told::name(service)),
@@ -152,7 +166,9 @@ impl ServicesView {
         let row = row
             .relative()
             .flex_none()
-            .h(size::ROW_XL)
+            .h_auto()
+            .min_h(size::ROW_XL)
+            .py(space::S1)
             .gap(space::S3)
             .when(is_open, |row| row.bg(fill::selected(cx)))
             .role(Role::Button)

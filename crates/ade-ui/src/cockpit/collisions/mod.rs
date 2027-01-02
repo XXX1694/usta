@@ -211,6 +211,18 @@ impl Cockpit {
         is_in_the_base || self.who_is_in(root).any(is_merged)
     }
 
+    pub(crate) fn branch_is_in_its_base(&self, session: &TaskSession) -> bool {
+        let head = self.git_of(session).filter(|view| view.files.is_empty());
+        let head = head.and_then(|view| view.snapshot.head.as_deref());
+        let seen = self.pr_of(session.id).and_then(|known| known.seen.as_ref());
+        let is_merged = head
+            .zip(seen)
+            .is_some_and(|(head, pr)| pr.state == PrState::Merged && pr.head.starts_with(head));
+        let tracked = self.gits.roots.get(&session.project_root);
+        let has_landed = tracked.is_some_and(|tracked| tracked.work.has_landed());
+        is_merged || (head.is_some() && has_landed)
+    }
+
     fn still_differ(&self) -> impl Iterator<Item = &Between> {
         let found = self.collisions.found.iter();
         found.filter(|between| !between.roots.iter().any(|root| self.has_landed(root)))

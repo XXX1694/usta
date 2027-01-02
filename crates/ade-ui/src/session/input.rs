@@ -31,6 +31,9 @@ impl SessionView {
             .is_some_and(|timeline| timeline.awaiting_user().is_some());
         let is_told = self.tells_the_way_up.is_some() && self.tells_the_way_up == self.shown;
         let text = match is_told && !self.goal.mode && !card {
+            true if self.last_in_the_queue().is_some() => {
+                say::editing::up_takes_it_from_the_queue().to_owned()
+            }
             true => say::editing::up_brings_it_back().to_owned(),
             false => placeholder(agent, self.goal.mode, card),
         };

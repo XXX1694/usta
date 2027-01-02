@@ -1,15 +1,15 @@
 [opening]
 en = "Turning the microphone on…"
-ru = "Включаю микрофон…"
+ru = "Включение микрофона…"
 
 [listening]
 en = "Listening…"
-ru = "Слушаю…"
+ru = "Говорите…"
 
 [listening_in]
 with = ["language"]
 en = "Listening, {language}…"
-ru = "Слушаю, {language}…"
+ru = "Говорите, язык {language}…"
 
 [english]
 en = "English"
@@ -25,17 +25,17 @@ ru = "казахский"
 
 [working]
 en = "Finishing…"
-ru = "Дописываю…"
+ru = "Распознавание…"
 
 [downloading]
 with = ["percent"]
 en = "Downloading the voice pack… {percent}%"
-ru = "Скачиваю голосовой пакет… {percent}%"
+ru = "Скачивание голосового пакета… {percent}%"
 
 [downloading_a_language]
 with = ["language", "percent"]
 en = "Downloading the voice pack, {language}… {percent}%"
-ru = "Скачиваю голосовой пакет, {language}… {percent}%"
+ru = "Скачивание голосового пакета, {language}… {percent}%"
 
 [cancel_download]
 en = "Cancel download"
@@ -55,7 +55,7 @@ ru = "Нет микрофона"
 
 [no_permission]
 en = "Allow the microphone in System Settings"
-ru = "Разрешите микрофон в настройках системы"
+ru = "Разрешите микрофон в Системных настройках"
 
 [unavailable]
 en = "Voice input needs a microphone on this Mac"

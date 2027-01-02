@@ -11,14 +11,14 @@ use crate::support::pointer::{bounds, ground_on_top};
 use crate::support::wakeups::{nudge, pass};
 use crate::support::{feed, open, project, session};
 
-const SETTLED: usize = 90;
+pub(super) const SETTLED: usize = 90;
 const AT_REST: usize = 120;
 
 fn told(session: &TaskSession) -> BusEvent {
     BusEvent::Session(Arc::new(session.clone()))
 }
 
-fn home<'a>(
+pub(super) fn home<'a>(
     sessions: &[&TaskSession],
     cx: &'a mut TestAppContext,
 ) -> (Entity<Shell>, &'a mut VisualTestContext) {
@@ -33,7 +33,7 @@ fn home<'a>(
     (shell, cx)
 }
 
-fn said_in(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Vec<String> {
+pub(super) fn said_in(cx: &mut VisualTestContext, id: impl Into<ElementId>) -> Vec<String> {
     let id = id.into();
     cx.update(|window, _| {
         let drawn = texts(window);
@@ -69,6 +69,11 @@ fn the_overview_says_what_the_sessions_of_home_stand_at(cx: &mut TestAppContext)
         checks.as_deref(),
         Some("1 of 2 passed"),
         "a check that fell is no pass"
+    );
+    assert_eq!(
+        said_in(cx, ids::HOME_CHECKS),
+        ["Checks failed in 1 session"],
+        "the head says what they came to"
     );
     for with_a_branch in [&works, &ready] {
         let row = said_in(cx, ids::branch_on_home(with_a_branch.id));

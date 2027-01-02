@@ -29,8 +29,8 @@ ru = "Изменено в этом ходе, но не правкой агент
 
 [meanwhile]
 with = ["message"]
-en = "During “{message}”, not by an edit of the agent"
-ru = "Во время «{message}», не правкой агента"
+en = "Changed during “{message}”, but not by the agent"
+ru = "Изменено во время «{message}», но не агентом"
 
 [by_you]
 en = "Your own edit"

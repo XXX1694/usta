@@ -22,6 +22,7 @@ use crate::cockpit::{Cockpit, PanelTab};
 use crate::fault::Mend;
 use crate::ids;
 use crate::page;
+use crate::projects;
 use crate::settings::line::Line;
 use crate::tokens::{Type, press, size, space};
 use crate::widgets::Idle as _;
@@ -137,6 +138,14 @@ fn row(
         .collect();
     let spoken = SharedString::from(spoken.join(", "));
     let cockpit = cockpit.clone();
+    let unseen = unseen.filter(|_| !matches!(way, Some(Way::Connect(_))));
+    let unseen = unseen.map(|unseen| {
+        div()
+            .flex_none()
+            .type_body()
+            .text_color(quiet)
+            .child(unseen)
+    });
     let button = way.map(|way| {
         Button::new(ids::connection_way(&id))
             .label(way.label())
@@ -169,6 +178,7 @@ fn row(
         )
         .children(aside)
         .children(state.map(|state| div().flex_none().type_body().child(state)))
+        .children(unseen)
         .children(button)
 }
 
@@ -236,10 +246,17 @@ fn head(
     };
     let target = cockpit.clone();
     let check = Button::new(ids::CONNECTIONS_CHECK)
-        .label(say::connections::check())
+        .label(match checked {
+            Some(_) => say::connections::check_again(),
+            None => say::connections::check(),
+        })
         .offered(cx.theme().foreground, cx)
-        .idle(cx, project.is_none() || is_checking)
+        .idle(cx, is_checking)
         .on_click(move |_, _, cx| check_now(&target, cx));
+    let act = match project {
+        Some(_) => check,
+        None => projects::adds(cockpit, cx),
+    };
     page::entry(ids::CONNECTIONS_HEAD)
         .child(
             v_flex()
@@ -247,9 +264,9 @@ fn head(
                 .min_w_0()
                 .items_start()
                 .child(title)
-                .child(page::hint(below, cx)),
+                .children(project.map(|_| page::hint(below, cx))),
         )
-        .child(h_flex().flex_none().child(check))
+        .child(h_flex().flex_none().child(act))
 }
 
 pub(crate) fn connections(cockpit: &Entity<Cockpit>, cx: &App) -> Option<Vec<Line>> {
