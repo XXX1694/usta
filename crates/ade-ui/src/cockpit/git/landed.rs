@@ -39,12 +39,19 @@ impl Work {
             return Self::Unknown;
         };
         if !view.is_counted {
-            return self;
+            return self.kept_on(&now);
         }
         match self {
             _ if view.unmerged > 0 => Self::Waits(now),
             Self::Waits(own) if own == now => Self::Landed(own),
             Self::Landed(own) if own.is_on_the_same_branch(&now) => Self::Landed(own),
+            _ => Self::Unknown,
+        }
+    }
+
+    fn kept_on(self, now: &Own) -> Self {
+        match &self {
+            Self::Waits(own) | Self::Landed(own) if own.is_on_the_same_branch(now) => self,
             _ => Self::Unknown,
         }
     }
