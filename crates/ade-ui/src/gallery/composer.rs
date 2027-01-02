@@ -1,4 +1,5 @@
 use ade_core::Effort;
+use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -19,7 +20,6 @@ use crate::tokens::{Type, space, width};
 use crate::words::Words as _;
 
 const GOAL_SAMPLE: &str = "Every test in crates/ade-ui passes and the composer fits a 1040 px window without cutting a label.";
-const PLACEHOLDER: &str = "What done means";
 
 fn gallery_id(part: &str, name: impl std::fmt::Display) -> ElementId {
     ElementId::Name(SharedString::from(format!("gallery-{part}-{name}")))
@@ -107,7 +107,7 @@ pub fn commands(cx: &App) -> AnyElement {
             .type_body()
             .child(command_row(command, cx))
     });
-    let menu = v_flex().w(width::POPOVER).gap(space::S1).children(lines);
+    let menu = v_flex().w_full().gap(space::S1).children(lines);
     h_flex()
         .flex_wrap()
         .items_start()
@@ -141,7 +141,7 @@ pub fn goal(cx: &App) -> AnyElement {
                 .py(space::S2)
                 .type_body()
                 .text_color(theme.muted_foreground)
-                .child(PLACEHOLDER),
+                .child(say::composer::what_done_means()),
         )
         .child(
             h_flex()
@@ -157,10 +157,10 @@ pub fn goal(cx: &App) -> AnyElement {
     let actions = |name: &str| {
         [
             Button::new(gallery_id("goal-status", name))
-                .label("Status")
+                .label(say::session::status())
                 .word(theme.muted_foreground, cx),
             Button::new(gallery_id("goal-stop", name))
-                .label("Stop goal")
+                .label(say::session::stop_goal())
                 .word(theme.foreground, cx),
         ]
     };
@@ -242,7 +242,7 @@ pub fn queue(cx: &App) -> AnyElement {
         .child(stop_button(cx))
         .child(
             Button::new(gallery_id("send", "working"))
-                .label("Send")
+                .label(say::session::send())
                 .commit(false, cx),
         )
         .child(jump_button(cx));
@@ -258,7 +258,7 @@ pub fn queue(cx: &App) -> AnyElement {
         ))
         .child(queue_list(
             queued_samples("waiting", cx),
-            Some(ade_words::session::goes_with_continue_after()),
+            Some(say::session::goes_with_continue_after()),
             Some(send_now),
             None,
             cx,

@@ -31,10 +31,13 @@ fn pairs(group: &VariantGroup) -> Vec<(u8, u8)> {
 fn pair(page: &Entity<VariantsPage>, group: &VariantGroup, cx: &App) -> impl IntoElement {
     let pairs = pairs(group);
     let shown = page.read(cx).pair.as_ref().map(|pair| pair.of);
-    let told = shown.or(pairs.first().copied()).unwrap_or((1, 2));
+    let label = shown.map_or_else(
+        || say::variants::compare_code().to_owned(),
+        |of| say::variants::diff_of(of.0, of.1),
+    );
     let page = page.clone();
     Button::new(ids::VARIANTS_PAIR)
-        .label(say::variants::diff_of(told.0, told.1))
+        .label(label)
         .word(cx.theme().foreground, cx)
         .opens(cx)
         .dropdown_menu_with_anchor(Anchor::TopRight, move |menu, _, _| {

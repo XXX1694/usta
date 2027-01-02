@@ -154,6 +154,7 @@ impl StartForm {
 
     fn secret_fields(&self, leaf: Leaf, cx: &Context<Self>) -> Vec<AnyElement> {
         let notes = self.chosen(cx).map(|(_, scenario)| &scenario.secrets);
+        let asked = self.empty_secret(cx);
         self.secrets()
             .iter()
             .map(|(name, input)| {
@@ -171,7 +172,11 @@ impl StartForm {
                             .named(capital(name))
                             .secret(),
                     )
-                    .child(page::hint(note, cx).pt(space::S1));
+                    .child(page::hint(note, cx).pt(space::S1))
+                    .children(
+                        (asked == Some(name))
+                            .then(|| page::hint(say::board::fill_in(name), cx).pt(space::S1)),
+                    );
                 page::chapter(leaf, capital(name), field, cx).into_any_element()
             })
             .collect()
@@ -182,9 +187,10 @@ impl StartForm {
         let (count, together) = self.count(cx);
         let lacks = self.lacks(cx);
         let words = match (&lacks, count) {
-            (Some(lacks), _) => lacks.clone(),
-            (None, count) if count <= together => say::board::at_once(count),
-            (None, _) => say::board::the_rest_waits(together),
+            (Some(_), _) if self.empty_secret(cx).is_some() => None,
+            (Some(lacks), _) => Some(lacks.clone()),
+            (None, count) if count <= together => Some(say::board::at_once(count)),
+            (None, _) => Some(say::board::the_rest_waits(together)),
         };
         let note = say::again(&self.desk.read(cx).limit().words()).into_owned();
         let is_starting = self.desk.read(cx).is_starting();
@@ -202,7 +208,7 @@ impl StartForm {
                     .loading(is_starting)
                     .on_click(cx.listener(|this, _, window, cx| this.start(window, cx))),
             )
-            .child(
+            .children(words.map(|words| {
                 div()
                     .id(ids::BOARD_TOTAL)
                     .role(Role::Label)
@@ -211,8 +217,8 @@ impl StartForm {
                     .text_color(theme.muted_foreground)
                     .child(SharedString::from(words))
                     .tooltip(tip(note))
-                    .test_support(),
-            );
+                    .test_support()
+            }));
         let body = v_flex()
             .w_full()
             .gap(space::S3)

@@ -184,9 +184,19 @@ pub fn told_step(action: &str, detail: &str) -> String {
             return deed.say(Tense::Done, counts.as_deref());
         }
         "screenshot" => None,
+        "steps" => steps_of(detail).or_else(|| is_human(detail).then(|| detail.to_owned())),
         _ => is_human(detail).then(|| detail.to_owned()),
     };
     deed.say(Tense::Done, named.as_deref())
+}
+
+fn steps_of(detail: &str) -> Option<String> {
+    let (done, count) = detail.strip_suffix(" steps")?.rsplit_once(" of ")?;
+    let (app, done) = match done.rsplit_once(", ") {
+        Some((app, done)) => (format!("{app}, "), done),
+        None => (String::new(), done),
+    };
+    Some(say::deeds::steps_done(app, done, count.parse().ok()?))
 }
 
 fn device_or_name(detail: &str) -> String {

@@ -2,9 +2,10 @@ use ade_devices::live::Live;
 use ade_mcp::News;
 use ade_words as say;
 use gpui_kit::component::button::Button;
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, Context, SharedString, Task, TestSupportExt, div};
+use gpui_kit::{AnyElement, Context, Div, SharedString, Stateful, Task, TestSupportExt, div};
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::broadcast::error::RecvError;
 
@@ -15,7 +16,7 @@ use crate::ids;
 use crate::role::Role;
 use crate::tips::{self, Tip};
 use crate::tokens::cursor::size;
-use crate::tokens::size::ROW as LINE;
+use crate::tokens::size::{ICON, ROW as LINE};
 use crate::tokens::{Type as _, space};
 use crate::widgets::dot;
 use crate::words::Words as _;
@@ -90,28 +91,35 @@ impl Screen {
         hold.is_held() && hold.holding().borrow().waiting > 0
     }
 
+    pub(super) fn is_said_of_several(&self) -> bool {
+        !self.is_narrow() && !self.line.shared_by.is_empty()
+    }
+
     pub(super) fn holder(&self, cx: &Context<Self>) -> AnyElement {
         if self.live().hold().is_held() {
-            let name = match (self.is_narrow(), self.is_waited_for()) {
-                (true, _) => say::glass::you(),
-                (false, true) => say::glass::agent_waits(),
-                (false, false) => say::glass::you_have_it(),
+            let (name, whole) = match (self.is_narrow(), self.is_waited_for()) {
+                (true, true) => (say::glass::you(), say::glass::agent_waits()),
+                (true, false) => (say::glass::you(), say::glass::you_have_it()),
+                (false, true) => (say::glass::agent_waits(), say::glass::agent_waits()),
+                (false, false) => (say::glass::you_have_it(), say::glass::you_have_it()),
             };
-            return self.held_by(dot(cx.theme().foreground), SharedString::from(name));
+            let sign = dot(cx.theme().foreground);
+            return self.held_by(sign, SharedString::from(name), whole.into());
         }
-        if !self.is_narrow() && !self.line.shared_by.is_empty() {
+        if self.is_said_of_several() {
             return self.held_by_several(cx);
         }
         let who = self.cursors.read(cx).who();
         let sign = self.cursors.read(cx).sign().mark(size::SIGN);
+        let whole = SharedString::from(say::glass::agent_uses_it());
         match who.and_then(|who| who.kind.clone()) {
             Some(kind) => {
                 let id = ids::live_button(&self.key, "role");
                 let icon = Role::of(&kind).icon();
                 let ink = cx.theme().muted_foreground;
-                self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink))
+                self.held_by(sign, emblem(id, icon, kind, LINE.px(), ink), whole)
             }
-            None => self.held_by(sign, SharedString::from(self.agent_has_it())),
+            None => self.held_by(sign, SharedString::from(self.agent_has_it()), whole),
         }
     }
 
@@ -129,31 +137,66 @@ impl Screen {
             let icon = helper.role.icon();
             h_flex()
                 .flex_none()
+                .h(LINE.px())
                 .gap(space::S1)
                 .child(sign_of(Some(helper.agent.as_str())).mark(size::SIGN))
                 .child(emblem(id, icon, helper.name.clone(), LINE.px(), ink).test_support())
         });
-        let who = h_flex()
-            .gap(space::S2)
-            .child(say::glass::agents_use_it())
-            .children(helpers);
-        h_flex()
-            .id(ids::live_holder(&self.key))
+        let said = h_flex()
             .flex_none()
-            .child(who)
+            .h(LINE.px())
+            .child(say::glass::agents_use_it());
+        self.holding()
+            .child(said)
+            .children(helpers)
             .test_support()
             .into_any_element()
     }
 
-    fn held_by(&self, sign: impl IntoElement, who: impl IntoElement) -> AnyElement {
+    fn holding(&self) -> Stateful<Div> {
         h_flex()
             .id(ids::live_holder(&self.key))
-            .min_w_0()
-            .gap(space::S2)
+            .min_w(size::SIGN)
+            .h(LINE.px())
+            .flex_wrap()
+            .overflow_hidden()
+            .gap_x(space::S2)
+    }
+
+    fn held_by(
+        &self,
+        sign: impl IntoElement,
+        who: impl IntoElement,
+        whole: SharedString,
+    ) -> AnyElement {
+        let sign = div()
+            .id(ids::live_button(&self.key, "sign"))
+            .flex()
+            .flex_none()
+            .h(LINE.px())
+            .items_center()
             .child(sign)
-            .child(div().min_w_0().truncate().child(who))
+            .tooltip(move |window, cx| Tooltip::new(whole.clone()).build(window, cx));
+        self.holding()
+            .child(sign)
+            .child(h_flex().flex_none().h(LINE.px()).child(who))
             .test_support()
             .into_any_element()
+    }
+
+    pub(super) fn room_of_the_holder(&self) -> Div {
+        let sign = || div().size(size::SIGN);
+        let row = h_flex().flex_none().gap(space::S2);
+        if !self.is_said_of_several() {
+            return row.child(sign()).child(self.agent_has_it());
+        }
+        let helpers = self.line.shared_by.iter().map(|_| {
+            h_flex()
+                .gap(space::S1)
+                .child(sign())
+                .child(div().size(ICON))
+        });
+        row.child(say::glass::agents_use_it()).children(helpers)
     }
 
     pub(super) fn take_over(&self, cx: &Context<Self>) -> Option<Button> {

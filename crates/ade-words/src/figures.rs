@@ -98,6 +98,13 @@ pub fn disk(bytes: u64) -> String {
     }
 }
 
+pub fn between(low: u32, high: u32) -> String {
+    match low == high {
+        true => low.to_string(),
+        false => format!("{low}–{high}"),
+    }
+}
+
 pub fn grouped(count: usize) -> String {
     let figures = count.to_string();
     let between = match crate::tongue() {

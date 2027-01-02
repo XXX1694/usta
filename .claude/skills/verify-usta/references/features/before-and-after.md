@@ -6,7 +6,7 @@ When an agent has played a saved scenario, the end of its turn says how many scr
 
 - `looks-told`: a line under the turn with the number of changed screens.
 - `looks-curtain`: a curtain between the two pictures, places framed.
-- `looks-right`: `As it should be` makes the new look the one to compare with.
+- `looks-right`: `As it should be` makes the new look the one to compare with, `All N as they should be` does it for every changed screen.
 - `looks-fix`: `Fix it` puts both pictures into the message.
 
 ## How to get to it (user POV)

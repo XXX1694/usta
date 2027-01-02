@@ -1,6 +1,7 @@
 use ade_core::asked::ASKED_BYTES;
 use ade_core::wish::Weight;
 use ade_core::{Asked, AskedKind, EventId, Wish};
+use ade_words as say;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::{ActiveTheme, v_flex};
 use gpui_kit::prelude::*;
@@ -138,7 +139,8 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
     held.update(cx, |held, _| held.fit(plan, window));
     let held = held.read(cx);
     let id = sample_id(sample.key);
-    let wish = Wish::asked(sample.tool, &asked.text, Some(&asked));
+    let detail = asked.path.as_deref().unwrap_or(&asked.text);
+    let wish = Wish::asked(sample.tool, detail, Some(&asked));
     let asks = Asks {
         id,
         tool: sample.tool,
@@ -156,7 +158,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
         .collect();
     let terminal = (asked.hidden > 0).then(|| {
         Button::new(SharedString::from(format!("{}-terminal", sample.key)))
-            .label("Show in terminal")
+            .label(say::cards::show_in_terminal())
             .word(cx.theme().foreground, cx)
     });
     let is_said = sample.key == "asking-plan";

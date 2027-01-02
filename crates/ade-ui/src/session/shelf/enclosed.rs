@@ -7,13 +7,15 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Role, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, Context, Pixels, Role, TestSupportExt, Window, div};
 
 use super::album::Face;
-use super::tile::{developed, name_of, note_of, room_for, short, signed, square, still, told};
+use super::tile::{
+    developed, name_of, note_of, room_for, short, signed, square, still, told, whole_room_for,
+};
 use super::{SessionView, large};
 use crate::carried::{Kind, Seen, is_a_picture, is_an_element, without_lines};
-use crate::glass::{name_and_kind_of_an_element, name_of_an_element};
+use crate::glass::{is_a_look, name_and_kind_of_an_element, name_of_an_element};
 use crate::ids;
 use crate::tokens::{radius, shelf as shape, size, space};
 
@@ -117,6 +119,11 @@ fn plain(path: &Path, face: Option<&Face>, window: &Window, cx: &App) -> AnyElem
             };
             if let Some(element) = &seen.element {
                 let (name, note) = name_of_an_element(element);
+                if is_a_look(element) {
+                    let words = (name, note);
+                    let room = whole_room_for(&words, window).min(shape::LANDING.px());
+                    return row_in(inside, words, room, cx);
+                }
                 return row(inside, (short(&name), note), window, cx);
             }
             (inside, note_of(path, seen))
@@ -144,6 +151,10 @@ fn plain(path: &Path, face: Option<&Face>, window: &Window, cx: &App) -> AnyElem
 
 fn row(inside: AnyElement, words: (String, String), window: &Window, cx: &App) -> AnyElement {
     let room = room_for(&words, window);
+    row_in(inside, words, room, cx)
+}
+
+fn row_in(inside: AnyElement, words: (String, String), room: Pixels, cx: &App) -> AnyElement {
     h_flex()
         .h(size::ROW_TWO)
         .child(square(shape::SMALL, cx).child(inside))

@@ -78,6 +78,7 @@ mod panel;
 pub mod pen;
 pub mod phone;
 pub mod pill;
+mod pinned;
 mod place;
 pub mod prefs;
 pub mod project;

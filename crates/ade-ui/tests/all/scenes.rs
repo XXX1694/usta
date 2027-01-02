@@ -3,6 +3,7 @@ use std::time::Duration;
 use ade_core::{AgentStatus, EventBus, GoBack, Scene, SessionId, TimelineItem, time};
 use ade_ui::cockpit::{BackStands, CenterView, Cockpit, PanelTab, Review};
 use ade_ui::{Shell, ids, stage};
+use ade_words::{Tongue, here};
 use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Entity, TestAppContext, VisualTestContext, px, size};
@@ -311,6 +312,18 @@ fn two_agents_at_one_phone_are_told_by_their_roles(cx: &mut TestAppContext) {
         })
     });
     assert_eq!(roles, ["Tester", "Designer"]);
+    for tongue in Tongue::ALL {
+        let _here = here(tongue);
+        set.cx.simulate_resize(size(px(880.), px(678.)));
+        frame(set.cx);
+        frame(set.cx);
+        let (who, hold) = set.cx.update(|window, _| {
+            let hold = window.find(ids::live_button(&key, "hold")).bounds();
+            (window.find(ids::live_holder(&key)).bounds(), hold)
+        });
+        let are_apart = who.bottom() <= hold.top() || who.right() <= hold.left();
+        assert!(are_apart, "{tongue:?}: {who:?} lies on {hold:?}");
+    }
 }
 
 #[gpui_kit::test]

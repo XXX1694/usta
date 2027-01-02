@@ -28,7 +28,7 @@ use crate::tokens::cursor::pointing as shape;
 
 use self::going::Going;
 pub(crate) use self::going::TakesOff;
-pub(crate) use self::kinds::{kind_of, name_and_kind_of_an_element, name_of_an_element};
+pub(crate) use self::kinds::{is_a_look, kind_of, name_and_kind_of_an_element, name_of_an_element};
 use self::taking::Taking;
 
 pub type Reader = Arc<dyn Fn() -> Result<Sketch, String> + Send + Sync>;

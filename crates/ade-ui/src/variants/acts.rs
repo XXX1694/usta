@@ -121,6 +121,7 @@ fn foot(
     let may = may_be_taken(group, variant, page.cockpit.read(cx)) && page.taking.is_none();
     let entity = cx.entity();
     let is_offered = may && variant.proof.checks.fell().is_none();
+    let works = is_at_work(variant, page.cockpit.read(cx));
     let take = (!is_taken).then(|| {
         Button::new(ids::variant_take(no))
             .label(say::variants::take_this())
@@ -129,6 +130,7 @@ fn foot(
                 false => button.word(theme.foreground, cx),
             })
             .idle(cx, !may)
+            .when(works, |button| button.tooltip(say::variants::still_works()))
             .on_click(move |_, window, cx| wants_to_take(&entity, no, window, cx))
     });
     let taken = is_taken.then(|| {

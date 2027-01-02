@@ -44,7 +44,7 @@ pub struct AllJudged;
 
 impl EventEmitter<AllJudged> for Judging {}
 
-fn step_told(step: &str) -> String {
+pub(crate) fn step_told(step: &str) -> String {
     let step = step.strip_prefix(CHECK).unwrap_or(step);
     say::again(step).into_owned()
 }

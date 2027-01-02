@@ -227,7 +227,10 @@ pub fn came_to(group: &VariantGroup) -> Option<String> {
     else {
         return None;
     };
-    Some(say::variants::expected_and_came(low, high, group.came_to?))
+    Some(say::variants::expected_and_came(
+        figures::between(low, high),
+        group.came_to?,
+    ))
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -248,8 +251,8 @@ pub fn forecast(forecast: &Forecast) -> Told {
         } => {
             is_near = true;
             vec![Some(match kept {
-                0 => say::variants::may_use_up(low, high),
-                kept => say::variants::may_reach(low, high, kept),
+                0 => say::variants::may_use_up(figures::between(low, high)),
+                kept => say::variants::may_reach(figures::between(low, high), kept),
             })]
         }
         Expected::Percent {
@@ -261,11 +264,15 @@ pub fn forecast(forecast: &Forecast) -> Told {
         } => {
             let used = used.unwrap_or_default();
             vec![Some(match window {
-                PlanWindow::Weekly => say::variants::takes_the_week(low, high, used),
-                _ => say::variants::takes_five_hours(low, high, used),
+                PlanWindow::Weekly => {
+                    say::variants::takes_the_week(figures::between(low, high), used)
+                }
+                _ => say::variants::takes_five_hours(figures::between(low, high), used),
             })]
         }
-        Expected::Dollars { low, high } => vec![Some(say::variants::takes_dollars(low, high))],
+        Expected::Dollars { low, high } => vec![Some(say::variants::takes_dollars(
+            figures::between(low, high),
+        ))],
         Expected::FewTasks {
             model,
             finished,

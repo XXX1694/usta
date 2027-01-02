@@ -10,7 +10,7 @@ use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSu
 use super::desk::Place;
 use super::page::BoardPage;
 use super::tip::tip;
-use super::words::{for_the_agent, headline, queue, queue_note, seconds, the_rest_of};
+use super::words::{beside_the_failure, for_the_agent, headline, queue, queue_note, seconds};
 use crate::cockpit::Cockpit;
 use crate::tokens::{Type, leaf, press, size, space};
 use crate::widgets::{Idle as _, inline_icon};
@@ -132,7 +132,7 @@ pub(super) fn opening(
         })
     } else {
         let took = run.took.map(|took| say::board::took(seconds(took)));
-        let rest = Some(the_rest_of(run).to_owned()).filter(|rest| !rest.is_empty());
+        let rest = Some(beside_the_failure(run).to_owned()).filter(|rest| !rest.is_empty());
         let told: Vec<String> = took.into_iter().chain(rest).collect();
         let told = told.join(" ");
         Some(
@@ -158,7 +158,7 @@ pub(super) fn opening(
         .w_full()
         .map(|title| {
             if roomy {
-                title.type_display().truncate()
+                title.type_display().line_clamp(2).text_ellipsis()
             } else {
                 title.type_heading().line_clamp(2).text_ellipsis()
             }

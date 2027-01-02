@@ -14,7 +14,6 @@ use super::screen::Screen;
 use crate::fill;
 use crate::ids;
 use crate::surface::Card;
-use crate::tokens::cursor::size as cursor;
 use crate::tokens::{Type, size, space, width};
 use crate::widgets::{dot, row_icon};
 use crate::words::Words as _;
@@ -41,7 +40,7 @@ fn hardware(button: Hardware) -> (&'static str, &'static str, IconName) {
 }
 
 impl Screen {
-    fn said(&self, focused: bool, cx: &Context<Self>) -> Said {
+    fn said(&self, focused: bool, window: &Window, cx: &Context<Self>) -> Said {
         let theme = cx.theme();
         let quiet = |word: SharedString| Said {
             word,
@@ -61,10 +60,10 @@ impl Screen {
                 ..quiet(say::glass::not_drawn().into())
             },
             State::Live if focused && self.status().source.grip.types => Said {
-                word: if self.is_narrow() || self.live().hold().is_held() {
-                    say::glass::keys()
-                } else {
+                word: if self.has_room_to_say(say::glass::keys_go_here_esc(), window, cx) {
                     say::glass::keys_go_here_esc()
+                } else {
+                    say::glass::keys()
                 }
                 .into(),
                 note: Some(say::glass::keys_go_here_esc().into()),
@@ -86,16 +85,20 @@ impl Screen {
     }
 
     pub(super) fn bar(&self, focused: bool, window: &Window, cx: &Context<Self>) -> AnyElement {
-        let said = self.said(focused, cx);
+        let said = self.said(focused, window, cx);
         let muted = cx.theme().muted_foreground;
         let source = &self.status().source;
-        let named = source.not_the_best.as_deref().filter(|_| !self.is_narrow());
-        let named = named.map(|why| SharedString::from(say::again(why).into_owned()));
-        let second = named.map(|why| {
+        let why = source.not_the_best.as_deref();
+        let why = why.map(|why| SharedString::from(say::again(why).into_owned()));
+        let is_named = self.names_its_source(window, cx);
+        let left_out = why
+            .clone()
+            .filter(|_| !is_named)
+            .map(|why| SharedString::from(format!("{}. {why}", say::again(&source.name))));
+        let second = why.filter(|_| is_named).map(|why| {
             div()
                 .id(ids::live_source(&self.key))
-                .min_w_0()
-                .truncate()
+                .flex_none()
                 .text_color(fill::idle(cx))
                 .child(SharedString::from(say::again(&source.name).into_owned()))
                 .tooltip(move |window, cx| Tooltip::new(why.clone()).build(window, cx))
@@ -117,7 +120,7 @@ impl Screen {
             .gap(space::S2)
             .child(dot(said.color))
             .child(div().min_w_0().truncate().child(said.word))
-            .when_some(said.note, |state, note| {
+            .when_some(said.note.or(left_out), |state, note| {
                 state.tooltip(move |window, cx| Tooltip::new(note.clone()).build(window, cx))
             })
             .test_support();
@@ -133,7 +136,7 @@ impl Screen {
             .h(size::ROW)
             .flex_auto()
             .max_w_full()
-            .child(self.room_of_the_words())
+            .child(self.room_of_the_words(is_named))
             .child(who);
         let acts = h_flex()
             .h(size::ROW)
@@ -157,14 +160,9 @@ impl Screen {
             .into_any_element()
     }
 
-    fn room_of_the_words(&self) -> impl IntoElement {
+    fn room_of_the_words(&self, is_named: bool) -> impl IntoElement {
         let source = &self.status().source;
-        let is_named = source.not_the_best.is_some() && !self.is_narrow();
         let second = is_named.then(|| say::again(&source.name).into_owned());
-        let holder = h_flex()
-            .gap(space::S2)
-            .child(div().size(cursor::SIGN))
-            .child(self.agent_has_it());
         h_flex()
             .h_0()
             .overflow_hidden()
@@ -177,7 +175,7 @@ impl Screen {
                     .child(say::glass::live()),
             )
             .children(second.map(SharedString::from))
-            .child(holder)
+            .child(self.room_of_the_holder())
     }
 
     fn buttons(&self, is_folded: bool, cx: &Context<Self>) -> Option<AnyElement> {

@@ -6,6 +6,7 @@ use gpui_kit::{AnyElement, Context, Div, SharedString, TestSupportExt, div};
 
 use super::measure::Grid;
 use super::page::BoardPage;
+use super::variants::capital;
 use crate::folio::above;
 use crate::ids;
 use crate::tokens::{Type, board, leaf, space};
@@ -43,11 +44,19 @@ fn failures(
         }
     };
     let together = failed.iter().all(|(_, _, step, _)| *step == first);
+    let (_, _, _, reason) = *failed.first()?;
+    let is_one_reason = together && failed.iter().all(|(_, _, _, why)| *why == reason);
     let name = |lane: &LaneState| {
         div()
             .type_meta()
             .text_color(danger)
             .child(SharedString::from(lane.name.clone()))
+    };
+    let told = |why: &str| {
+        div()
+            .type_note()
+            .text_color(quiet)
+            .child(SharedString::from(capital(why)))
     };
     let alone = failed.len() == 1;
     let columns: Vec<AnyElement> = failed
@@ -62,14 +71,7 @@ fn failures(
                 .when(!together, |column| {
                     column.child(div().type_note().child(SharedString::from(place(*step))))
                 })
-                .when(!run.conclusion.contains(why.as_str()), |column| {
-                    column.child(
-                        div()
-                            .type_note()
-                            .text_color(quiet)
-                            .child(SharedString::from((*why).clone())),
-                    )
-                })
+                .when(!is_one_reason, |column| column.child(told(why)))
                 .into_any_element()
         })
         .collect();
@@ -81,6 +83,7 @@ fn failures(
                 .child(SharedString::from(place(first))),
         )
     });
+    let words = words.when(is_one_reason, |words| words.child(told(reason)));
     let words = words.when(alone, |words| {
         words.children(failed.iter().map(|it| name(it.1)))
     });

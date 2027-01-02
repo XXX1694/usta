@@ -3,7 +3,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Context, Entity, Role, SharedString, TestSupportExt, div};
+use gpui_kit::{AnyElement, App, Context, Div, Entity, Role, SharedString, TestSupportExt, div};
 
 use super::super::SessionView;
 use super::super::sheet::Sheet;
@@ -62,11 +62,11 @@ impl SessionView {
             let yields = !self.has_nothing_to_say(cx);
             judging.update(cx, |judging, _| judging.yields(yields));
         }
-        let tone = match told.is_good {
-            true => Tone::Proven,
-            false => Tone::Open,
+        let mark = match told.is_good {
+            true => sign(Tone::Proven, cx),
+            false => set_side_by_side(cx),
         };
-        let lane = h_flex().h(size::ROW).child(sign(tone, cx));
+        let lane = h_flex().h(size::ROW).child(mark);
         let (beside, inline) = sheet.placed(lane.into_any_element());
         let chevron = inline_icon(match is_open {
             true => IconName::ChevronDown,
@@ -107,4 +107,13 @@ impl SessionView {
         let body = v_flex().w_full().child(line).children(judging);
         Some(sheet.row(beside, body).into_any_element())
     }
+}
+
+fn set_side_by_side(cx: &App) -> Div {
+    let icon = inline_icon(IconName::Columns2).text_color(cx.theme().muted_foreground);
+    h_flex()
+        .flex_none()
+        .size(size::ICON)
+        .justify_center()
+        .child(icon)
 }
