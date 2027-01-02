@@ -38,6 +38,7 @@ pub(super) fn sideways(
     cx: &App,
 ) -> Div {
     let moved = page.aside.offset().x < Pixels::ZERO;
+    let has_more = grid.all_lanes + page.aside.offset().x > grid.seen + layout::HAIRLINE;
     let strip = div()
         .id(ids::board_sideways(row))
         .w_full()
@@ -67,17 +68,19 @@ pub(super) fn sideways(
         .flex_1()
         .min_w_0()
         .child(strip)
-        .when(moved, |strip| {
-            strip.child(
-                div()
-                    .absolute()
-                    .left(-board::GAP / 2.)
-                    .top_0()
-                    .bottom_0()
-                    .w(layout::HAIRLINE)
-                    .bg(cx.theme().border),
-            )
+        .when(moved, |strip| strip.child(cut(cx).left(-board::GAP / 2.)))
+        .when(has_more, |strip| {
+            strip.child(cut(cx).right(-board::GAP / 2.))
         })
+}
+
+fn cut(cx: &App) -> Div {
+    div()
+        .absolute()
+        .top_0()
+        .bottom_0()
+        .w(layout::HAIRLINE)
+        .bg(cx.theme().border)
 }
 
 pub(super) fn sign(sign: Sign, id: gpui_kit::ElementId, cx: &App) -> AnyElement {
@@ -249,13 +252,7 @@ fn head(
         .into_any_element()
 }
 
-pub(super) fn heads(
-    page: &BoardPage,
-    run: &RunState,
-    grid: Grid,
-    center: Pixels,
-    cx: &Context<BoardPage>,
-) -> Div {
+pub(super) fn heads(page: &BoardPage, run: &RunState, grid: Grid, cx: &Context<BoardPage>) -> Div {
     let cells: Vec<AnyElement> = run
         .lanes
         .iter()
@@ -286,7 +283,7 @@ pub(super) fn heads(
         .border_color(cx.theme().border)
         .child(named)
         .child(div().flex_none().w(grid.steps))
-        .child(if grid.is_too_wide(center) {
+        .child(if grid.is_too_wide() {
             strip.horizontal_scrollbar(&page.aside)
         } else {
             strip

@@ -135,7 +135,7 @@ fn a_run_is_put_together_started_and_told_and_the_secret_is_kept_nowhere(cx: &mu
     assert!(says(cx, "An expense in another currency can be added"));
     assert!(says(cx, "9 steps · iOS, Android, web"));
     assert!(says(cx, "Started for the run, then shut down"));
-    assert!(says(cx, "Fill in password"));
+    assert!(says(cx, "Fill in “Password”"));
     click(cx, ids::BOARD_START);
     assert!(harbor.run().is_none(), "it needs the password first");
     harbor.type_the_password();

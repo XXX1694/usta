@@ -9,6 +9,7 @@ pub struct Grid {
     pub lane: Pixels,
     pub screen: Pixels,
     pub all_lanes: Pixels,
+    pub seen: Pixels,
 }
 
 impl Grid {
@@ -28,6 +29,8 @@ impl Grid {
             .floor();
         let left = whole - (lane + board::GAP) * count;
         let steps = left.clamp(least, board::STEPS.end.px()).floor();
+        let seen = whole - steps - board::GAP;
+        let lane = in_whole_lanes(lane, seen, count);
         let share = if has_a_phone {
             board::PHONE
         } else {
@@ -39,12 +42,22 @@ impl Grid {
             lane,
             screen: px((f32::from(lane) / share).round()),
             all_lanes: lane * count + board::GAP * (count - 1.),
+            seen,
         }
     }
 
-    pub fn is_too_wide(&self, center: Pixels) -> bool {
-        self.all_lanes > center - self.edge * 2. - self.steps - board::GAP
+    pub fn is_too_wide(&self) -> bool {
+        self.all_lanes > self.seen
     }
+}
+
+fn in_whole_lanes(lane: Pixels, room: Pixels, lanes: f32) -> Pixels {
+    let fit = ((room + board::GAP) / (lane + board::GAP)).floor();
+    if fit >= lanes || fit < 1. {
+        return lane;
+    }
+    let wide = ((room + board::GAP) / fit - board::GAP).floor();
+    wide.min(board::LANE.end.px())
 }
 
 #[cfg(test)]
@@ -55,10 +68,25 @@ mod tests {
     fn six_lanes_stand_side_by_side_in_a_usual_window_and_more_scroll() {
         let center = px(1176.);
         let six = Grid::of(center, 6, true);
-        assert!(!six.is_too_wide(center), "{six:?}");
+        assert!(!six.is_too_wide(), "{six:?}");
         assert!(six.steps >= board::STEPS.start);
-        assert!(Grid::of(center, 8, true).is_too_wide(center));
-        assert!(Grid::of(px(616.), 6, true).is_too_wide(px(616.)));
+        assert!(Grid::of(center, 8, true).is_too_wide());
+        assert!(Grid::of(px(616.), 6, true).is_too_wide());
+    }
+
+    #[test]
+    fn lanes_that_scroll_are_cut_between_two_of_them() {
+        for (center, lanes) in [(846., 6), (700., 6), (1176., 8), (1424., 12)] {
+            let grid = Grid::of(px(center), lanes, true);
+            assert!(grid.is_too_wide(), "{grid:?}");
+            let one = grid.lane + board::GAP;
+            let whole = ((grid.seen + board::GAP) / one).floor();
+            let left = grid.seen - (one * whole - board::GAP);
+            assert!(
+                left >= Pixels::ZERO && left < px(whole),
+                "{center}: {grid:?}"
+            );
+        }
     }
 
     #[test]
@@ -67,7 +95,7 @@ mod tests {
         assert_eq!(two.lane, board::LANE.end);
         assert_eq!(two.steps, board::STEPS.end);
         let narrow = Grid::of(px(616.), 2, true);
-        assert!(!narrow.is_too_wide(px(616.)), "{narrow:?}");
+        assert!(!narrow.is_too_wide(), "{narrow:?}");
     }
 
     #[test]

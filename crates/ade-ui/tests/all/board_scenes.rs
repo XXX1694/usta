@@ -97,8 +97,14 @@ fn the_report_of_the_scene_has_a_picture_and_a_film_that_plays(cx: &mut TestAppC
             stage.read(cx).is_ready(cx)
         })
     });
-    assert!(says(cx, "Add an expense, 5 of 6 lanes passed"));
-    assert!(says(cx, "Sign in, all 6 lanes passed"), "an earlier run");
+    assert!(says(
+        cx,
+        "Add an expense, 5\u{a0}of\u{a0}6\u{a0}lanes passed"
+    ));
+    assert!(
+        says(cx, "Sign in, all\u{a0}6\u{a0}lanes passed"),
+        "an earlier run"
+    );
     let film = set
         .page
         .read_with(cx, |page, _| page.films().next().cloned());
@@ -140,12 +146,18 @@ fn a_scene_is_ready_when_the_window_shows_its_end_and_not_a_moment_before(cx: &m
     let desk = desk(&set.shell, cx);
     desk.update(cx, |desk, cx| desk.receive(a_moment_before, cx));
     frame(cx);
-    assert!(says(cx, "Add an expense, 5 of 6 lanes passed"));
-    assert!(!says(cx, "Sign in, all 6 lanes passed"), "it still goes on");
+    assert!(says(
+        cx,
+        "Add an expense, 5\u{a0}of\u{a0}6\u{a0}lanes passed"
+    ));
+    assert!(
+        !says(cx, "Sign in, all\u{a0}6\u{a0}lanes passed"),
+        "it still goes on"
+    );
     assert!(!is_ready(cx), "the window does not show the end yet");
 
     desk.update(cx, |desk, cx| desk.receive(end, cx));
     frame(cx);
     assert!(is_ready(cx));
-    assert!(says(cx, "Sign in, all 6 lanes passed"));
+    assert!(says(cx, "Sign in, all\u{a0}6\u{a0}lanes passed"));
 }
