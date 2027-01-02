@@ -6,17 +6,17 @@
 <text x="44.0" y="101.0" text-anchor="end">1</text>
 <path stroke="#737c87" stroke-opacity="0.25" d="M52 22.0H852"/>
 <text x="44.0" y="26.0" text-anchor="end">2</text>
-<path fill="#12988a" fill-opacity="1" d="M754.1 172V26.0Q754.1 22.0 758.1 22.0H760.1Q764.1 22.0 764.1 26.0V172Z"/>
-<text x="759.1" y="16.0" text-anchor="middle">2</text>
-<path fill="#12988a" fill-opacity="1" d="M811.3 172V26.0Q811.3 22.0 815.3 22.0H817.3Q821.3 22.0 821.3 26.0V172Z"/>
-<path fill="#12988a" fill-opacity="1" d="M825.6 172V101.0Q825.6 97.0 829.6 97.0H831.6Q835.6 97.0 835.6 101.0V172Z"/>
-<text x="144.9" y="190.0" text-anchor="middle">2026-11-13</text>
-<text x="244.9" y="190.0" text-anchor="middle">2026-11-20</text>
-<text x="344.9" y="190.0" text-anchor="middle">2026-11-27</text>
-<text x="444.9" y="190.0" text-anchor="middle">2026-12-04</text>
-<text x="544.9" y="190.0" text-anchor="middle">2026-12-11</text>
-<text x="644.9" y="190.0" text-anchor="middle">2026-12-18</text>
-<text x="744.9" y="190.0" text-anchor="middle">2026-12-25</text>
-<text x="860.0" y="190.0" text-anchor="end">2027-01-01</text>
+<path fill="#12988a" fill-opacity="1" d="M739.9 172V26.0Q739.9 22.0 743.9 22.0H745.9Q749.9 22.0 749.9 26.0V172Z"/>
+<text x="744.9" y="16.0" text-anchor="middle">2</text>
+<path fill="#12988a" fill-opacity="1" d="M797.0 172V26.0Q797.0 22.0 801.0 22.0H803.0Q807.0 22.0 807.0 26.0V172Z"/>
+<path fill="#12988a" fill-opacity="1" d="M811.3 172V101.0Q811.3 97.0 815.3 97.0H817.3Q821.3 97.0 821.3 101.0V172Z"/>
+<text x="144.9" y="190.0" text-anchor="middle">2026-11-14</text>
+<text x="244.9" y="190.0" text-anchor="middle">2026-11-21</text>
+<text x="344.9" y="190.0" text-anchor="middle">2026-11-28</text>
+<text x="444.9" y="190.0" text-anchor="middle">2026-12-05</text>
+<text x="544.9" y="190.0" text-anchor="middle">2026-12-12</text>
+<text x="644.9" y="190.0" text-anchor="middle">2026-12-19</text>
+<text x="744.9" y="190.0" text-anchor="middle">2026-12-26</text>
+<text x="860.0" y="190.0" text-anchor="end">2027-01-02</text>
 </g>
 </svg>
