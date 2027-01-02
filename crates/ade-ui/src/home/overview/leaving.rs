@@ -56,7 +56,7 @@ impl Leaving {
                 at.unwrap_or(usize::MAX)
             });
         }
-        next
+        next.at_once(|session| self.shown.has(session))
     }
 
     pub(super) fn settles(
@@ -123,10 +123,12 @@ mod tests {
     use super::*;
     use crate::cockpit::HomeKey;
     use crate::signal::Sign;
+    use crate::tokens::home::BRANCHES_AT_ONCE;
 
     fn branches(sessions: &[SessionId]) -> Branches {
         let branch = |session: &SessionId| Branch {
             session: *session,
+            rank: 0,
             name: "feature/face-id".into(),
             changed: None,
             section: HomeKey::Review,
@@ -209,6 +211,30 @@ mod tests {
             [one, two, new],
             "who leaves folds where it stood"
         );
+    }
+
+    #[test]
+    fn of_many_branches_the_shown_ones_stay_when_another_one_comes_first() {
+        let sessions: Vec<SessionId> = (0..BRANCHES_AT_ONCE + 2)
+            .map(|_| SessionId::new())
+            .collect();
+        let ranked = |order: &[SessionId]| {
+            let mut all = branches(order);
+            for (rank, branch) in all.trunks[0].all.iter_mut().enumerate() {
+                branch.rank = rank;
+            }
+            all
+        };
+        let mut leaving = Leaving::default();
+        let first = leaving.in_place(ranked(&sessions));
+        assert_eq!(order(&first), sessions[..BRANCHES_AT_ONCE]);
+        assert_eq!(first.more, 2);
+        leaving.settles(&first, |_| false, (true, Instant::now()));
+        let mut turned = sessions.clone();
+        turned.rotate_right(1);
+        let then = leaving.in_place(ranked(&turned));
+        assert_eq!(order(&then), sessions[..BRANCHES_AT_ONCE]);
+        assert_eq!(then.more, 2);
     }
 
     #[test]

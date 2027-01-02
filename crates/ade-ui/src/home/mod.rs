@@ -364,7 +364,11 @@ fn home(
         .flex_1()
         .min_w_0()
         .h_full()
-        .child(toasts::at_the_foot_of(scrolled, cx))
+        .child(toasts::at_the_foot_of(
+            scrolled,
+            called.unwrap_or_default(),
+            cx,
+        ))
         .child(command::island(cockpit, lay.gap, window, cx))
         .children(tip_line(cockpit, cx));
     let is_called = called.is_some();

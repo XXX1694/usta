@@ -10,8 +10,8 @@ use gpui_kit::component::button::{Button, ButtonVariants as _};
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Div, ElementId, FontWeight, Hsla, SharedString, Stateful, TestSupportExt,
-    ViewElement, Window, div,
+    AnyElement, App, Div, ElementId, FontWeight, Hsla, Pixels, SharedString, Stateful,
+    TestSupportExt, ViewElement, Window, div,
 };
 
 use self::stack::{Item, Stack};
@@ -254,13 +254,17 @@ impl IntoElement for Layer {
     }
 }
 
-pub(crate) fn at_the_foot_of(page: impl IntoElement, cx: &App) -> Div {
+pub(crate) fn at_the_foot_of(page: impl IntoElement, covered: Pixels, cx: &App) -> Div {
+    let beside = |toasts| {
+        let room = div().absolute().inset_0().right(covered);
+        room.child(toasts)
+    };
     div()
         .relative()
         .flex_1()
         .min_h_0()
         .child(page)
-        .children(layer(Side::Bottom, cx))
+        .children(layer(Side::Bottom, cx).map(beside))
 }
 
 pub fn layer(side: Side, cx: &App) -> Option<AnyElement> {

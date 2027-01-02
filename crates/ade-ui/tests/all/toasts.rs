@@ -89,6 +89,23 @@ fn on_home_a_toast_stands_above_the_command_island(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn a_toast_of_home_stands_beside_the_overview_that_was_called(cx: &mut TestAppContext) {
+    let (shell, cx) = open(cx, None);
+    cx.simulate_resize(size(px(880.), px(684.)));
+    let (_, _, _, events) = world();
+    feed(&shell, cx, events);
+    cockpit(&shell, cx).update(cx, |cockpit, cx| cockpit.toggle_panel(cx));
+    cx.update(|window, cx| toasts::push(Toast::error("not saved"), window, cx));
+    live_for(OPENED, cx);
+    let (over, toast) = cx.update(|window, _| {
+        let over = window.find(ids::HOME_OVERVIEW).bounds();
+        (over, window.find(ids::toast(1)).bounds())
+    });
+    assert!(toast.right() <= over.left(), "{toast:?} under {over:?}");
+    assert!(toast.left() >= px(0.), "{toast:?}");
+}
+
+#[gpui_kit::test]
 fn a_toast_never_covers_the_first_words_of_home(cx: &mut TestAppContext) {
     let (shell, cx) = open(cx, None);
     cx.simulate_resize(size(px(880.), px(640.)));
