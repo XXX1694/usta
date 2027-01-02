@@ -5,7 +5,9 @@ use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, Div, Entity, Pixels, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{
+    AnyElement, App, Div, ElementId, Entity, Pixels, SharedString, TestSupportExt, Window, div,
+};
 
 use super::Entry;
 use super::awake::stays_awake;
@@ -240,7 +242,7 @@ impl Flow<'_> {
         });
         let mut pace = Pace::new(self.night_is_told);
         let mut laid = Laid::default();
-        for (block, moved) in blocks {
+        for (at, (block, moved)) in blocks.into_iter().enumerate() {
             let (open, since) = match block.stay {
                 Stay::Stands => {
                     for (lane, lines) in self.parted(&block, travelling, &mut pace, window, cx) {
@@ -277,11 +279,25 @@ impl Flow<'_> {
                 let body = lines.into_iter().map(|(_, line)| line).collect();
                 let reveal = reveal(window, cx);
                 let clipped = hanging(|body| reveal.clip(body, natural), body);
-                laid.of(lane).push(clipped);
+                let place = format!("{}-{at}", rooms.entity_id());
+                laid.of(lane).push(match open {
+                    true => clipped,
+                    false => gone(place, clipped),
+                });
             }
         }
         laid
     }
+}
+
+fn gone(place: String, body: AnyElement) -> AnyElement {
+    let copy = ElementId::from((ElementId::from(ids::HOME_GONE), place));
+    div()
+        .id(copy)
+        .flex_none()
+        .w_full()
+        .child(body)
+        .into_any_element()
 }
 
 fn left_empty(block: &Block<Item>) -> Vec<(Lane, Pixels)> {
