@@ -23,6 +23,7 @@ pub const COMPOSER_CHANGING: &str = "composer-changing";
 pub const COMPOSER_CHANGING_EARLIER: &str = "composer-changing-earlier";
 pub const COMPOSER_LEAVE_AS_IT_WAS: &str = "composer-leave-as-it-was";
 pub const JUMP_TO_LATEST: &str = "jump-to-latest";
+pub const CHAT_FOOT: &str = "chat-foot";
 pub const CHAT_FIND: &str = "chat-find";
 pub const CHAT_FIND_WORDS: &str = "chat-find-words";
 pub const CHAT_FIND_COUNT: &str = "chat-find-count";
