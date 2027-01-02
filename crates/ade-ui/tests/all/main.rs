@@ -97,6 +97,7 @@ mod count;
 mod decided;
 mod deeds;
 mod devices;
+mod doors_told;
 mod drawings;
 mod drawings_refused;
 mod drop;

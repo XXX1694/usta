@@ -1,11 +1,12 @@
 use ade_words as say;
 use gpui_kit::assets::IconName;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, StyledExt as _};
+use gpui_kit::component::{ActiveTheme, StyledExt as _, WindowExt as _};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    Action, AnyElement, App, Context, Div, ElementId, Role, SharedString, Stateful, TestSupportExt,
-    Window, div,
+    Action, AnyElement, AnyView, App, Context, Div, ElementId, Role, SharedString, Stateful,
+    TestSupportExt, Window, div,
 };
 
 use super::{Door, Strip};
@@ -67,13 +68,32 @@ pub(super) fn divider(cx: &App) -> Div {
 fn told_with(
     told: impl Into<SharedString>,
     action: impl Action + Clone,
-) -> impl Fn(&mut Window, &mut App) -> gpui_kit::AnyView + 'static {
+) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
     let told = told.into();
-    move |window, cx| {
-        Tooltip::new(told.clone())
-            .action(&action, None)
-            .build(window, cx)
+    move |window, cx| words(&told).action(&action, None).build(window, cx)
+}
+
+pub(super) fn hinted(
+    door: Stateful<Div>,
+    is_open: bool,
+    window: &mut Window,
+    cx: &mut App,
+    hint: impl Fn(&mut Window, &mut App) -> AnyView + 'static,
+) -> Stateful<Div> {
+    match is_open || window.has_active_dialog(cx) {
+        true => door,
+        false => door.tooltip(hint),
     }
+}
+
+fn named(told: impl Into<SharedString>) -> impl Fn(&mut Window, &mut App) -> AnyView + 'static {
+    let told = told.into();
+    move |window, cx| words(&told).build(window, cx)
+}
+
+fn words(told: &SharedString) -> Tooltip {
+    let told = told.clone();
+    Tooltip::element(move |_, _| div().child(told.clone()).test_text(told.clone()))
 }
 
 impl Strip {
@@ -84,8 +104,8 @@ impl Strip {
         let newer = newer.zip(release::sign(size::ICON.px(), cx));
         let (homeward, lister) = (self.cockpit.clone(), self.cockpit.clone());
         let home = door(ids::STRIP_HOME, say::commands::home(), at_home, window, cx)
-            .child(brand_mark(size::ICON.px(), cx))
-            .tooltip(|window, cx| Tooltip::new(say::commands::home()).build(window, cx))
+            .child(brand_mark(size::ICON.px(), cx));
+        let home = hinted(home, at_home, window, cx, named(say::commands::home()))
             .on_click(move |_, _, cx| homeward.update(cx, |cockpit, cx| cockpit.show_home(cx)))
             .test_support()
             .track_focus(self.stop(Door::Home));
@@ -97,17 +117,22 @@ impl Strip {
         let projects = door(ids::STRIP_PROJECTS, projects, lists, window, cx)
             .aria_expanded(lists)
             .child(projects)
-            .child(inline_icon(chevron).text_color(fill::idle(cx)))
-            .tooltip(told_with(projects, ToggleSidebar))
-            .on_click(move |_, _, cx| lister.update(cx, |cockpit, cx| cockpit.toggle_projects(cx)))
-            .test_support()
-            .track_focus(self.stop(Door::Projects));
+            .child(inline_icon(chevron).text_color(fill::idle(cx)));
+        let projects = hinted(
+            projects,
+            lists,
+            window,
+            cx,
+            told_with(say::commands::projects(), ToggleSidebar),
+        )
+        .on_click(move |_, _, cx| lister.update(cx, |cockpit, cx| cockpit.toggle_projects(cx)))
+        .test_support()
+        .track_focus(self.stop(Door::Projects));
         let newer = newer.map(|(offer, sign)| {
             let (told, taker) = (offer.text.clone(), self.cockpit.clone());
             let newer = door(ids::STRIP_NEWER, offer.spoken.clone(), false, window, cx);
-            square(newer)
-                .child(sign)
-                .tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+            let newer = square(newer).child(sign);
+            hinted(newer, false, window, cx, named(told))
                 .on_click(move |_, window, cx| release::takes(&taker, window, cx))
                 .test_support()
                 .track_focus(self.stop(Door::Newer))
@@ -124,9 +149,8 @@ impl Strip {
         let launcher = self.cockpit.clone();
         let told = say::commands::new_session();
         let begin = door(ids::STRIP_NEW_SESSION, told, false, window, cx);
-        square(begin)
-            .child(inline_icon(IconName::Plus))
-            .tooltip(told_with(told, NewSession))
+        let begin = square(begin).child(inline_icon(IconName::Plus));
+        hinted(begin, false, window, cx, told_with(told, NewSession))
             .on_click(move |_, window, cx| new_session::open(&launcher, None, window, cx))
             .test_support()
             .track_focus(self.stop(Door::Begin))
@@ -162,8 +186,9 @@ impl Strip {
             .font_medium()
             .children(others.then(|| dot(fill::waiting(cx))))
             .child(figures(ids::title_waiting_count(), shown))
-            .children(keys.flatten())
-            .tooltip(told_with(say::window::next_that_needs_you(), NextNeedsYou))
+            .children(keys.flatten());
+        let next = told_with(say::window::next_that_needs_you(), NextNeedsYou);
+        let waiting = hinted(waiting, false, window, cx, next)
             .on_click(|_, window, cx| window.dispatch_action(Box::new(NextNeedsYou), cx))
             .test_support()
             .track_focus(self.stop(Door::Waiting));
@@ -181,14 +206,15 @@ impl Strip {
         }
         let spoken: Vec<&str> = limits.iter().map(|(told, _)| told.as_ref()).collect();
         let spoken = SharedString::from(spoken.join(", "));
+        let is_open = view.view() == CenterView::Settings;
         let usage = self.cockpit.clone();
         let told = limits.into_iter().map(|(told, _)| div().child(told));
         let limits = door(ids::STRIP_LIMITS, spoken, false, window, cx)
             .gap(measure::DOOR_PAD)
             .type_caption()
             .tabular()
-            .children(told)
-            .tooltip(|window, cx| Tooltip::new(say::usage::usage()).build(window, cx))
+            .children(told);
+        let limits = hinted(limits, is_open, window, cx, named(say::usage::usage()))
             .on_click(move |_, _, cx| usage.update(cx, |cockpit, cx| cockpit.show_usage(cx)))
             .test_support()
             .track_focus(self.stop(Door::Limits));
@@ -198,9 +224,9 @@ impl Strip {
     pub(super) fn tools(&self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let finder = self.cockpit.clone();
         let search = door(ids::STRIP_SEARCH, say::sidebar::search(), false, window, cx);
-        let search = square(search)
-            .child(inline_icon(IconName::Search))
-            .tooltip(told_with(say::sidebar::search(), OpenPalette))
+        let search = square(search).child(inline_icon(IconName::Search));
+        let hint = told_with(say::sidebar::search(), OpenPalette);
+        let search = hinted(search, false, window, cx, hint)
             .on_click(move |_, window, cx| command_palette::open(&finder, window, cx))
             .test_support()
             .track_focus(self.stop(Door::Search));
@@ -217,9 +243,8 @@ impl Strip {
         };
         let panel = panel.map(|(told, icon): (&'static str, IconName)| {
             let panel = door(ids::STRIP_PANEL, told, false, window, cx);
-            square(panel)
-                .child(inline_icon(icon))
-                .tooltip(told_with(told, TogglePanel))
+            let panel = square(panel).child(inline_icon(icon));
+            hinted(panel, false, window, cx, told_with(told, TogglePanel))
                 .on_click(|_, window, cx| window.dispatch_action(Box::new(TogglePanel), cx))
                 .test_support()
                 .track_focus(self.stop(Door::Panel))
