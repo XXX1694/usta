@@ -106,7 +106,7 @@ ru = "Нужно свободных рабочих копий: {needed}, ест�
 
 [too_little_space]
 with = ["needed", "free"]
-en = "{needed} free are needed on this Mac, {free} are"
+en = "This Mac needs {needed} free, it has {free}"
 ru = "На Mac нужно {needed} свободного места, есть {free}"
 
 [no_copy]
@@ -485,7 +485,7 @@ ru = "Убрать папку варианта {no}?"
 
 [remove_note]
 en = "Its changes can be brought back for 30\u00A0days. Files that cannot be kept are moved out beside the folder."
-ru = "Правки можно вернуть 30\u00A0дней. Файлы, которые не сохранить, будут перенесены и лягут рядом с папкой."
+ru = "Правки можно вернуть в течение 30\u00A0дней. Файлы, которые не сохранить, будут перенесены и лягут рядом с папкой."
 
 [keep]
 en = "Keep"
