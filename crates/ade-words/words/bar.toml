@@ -123,6 +123,11 @@ with = ["n"]
 en = "Checks failed: {n}"
 ru = "Не прошли проверки: {n}"
 
+[failed_in_short]
+with = ["n: count"]
+en = { one = "{n} failed", other = "{n} failed" }
+ru = { one = "{n} не прошла", few = "{n} не прошли", many = "{n} не прошли" }
+
 [not_checked]
 en = "Not checked"
 ru = "Не проверено"

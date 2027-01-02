@@ -94,6 +94,10 @@ fn checks(checks: &Checks) -> Cell {
     let line = checks.line.clone().unwrap_or_else(|| run.text.clone());
     let cell = Cell::new(What::Checks, vec![run], &*line).tells([line.clone()]);
     match checks.stand {
+        Checked::Failed(many @ 2..) => {
+            let short = Run::bright(say::bar::failed_in_short(many)).signed(Sign::Failed);
+            cell.shorter(Turn::FineChecks, vec![short])
+        }
         Checked::Failed(_) => cell,
         _ => cell.goes(Turn::FineChecks),
     }
