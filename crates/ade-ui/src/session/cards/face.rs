@@ -53,6 +53,7 @@ pub(crate) struct Face<'a> {
     pub in_auto: bool,
     pub is_a_guest: bool,
     pub held: &'a Held,
+    pub takes_keys: bool,
     pub sent: bool,
     pub is_shown_elsewhere: bool,
     pub ready: f32,
@@ -230,6 +231,7 @@ pub(crate) fn face(
         in_auto,
         is_a_guest,
         held,
+        takes_keys,
         sent,
         is_shown_elsewhere,
         ready,
@@ -301,7 +303,8 @@ pub(crate) fn face(
             .test_support();
         words.wrap(div().w_full().pt(space::S2).child(field))
     });
-    let decide = decide(buttons, widening, remembered, lasting).opacity(not_yet(ready));
+    let decide = decide(buttons, widening, remembered, lasting, &held.wider);
+    let decide = decide.opacity(not_yet(ready));
     slip(in_terminal || !sent, cx)
         .child(noted_card(held))
         .child(hands_the_keyboard_on(held))
@@ -349,7 +352,15 @@ pub(crate) fn face(
                     .children(terminal),
             )
         })
-        .child(body(id, tool, asked, detail, held, (open, sent), cx))
+        .child(body(
+            id,
+            tool,
+            asked,
+            detail,
+            (held, takes_keys),
+            (open, sent),
+            cx,
+        ))
         .when(in_terminal, |card| {
             card.child(moved(
                 ids::permission_action(id, "moved"),
@@ -361,13 +372,15 @@ pub(crate) fn face(
         .children(field)
 }
 
-fn heading(id: EventId, title: String, path: Option<&str>) -> Stateful<Div> {
+fn heading(id: EventId, title: String, path: Option<&str>) -> impl IntoElement + use<> {
     let path = path.map(|path| SharedString::from(revealed(path).into_owned()));
     let title = title_line(title).flex_1().min_w_0();
     let title = title.id(ids::permission_action(id, "title"));
-    title.when_some(path, |title, path| {
-        title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
-    })
+    title
+        .when_some(path, |title, path| {
+            title.tooltip(move |window, cx| Tooltip::new(path.clone()).build(window, cx))
+        })
+        .test_support()
 }
 
 pub(super) fn beneath(text: impl Into<SharedString>, cx: &App) -> Div {

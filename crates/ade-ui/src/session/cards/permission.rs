@@ -276,6 +276,7 @@ pub(in super::super) fn permission(
         in_auto,
         is_a_guest,
         held,
+        takes_keys: held.is_read(window),
         sent,
         is_shown_elsewhere: event.is_shown_elsewhere(),
         ready: view.ready_share(id, cx),
@@ -339,6 +340,9 @@ impl SessionView {
         if says == Some(true) {
             let reason = held.reason.clone();
             reason.update(cx, |reason, cx| reason.focus(window, cx));
+            if self.stands_on_who_asks(cx) {
+                self.goes_to_the_end();
+            }
         } else if held.field.contains_focused(window, cx) {
             window.focus(&held.card.clone(), cx);
         }

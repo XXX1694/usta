@@ -27,7 +27,7 @@ pub fn jump_button(cx: &App) -> Button {
 }
 
 pub(super) fn jump(view: &SessionView, cx: &Context<SessionView>) -> Option<Div> {
-    if view.follows_the_end() {
+    if view.follows_the_end() || view.stands_on_who_asks(cx) {
         return None;
     }
     let button = jump_button(cx).on_click(cx.listener(|view, _, _, cx| view.jump_to_latest(cx)));

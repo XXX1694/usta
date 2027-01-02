@@ -185,6 +185,7 @@ fn shown(sample: &Sample, window: &mut Window, cx: &mut App) -> Div {
             in_auto: true,
             is_a_guest: false,
             held,
+            takes_keys: held.takes_keys(),
             sent: false,
             is_shown_elsewhere: false,
             ready: 1.0,

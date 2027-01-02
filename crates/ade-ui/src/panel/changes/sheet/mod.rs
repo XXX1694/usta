@@ -248,7 +248,7 @@ fn opening(
         .child(
             h_flex()
                 .w_full()
-                .h(road::HEADING_OF_A_PR)
+                .min_h(road::HEADING_OF_A_PR)
                 .child(heading(words, &passage, cx)),
         )
         .child(

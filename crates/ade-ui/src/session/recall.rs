@@ -28,6 +28,16 @@ impl SessionView {
         true
     }
 
+    pub(super) fn brings_the_sent_one_back(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let is_free = !self.goal.mode && self.has_nothing_at_all(cx);
+        if !is_free && self.recalling(cx).is_none() {
+            return;
+        }
+        if let Some(text) = self.earlier_prompts(cx).into_iter().next() {
+            self.show_recalled(0, text, window, cx);
+        }
+    }
+
     fn takes_the_last_from_the_queue(
         &mut self,
         window: &mut Window,
@@ -39,6 +49,7 @@ impl SessionView {
             return false;
         };
         self.unqueue(session, id, cx);
+        self.recall = None;
         self.tells_the_way_up = None;
         self.slash.closed = Some(text.clone());
         self.write(text, window, cx);

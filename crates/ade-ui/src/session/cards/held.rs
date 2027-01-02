@@ -16,6 +16,7 @@ use gpui_kit::{App, ClickEvent, Context, Entity, FocusHandle, Pixels, Subscripti
 use super::super::SessionView;
 use super::notes::{Notes, Sent};
 use super::rest::Rest;
+use super::tall::Head;
 use crate::motion::{now, turned_at};
 use crate::session::reader::Reading;
 use crate::tokens::{size, space};
@@ -30,6 +31,7 @@ pub(crate) struct Held {
     pub field: FocusHandle,
     pub deny: FocusHandle,
     pub allow: FocusHandle,
+    pub wider: FocusHandle,
     pub is_final: bool,
     pub room: Pixels,
     pub plan: Option<Entity<TextViewState>>,
@@ -38,6 +40,8 @@ pub(crate) struct Held {
     pub says: bool,
     pub said_since: Option<Instant>,
     pub measured: Rc<Cell<Measured>>,
+    pub has_passed: Rc<Cell<bool>>,
+    pub head: Cell<Head>,
 }
 
 #[derive(Clone, Copy, Default, PartialEq)]
@@ -45,6 +49,7 @@ pub(crate) struct Measured {
     pub card: Pixels,
     pub block: Pixels,
     pub content: Pixels,
+    pub room: Pixels,
 }
 
 impl Held {
@@ -60,6 +65,7 @@ impl Held {
             field: cx.focus_handle(),
             deny: cx.focus_handle(),
             allow: cx.focus_handle(),
+            wider: cx.focus_handle(),
             is_final: false,
             room: size::ASKED.px(),
             plan: None,
@@ -68,6 +74,8 @@ impl Held {
             says: false,
             said_since: None,
             measured: Rc::default(),
+            has_passed: Rc::default(),
+            head: Cell::default(),
         }
     }
 

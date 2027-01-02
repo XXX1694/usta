@@ -26,6 +26,7 @@ impl Render for SessionView {
         let project = view.state().project_of(&session).cloned();
         self.stand_while_rows_open(window, cx);
         self.stand_while_it_settles();
+        self.shows_who_asks(window, cx);
         self.texts.turn();
         self.step_into_feed(window, cx);
         self.sync_placeholder(name_of(&session), window, cx);
@@ -35,7 +36,8 @@ impl Render for SessionView {
         let folded = block == Some(SendBlock::CardOpen);
         self.leans_in &= folded;
         let is_tall = window.viewport_size().height >= answer::TALL_WINDOW;
-        let has_a_line = !folded || is_tall || !self.follows_the_end();
+        let reads_on = !self.follows_the_end() && !self.stands_on_who_asks(cx);
+        let has_a_line = !folded || is_tall || reads_on;
         let foot = self.foot_under(&session, folded, window, cx);
         self.stand_on(foot);
         self.note_the_turn(session.agent_status);
