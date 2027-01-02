@@ -72,7 +72,10 @@ impl Finder {
         }
         let cockpit = cockpit.read(cx);
         let root = cockpit.root_at_hand()?;
-        let view = cockpit.git_at(&root);
+        let view = cockpit
+            .selected_session()
+            .filter(|session| session.project_root == root)
+            .and_then(|session| cockpit.git_of(session));
         let changed = view.map_or(&[][..], |view| view.snapshot.files.as_slice());
         let hands = cockpit.hands_now(now(cx));
         let in_front = cockpit.file_in_front().map(Path::to_owned);

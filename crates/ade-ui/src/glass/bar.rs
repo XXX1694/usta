@@ -339,7 +339,10 @@ mod tests {
             whole_state(&word.into(), note.map(Into::into)).to_string()
         };
         assert_eq!(whole("Live", None), "Live");
-        assert_eq!(whole("Live", Some("Nothing changes")), "Live. Nothing changes");
+        assert_eq!(
+            whole("Live", Some("Nothing changes")),
+            "Live. Nothing changes"
+        );
         let keys = "Keys go here, Esc leaves";
         assert_eq!(whole("Keys", Some(keys)), keys, "a word is not said twice");
     }
