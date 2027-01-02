@@ -12,6 +12,7 @@
 - Vim names its mode together with its name: "Vim: normal".
 - The line under a live screen says "Keys go here" where there is room for it.
 - Cancel stands beside Save in the form of a skill and of an agent, and a new skill has an example of its own.
+- In a low window with large text the line under a phone that two agents share shows both signs and their number, and its hint names the state.
 
 ## Progress
 
