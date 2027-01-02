@@ -6,6 +6,7 @@ use crate::support::{agent_says, feed, open, use_fake_agent};
 use ade_core::{AgentStatus, BusEvent, ContextUsage, Effort, PermissionMode, TaskSession};
 use ade_ui::ids;
 use ade_words::{Tongue, here};
+use gpui_kit::base::test_support::texts;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{Pixels, TestAppContext, VisualTestContext, px, size};
 
@@ -105,13 +106,12 @@ fn the_choices_are_whole_in_russian_in_the_smallest_window(cx: &mut TestAppConte
     assert!(said >= px(THREE_WORDS_AND_A_SIGN), "{said:?}");
 }
 
-fn label_of_the_choices(cx: &mut VisualTestContext) -> String {
+fn seen_on_the_choices(cx: &mut VisualTestContext) -> String {
+    let at = bounds(cx, ids::COMPOSER_CHOICES).unwrap().center();
     cx.update(|window, _| {
-        window
-            .find(ids::COMPOSER_CHOICES)
-            .label()
-            .unwrap()
-            .to_owned()
+        let drawn = texts(window);
+        let seen = drawn.iter().find(|text| text.bounds().contains(&at));
+        seen.expect("the choices say something").text().to_owned()
     })
 }
 
@@ -138,8 +138,12 @@ fn the_permissions_stay_in_sight_when_the_row_gets_tight(cx: &mut TestAppContext
     });
     settle(cx);
     settle(cx);
-    let said = label_of_the_choices(cx);
+    let said = seen_on_the_choices(cx);
     assert!(said.contains(PermissionMode::AcceptEdits.label()), "{said}");
+    assert!(
+        !said.contains(Effort::High.label()),
+        "nothing is tight: {said}"
+    );
     let wide = bounds(cx, ids::COMPOSER_CHOICES).unwrap().size.width;
     assert!(wide >= px(A_LONG_MODE), "{wide:?}");
     let choices = bounds(cx, ids::COMPOSER_CHOICES).unwrap();

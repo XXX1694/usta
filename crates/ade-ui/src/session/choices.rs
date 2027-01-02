@@ -1,5 +1,6 @@
 use ade_core::{Effort, ModelChoice, PermissionMode, SessionId, TaskSession};
 use ade_words as say;
+use gpui_kit::base::TestTextExt as _;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::popover::Popover;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
@@ -56,6 +57,7 @@ pub(super) fn chip(
     let words = words_of(controls.session);
     let whole = whole(&words);
     let said = said(&words, state.room_of_the_choices.get(), window);
+    let shown = said.clone();
     let session = controls.session.id;
     let view = controls.view.clone();
     let can_choose = controls.enabled || !modes.locked;
@@ -87,6 +89,7 @@ pub(super) fn chip(
         .content(move |_, window, cx| {
             window_of(&view, &cockpit, session, (&modes, waits), window, cx)
         })
+        .test_text(shown)
         .into_any_element()
 }
 
