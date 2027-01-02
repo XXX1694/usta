@@ -4,10 +4,11 @@ use ade_project::{Check, Standing};
 use ade_words as say;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::tooltip::Tooltip;
 use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div,
+    AnyElement, App, Context, Div, ElementId, SharedString, Stateful, TestSupportExt, div, relative,
 };
 
 use super::ProjectView;
@@ -20,6 +21,9 @@ use crate::page::{self, Leaf};
 use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::widgets::{Idle as _, dot, mono};
 use crate::words::Words as _;
+
+const NAME_MOST: f32 = 0.5;
+const TOLD_WHOLE_FROM: usize = 20;
 
 pub(super) fn asks(standing: Standing) -> bool {
     matches!(standing, Standing::Waiting | Standing::Changed)
@@ -104,18 +108,28 @@ fn verdict(
     }
 }
 
+fn name_of(id: ElementId, check: &Check) -> Stateful<Div> {
+    let name = SharedString::from(revealed(&check.name).into_owned());
+    let is_long = name.chars().count() > TOLD_WHOLE_FROM;
+    let told = name.clone();
+    div()
+        .id(id)
+        .flex_none()
+        .min_w(width::FIELD)
+        .max_w(relative(NAME_MOST))
+        .truncate()
+        .type_body()
+        .child(name)
+        .when(is_long, |it| {
+            it.tooltip(move |window, cx| Tooltip::new(told.clone()).build(window, cx))
+        })
+}
+
 fn check_line(id: ElementId, check: &Check, cx: &App) -> Stateful<Div> {
     let command = revealed(&check.run).into_owned();
     page::entry(id)
         .gap(space::S3)
-        .child(
-            div()
-                .flex_none()
-                .w(width::FIELD)
-                .truncate()
-                .type_body()
-                .child(SharedString::from(revealed(&check.name).into_owned())),
-        )
+        .child(name_of(ids::check_name(&check.name), check))
         .child(
             mono(command.clone(), cx)
                 .id(ids::check_command(&check.name))
@@ -250,13 +264,17 @@ pub(super) fn checks_tab(
         .w_full()
         .child(page::listed(rows))
         .child(add_row(view, project, cx));
+    let own_title = match gates.checks.is_empty() {
+        true => say::project::they_run_when_the_agent_finishes(),
+        false => say::project::checks(),
+    };
     v_flex()
         .w_full()
         .children(verdict(project, standing, leaf, cx))
         .when(offer, |body| {
             body.child(suggested(project, &setup.suggestion.checks, leaf, cx))
         })
-        .child(page::chapter(leaf, say::project::checks(), own, cx))
+        .child(page::chapter(leaf, own_title, own, cx))
         .when(!dropped.is_empty(), |body| {
             body.child(
                 page::section(

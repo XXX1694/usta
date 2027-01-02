@@ -5,6 +5,7 @@ use ade_bridge::{Forwarder, Health, Installer};
 use ade_core::{AgentKind, BusEvent, Project, ProjectId};
 use ade_project::settings_file;
 use ade_ui::ids;
+use ade_ui::project::ProjectTab;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{TestAppContext, VisualTestContext};
 use serde_json::Value;
@@ -15,9 +16,8 @@ use crate::support::stand::{Stand, later, stand};
 use crate::support::{feed, frame, wait_until};
 use crate::wiped_hooks::{agent, begins, commands, is_ready};
 
-pub const WROTE: &str = "Usta made .claude/settings.local.json for its hooks. \
-     One line in .git/info/exclude keeps it out of git. \
-     Settings → Projects → Remove… takes it all out again.";
+pub const WROTE: &str =
+    "Usta made .claude/settings.local.json for itself, and git does not see it.";
 
 pub fn beside(stand: &Stand) -> Installer {
     Installer::new(Forwarder::at(&stand.base.join("usta-data")))
@@ -159,7 +159,7 @@ fn settings_say_where_usta_stays_out_and_install_the_hooks_again(cx: &mut TestAp
 
 #[gpui_kit::test]
 fn the_page_of_a_new_project_says_once_what_usta_wrote_into_it(cx: &mut TestAppContext) {
-    let (stand, _shell, cx) = stand(cx);
+    let (stand, shell, cx) = stand(cx);
     let root = stand.folder("shop");
     fs::create_dir_all(root.join(".git/info")).unwrap();
     let shop = stand.add(&root, cx);
@@ -177,6 +177,14 @@ fn the_page_of_a_new_project_says_once_what_usta_wrote_into_it(cx: &mut TestAppC
     assert!(
         said_at(ids::PROJECT_USTA_WROTE, cx).is_some(),
         "it stays while looked at"
+    );
+    let page = shell.read_with(cx, |shell, _| shell.project().clone());
+    page.update(cx, |page, cx| page.show(ProjectTab::Checks, cx));
+    frame(cx);
+    assert_eq!(
+        said_at(ids::PROJECT_USTA_WROTE, cx),
+        None,
+        "it is said once"
     );
 
     stand

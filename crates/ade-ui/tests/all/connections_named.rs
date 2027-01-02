@@ -83,7 +83,7 @@ fn a_server_of_others_that_is_named_usta_has_a_card_of_its_own(cx: &mut TestAppC
     assert_eq!(named, 2, "two cards carry the name: {written:?}");
     let many = catalog::entries().len();
     let own = label(ids::connection(OWN), cx);
-    let wanted = format!("usta, Built in, Usta’s own, stdio, {many} tools");
+    let wanted = format!("usta, Built in, {many} tools");
     assert_eq!(own.as_deref(), Some(wanted.as_str()), "the own one stays");
     let theirs = bounds(cx, ids::connection("mcp-usta")).unwrap();
     let own = bounds(cx, ids::connection(OWN)).unwrap();
@@ -134,7 +134,7 @@ fn a_server_whose_name_looks_like_ours_says_that_it_is_not_ours(cx: &mut TestApp
     let docs = label(ids::connection("mcp-docs"), cx).unwrap();
     assert!(!docs.contains("Not Usta"), "{docs}");
     let own = label(ids::connection(OWN), cx).unwrap();
-    assert!(own.starts_with("usta, Built in, Usta’s own"), "{own}");
+    assert!(own.starts_with("usta, Built in, "), "{own}");
     let written = drawn(cx);
     let is_written = |wanted: &str| written.iter().any(|text| text == wanted);
     assert!(is_written(LOOKS_LIKE_OURS), "in sight: {written:?}");

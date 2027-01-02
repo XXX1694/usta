@@ -1,3 +1,4 @@
+use ade_project::KitKind;
 use gpui_kit::ElementId;
 
 use super::scoped;
@@ -28,8 +29,6 @@ pub const CHECK_NAME: &str = "check-name";
 pub const CHECK_COMMAND: &str = "check-command";
 pub const CHECK_ADD: &str = "check-add";
 pub const CHECK_FORM: &str = "check-form";
-pub const KIT_ADD: &str = "kit-add";
-pub const KIT_NEW: &str = "kit-new";
 pub const KIT_IMPORT: &str = "kit-import";
 pub const KIT_NAME: &str = "kit-name";
 pub const KIT_DESCRIPTION: &str = "kit-description";
@@ -56,6 +55,24 @@ pub fn check_row(name: &str) -> ElementId {
 
 pub fn check_remove(name: &str) -> ElementId {
     scoped("check-remove", name.to_owned())
+}
+
+pub fn kit_new(kind: KitKind) -> &'static str {
+    match kind {
+        KitKind::Agent => "kit-new-agent",
+        KitKind::Skill => "kit-new-skill",
+    }
+}
+
+pub fn kit_add(kind: KitKind) -> &'static str {
+    match kind {
+        KitKind::Agent => "kit-add-agent",
+        KitKind::Skill => "kit-add-skill",
+    }
+}
+
+pub fn check_name(name: &str) -> ElementId {
+    scoped("check-title", name.to_owned())
 }
 
 pub fn kit_row(kind: &'static str, name: &str) -> ElementId {

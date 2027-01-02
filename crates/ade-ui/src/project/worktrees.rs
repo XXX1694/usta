@@ -136,7 +136,7 @@ fn limit_row(
 ) -> Stateful<Div> {
     let base = base.map(|base| Aside::told(say::project::new_branches_start(base)));
     page::setting(
-        say::project::worktrees,
+        say::project::copies_to_keep,
         base.unwrap_or_default(),
         choice(
             ids::WORKTREES_LIMIT,
@@ -243,8 +243,9 @@ pub(super) fn worktrees_tab(
     let along = along.map(|row| page::section(leaf, say::along::go_along(), [row], cx));
     let own_base = bases(view, project, setup, leaf, cx);
     let limit = limit_row(project, setup.config.worktrees.slots, base, cx);
+    let tidy = (!known.slots.is_empty()).then(|| page::tools(leaf, tidying(project, cx)));
     frame
-        .child(page::tools(leaf, tidying(project, cx)))
+        .children(tidy)
         .children(problem)
         .child(page::section(leaf, say::project::worktrees(), rows, cx))
         .children(taken_out(&known.taken_out, leaf, cx))

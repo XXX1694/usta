@@ -78,7 +78,7 @@ ru = "Для iPhone нужен Xcode 15 или новее"
 [connecting]
 with = ["name"]
 en = "Connecting {name}…"
-ru = "Подключаю: {name}…"
+ru = "Подключение: {name}…"
 
 [nothing_on_screen]
 en = "Nothing is on the screen yet"
@@ -98,8 +98,8 @@ en = "The picture was not taken"
 ru = "Снимок не сделан"
 
 [iphone_runs_it]
-en = "Run puts the project on it, the log stands below"
-ru = "Run запускает на нём проект, журнал стоит ниже"
+en = "Run puts the project on it, the log is below"
+ru = "Кнопка «Запустить» ставит проект на него, лог ниже"
 
 [hot_reload]
 en = "Hot reload"
@@ -115,12 +115,12 @@ ru = "Hot reload при сохранении"
 
 [log]
 en = "Log"
-ru = "Журнал"
+ru = "Лог"
 
 [log_of]
 with = ["app"]
 en = "Log of {app}"
-ru = "Журнал {app}"
+ru = "Лог {app}"
 
 [warnings]
 en = "Warnings"
@@ -128,7 +128,7 @@ ru = "Предупреждения"
 
 [find_in_the_log]
 en = "Find in the log"
-ru = "Найти в журнале"
+ru = "Найти в логе"
 
 [clear_the_log]
 en = "Clear"
@@ -160,8 +160,8 @@ ru = "Телефон не отвечает"
 
 [nothing_like_this]
 en = "Nothing like this in the log"
-ru = "В журнале такого нет"
+ru = "В логе такого нет"
 
 [log_is_empty]
 en = "Nothing in the log yet"
-ru = "В журнале пока пусто"
+ru = "В логе пока пусто"

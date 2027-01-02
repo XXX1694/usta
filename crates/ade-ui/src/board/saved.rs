@@ -11,6 +11,7 @@ use gpui_kit::{AnyElement, App, Div, Entity, SharedString, Stateful, TestSupport
 use super::form::Home;
 use super::form_view::{about, no_scenarios};
 use super::past;
+use super::unread::unread;
 use crate::cockpit::Cockpit;
 use crate::ids;
 use crate::page::{self, Leaf};
@@ -69,14 +70,8 @@ pub(crate) fn saved(
     let kept = match desk.saved(root) {
         None => return frame.into_any_element(),
         Some(Err(why)) => {
-            let danger = cx.theme().danger;
             return frame
-                .child(page::remark(
-                    leaf,
-                    ids::SCENARIOS_PROBLEM,
-                    why.clone(),
-                    danger,
-                ))
+                .child(unread(cockpit, (project, root), why, leaf))
                 .into_any_element();
         }
         Some(Ok(kept)) => kept,

@@ -119,6 +119,15 @@ pub(crate) fn about_place(ground: &Ground, root: &Path) -> Fault {
     }
 }
 
+pub(crate) fn about_scenarios() -> Fault {
+    Fault::new(
+        "scenarios-unread",
+        IconName::FileExclamationPoint,
+        say::fault::scenarios_not_read,
+        say::fault::check_the_scenarios_folder,
+    )
+}
+
 pub(crate) fn about_usta_file(file: &Path, said: &str) -> Fault {
     Fault::new(
         "project-config",
@@ -219,6 +228,7 @@ mod tests {
             Path::new("/work/shop/.ade/config.toml"),
             "why",
         ));
+        faults.push(about_scenarios());
         rules::hold_for(&faults);
     }
 

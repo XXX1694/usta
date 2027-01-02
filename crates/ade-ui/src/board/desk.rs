@@ -9,6 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, EventEmitter, Task};
 
 use super::form::Wish;
+use super::unread::Unread;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum Place {
@@ -35,7 +36,7 @@ impl From<Archived> for Past {
     }
 }
 
-type Saved = Result<Vec<Kept>, String>;
+type Saved = Result<Vec<Kept>, Unread>;
 
 #[derive(Default)]
 pub struct Desk {
@@ -231,7 +232,10 @@ impl Desk {
     pub fn look_around(&mut self, root: PathBuf, cx: &mut Context<Self>) {
         let engine = self.engine.clone();
         let folder = root.clone();
-        let shelf = cx.background_spawn(async move { Shelf::of(&folder).all() });
+        let shelf = cx.background_spawn(async move {
+            let read = Shelf::of(&folder).all();
+            read.map_err(|said| Unread::of(&folder, said))
+        });
         let devices = cx.background_spawn(async move { engine.map(|engine| engine.devices()) });
         self.looking = Some(cx.spawn(async move |this, cx| {
             let saved = shelf.await;

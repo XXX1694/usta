@@ -9,9 +9,10 @@ use ade_words as say;
 use ade_words::figures::grouped;
 use gpui_kit::component::input::{InputEvent, TextareaState};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, Window};
+use gpui_kit::{App, Context, Entity, Window};
 
 use super::{Fields, Opens, ProjectView};
+use crate::tokens::leaf;
 
 const KEPT: &str = "versions";
 const JSON: &str = "json";
@@ -32,6 +33,7 @@ pub(super) struct Draft {
 pub(super) struct FilePage {
     pub(super) opens: Opens,
     pub(super) text: Entity<TextareaState>,
+    pub(super) rows: Option<usize>,
     pub(super) opened: Option<Opened>,
     pub(super) only_read: Option<String>,
     pub(super) said: Option<Said>,
@@ -43,6 +45,18 @@ pub(super) struct FilePage {
 impl FilePage {
     pub(super) fn can_be_written(&self) -> bool {
         self.only_read.is_none() && (self.opened.is_some() || self.is_new)
+    }
+
+    pub(super) fn fits(&mut self, window: &Window, cx: &mut App) {
+        let free = window.viewport_size().height - leaf::AROUND_A_FIELD;
+        let rows = (free / leaf::FIELD_LINE).max(0.) as usize;
+        let rows = rows.max(leaf::FIELD_LEAST);
+        if self.rows.replace(rows) == Some(rows) {
+            return;
+        }
+        let least = rows.min(leaf::FIELD_TALL);
+        let text = self.text.clone();
+        text.update(cx, |text, cx| text.set_auto_grow(least, rows, cx));
     }
 }
 
@@ -119,7 +133,7 @@ impl ProjectView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let text = cx.new(|cx| TextareaState::new(window, cx).auto_grow(12, 200));
+        let text = cx.new(|cx| TextareaState::new(window, cx));
         cx.subscribe(&text, |this, _, event: &InputEvent, cx| {
             if let (InputEvent::Change, Some(page)) = (event, &mut this.forms.knowledge.file) {
                 page.has_moved = true;
@@ -136,6 +150,7 @@ impl ProjectView {
             only_read: why_only_read(&opens.owner),
             opens,
             text,
+            rows: None,
             opened: None,
             said: None,
             has_moved: false,

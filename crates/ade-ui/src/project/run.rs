@@ -14,7 +14,7 @@ use crate::cockpit::ProjectSetup;
 use crate::folio::{blank, slip};
 use crate::ids;
 use crate::page::{self, Leaf};
-use crate::tokens::{Type, leaf as paper, size, space, width};
+use crate::tokens::{Type, leaf as paper, press, size, space, width};
 use crate::widgets::mono;
 use crate::words::Words as _;
 
@@ -28,9 +28,9 @@ pub(super) struct RunFields {
 impl RunFields {
     pub(super) fn new(window: &mut Window, cx: &mut Context<ProjectView>) -> Self {
         Self {
-            setup: field(say::project::none, window, cx),
-            dev: field(say::project::none, window, cx),
-            preview: field(say::project::none, window, cx),
+            setup: field(say::project::setup_example, window, cx),
+            dev: field(say::project::dev_example, window, cx),
+            preview: field(say::project::preview_example, window, cx),
             filled: None,
         }
     }
@@ -98,7 +98,7 @@ fn waiting(project: ProjectId, run: &Run, leaf: Leaf, cx: &Context<ProjectView>)
             .child(
                 div()
                     .flex_none()
-                    .w(width::TAG)
+                    .w(width::FIELD)
                     .type_code()
                     .text_color(quiet)
                     .child(label),
@@ -192,9 +192,11 @@ pub(super) fn run_tab(
         let line = blank(id, state).named(label).code();
         page::field(leaf, label, line, suggested(id, state, suggestion, cx), cx)
     };
+    let is_saved = !fields.edited(&setup.config.run, cx);
     let save = Button::new(ids::RUN_SAVE)
         .label(say::common::save())
-        .commit(!fields.edited(&setup.config.run, cx), cx)
+        .commit(is_saved, cx)
+        .when(is_saved, |save| save.ml(-press::PAD))
         .tooltip(say::project::writes_the_file(ade_project::CONFIG_FILE))
         .on_click(cx.listener(move |this, _, _, cx| this.save_run(project, cx)));
     v_flex()

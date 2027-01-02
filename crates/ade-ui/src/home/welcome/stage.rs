@@ -96,15 +96,17 @@ impl Welcome {
             .id(ids::WELCOME_TITLE)
             .role(Role::Heading)
             .aria_label(told.title.clone())
-            .h(size::DISPLAY_LINE)
+            .min_h(size::DISPLAY_LINE)
             .type_display()
             .child(told.title.clone())
             .test_support();
         let note = div()
-            .h(size::PROSE_LINE)
+            .id(ids::WELCOME_NOTE)
+            .min_h(size::PROSE_LINE)
             .type_prose()
             .text_color(quiet)
-            .children(told.note.clone());
+            .children(told.note.clone())
+            .test_support();
         let step = v_flex()
             .w_full()
             .items_center()
@@ -120,7 +122,7 @@ impl Welcome {
             .child(
                 div()
                     .pt(space::S4)
-                    .h(space::S4 + size::ROW_SM * 2.)
+                    .min_h(space::S4 + size::ROW_SM * 2.)
                     .children(self.below(now, told, cx)),
             );
         let key = ElementId::from((ElementId::from(ids::WELCOME_TITLE), told.title.clone()));
@@ -145,7 +147,7 @@ impl Welcome {
             .child(
                 div()
                     .w_full()
-                    .h(welcome::STEP)
+                    .min_h(welcome::STEP)
                     .pt(space::S8)
                     .children(told.map(|told| self.step(now, &told, cx))),
             )

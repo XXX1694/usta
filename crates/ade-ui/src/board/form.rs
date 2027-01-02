@@ -10,6 +10,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, ScrollHandle, Subscription, Window};
 
 use super::desk::{Desk, Place};
+use super::unread::Unread;
 use crate::cockpit::{CenterView, Cockpit};
 
 pub(super) const MOST_VARIANTS: usize = 6;
@@ -149,7 +150,7 @@ impl StartForm {
         cx.notify();
     }
 
-    pub(super) fn kept<'a>(&self, cx: &'a App) -> Option<&'a Result<Vec<Kept>, String>> {
+    pub(super) fn kept<'a>(&self, cx: &'a App) -> Option<&'a Result<Vec<Kept>, Unread>> {
         self.desk.read(cx).saved(&self.home(cx)?.root)
     }
 

@@ -4,7 +4,7 @@ ru = "Службы"
 
 [healthy]
 en = "healthy"
-ru = "здорова"
+ru = "в порядке"
 
 [running]
 en = "running"
@@ -16,7 +16,7 @@ ru = "запускается"
 
 [unhealthy]
 en = "running, but not healthy"
-ru = "работает, но нездорова"
+ru = "работает с ошибками"
 
 [restarting]
 en = "keeps restarting"
@@ -42,12 +42,12 @@ ru = "не отвечает"
 [open_to_your_network]
 with = ["port"]
 en = "{port}, open to your network"
-ru = "{port}, видна вашей сети"
+ru = "{port}, видна в вашей сети"
 
 [on_your_network]
 with = ["what"]
-en = "{what}, on LAN"
-ru = "{what}, в сети"
+en = "{what}, open to your network"
+ru = "{what}, видна в вашей сети"
 
 [spoken_port]
 with = ["port"]
@@ -70,8 +70,8 @@ ru = "Открыть"
 
 [shared_with]
 with = ["name"]
-en = "Shared with {name}"
-ru = "Общие с {name}"
+en = "Shared with the session “{name}”"
+ru = "Общие с сессией «{name}»"
 
 [shared_with_sessions]
 with = ["n: count"]
@@ -364,3 +364,7 @@ ru = "{name} пользуется ключами SSH этого Mac"
 [new]
 en = "new"
 ru = "новая"
+
+[seen_on_your_network]
+en = "open to your network"
+ru = "видна в вашей сети"

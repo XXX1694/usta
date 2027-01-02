@@ -1,3 +1,4 @@
+use ade_project::KitKind;
 use gpui_kit::ElementId;
 
 use super::scoped;
@@ -14,7 +15,13 @@ pub const KNOWLEDGE_THEIRS: &str = "knowledge-theirs";
 pub const KNOWLEDGE_MINE: &str = "knowledge-mine";
 pub const KNOWLEDGE_DROP: &str = "knowledge-drop";
 pub const KNOWLEDGE_NOTE: &str = "knowledge-note";
-pub const KNOWLEDGE_TOOLS: &str = "knowledge-tools";
+
+pub fn knowledge_tools(kind: KitKind) -> &'static str {
+    match kind {
+        KitKind::Agent => "knowledge-tools-agents",
+        KitKind::Skill => "knowledge-tools-skills",
+    }
+}
 
 pub fn knowledge_row(name: &str) -> ElementId {
     scoped("knowledge-row", name.to_owned())

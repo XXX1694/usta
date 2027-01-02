@@ -14,6 +14,7 @@ use gpui_kit::{
 use super::form::{Home, StartForm, name_of, offered, platform_of};
 use super::past;
 use super::tip::tip;
+use super::unread::unread;
 use super::variants::capital;
 use super::words::platform;
 use crate::choice::{Hang, Options, choice};
@@ -308,14 +309,17 @@ impl Render for StartForm {
             return no_scenarios(&self.cockpit, &home, cx);
         }
         let danger = cx.theme().danger;
-        let broken = match kept {
-            Err(why) => Some(why.clone()),
-            Ok(kept) => kept.iter().find_map(|kept| {
+        let broken = kept.as_ref().ok().and_then(|kept| {
+            kept.iter().find_map(|kept| {
                 let why = kept.scenario.as_ref().err()?;
                 Some(say::board::cannot_be_read(&kept.file, why))
-            }),
-        };
+            })
+        });
         let leaf = page::leaf(&self.cockpit, cx);
+        let away = kept
+            .as_ref()
+            .err()
+            .map(|why| unread(&self.cockpit, (home.project, &home.root), why, leaf));
         let under = page::hint(home.name.clone(), cx).type_body();
         let usable = !self.usable(cx).is_empty();
         let column = leaf
@@ -330,7 +334,9 @@ impl Render for StartForm {
                 },
             ))
             .children(broken.map(|why| page::remark(leaf, ids::SCENARIOS_PROBLEM, why, danger)));
-        let column = if usable {
+        let column = if let Some(away) = away {
+            column.child(away)
+        } else if usable {
             column
                 .child(page::section(
                     leaf,
