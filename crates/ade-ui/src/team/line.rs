@@ -25,11 +25,14 @@ use crate::tokens::{Type, face, mix, motion, size, space, team};
 use crate::widgets::dot;
 
 const AIR: &str = "  ";
+const BREAK: &str = "\n";
 
-fn wish(urgent: &Urgent, window: &Window, cx: &App) -> (SharedString, Vec<TextRun>) {
-    let command = urgent.command.clone().unwrap_or_default();
-    let air = if command.is_empty() { "" } else { AIR };
-    let whole = format!("{}{air}{command}", urgent.told).replace('\n', " ");
+fn wish(urgent: &Urgent, between: &str, window: &Window, cx: &App) -> (SharedString, Vec<TextRun>) {
+    let in_one_line = |text: &str| text.replace('\n', " ");
+    let command = urgent.command.as_deref().map(in_one_line);
+    let command = command.unwrap_or_default();
+    let between = if command.is_empty() { "" } else { between };
+    let whole = format!("{}{between}{command}", in_one_line(&urgent.told));
     let theme = cx.theme();
     let mut plain = window.text_style();
     plain.font_family = theme.font_family.clone();
@@ -241,11 +244,15 @@ impl TeamView {
         let key = member.key();
         let (urgent, opening) = self.told.of(key)?;
         let edge = opening.edge(window, cx);
-        let (whole, runs) = wish(urgent, window, cx);
+        let (whole, runs) = wish(urgent, AIR, window, cx);
         let system = window.text_system();
         let line = system.shape_line(whole.clone(), face::META.px(), &runs, None);
         let room = around.lanes.right - text_left(depth);
         let wide = (f32::from(line.width()) + 1.0).min(room);
+        let (whole, runs) = match f32::from(line.width()) > room {
+            true => wish(urgent, BREAK, window, cx),
+            false => (whole, runs),
+        };
         let (shown, runs) = whole::within((whole, runs), urgent.most_lines(), px(wide), window);
         let told = div()
             .w_full()

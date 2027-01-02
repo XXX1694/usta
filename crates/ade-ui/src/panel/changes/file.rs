@@ -224,7 +224,7 @@ fn hunks(
         let is_bare = title.is_empty();
         body = body.child(
             quiet_line(title, code_column(Some(gutter)), cx)
-                .when(is_bare, |line| line.h(size::CODE_LINE))
+                .when(is_bare, |line| line.h(size::CODE_LINE.lines(1.)))
                 .pr(space::S5 - space::GLYPH)
                 .child(
                     undo(session, drawn, file, index, hunk, busy, cx)

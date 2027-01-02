@@ -1,9 +1,9 @@
 use ade_core::{EventId, SessionId};
 use ade_words as say;
 use gpui_kit::component::button::Button;
-use gpui_kit::component::{ActiveTheme, h_flex, v_flex};
+use gpui_kit::component::{ActiveTheme, Placement, h_flex, v_flex};
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, ClickEvent, Context, Div, FocusHandle, div};
+use gpui_kit::{AnyElement, App, ClickEvent, Context, Div, FocusHandle, SharedString, div};
 
 use super::super::SessionView;
 use crate::ids;
@@ -80,11 +80,17 @@ pub(super) fn sends(
         }))
 }
 
+pub(super) fn explained(button: Button, what_follows: impl Into<SharedString>) -> Button {
+    button
+        .tooltip(what_follows)
+        .tooltip_placement(Placement::Bottom)
+}
+
 pub(super) fn into_auto(id: EventId, is_shut: bool, cx: &App) -> Button {
-    Button::new(ids::permission_action(id, "auto"))
+    let auto = Button::new(ids::permission_action(id, "auto"))
         .px(press::TIGHT)
-        .label(say::cards::switch_to_auto())
-        .tooltip(say::cards::claude_decides_from_here())
+        .label(say::cards::switch_to_auto());
+    explained(auto, say::cards::claude_decides_from_here())
         .word(cx.theme().muted_foreground, cx)
         .idle(cx, is_shut)
 }

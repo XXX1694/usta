@@ -227,6 +227,7 @@ pub trait Type: Styled + Sized {
 
     fn type_code(self) -> Self {
         self.set_in(13., 20., FontWeight::NORMAL)
+            .line_height(size::CODE_LINE)
     }
 }
 

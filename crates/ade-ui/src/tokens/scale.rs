@@ -87,6 +87,10 @@ impl Size {
         px(self.points())
     }
 
+    pub fn lines(self, count: f32) -> Pixels {
+        self.px().round() * count
+    }
+
     fn no_more_than_asked(self) -> f32 {
         let scale = scale();
         match scale == 1.0 {

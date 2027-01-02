@@ -29,7 +29,7 @@ ru = "вызвал главный агент"
 
 [input]
 en = "Input"
-ru = "Вход"
+ru = "Запрос"
 
 [answer]
 en = "Answer"

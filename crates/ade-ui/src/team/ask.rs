@@ -265,7 +265,7 @@ impl TeamView {
                 )
                 .child(
                     button((DENY, say::team::deny()), PermissionDecision::Deny)
-                        .offered(ink, cx)
+                        .word(ink, cx)
                         .idle(cx, is_sent),
                 )
                 .child(in_the_chat.word(cx.theme().muted_foreground, cx)),

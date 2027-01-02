@@ -172,7 +172,7 @@ impl Pointing {
             .zip(area)
             .zip(self.room.get())
             .zip(self.part())
-            .map(|(((laid, area), room), part)| label(part, &laid, area, room, cx));
+            .map(|(((laid, area), room), part)| label(part, &laid, area, room, window, cx));
         [Some(picture), words]
     }
 }

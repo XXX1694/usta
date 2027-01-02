@@ -61,7 +61,7 @@ impl Waiting {
 
     pub(super) fn height(&self) -> Pixels {
         let command = self.command.as_ref();
-        let command = command.map(|cut| size::CODE_LINE * cut.lines as f32);
+        let command = command.map(|cut| size::CODE_LINE.lines(cut.lines as f32));
         let said = size::TITLE_LINE * (1 + self.lines) as f32;
         let lines = size::KEY.px() + said + home::FOOT.px();
         island::PAD * 2. + home::ISLAND_GAP * 2. + lines + command.unwrap_or_default()

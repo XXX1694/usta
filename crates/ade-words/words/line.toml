@@ -4,8 +4,8 @@ ru = "Линия работы"
 
 [requests]
 with = ["n: count"]
-en = { one = "{n} request", other = "{n} requests" }
-ru = { one = "{n} просьба", few = "{n} просьбы", many = "{n} просьб" }
+en = { one = "{n} message", other = "{n} messages" }
+ru = { one = "{n} сообщение", few = "{n} сообщения", many = "{n} сообщений" }
 
 [request_of]
 with = ["at", "all"]
@@ -50,8 +50,8 @@ en = "Edits of this request, {at}"
 ru = "Правки этой просьбы, {at}"
 
 [to_the_present]
-en = "Back to now"
-ru = "К нынешним"
+en = "All changes"
+ru = "Ко всем правкам"
 
 [no_file_changed]
 en = "No file changed"

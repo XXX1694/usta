@@ -1,5 +1,6 @@
 use ade_bridge::broke::{Culprit, Finding, NotChecked};
 use ade_core::broke::{Answer, Hand, Turn};
+use ade_core::proof::names_all_the_tests;
 use ade_core::{Checkpoint, Moment};
 use ade_services::Met;
 use ade_words as say;
@@ -24,6 +25,13 @@ pub(super) fn brief(note: &str) -> String {
         .rsplit_once(' ')
         .map_or(cut.as_str(), |(words, _)| words);
     format!("{}…", whole.trim_end_matches([',', '.', ':', ' ']))
+}
+
+pub(super) fn called(check: &str) -> String {
+    match names_all_the_tests(check) {
+        true => say::capital(&say::proof::tests()),
+        false => say::broke::own_check(check),
+    }
 }
 
 fn message_before(states: &[Vec<Checkpoint>], at: usize) -> Option<&Checkpoint> {
@@ -163,6 +171,7 @@ pub(super) fn found(finding: &Finding) -> Told {
 #[cfg(test)]
 mod tests {
     use ade_core::ProvenChange;
+    use ade_words::{Tongue, here};
     use chrono::{DateTime, TimeDelta, Utc};
 
     use super::*;
@@ -237,6 +246,13 @@ mod tests {
         assert_eq!(two.beside[1], "“Add”, your edits after “Total”");
         let unsteady = found(&Finding::Unsteady { at: 3 });
         assert!(unsteady.beside[0].contains("no message is named"));
+    }
+
+    #[test]
+    fn the_tests_are_called_as_in_the_chat_and_an_own_check_by_its_name() {
+        let _russian = here(Tongue::Russian);
+        assert_eq!(called("tests"), "Тесты");
+        assert_eq!(called("analyze"), "Проверка «analyze»");
     }
 
     #[test]

@@ -12,7 +12,7 @@ use gpui_kit::component::{ActiveTheme, StyledExt, h_flex, v_flex};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, App, Context, Div, Hsla, SharedString, TestSupportExt, Window, div};
 
-use self::told::{Told, bases, brief, checks, found};
+use self::told::{Told, bases, brief, called, checks, found};
 use self::track::{legend, track};
 use super::SessionView;
 use super::sheet::Sheet;
@@ -53,7 +53,11 @@ impl SessionView {
             _ => (IconName::Search, quiet),
         };
         let named = say::broke::find_when();
-        let sign = emblem(ids::BROKE_SIGN.into(), icon, named, size::ROW.px(), ink);
+        let first_line = match &hunted.hunt {
+            Hunt::Over(_) => size::LIVING_LINE,
+            Hunt::Offered | Hunt::Copies | Hunt::Runs { .. } => size::ROW,
+        };
+        let sign = emblem(ids::BROKE_SIGN.into(), icon, named, first_line.px(), ink);
         let (beside, inline) = sheet.placed(sign.into_any_element());
         self.lays_the_places(&hunted, window);
         let body = match &hunted.hunt {
@@ -113,7 +117,7 @@ fn words(text: impl Into<SharedString>, ink: Hsla) -> Div {
 
 fn offered(session: SessionId, hunted: &Hunted, cx: &Context<SessionView>) -> Div {
     let theme = cx.theme();
-    let about = say::broke::about_runs(&hunted.check, hunted.survey.about_runs);
+    let about = say::broke::about_runs(called(&hunted.check), hunted.survey.about_runs);
     let took = hunted
         .took
         .map(|took| say::broke::last_run_took(clock(took)));

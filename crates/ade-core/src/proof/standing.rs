@@ -3,6 +3,10 @@ use super::{Ended, Proof, ProvenCheck, counted};
 
 const TESTS: [&str; 2] = ["test", "tests"];
 
+pub fn names_all_the_tests(check: &str) -> bool {
+    TESTS.contains(&check)
+}
+
 #[derive(Debug, Default)]
 pub(super) struct Standing<'a> {
     pub(super) holds: Vec<&'a ProvenCheck>,
@@ -31,7 +35,7 @@ impl ProvenCheck {
     }
 
     pub(super) fn is_all_the_tests(&self) -> bool {
-        TESTS.contains(&self.name.as_str())
+        names_all_the_tests(&self.name)
     }
 
     fn runs_tests(&self) -> bool {

@@ -138,7 +138,7 @@ mod tests {
         assert_eq!(asks.headline, "This worktree has no .env");
         assert!(
             asks.advice
-                .contains("in the project: config/a.key, .env, .env.local. A list")
+                .contains("in the project: config/a.key, .env, .env.local. Usta can")
         );
         let many: Vec<String> = (0..6).map(|at| format!("{at}.key")).collect();
         assert_eq!(named(&many), "0.key, 1.key, 2.key, 3.key…");
