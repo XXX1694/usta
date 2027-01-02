@@ -24,3 +24,4 @@
 - A wash of a diff line (`fill::added`, `fill::removed`) is a ground and never an ink; `roles::the_wash_of_a_diff_line_is_a_ground_and_never_an_ink` holds it.
 - The state of a service wraps and is never shortened.
 - A hint over a letter or a sign begins with a capital.
+- The demo never moves a page that the person scrolled himself (`home/led.rs`).

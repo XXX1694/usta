@@ -11,15 +11,15 @@ use crate::demo;
 
 const BASE: &str = "main";
 
-fn copy_of(index: u8, session: &TaskSession) -> SlotRow {
+fn copy_of(index: u8, session: &TaskSession, (commits, ahead): (u32, u32)) -> SlotRow {
     SlotRow {
         slot: Slot {
             index,
             path: session.project_root.clone(),
             branch: session.branch.clone(),
             holder: Some(session.id.to_string()),
-            dirty: session.diff.files > 0,
-            ahead: 0,
+            dirty: commits == 0 && session.diff.files > 0,
+            ahead,
             published: false,
             hides_edits: false,
             left_out: Vec::new(),
@@ -43,9 +43,13 @@ impl Cockpit {
         let ours = sessions.filter(|session| session.project_id == Some(project));
         for session in ours {
             if let Some(index) = session.slot {
-                copies
-                    .entry(index)
-                    .or_insert_with(|| copy_of(index, session));
+                let commits = self.commits_pretended_by(session.id);
+                let ahead = match self.has_pretended_a_merge() {
+                    true => 0,
+                    false => commits,
+                };
+                let copy = || copy_of(index, session, (commits, ahead));
+                copies.entry(index).or_insert_with(copy);
             }
         }
         Worktrees {

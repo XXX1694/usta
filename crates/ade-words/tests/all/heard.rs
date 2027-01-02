@@ -8,7 +8,7 @@ use crate::source;
 const HEARD: &str = "heard::";
 const SAY_IT: [&str; 3] = ["ade-board", "ade-devices", "ade-mcp"];
 
-const MADE_OF_PIECES: [&str; 15] = [
+const MADE_OF_PIECES: [&str; 17] = [
     "checks_not_compared",
     "failed_before_a_step",
     "more_failed_apart",
@@ -16,6 +16,8 @@ const MADE_OF_PIECES: [&str; 15] = [
     "slower_than_the_other",
     "step_swipe_down",
     "step_swipe_left",
+    "step_type_hidden_into",
+    "step_type_password_into",
     "text_should_be",
     "value_should_be",
     "was_stopped",
@@ -26,7 +28,7 @@ const MADE_OF_PIECES: [&str; 15] = [
     "word_small_text",
 ];
 
-const TOLD: [(&str, &str); 14] = [
+const TOLD: [(&str, &str); 17] = [
     (
         "Buy a ticket passed on 4 of 6 lanes. Pixel 9 failed at step 4 (Tap the button \"Pay\"): \
          looked for the button \"Pay\", the screen shows \"Cart\", \"Total\" and 3 more. Only this \
@@ -59,6 +61,12 @@ const TOLD: [(&str, &str); 14] = [
         "В половину памяти этого Mac помещается сразу: 3 симулятора, 1 эмулятор или 12 веб-страниц.",
     ),
     ("Type \"Ada\" into \"Name\"", "Ввести «Ada»: «Name»"),
+    (
+        "Type password •••• into the textbox \"Password\"",
+        "Ввести пароль ••••: поле «Password»",
+    ),
+    ("Type pin •••• into \"Code\"", "Ввести pin ••••: «Code»"),
+    ("Type password ••••", "Ввести пароль ••••"),
     ("Swipe up", "Смахнуть вверх"),
     ("Wait 1.5 s", "Подождать 1.5 с"),
     ("Check: Open the cart", "Проверить: Open the cart"),

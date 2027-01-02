@@ -108,7 +108,7 @@ fn a_secret_is_asked_for_typed_and_written_nowhere() {
     for kind in ["report.html", "report.json"] {
         written.push_str(&fs::read_to_string(folder.join(kind)).unwrap());
     }
-    assert!(!written.contains(PASSWORD) && written.contains("{password}"));
+    assert!(!written.contains(PASSWORD) && written.contains("password ••••"));
 }
 
 #[test]
