@@ -824,6 +824,7 @@ Code: `ade-devices`, `ade-ui/src/glass`, `ade-ui/src/panel/preview.rs`, `ade-ui/
 | `live-two` | 0.2.0 | `ade-ui/tests/all/live_screen/agents.rs::two_agents_are_seen_at_once` |
 | `live-missing` | 0.2.0 | `ade-ui/tests/all/devices.rs::a_device_surface_says_what_is_missing_on_this_machine` |
 | `live-verify` | 0.2.0 | `ade-ui/tests/all/devices.rs::the_verification_card_shows_the_result_and_the_captures` |
+| `live-verify-room` | 0.15.0 | `ade-ui/tests/all/preview_steps.rs::the_steps_give_way_to_the_screen_in_every_window_and_size_of_text` |
 | `live-gatekeeper` | 0.2.0 | `ade-mcp/tests/all/gatekeeper.rs::no_sequence_of_six_steps_gets_a_screenshot_the_rules_do_not_allow` |
 
 ## point-at-element

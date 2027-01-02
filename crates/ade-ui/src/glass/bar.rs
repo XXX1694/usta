@@ -130,7 +130,7 @@ impl Screen {
             .gap(space::S3)
             .child(state)
             .children(second)
-            .child(self.holder(cx));
+            .child(self.holder(window, cx));
         let who = div()
             .relative()
             .h(size::ROW)

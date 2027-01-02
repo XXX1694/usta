@@ -262,6 +262,7 @@ mod pressed_home;
 #[path = "../../../ade-lsp/tests/all/pretend.rs"]
 mod pretend_server;
 mod preview_follows;
+mod preview_steps;
 mod preview_touch;
 mod project;
 mod project_edits;
