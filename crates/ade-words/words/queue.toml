@@ -355,7 +355,7 @@ ru = "Закончено, не проверено."
 
 [asks_in_words]
 en = "Finished with a question."
-ru = "Закончена вопросом."
+ru = "Закончено вопросом."
 
 [no_copy]
 en = "The worktree was not made."
@@ -639,7 +639,7 @@ ru = "make test"
 
 [checked]
 en = "Finished, the checks passed."
-ru = "Закончена, проверки прошли."
+ru = "Закончено, проверки прошли."
 
 [putting_together]
 en = "Putting it together…"
@@ -728,7 +728,7 @@ ru = "{name}, {result} {spent}"
 
 [changed_nothing]
 en = "Finished, nothing was changed."
-ru = "Закончена, правок нет."
+ru = "Закончено, правок нет."
 
 [agent_says]
 with = ["words"]
