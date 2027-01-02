@@ -15,10 +15,11 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use ade_files::Watch;
+use ade_project::Ground;
 use ade_words as say;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, Context, Entity, FocusHandle, Role, ScrollStrategy, Subscription, Task,
+    AnyElement, App, Context, Entity, FocusHandle, Role, ScrollStrategy, Subscription, Task,
     TestSupportExt, UniformListScrollHandle, Window, div, uniform_list,
 };
 
@@ -30,7 +31,8 @@ use self::model::{Model, Row};
 use self::naming::Naming;
 pub(crate) use self::rows::{bold, mark_ink};
 use crate::cockpit::{Cockpit, GitView, Hand};
-use crate::commits::Chronicle;
+use crate::commits::{Chronicle, in_place_of_the_list};
+use crate::fault::about_ground;
 use crate::focus::Keyboard as _;
 use crate::ids;
 use crate::motion::now;
@@ -43,6 +45,7 @@ pub struct Files {
     rows: Rc<Vec<Row>>,
     kept_open: HashMap<PathBuf, Vec<PathBuf>>,
     is_looked_at: bool,
+    has_lost_the_project: bool,
     marks: Rc<Marks>,
     marked: Option<Arc<GitView>>,
     hands: Rc<HashMap<PathBuf, Vec<Hand>>>,
@@ -76,6 +79,7 @@ impl Files {
             rows: Rc::default(),
             kept_open: HashMap::new(),
             is_looked_at: false,
+            has_lost_the_project: false,
             marks: Rc::default(),
             marked: None,
             hands: Rc::default(),
@@ -117,6 +121,24 @@ impl Files {
 
     pub fn has_a_folder(&self) -> bool {
         !self.model.root().as_os_str().is_empty()
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.has_a_folder() && self.model.is_gone()
+    }
+
+    fn root_of_the_project(&self, cx: &App) -> Option<PathBuf> {
+        let project = self.chronicle.read(cx).project()?;
+        let known = self.cockpit.read(cx).state().project(project)?;
+        Some(known.root.clone())
+    }
+
+    fn what_is_gone(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        let is_lost = self.is_gone() && self.has_lost_the_project;
+        let project = self.chronicle.read(cx).project().filter(|_| is_lost)?;
+        let fault = about_ground(&Ground::Gone, project, &self.root_of_the_project(cx)?);
+        let ids = [ids::FILES_GONE, ids::FILES];
+        Some(in_place_of_the_list(ids, fault, &self.cockpit))
     }
 
     fn follows(&mut self, cx: &mut Context<Self>) {
@@ -291,10 +313,16 @@ impl Files {
             .kept_by_keyboard()
             .track_focus(&self.focus)
             .children(self.filter_line(cx))
-            .child(div().flex_1().min_h_0().child(match count {
-                0 => self.nothing(window, cx),
-                _ => list.into_any_element(),
-            }))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .child(match (self.what_is_gone(cx), count) {
+                        (Some(gone), _) => gone,
+                        (None, 0) => self.nothing(window, cx),
+                        (None, _) => list.into_any_element(),
+                    }),
+            )
             .children(self.told_line(cx))
             .spoken(spot, cx)
             .test_support()

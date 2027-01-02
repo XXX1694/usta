@@ -85,6 +85,9 @@ impl Files {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.is_gone() {
+            return;
+        }
         let folder = self.folder_for_a_new_one();
         self.names_a_new(&folder, is_folder, window, cx);
     }

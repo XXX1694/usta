@@ -19,6 +19,7 @@ pub const CODE_NOTHING: &str = "code-nothing";
 pub const CODE_OPEN_FILE: &str = "code-open-file";
 
 pub const FILES: &str = "files";
+pub const FILES_GONE: &str = "files-gone";
 pub const FILES_LIST: &str = "files-list";
 pub const FILES_FILTER: &str = "files-filter";
 pub const FILES_FILTER_CLEAR: &str = "files-filter-clear";
